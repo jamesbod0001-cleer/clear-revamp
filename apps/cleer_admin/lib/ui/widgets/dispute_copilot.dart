@@ -42,10 +42,10 @@ class DisputeCopilot extends HookConsumerWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Pill(data['mode'] == 'AI' ? 'Written by AI · a person must check it' : 'Automatic summary · the AI was not available', tone: PillTone.info),
             const SizedBox(height: 8), Text('${data['summary']}', style: _body), const SizedBox(height: 10),
-            Text('Ava’s suggestion: ${_outcomes['${data['suggestedDecision']}'] ?? codeWords(data['suggestedDecision'])}', style: _head),
+            Text(tr.avasSuggestion('${_outcomes['${data['suggestedDecision']}'] ?? codeWords(data['suggestedDecision'])}'), style: _head),
             if (data['chainOk'] == false) const Padding(padding: EdgeInsets.only(top: 8), child: KitBanner('The delivery record may have been changed. Look into it before you decide.', tone: PillTone.bad)),
             if (missing.isNotEmpty) ...[
-              const SizedBox(height: 10), const Text('Evidence that is missing', style: _head),
+              const SizedBox(height: 10), Text(tr.evidenceThatIsMissing, style: _head),
               for (final line in missing) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $line', style: _body)),
             ],
             if (onDraftRequest != null && missing.isNotEmpty)
@@ -54,10 +54,10 @@ class DisputeCopilot extends HookConsumerWidget {
                 child: Text(tr.draftEvidenceRequest),
               )),
             if (questions.isNotEmpty) ...[
-              const SizedBox(height: 10), const Text('Questions to check', style: _head),
+              const SizedBox(height: 10), Text(tr.questionsForParties, style: _head),
               for (final line in questions) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $line', style: _body)),
             ],
-            if ((data['sourceIds'] as List?)?.isNotEmpty == true) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Records Ava used: ${(data['sourceIds'] as List).join(', ')}', style: const TextStyle(fontSize: 11.5, color: kitMuted))),
+            if ((data['sourceIds'] as List?)?.isNotEmpty == true) Padding(padding: const EdgeInsets.only(top: 10), child: Text(tr.recordsAvaUsed('${(data['sourceIds'] as List).join(', ')}'), style: const TextStyle(fontSize: 11.5, color: kitMuted))),
           ]);
         },
       )),

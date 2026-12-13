@@ -1,5 +1,7 @@
+import { RULES } from '../shared/rules';
+import { noticeIsLive } from '../shared/service-notice';
 import { kindOf, courierName } from '../shared/delivery-rules';
-import { readOverview } from '../shared/overview-rollup';
+import { readOverview, repliesOverdue } from '../shared/overview-rollup';
 import { customerIdentities } from '../shared/customer-identities';
 import { loadCustomerSupport } from '../shared/customer-support';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
@@ -21,10 +23,13 @@ import { canViewAdmin } from '../shared/admin-view-permissions';
 import { verifyChain } from '../shared/proof-chain';
 import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
+import { supportQueue } from '../shared/support-priority';
 import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
+import { newBankWaitFor, onlyBank } from '../shared/new-bank-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
+import { payCodeQueue } from '../shared/pay-code-review';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -86,7 +91,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     /** Time-limited link to a stored file. Goes through here so every view is permission-checked and audited. */
     async fileUrl() {
       const key = String(p.key ?? '');
-      if (!/^(kyc|kyb|disputes|deliveries|agreements)\//.test(key) || key.includes('..')) fail('INVALID_KEY');
+      if (!/^(kyc|kyb|disputes|deliveries|agreements|storefronts)\//.test(key) || key.includes('..')) fail('INVALID_KEY');
       if (/^(kyc|kyb)\//.test(key) && (!reveal || !canViewAdmin(role, 'kycQueue', overrides))) fail('FORBIDDEN', 'You don’t have access to identity documents.');
       if (key.startsWith('disputes/') && !canViewAdmin(role, 'dispute', overrides)) fail('FORBIDDEN');
       if (key.startsWith('deliveries/') && !canViewAdmin(role, 'shipment', overrides)) fail('FORBIDDEN');
@@ -130,7 +135,14 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         feeRecoveries: { open: openRec.length, openAmount: openRec.reduce((s, r) => s + r.amount, 0), items: openRec.slice(0, 50).map(r => ({ id: r.id, sellerId: r.sellerId, agreementId: r.agreementId, amount: r.amount, reason: r.reason, createdAt: r.createdAt })) } };
     },
     async overview() {
-      return readOverview(p.days ?? 0, (client as any).overviewStore, (client as any).overviewTables);
+      const base = await readOverview(p.days ?? 0, (client as any).overviewStore, (client as any).overviewTables);
+      // Open disputes are few; count the late replies now (they go late with time, not with a change). A failed count
+      // shows nothing rather than a wrong number.
+      const disputesReplyOverdue = await Promise.all((['OPEN', 'UNDER_REVIEW'] as const).map(status =>
+        listAll<any>(nextToken => client.models.Dispute.listDisputeByStatus({ status }, { limit: 500, nextToken }))))
+        .then(lists => repliesOverdue(lists.flat()))
+        .catch(() => null);
+      return { ...base, disputesReplyOverdue };
     },
     async transactions() {
       const data = await listAll<any>(nextToken => p.status
@@ -163,7 +175,20 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         payoutHeld = { accounts: accounts.map(d => ({ bank: d.bankName, bankCode: d.bankCode, last4: String(d.accountNumber).slice(-4),
           current: d.accountNumber === a.recipientAccountNumber && d.bankCode === a.recipientBankCode })) };
       }
-      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld };
+      // A payout waiting only because the seller's bank account is new: when it ends, so payout staff can ask to end it early.
+      let newBankWait: any = null;
+      if (!a.payoutHold && a.recipientAccountNumber && a.recipientBankCode && can(role, 'payout.retry', overrides) && await payoutWaiting(client, a)) {
+        const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+        const wait = newBankWaitFor(r?.data as any, d, Date.now(), false, await onlyBank(client, a.recipientId, d));
+        if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
+      }
+      const refunds = a.status === 'RELEASED' && can(role, 'refund.issue', overrides)
+        ? await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken })) : [];
+      const retryableRefunds = refunds.filter(row => row.status === 'FAILED' && row.flutterwaveRefundId &&
+        String(row.id).startsWith(`REF-${a.id}-SPLIT`) &&
+        !refunds.some(retry => retry.id === `${row.id}-RETRY`))
+        .map(row => ({ id: row.id, amount: row.amount, retryRequested: String(row.lastUpdatedBy ?? '').startsWith('REFUND_RETRY_APPROVED:') }));
+      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, retryableRefunds, newBankWait };
     },
     async disputes() {
       const data = await listAll<any>(nextToken => p.status
@@ -206,6 +231,22 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED');
       return disputeCopilot(client, p.id, p.question);
     },
+    /** Pay codes waiting for a person: live photo against the code asked for, copies, price and reports. */
+    async payCodes() { return payCodeQueue(client); },
+    // Notices posted for every customer, newest first: what is showing now and what was shown in the last two weeks.
+    async serviceNotices() {
+      const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+      const rows = (await listAll<any>(nextToken => client.models.ServiceNotice.list({ limit: 200, nextToken })))
+        .filter(n => (n.endsAt ?? '') >= since)
+        .sort((a, b) => String(b.startsAt).localeCompare(String(a.startsAt)));
+      const names = new Map<string, string>();
+      for (const id of new Set(rows.flatMap(n => [n.createdById, n.endedById]).filter(Boolean))) {
+        const staff = (await client.models.StaffMember.get({ id }).catch(() => ({ data: null as any }))).data;
+        names.set(id, staff?.name ?? 'Staff');
+      }
+      return { limits: RULES.serviceNotices, rows: rows.map(n => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, startsAt: n.startsAt, endsAt: n.endsAt, endedAt: n.endedAt ?? null,
+        live: noticeIsLive(n), postedBy: names.get(n.createdById) ?? null, endedBy: n.endedById ? names.get(n.endedById) ?? null : null })) };
+    },
     async kycQueue() {
       const ids = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' }, { nextToken }));
       const biz: any[] = [];
@@ -242,8 +283,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     },
     async support() {
       const rows = await listAll(nextToken => client.models.SupportThread.supportThreadsByStatus({ status: p.status ?? 'WAITING_HUMAN' }, { limit: 200, nextToken }));
-      return rows.filter(t => p.channel === 'WHATSAPP' ? t.channel === 'WHATSAPP' : t.channel !== 'WHATSAPP')
-        .sort((a, b) => (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? ''));
+      const shown = rows.filter(t => p.channel === 'WHATSAPP' ? t.channel === 'WHATSAPP' : t.channel !== 'WHATSAPP');
+      // Level perk: Gold and Platinum customers are answered first. A person who can't be read is simply not priority.
+      const users = new Map<string, any>();
+      for (const id of new Set(shown.map(t => t.userId).filter(Boolean))) {
+        users.set(id, (await client.models.User.get({ id }).catch(() => ({ data: null }))).data);
+      }
+      return supportQueue(shown, users);
     },
     async supportThread() {
       const { data: t } = await client.models.SupportThread.get({ id: p.id });

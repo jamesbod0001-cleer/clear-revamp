@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -198,6 +199,7 @@ class _SplitPayeeEditor extends HookConsumerWidget {
             },
           },
         );
+        dealTouched(agreementId);
         if (context.mounted) Navigator.pop(context, true);
       } catch (e) {
         if (context.mounted) error.value = failureText(e);

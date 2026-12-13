@@ -1,9 +1,11 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, runGrowth;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/pickers.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider, sendClientWriteForResult, amplifyAPIProvider;
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/data/nigerian_banks.dart' show NgBank;
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
@@ -93,6 +95,8 @@ class _BankAccountDealScreenState extends ConsumerState<BankAccountDealScreen> {
         'options': <String, dynamic>{},
         'milestones': <Map<String, dynamic>>[],
       });
+      // The new deal joins the home and deals lists now, not when the server's push arrives.
+      dealTouched('${result['id']}');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.bankDealCreatedToast(name ?? ''))));
       AgreementDetailsRoute(id: result['id'] as String).go(context);
@@ -110,7 +114,9 @@ class _BankAccountDealScreenState extends ConsumerState<BankAccountDealScreen> {
     final ownAccount = _lookup?['ownAccount'] == true;
     final accountName = _lookup?['accountName'] as String?;
     final alert = _lookup?['alert'] as String? ?? 'NONE';
-    final canContinue = _amountValue > 0 && accountName != null && !ownAccount && !_looking && !_creating;
+    // The same floor as any deal one person starts with another: below it the bank charge can swallow the payout.
+    final tooSmall = _amountValue > 0 && _amountValue < CleerRules.minDealAmount;
+    final canContinue = _amountValue >= CleerRules.minDealAmount && accountName != null && !ownAccount && !_looking && !_creating;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.bankDealTitle)),
@@ -119,6 +125,10 @@ class _BankAccountDealScreenState extends ConsumerState<BankAccountDealScreen> {
           padding: const EdgeInsets.all(20),
           children: _review ? _reviewChildren(context, l10n, money, accountName!) : [
             CustomTextFormField(labelText: l10n.bankDealAmount, controller: _amount, textInputType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),
+            if (tooSmall) ...[
+              const Gap(6),
+              Text(tr.minimumAmountLine('₦${money.format(CleerRules.minDealAmount)}'), key: const Key('bankDealMinimum'), style: context.typo.bodySmall.copyWith(color: AppColors.error)),
+            ],
             const Gap(20),
             Text(l10n.bankDealRecipientDetails, style: context.typo.titleSmall),
             const Gap(8),

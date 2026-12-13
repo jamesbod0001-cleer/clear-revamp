@@ -18,6 +18,7 @@ class DeclineAgreementBottomSheet extends HookWidget {
 
   static Future<String?> show(BuildContext context, {required bool offer, required String name}) => CustomBottomSheet.show<String?>(
         context: context,
+        scrollable: true,
         isDismissible: true,
         child: DeclineAgreementBottomSheet(offer: offer, name: name),
       );

@@ -2,9 +2,12 @@ import { retainerAlertTarget } from '../shared/retainer-reminders';
 import { completionFollowupId } from '../shared/completed-deal-followup';
 import { restockStorefrontHandle } from '../shared/restock-watch';
 import { STAFF_INVITE_TARGET } from '../shared/store-staff';
+import { LOCK_ALERT_TARGET, SIGN_IN_ALERT_TARGET } from '../shared/takeover-lock';
 import { businessBooks, saveBusinessExpense } from '../shared/business-books';
+import { serviceDay, serviceMoney } from '../shared/service-desk';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createActivityRecord } from '../shared/activity.utils';
+import { publicName } from '../shared/public-name';
 import { fail, isParticipant } from '../shared/auth.utils';
 import { withinRateLimit } from '../shared/rate-limit';
 import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf } from '../shared/rules';
@@ -12,9 +15,10 @@ import { feeShares } from '../shared/level-perks';
 import { nigerianBanks } from '../shared/banks';
 import { buildStatement } from '../shared/statement';
 import { cancelAction, successfulCharge } from '../shared/cancel';
+import { closeNoShow, noShowState } from '../shared/deposit-no-show';
 import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
 import { listAll } from '../shared/list-all';
-import { notificationPreferences, notificationAvailability } from '../shared/notification-preferences';
+import { notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type ReminderPreference } from '../shared/notification-preferences';
 import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 
 /**
@@ -30,7 +34,16 @@ import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 export async function v6Action(client: any, me: any, sub: string, action: string, p: any): Promise<unknown> {
   const now = new Date();
   // v7 · cancellation & refunds (shared/cancel.ts)
-  if (['acceptBuyerInvitation', 'declineInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  if (['acceptBuyerInvitation', 'namedPayout', 'declineInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  // Dep-7: the seller's view of a deposit order the customer hasn't collected, and closing it after the hold time.
+  if (action === 'depositNoShow' || action === 'closeNoShow') {
+    const { data: a } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+    if (!a || a.recipientId !== sub) fail('NOT_FOUND');
+    if (action === 'closeNoShow') return closeNoShow(client, a, sub);
+    const s = await noShowState(client, a);
+    if (!s) fail('NOT_A_DEPOSIT_ORDER', 'This isn’t a deposit order.');
+    return s;
+  }
   if (action === 'proposePrice') return proposePrice(client, sub, p);
   if (action === 'answerPriceProposal') return answerPriceProposal(client, sub, p);
   switch (action) {
@@ -49,6 +62,9 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (storefrontHandle) return { activity: { ...activity, isRead: true }, storefrontHandle };
       // A shop team invite is answered in Business tools.
       if (activity.entityId === STAFF_INVITE_TARGET) return { activity: { ...activity, isRead: true }, agreementId: null, businessTools: true };
+      // Alerts-Map: "We locked your account to keep it safe" opens the lock pages.
+      if (activity.entityId === LOCK_ALERT_TARGET) return { activity: { ...activity, isRead: true }, agreementId: null, accountLock: true };
+      if (activity.entityId === SIGN_IN_ALERT_TARGET) return { activity: { ...activity, isRead: true }, agreementId: null, accountDevices: true };
       // A seller not yet on a deal: the notice opens the link they were sent.
       const shortCode = linkTarget(activity.entityId);
       if (shortCode) return { activity: { ...activity, isRead: true }, agreementId: null, linkShortCode: shortCode };
@@ -56,23 +72,33 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (activity.entityId === 'find:requests') return { activity: { ...activity, isRead: true }, agreementId: null, findRequests: true };
       if (typeof activity.entityId === 'string' && activity.entityId.startsWith('wanted:')) return { activity: { ...activity, isRead: true }, agreementId: null, wantedNearYou: true };
       if (activity.entityId === 'sell:start') return { activity: { ...activity, isRead: true }, agreementId: null, sellerStart: true };
+      // "Your trust score went down": open the score history, where the user can ask for a review.
+      if (activity.entityId === 'trust:score') return { activity: { ...activity, isRead: true }, agreementId: null, trustScore: true };
       let agreementId: string | null = null;
+      let deal: Record<string, unknown> | null = null;
       if (activity.entityId) {
         const a = await client.models.Agreement.get({ id: activity.entityId });
         if (a.errors?.length) fail('LOOKUP_FAILED');
         if (a.data && isParticipant(a.data, sub)) {
           agreementId = a.data.id;
+          // Activity-Detail: the deal behind the alert. The other side is shown as first name and last initial only.
+          const otherId = a.data.senderId === sub ? a.data.recipientId : a.data.senderId;
+          const other = otherId ? (await client.models.User.get({ id: otherId }).catch(() => ({ data: null }))).data : null;
+          deal = {
+            shortCode: a.data.shortCode, title: a.data.description, amount: a.data.amount, status: a.data.status,
+            counterparty: publicName(other), checksUntil: a.data.status === 'READY_FOR_RELEASE' ? a.data.releaseEligibleAt ?? null : null,
+          };
           if (a.data.senderId === sub && activity.id === completionFollowupId(a.data.id, sub)) {
             const seller = await client.models.User.get({ id: a.data.recipientId });
             if (seller.errors?.length) fail('LOOKUP_FAILED');
             const name = [seller.data?.legalFirstName ?? seller.data?.firstName,
               seller.data?.legalLastName ?? seller.data?.lastName].filter(Boolean).join(' ');
-            return { activity: { ...activity, isRead: true }, agreementId, completionFollowup: true,
+            return { activity: { ...activity, isRead: true }, agreementId, deal, completionFollowup: true,
               counterpartyName: name === 'Pending Verification' ? null : name || null };
           }
         }
       }
-      return { activity: { ...activity, isRead: true }, agreementId };
+      return { activity: { ...activity, isRead: true }, agreementId, deal };
     }
     case 'registerDevice': {
       if (!/^[a-f0-9]{64}$/.test(p.installationId ?? '')) fail('INVALID_DEVICE');
@@ -80,7 +106,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (result.errors?.length) fail('DEVICE_REGISTRATION_FAILED');
       return { ok: true };
     }
-    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true };
+    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true,
+      reminders: reminderPreferences(me.notificationPreferences), hideDetails: pushDetailsHidden(me.notificationPreferences) };
     case 'shopRemindersSet': {
       if (typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       const r = await client.models.User.update({ id: sub, shopRemindersOff: !p.enabled });
@@ -92,13 +119,22 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (!channels.includes(p.channel) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       if (p.enabled && !notificationAvailability()[p.channel as 'push' | 'email' | 'sms']) fail('CHANNEL_UNAVAILABLE', 'This notification channel is not available yet.');
       if (p.enabled && p.channel === 'email' && (!me.email || !me.isEmailVerified)) fail('VERIFY_EMAIL', 'Verify your email before enabling email updates.');
-      // Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot.
       const preferences = { ...notificationPreferences(me.notificationPreferences), [p.channel]: p.enabled };
-      const version = me.notificationPreferencesVersion;
-      const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
-      const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(preferences), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
-      if (result.errors?.length) fail('CHANGED', 'Your settings changed. Refresh and try again.');
+      // The reminder switches and the privacy switch live in the same JSON: a channel change carries them along.
+      await savePreferences(client, me, sub, withPreference(me.notificationPreferences, preferences));
       return { preferences, available: notificationAvailability() };
+    }
+    case 'reminderSet': {
+      if (!['suggestions', 'quietHours'].includes(p.key) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
+      const reminders = { ...reminderPreferences(me.notificationPreferences), [p.key as ReminderPreference]: p.enabled };
+      await savePreferences(client, me, sub, { ...withPreference(me.notificationPreferences, {}), ...reminders });
+      return { reminders };
+    }
+    case 'notificationPrivacySet': {
+      // "Hide notification details": pushes then say only that there is an update (shared/notification-preferences.ts).
+      if (typeof p.hidden !== 'boolean') fail('INVALID_PREFERENCE');
+      await savePreferences(client, me, sub, withPreference(me.notificationPreferences, { hideDetails: p.hidden }));
+      return { hideDetails: p.hidden };
     }
     case 'recipientTrust': {
       if (!/^\d{10}$/.test(p.accountNumber ?? '') || !/^[A-Za-z0-9_-]{2,12}$/.test(p.bankCode ?? '')) fail('INVALID_ACCOUNT');
@@ -220,6 +256,11 @@ export async function v6Action(client: any, me: any, sub: string, action: string
     }
     case 'businessBooks':
       return businessBooks(client, sub, p.month);
+    // A service seller's bookings and orders in a window, and their money this week (shared/service-desk.ts).
+    case 'serviceDay':
+      return serviceDay(client, sub, p ?? {});
+    case 'serviceMoney':
+      return serviceMoney(client, sub);
     case 'saveBusinessExpense':
       return saveBusinessExpense(client, sub, p, now);
     case 'removeBusinessExpense': {
@@ -298,3 +339,12 @@ async function ownTp(client: any, sub: string, id: string) {
   if (!tp || tp.ownerId !== sub) fail('NOT_FOUND');
   return tp;
 }
+
+/** Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot. */
+async function savePreferences(client: any, me: any, sub: string, all: Record<string, boolean>) {
+  const version = me.notificationPreferencesVersion;
+  const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
+  const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(all), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
+  if (result.errors?.length) fail('CHANGED', 'Your settings changed. Refresh and try again.');
+}
+

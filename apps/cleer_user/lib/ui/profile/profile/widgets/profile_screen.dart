@@ -1,3 +1,7 @@
+import 'package:cleer/ui/security/blocked/blocked_people.dart';
+import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart' show WhatsAppScreen;
+import 'package:cleer/ui/profile/language_settings_screen.dart';
+import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'dart:async';
 
 import 'package:cleer/ui/trust/trust_more_screens.dart';
@@ -66,7 +70,8 @@ class ProfileScreen extends ConsumerWidget {
     final isNew =
         stats.$1 == 0 &&
         (ref.watch(userOngoingAgreementsProvider).value?.isEmpty ?? true);
-    final legacyGate = !guest && tier == KycTier.phone && !isNew;
+    final idRequired = ref.watch(accountLimitProvider).value?.idRequired ?? false;
+    final legacyGate = !guest && tier == KycTier.phone && (!isNew || idRequired);
     final score = eligibility?.trustScore;
     final myHistory = guest ? null : ref.watch(trustHistoryProvider).value;
     final myRating = myHistory?.rating;
@@ -316,6 +321,7 @@ class ProfileScreen extends ConsumerWidget {
           _Item(PhosphorIconsDuotone.chartBar, tr.trustNumbers, tr.profileNumbersSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CleerNumbersScreen()))),
           _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
           _Item(PhosphorIconsDuotone.shieldWarning, tr.scamShieldTitle, tr.profileScamShieldSub, c.errorLight, c.error, () => const ScamShieldRoute().push(context)),
+          _Item(PhosphorIconsDuotone.prohibit, tr.blockedTitle, tr.profileBlockedSub, c.grayComponent, c.grey800, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BlockedPeopleScreen()))),
           _Item(PhosphorIconsDuotone.megaphone, tr.trustMakeComplaint, tr.profileComplaintSub, c.grayComponent, c.grey800, () => const ComplaintRoute().push(context)),
         ],
       ),
@@ -335,12 +341,24 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           _Item(
+            PhosphorIconsDuotone.whatsappLogo,
+            tr.whatsAppHeroTitle,
+            tr.whatsAppHeroSubtitle,
+            c.successLight,
+            c.success,
+            () => guestGuard(
+              context,
+              ref,
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen())),
+            ),
+          ),
+          _Item(
             PhosphorIconsDuotone.translate,
             tr.languageLabel,
             appLanguages.firstWhere((l) => l.$1 == ref.watch(appLanguageProvider)?.languageCode, orElse: () => ('', tr.languagePhone)).$2,
             AppColors.brandTint,
             c.secondary,
-            () => showLanguagePicker(context, ref),
+            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LanguageSettingsScreen())),
           ),
           _Item(
             PhosphorIconsDuotone.receipt,
@@ -450,7 +468,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   const Gap(16),
-                  if (legacyGate) ...[const LegacyNinBanner(), const Gap(16)],
+                  if (legacyGate) ...[LegacyNinBanner(firstTime: isNew && idRequired), const Gap(16)],
                   Container(
                     decoration: HeroCard.decoration(radius: 20),
                     clipBehavior: Clip.antiAlias,
@@ -998,7 +1016,8 @@ class _TrustRing extends StatelessWidget {
           CircularProgressIndicator(
             value: (score ?? 8) / 100,
             strokeWidth: 6,
-            color: AppColors.onHero,
+            // The ring takes the band's tint on the blue card; the band's word is under the number.
+            color: score == null ? AppColors.onHero : trustBandLook(TrustBands.of(score)).tint,
             backgroundColor: AppColors.onHeroFaint,
           ),
           Center(
@@ -1012,7 +1031,7 @@ class _TrustRing extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  tr.trustLabel,
+                  score == null ? tr.trustLabel : trustBandLook(TrustBands.of(score)).label.toUpperCase(),
                   style: context.typo.labelSmall.copyWith(
                     fontSize: 9,
                     color: AppColors.onHeroSoft,
@@ -1201,6 +1220,7 @@ class _MenuRow extends StatelessWidget {
 /// Close account: the exit survey with its offers. Opened from Profile and from Data & privacy.
 Future<void> showCloseAccountSheet(BuildContext context, WidgetRef ref) => CustomBottomSheet.show(
   context: context,
+  scrollable: true,
   child: ExitSurveySheet(
     onPause: () => _account(context, ref, 'pause', null, signOut: true),
     onCloseAnyway: (reason) => _account(context, ref, 'close', reason, signOut: true),

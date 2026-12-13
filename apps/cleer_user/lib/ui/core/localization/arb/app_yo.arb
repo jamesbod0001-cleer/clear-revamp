@@ -2090,7 +2090,7 @@
     }
   },
   "theUsualRuleForAnyNew": "Òfin tó wà fún báǹkì ìgbowó tuntun èyíkéyìí nìyí, kí ẹni tó bá gba àkáǹtì rẹ má bàa kó owó inú rẹ̀ lọ.",
-  "t24hHoldOnYourFirstPayout": "Ìdádúró wákàtí 24 lórí owó àkọ́kọ́ tí wàá gbà",
+  "t24hHoldOnYourFirstPayout": "Ìdádúró wákàtí 1 lórí owó àkọ́kọ́ tí wàá gbà",
   "addCacBusinessRegistrationToRaise": "Fi ìforúkọsílẹ̀ òwò CAC kún un láti gbé e dé ₦20m.",
   "t1mAccountLimit": "Ààlà àkáǹtì ₦1m",
   "neverSmsFaceIdCoversLog": "Kò sí SMS láé. Face ID ló wà fún wíwọlé àti títú owó sílẹ̀.",
@@ -2868,14 +2868,6 @@
   "bookACourier": "Ṣètò aláfijíṣẹ́",
   "noCourierCoversThisRouteRight": "Kò sí aláfijíṣẹ́ tó ń gba ọ̀nà yìí báyìí. Gbìyànjú ẹni tó ń gbé ẹrù tàbí bọ́ọ̀sì.",
   "saveChecklist": "Fi àtòkọ àyẹ̀wò pamọ́",
-  "photoSAdded": "A ti fi fọ́tò {p0} kún un",
-  "@photoSAdded": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
   "photoOfTheItem": "Fọ́tò ọjà náà",
   "checkBeforeYouPayOut": "Yẹ̀ ẹ́ wò kí o tó san owó jáde",
   "accessoriesIncluded": "Àwọn ohun èlò àfikún rẹ̀ pé",
@@ -4136,7 +4128,6 @@
     }
   },
   "testCourier": "Aláfijíṣẹ́ ìdánwò",
-  "testCourierNoTracking": "Aláfijíṣẹ́ ìdánwò: kò sí ìtọpinpin ojú ẹsẹ̀. Olùrà ló máa jẹ́rìí sí i nígbà tí ọjà bá dé.",
   "riderNeedsName": "Tẹ orúkọ ẹni tó ń gbé ẹrù.",
   "riderNeedsPhone": "Tẹ nọ́mbà fóònù ẹni tó ń gbé ẹrù (ó kéré tán, nọ́mbà 10).",
   "riderNeedsFee": "Tẹ owó iṣẹ́ ẹni tó ń gbé ẹrù tí kò dín ní ₦100, tàbí pa sísanwó nípasẹ̀ Cleer.",
@@ -4291,7 +4282,7 @@
   "shipRiderCallPreviewTitle": "Ìpè sí ẹni tó ń gbé ẹrù",
   "shipRiderSmsPreviewSmart": "“Ìfijíṣẹ́ Cleer [ref]. Ṣí líǹkì náà láti sọ ibi tí ìfijíṣẹ́ yìí dé, kí o sì pín ibi tí o wà.” Líǹkì náà kò nílò app.",
   "shipRiderSmsPreviewBasic": "“Ìfijíṣẹ́ Cleer [ref]. Tẹ kóòdù USSD tàbí fèsì pẹ̀lú SMS: PICKUP, DELIVERED pẹ̀lú kóòdù olùrà, tàbí PROBLEM.”",
-  "shipRiderCallPreview": "Cleer máa pe {name}: “Tẹ 1 nígbà tí o bá ti gbé e, 2 nígbà tí o bá wà lọ́nà, tàbí 3 nígbà tí o bá ti fi jíṣẹ́.” Wọ́n á tún gba SMS náà.",
+  "shipRiderCallPreview": "Cleer máa pe {name}: “Tẹ 1 nígbà tí o bá gba ẹrù, pẹ̀lú kóòdù olùtajà. Tẹ 5 ní ẹnu ọ̀nà olùrà. Tẹ 3 àti kóòdù olùrà oní-nọ́mbà 6 nígbà tí o bá fi jíṣẹ́.” Wọ́n á tún gba SMS náà.",
   "@shipRiderCallPreview": {
     "placeholders": {
       "name": {
@@ -5032,7 +5023,8 @@
   "trustDlCancelReply": "Dáhùn sí ìbéèrè ìfagilé",
   "trustDlDisputeReply": "Dáhùn sí ìṣòro tí a jábọ̀",
   "trustDlDecision": "Cleer pinnu àríyànjiyàn",
-  "trustDlNewBank": "Ìdádúró owó tó ń lọ sí báǹkì tuntun",
+  "trustDlNewBank": "Ìdádúró owó tó ń lọ sí báǹkì àkọ́kọ́ rẹ",
+  "trustDlChangedBank": "Ìdádúró lẹ́yìn tí o bá yí báǹkì padà",
   "trustMakeComplaint": "Fi ẹ̀sùn sílẹ̀",
   "trustComplaintLocked": "Owó tó wà nínú àdéhùn tí àríyànjiyàn wà lórí rẹ̀ yóò wà ní títì pa títí tí ìdájọ́ ìkẹyìn yóò fi wáyé.",
   "trustComplaintCleer": "Bẹ̀rẹ̀ pẹ̀lú ẹgbẹ́ ìrànlọ́wọ́ Cleer",
@@ -6072,7 +6064,6 @@
   "riderWhatsAppMessage": "Ìfijíṣẹ́ Cleer {ref}. Ṣí líǹkì yìí láti sọ bí ìfijíṣẹ́ ṣe ń lọ kí o sì fi ibi tí o wà hàn: {link}",
   "riderLinkSentAlso": "A ti fi líǹkì yìí ránṣẹ́ sí ẹni tó ń gbé ẹrù nípasẹ̀ SMS. Fi ránṣẹ́ lórí WhatsApp pẹ̀lú. Ó ń ṣiṣẹ́ fún ọjọ́ 7.",
   "riderWhatsAppSent": "A ti fi líǹkì yìí ránṣẹ́ sí ẹni tó ń gbé ẹrù lórí WhatsApp àti nípasẹ̀ SMS. Ó ń ṣiṣẹ́ fún ọjọ́ 7.",
-  "practiceCourierBuyer": "Aláfijíṣẹ́ ìdánrawò: kò sí ìtọpinpin ojú ẹsẹ̀.",
   "trackWaybillCarrier": "Waybill {waybill} · {name}",
   "trackCourierDeliveredTitle": "Aláfijíṣẹ́ ti gbé e dé",
   "trackCourierDeliveredBuyer": "Yẹ ọjà náà wò báyìí. Jẹ́rìí sí i nínú Cleer, tàbí jábọ̀ ìṣòro kí àkókò àyẹ̀wò tó parí.",
@@ -6114,5 +6105,7 @@
   "riderFeeOverHeld": "Olùrà san {amount} fún ìfijíṣẹ́, nítorí náà owó ẹni tó ń gbé ọjà kò lè ju {amount} lọ.",
   "acceptRiderFeeFromHeld": "San {amount} fún ẹni tó ń gbé ọjà láti inú owó ìfijíṣẹ́ tí olùrà san, ní kété tí ọjà bá dé.",
   "riderFeeAwaitingRiderHeld": "À ń dúró kí ẹni tó ń gbé ọjà gbà. Owó rẹ̀ yóò wá láti inú owó ìfijíṣẹ́ tí olùrà san. O kò ní san ohunkóhun.",
-  "riderFeeSecuredHeld": "A ti pa á mọ́ láti inú owó ìfijíṣẹ́ tí olùrà san. A ó san án fún ẹni tó ń gbé ọjà lẹ́yìn tí a bá fìdí ìfijíṣẹ́ múlẹ̀."
+  "riderFeeSecuredHeld": "A ti pa á mọ́ láti inú owó ìfijíṣẹ́ tí olùrà san. A ó san án fún ẹni tó ń gbé ọjà lẹ́yìn tí a bá fìdí ìfijíṣẹ́ múlẹ̀.",
+  "sellBringMessage": "Ẹ n lẹ́ o! {store} ni. Ẹ lè máa ra ọjà kí ẹ sì sanwó fún mi láìléwu pẹ̀lú Cleer báyìí. Owó yín yóò wà ní ìpamọ́ láìléwu títí ẹ ó fi gba ohun tí ẹ sanwó fún. Ẹ tẹ ibí láti wo iye ọjà mi:",
+  "sellBringMessageNamed": "Ẹ n lẹ́ o! Èmi {name} láti {store} ni. Ẹ lè máa ra ọjà kí ẹ sì sanwó fún mi láìléwu pẹ̀lú Cleer báyìí. Owó yín yóò wà ní ìpamọ́ láìléwu títí ẹ ó fi gba ohun tí ẹ sanwó fún. Ẹ tẹ ibí láti wo iye ọjà mi:"
 }

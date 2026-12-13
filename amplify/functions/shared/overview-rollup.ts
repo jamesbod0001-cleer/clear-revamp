@@ -110,3 +110,13 @@ export async function readPublicNumbers(store:any=db,aggregate=process.env.OVERV
   openDisputes:totals.openDisputes??0,
  };
 }
+
+/**
+ * Admin-Overview: open disputes where the other side's reply time (respondBy, 48 hours) has passed and they still
+ * haven't answered. Time-based, so it is counted when the overview is read, not kept in the roll-up.
+ */
+export function repliesOverdue(disputes: { status?: string | null; stage?: string | null; respondBy?: string | null }[], now = new Date()): number {
+  const t = now.getTime();
+  return disputes.filter(d => (d.status === 'OPEN' || d.status === 'UNDER_REVIEW') && d.stage === 'AWAITING_RESPONSE'
+    && !!d.respondBy && Number.isFinite(Date.parse(d.respondBy)) && Date.parse(d.respondBy) < t).length;
+}

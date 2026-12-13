@@ -1,3 +1,5 @@
+import { reportChatPerson } from '../shared/chat-report';
+import { blockPerson, myBlocks, unblockPerson } from '../shared/blocks';
 import { listAll } from '../shared/list-all';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -7,6 +9,10 @@ import { env } from '$amplify/env/account-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { resumeAccount } from '../shared/account-resume';
+import { recoverAccount } from '../shared/number-recovery';
+import { recordPasswordReset } from '../shared/password-reset-guard';
+import { confirmIdentity } from '../shared/release-auth';
+import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount, signInAlert } from '../shared/takeover-lock';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -22,6 +28,12 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   pause       {reason}                 → accountStatus PAUSED (no marketing; log in to resume)
  *   resume      {}                       → ACTIVE
  *   close       {reason}                 → blocked while any agreement is open; CLOSED + signed out + disabled
+ *   recoverAccount {}                    → moves the caller's older, ID-matched account onto this number (number-recovery.ts)
+ *   securityLock {}                      → whether the account is locked, and by which phone (takeover-lock.ts)
+ *   reportChat  {agreementId, reason}     → reports the other person in a deal chat to Cleer (chat-report.ts)
+ *   bankChangeGuard {}                   → asked before a payout bank is added or replaced; may lock the account
+ *   lockItWasMe {password}               → lifts the lock, from a phone the account has long used
+ *   lockSecure {password, newPassword}   → new password, every device signed out, the new phone forgotten
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -37,12 +49,16 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     case 'pause': {
       const { data: current } = await client.models.User.get({ id: sub });
       if (current?.accountStatus === 'FROZEN' || current?.accountStatus === 'CLOSED') fail('NOT_ALLOWED', 'Contact support about your account.');
-      await client.models.User.update({ id: sub, accountStatus: 'PAUSED' });
+      const paused = await client.models.User.update({ id: sub, accountStatus: 'PAUSED' });
+      if (paused.errors?.length) fail('PAUSE_FAILED', 'We couldn’t pause your account. Try again.');
       await survey('PAUSED');
       return JSON.stringify({ ok: true, message: 'Account paused. Log in any time to resume.' });
     }
-    case 'resume':
+    case 'resume': {
+      // Called by the app after every sign-in: a sign-in on a new phone tells the owner (Alerts-Map). Never fails it.
+      if (p.onSignIn === true) await signInAlert(client, sub, callerDeviceKey(event), { cognito });
       return JSON.stringify(await resumeAccount(client, sub, p.onSignIn === true));
+    }
     case 'contactSupport':
       await survey('CONTACTED_SUPPORT');
       return JSON.stringify({ ok: true });
@@ -82,10 +98,25 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
         listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
         client.models.User.get({ id: sub }),
       ]);
+      if (closing.errors?.length || !closing.data) fail('CLOSE_FAILED', 'We couldn’t check your account. Try again.');
+      if (['FROZEN', 'SUSPENDED'].includes(closing.data.accountStatus ?? '')) fail('ACCOUNT_RESTRICTED', 'Contact Cleer Support about closing your account.');
+      const pending = await listAll<any>(nextToken => client.models.ReferralWithdrawal.list({
+        filter: { userId: { eq: sub }, status: { eq: 'PENDING' } }, nextToken,
+      }));
+      if (pending.length) fail('WITHDRAWAL_PENDING', 'Wait for your referral withdrawal to finish before closing your account.');
       if ((closing.data?.referralBalance ?? 0) > 0) fail('BALANCE_REMAINING', 'Withdraw your referral balance first.');
       const open = [...sent, ...received].filter(a => OPEN.includes(a.status!));
       if (open.length) fail('OPEN_AGREEMENTS', `Finish or cancel your ${open.length} open agreement${open.length === 1 ? '' : 's'} first.`);
-      await client.models.User.update({ id: sub, accountStatus: 'CLOSED' });
+      const closed: any = await client.graphql({
+        query: `mutation CloseAccount($input: UpdateUserInput!, $condition: ModelUserConditionInput) {
+          updateUser(input: $input, condition: $condition) { id }
+        }`,
+        variables: { input: { id: sub, accountStatus: 'CLOSED' }, condition: {
+          accountStatus: closing.data.accountStatus != null ? { eq: closing.data.accountStatus } : { attributeExists: false },
+          referralBalance: closing.data.referralBalance != null ? { eq: closing.data.referralBalance } : { attributeExists: false },
+        } },
+      });
+      if (closed.errors?.length || !(closed.data as any)?.updateUser?.id) fail('CLOSE_FAILED', 'We couldn’t close your account. Try again.');
       await survey('CLOSED');
       const r = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
       const username = r.Users?.[0]?.Username;
@@ -95,6 +126,37 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       }
       return JSON.stringify({ ok: true, message: 'Your account is closed. Your records are kept as required by law.' });
     }
+    case 'recoverAccount': {
+      // Called from the "You already have a Cleer account" page by someone who no longer has that account's number.
+      const [sent, received] = await Promise.all([
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000, nextToken })),
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
+      ]);
+      // The account being given up must have nothing on it that would be stranded.
+      if ([...sent, ...received].some(a => OPEN.includes(a.status!))) {
+        fail('RECOVERY_NEEDS_SUPPORT', 'This account has open deals of its own. Contact Cleer Support and we’ll help you get your other account back.');
+      }
+      return JSON.stringify(await recoverAccount(client, sub, { cognito, password: p.password, recordRecovery: id => recordPasswordReset(id) }));
+    }
+    // Edge-ID-Takeover. The device is read from the caller's sign-in token, never from what the app sends.
+    case 'reportChat':
+      return JSON.stringify(await reportChatPerson(client, sub, p));
+    // Report and block: the report goes to staff as above; the block is the caller's own and takes effect at once.
+    case 'blockPerson':
+      if (p.reason) await reportChatPerson(client, sub, p);
+      return JSON.stringify(await blockPerson(client, sub, p));
+    case 'unblockPerson':
+      return JSON.stringify(await unblockPerson(client, sub, p));
+    case 'myBlocks':
+      return JSON.stringify(await myBlocks(client, sub));
+    case 'securityLock':
+      return JSON.stringify(await lockStatus(sub, callerDeviceKey(event)));
+    case 'bankChangeGuard':
+      return JSON.stringify(await guardBankChange(client, sub, callerDeviceKey(event), { cognito }));
+    case 'lockItWasMe':
+      return JSON.stringify(await confirmItWasMe(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
+    case 'lockSecure':
+      return JSON.stringify(await secureAccount(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
     default: fail('UNKNOWN_ACTION');
   }
 };

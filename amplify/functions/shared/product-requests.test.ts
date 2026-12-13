@@ -199,3 +199,53 @@ test('an unverified seller or one without a payout bank cannot answer', async ()
   db.table('PayoutDestination').clear();
   await assert.rejects(makeOffer(client, 'kemi', { id: r.id, price: 400000 }), /SELLER_NO_PAYOUT/);
 });
+
+test('a job (Find-Quotes) goes only to shops that offer a service, carries its details, and a quote says when', async () => {
+  const { db, client } = wantedSetup();
+  db.seed('User', { id: 'kemi', firstName: 'Kemi', kycTier: 'NIN', accountStatus: 'ACTIVE', trustScore: 81 });
+  db.seed('Storefront', { id: 's1', ownerId: 'kemi', city: 'Ikeja', status: 'LIVE', handle: 'kemi-shop', name: 'Tayo Plumbing', offerPickup: false, courierReady: false });
+  db.seed('Listing', { id: 'l1', storefrontId: 's1', ownerId: 'kemi', title: 'Sink repair', price: 18000, category: 'service_work', active: true });
+  db.seed('Listing', { id: 'l2', storefrontId: 's2', ownerId: 'ola', title: 'iPhone', price: 300000, category: 'physical_goods', active: true });
+  const r: any = await postWanted(client, 'buyer', { item: 'Fix a leaking kitchen sink', area: 'Ikeja', state: 'Lagos', budget: 25000, kind: 'SERVICE',
+    spec: { includes: 'PARTS_AND_LABOUR', when: 'SOON', type: 'call me 0803 123 4567' } });
+  assert.equal(r.sellersTold, 1, 'only the shop with a service listing is told');
+  assert.equal(r.kind, 'SERVICE');
+  assert.deepEqual(r.spec, { type: 'call me', includes: 'PARTS_AND_LABOUR', when: 'SOON' });
+  const notice = db.rows('Activity').find((a: any) => a.userId === 'kemi')!;
+  assert.match(notice.heading, /needs: Fix a leaking kitchen sink/);
+  assert.match(notice.supportingText, /parts and labour · needed today or tomorrow/);
+  const feed: any = await wantedNearMe(client, 'kemi');
+  assert.equal(feed.posts[0].kind, 'SERVICE');
+  await makeOffer(client, 'kemi', { id: r.id, price: 18000, when: 'Today, 4:00 PM' });
+  const [req] = await openRequests(client, 'buyer') as any[];
+  assert.equal(req.offers[0].when, 'Today, 4:00 PM');
+  assert.equal(req.offers[0].sellerTrust, 81);
+  assert.equal(req.offers[0].shopCity, 'Ikeja');
+  const { agreementId } = await acceptOffer(client, 'buyer', { id: r.id, offerId: req.offers[0].id }) as any;
+  assert.equal((db.table('Agreement').get(agreementId) as any).category, 'service_work');
+});
+
+test('a product request keeps its type; a seller\'s "when" is ignored on a product offer', async () => {
+  const { client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'Rice, 50kg bag', area: 'Ikeja', spec: { type: 'Long grain · any brand' } });
+  assert.equal(r.kind, 'PRODUCT');
+  assert.equal(r.spec.type, 'Long grain · any brand');
+  await makeOffer(client, 'kemi', { id: r.id, price: 86500, when: 'today' });
+  const [req] = await openRequests(client, 'buyer') as any[];
+  assert.equal(req.offers[0].when, null);
+});
+
+test('Store-Wanted "within 10 km": a seller sees a distance band from their shop, never the buyer’s point', async () => {
+  const { db, client } = wantedSetup();
+  // Kemi's shop is on Allen Avenue, Ikeja; Ola's shop has no map point.
+  db.seed('Storefront', { ...db.table('Storefront').get('s1')!, nearbyLatitude: 6.601, nearbyLongitude: 3.351 });
+  // The buyer posts from Ogba, about 4 km away: sent to two decimals only.
+  await postWanted(client, 'buyer', { item: 'Generator, 3.5kVA', area: 'Ikeja', state: 'Lagos', latitude: 6.6334, longitude: 3.3389 });
+  const kemi: any = await wantedNearMe(client, 'kemi');
+  assert.equal(kemi.posts[0].withinKm, 5);
+  assert.ok(!JSON.stringify(kemi).includes('6.63'), 'no point is sent to the seller');
+  const ola: any = await wantedNearMe(client, 'ola');
+  assert.equal(ola.posts[0].withinKm, null, 'no band without the shop’s own point');
+  const stored = JSON.parse(db.rows('ProductRequest')[0].spec);
+  assert.deepEqual(stored.near, { lat: 6.63, lng: 3.34 });
+});

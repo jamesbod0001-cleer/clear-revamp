@@ -114,6 +114,14 @@ final staffDeviceRegistrationProvider = FutureProvider.family<void, String>((ref
 
 /// Generic view loader. Key is a string so family equality is stable: ref.watch(viewProvider(vk('disputes', {'status': 'OPEN'}))).
 String vk(String view, [Map<String, dynamic> params = const {}]) => '$view|${jsonEncode(params)}';
+final _actionDone = StreamController<void>.broadcast();
+
+/// Call when a staff action has gone through. Every open view reads again at once, so the page shows the result
+/// without waiting for the server's push (some records send none) or the once-a-minute check.
+void adminActionDone() {
+  if (!_actionDone.isClosed) _actionDone.add(null);
+}
+
 final adminLiveChangesProvider = StreamProvider.autoDispose<Map<String, dynamic>>((ref) => ref.watch(adminApiProvider).watchChanges());
 final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, key) {
   final controller = StreamController<dynamic>();
@@ -135,7 +143,9 @@ final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, ke
       if (view != 'overview' || kind == null || const ['RECONNECTED', 'Agreement', 'Transaction', 'User', 'Dispute', 'IdentityVerification', 'ExceptionCase'].contains(kind)) refresh.notify();
     });
   }
-  ref.onDispose(() { lifecycle?.dispose(); refresh.dispose(); controller.close(); });
+  // Revealed data and one-off lookups are never read again on their own (each read is logged).
+  final done = automatic ? _actionDone.stream.listen((_) => refresh.request()) : null;
+  ref.onDispose(() { done?.cancel(); lifecycle?.dispose(); refresh.dispose(); controller.close(); });
   controller.onListen = () => refresh.request();
   return controller.stream;
 });

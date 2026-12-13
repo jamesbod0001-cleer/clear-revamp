@@ -59,3 +59,16 @@ test('an appointment time that was removed before anyone booked it can be listed
   db.seed('Listing', { ...db.table('Listing').get(listed.id)!, stock: 0, soldCount: 1 });
   await assert.rejects(call('upsertListing', slot), /BOOKING_ALREADY_LISTED/, 'a slot someone booked is never put back on sale');
 });
+
+test('a seller chooses how far their items show and whether buyers can collect from the shop', async () => {
+  await call('create', { name: 'Tunde Gadgets', handle: 'tunde-gadgets', city: 'Ikeja' });
+  await call('update', { reachKm: 5, offerPickup: true });
+  assert.deepEqual([db.rows('Storefront')[0].reachKm, db.rows('Storefront')[0].offerPickup], [5, true]);
+  await call('update', { reachKm: null });
+  assert.equal(db.rows('Storefront')[0].reachKm, null, 'empty means the whole city');
+  await assert.rejects(call('update', { reachKm: 7 }), /INVALID_REACH/);
+  await assert.rejects(call('update', { offerPickup: 'yes' }), /INVALID_PICKUP/);
+  await call('update', { hideSoldOut: true });
+  assert.equal(db.rows('Storefront')[0].hideSoldOut, true);
+  await assert.rejects(call('update', { hideSoldOut: 1 }), /INVALID_SETTING/);
+});

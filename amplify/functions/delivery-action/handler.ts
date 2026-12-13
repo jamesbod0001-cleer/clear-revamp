@@ -1,5 +1,9 @@
+import { moneyUpdate } from '../shared/payment-settlement';
+import { EXPIRED_CHECKOUT_ACTOR, CHECKOUT_EDIT_LOCK_MS } from '../shared/checkout-attempt-policy';
+import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { domesticTracking, internationalTracking } from '../shared/international-tracking';
+import { abroadShippedAlert } from '../shared/abroad-alerts';
 import { reserveDeliverySlot, bookingReview, releaseDeliverySlot, courierWalletLow, walletLowToday } from '../shared/delivery-booking';
 import { cleanPlace, courierPlace, dropoffPlace, nigerianPhone, cleanPickup, cleanParcel, signQuote, verifyQuote, signPrequote, verifyPrequote, pickupHash, dropoffHash, dropoffArea, sealDropoff, sealAddress, openAddress, type PreQuote, type BoundQuote } from '../shared/courier-quote';
 import { itemAmountOf, deliveryFeeOf } from '../shared/rules';
@@ -15,11 +19,12 @@ import { needsRiderBank, BANK_OPEN, createRiderFee, riderPayee, riderFeeFunded, 
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { checkAtDoor, MEETUP_RADIUS_M } from '../shared/door-check';
 import { activeStaff, formerStaff, STAFF_DELIVERY_ACTIONS, STAFF_ROLE_REFUSAL } from '../shared/store-staff';
-import { kindOf, proofOf, usesHandoverCode, refusalFor, allowedActions, courierName, moveShipment, isActive, type Role, type Kind } from '../shared/delivery-rules';
+import { bookReturn } from '../shared/return-shipping';
+import { kindOf, proofOf, usesHandoverCode, refusalFor, allowedActions, courierName, moveShipment, isActive, type Role, type Kind , courierOfferRefusal } from '../shared/delivery-rules';
 import { listAll } from '../shared/list-all';
 import { recordDeliveryPrice, deliveryEstimate } from '../shared/delivery-estimate';
 import { cleanQuery, configuredPlaceSearch, venuePoint } from '../shared/place-search';
-import { riderText, riderLang } from '../shared/rider-texts';
+import { riderText, riderLang, ussdCode } from '../shared/rider-texts';
 import { ensurePickupCode, pickupCodeFor } from '../shared/rider-web';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -33,7 +38,8 @@ import { checkHandoverCode, currentHandoverCode, handoverExpiry, setHandoverCode
 import { moveAgreement } from '../shared/agreement-state';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { startInspection } from '../shared/inspection';
-import { enabledCouriers, courierByName } from '../shared/providers/courier-provider';
+import { enabledCouriers, courierByName, nextPracticeStep, quoteLabel } from '../shared/providers/courier-provider';
+import { applyCourierStatus } from '../shared/courier-status';
 import { routeQuotes, deliveryClassOf, parseSort, unknownCapFrom, deliveryMarkupFrom } from '../shared/courier-router';
 import { toKobo, fromKobo } from '../shared/money';
 import { getMessaging } from '../shared/providers/messaging-provider';
@@ -94,11 +100,11 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
   }
   const { data: agreement } = await client.models.Agreement.get({ id: agreementId });
   if (!agreement) fail('NOT_FOUND');
-  // Shop staff with the Shipping role act as the seller on the shop's orders, for delivery steps only.
+  // Shop staff (Managers and Packers) act as the seller on the shop's orders, for delivery steps only.
   let actor = sub;
   if (!isParticipant(agreement, sub)) {
     // Anyone else is told nothing about the order. Someone on (or once on) the shop's team is told plainly why not.
-    const { staff, store } = agreement!.storefrontListingId ? await shippingStaffFor(sub, agreement!) : { staff: null, store: null };
+    const { staff, store } = agreement!.storefrontListingId || agreement!.paymentLinkId ? await shippingStaffFor(sub, agreement!) : { staff: null, store: null };
     if (!staff) {
       if (!store || !await formerStaff(client, sub, store)) fail('NOT_FOUND');
       const { data: me } = await client.models.User.get({ id: sub });
@@ -137,15 +143,29 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
 };
 
 /** The caller's Shipping role on the shop this order came from, and that shop's id (null when it is not a shop order). */
+/** The team member sending a shop order: from a shop listing, or from a payment link of the shop's owner. */
 async function shippingStaffFor(staffUserId: string, agreement: any): Promise<{ staff: any; store: string | null }> {
-  const { data: listing } = await client.models.Listing.get({ id: agreement.storefrontListingId });
-  if (!listing || listing.ownerId !== agreement.recipientId) return { staff: null, store: null };
-  const staff = await activeStaff(client, staffUserId, listing.storefrontId);
-  return { staff: staff?.role === 'SHIPPING' ? staff : null, store: listing.storefrontId };
+  let store: string | null = null;
+  if (agreement.storefrontListingId) {
+    const { data: listing } = await client.models.Listing.get({ id: agreement.storefrontListingId });
+    if (!listing || listing.ownerId !== agreement.recipientId) return { staff: null, store: null };
+    store = listing.storefrontId;
+  } else {
+    const { data: link } = await client.models.PaymentLink.get({ id: agreement.paymentLinkId });
+    if (!link || link.ownerId !== agreement.recipientId) return { staff: null, store: null };
+    const { data: [shop] } = await client.models.Storefront.storefrontByOwner({ ownerId: agreement.recipientId });
+    store = shop?.id ?? null;
+    if (!store) return { staff: null, store: null };
+  }
+  // Both roles mark orders as sent (Biz-Staff: "Manager · Packer").
+  const staff = await activeStaff(client, staffUserId, store!);
+  return { staff: staff && ['LISTINGS', 'SHIPPING'].includes(staff.role) ? staff : null, store };
 }
 
 /** The courier's name for people ("Fez Delivery", "Practice courier"), never an internal id like "fez" or "mock". */
 const providerName = (provider: string) => courierName({ method: 'COURIER', provider, providerRef: 'quote' }) ?? 'Courier';
+/** A price's name and line for people: a Shipbubble price is named by its own courier and marked "Via Shipbubble". */
+const label = (q: { provider: string; serviceName: string; carrier?: string }) => quoteLabel(q, providerName(q.provider));
 
 const seller = (c: Ctx) => { if (!isSeller(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the seller can do this.'); };
 const buyer = (c: Ctx) => { if (!isBuyer(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the buyer can do this.'); };
@@ -206,7 +226,7 @@ async function createShipment(c: Ctx, method: 'COURIER' | 'RIDER' | 'BUS' | 'MEE
   } as any);
   if (errors?.length || !s) {
     // Never leave activeShipmentId pointing at a shipment that doesn't exist: every later action would fail BOOKING_PENDING.
-    if (c.reservedShipmentId) await bookingReview(client, c.agreement, id); // a provider booking already exists
+    if (c.reservedShipmentId) await bookingReview(client, c.agreement, id, extra.provider, extra.providerRef); // a provider booking already exists
     else await updateAgreementIf(client, { id: c.agreement.id, activeShipmentId: c.agreement.activeShipmentId ?? null, deliveryBookingState: null, lastUpdatedBy: c.sub }, { activeShipmentId: { eq: id } });
     fail('CREATE_FAILED', errors?.[0]?.message);
   }
@@ -311,11 +331,13 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // Never send code hashes to either side: an old unkeyed six-digit hash can be reversed in seconds.
     const { handoverCodeHash: _h, pickupCodeHash: _p, ...shipment } = c.shipment as any;
     // The seller's pickup code, for them (or their shop staff) to show the rider. Never to the buyer.
-    const pickupCode = c.role !== 'BUYER' && kind === 'RIDER' && c.shipment.status === 'BOOKED' && isActive(c.shipment) ? await pickupCodeFor(client, c.shipment, env.HANDOVER_CODE_KEY) : null;
+    const pickupCode = c.role !== 'BUYER' && kind === 'RIDER' && ['BOOKED', 'RETURNING'].includes(c.shipment.status) && isActive(c.shipment) ? await pickupCodeFor(client, c.shipment, env.HANDOVER_CODE_KEY) : null;
     // The seller already asked Cleer to cancel this courier: say so instead of offering it again.
     const cancelRequested = kind === 'COURIER_BOOKED' && c.role !== 'BUYER' && !!(await client.models.ExceptionCase.get({ id: cancelCaseId(c.shipment) })).data;
     const shown = cancelRequested ? actions.filter(a => a !== 'askCancelCourier') : actions;
-    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
+    // The courier has gone quiet on a parcel in transit: both sides see when it last moved and that Cleer is chasing it.
+    const courierQuietAt = courierQuietSince(c.agreement, c.shipment, events);
+    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, courierQuietAt, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
       // Only the one who ordered the rider sees the fee, and only a yes/no about the rider's bank, once delivered.
       riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,fromHeld:paidFromHeld(fee),
         waitingForRiderBank: ['DELIVERED','CONFIRMED','RETURNED'].includes(c.shipment.status) && needsRiderBank(fee) && BANK_OPEN.includes(fee.status ?? "")} : null };
@@ -381,7 +403,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       optionalCover: c.p.withCover === true, markupNgn: deliveryMarkupFrom(),
     });
     // Each quote is bound to this agreement, seller, price and these addresses; booking uses only the signed values.
-    const quotes = routed.quotes.map(q => ({ ...q, providerName: providerName(q.provider), quoteToken: signQuote(env.HANDOVER_CODE_KEY, { a: c.agreement.id, s: c.sub, provider: q.provider, quoteId: q.quoteId, price: q.price, cover: q.coverNgn, markup: q.markupNgn, pickup, ...bound, svc: q.serviceName, w: weightKg, v: itemValue, ...(parcel ? { dm: parcel } : {}) }, q.expiresAt) }));
+    const quotes = routed.quotes.map(q => ({ ...q, ...label(q), quoteToken: signQuote(env.HANDOVER_CODE_KEY, { a: c.agreement.id, s: c.sub, provider: q.provider, quoteId: q.quoteId, price: q.price, cover: q.coverNgn, markup: q.markupNgn, pickup, ...bound, svc: q.serviceName, w: weightKg, v: itemValue, ...(parcel ? { dm: parcel } : {}) }, q.expiresAt) }));
     return { quotes, hidden: routed.hidden, deliveryClass: deliveryClassOf(c.agreement), unavailable: results.filter(r => r.status === 'rejected').length };
   },
   /** The buyer already paid for delivery: today's prices for the same route, marked by whether the held fee covers them. */
@@ -409,7 +431,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       valueNgn: item, deliveryClass: deliveryClassOf(c.agreement), sort: parseSort(c.p.sort), unknownCapNgn: unknownCapFrom(),
       optionalCover: (chosen!.cover ?? 0) > 0, markupNgn: deliveryMarkupFrom(),
     });
-    const quotes = routed.quotes.map(q => ({ ...q, providerName: providerName(q.provider),
+    const quotes = routed.quotes.map(q => ({ ...q, ...label(q),
       withinPaid: toKobo(q.totalNgn) <= toKobo(paid), paidService: q.provider === chosen!.provider && q.serviceName === chosen!.service,
       quoteToken: signQuote(env.HANDOVER_CODE_KEY, { a: c.agreement.id, s: c.sub, provider: q.provider, quoteId: q.quoteId, price: q.price, cover: q.coverNgn, markup: q.markupNgn, pickup: pickup!, ...sealDropoff(env.HANDOVER_CODE_KEY, chosen!.dropoff), svc: q.serviceName, w: chosen!.weightKg, v: item, ...(chosen!.dims ? { dm: chosen!.dims } : {}) }, q.expiresAt) }));
     return { paid, service: chosen.service, provider: chosen.provider, quotes, unavailable: results.filter(r => r.status === 'rejected').length };
@@ -443,6 +465,16 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     if (tu && tu.status === 'AWAITING_FUNDING') fail('ALREADY_COVERING', 'You’ve asked the buyer to pay the extra courier cost. Wait for their answer before paying it yourself.');
     const p = await requestSellerPayment(client, c.agreement, c.sub, fromKobo(gapKobo), courierName({ method: 'COURIER', provider, providerRef: 'quote' }) ?? 'courier');
     return { sellerPayment: { id: p.id, amount: p.amount, status: p.status, used: false } };
+  },
+  // Edge-Del-Return: "Book the return" (shared/return-shipping.ts). The buyer asks; once the seller has paid for it,
+  // either side asking books it (the courier sweep books it too).
+  async bookReturn(c) {
+    if (c.role === 'STAFF') fail('FORBIDDEN');
+    const d = c.agreement.activeDisputeId ? (await client.models.Dispute.get({ id: c.agreement.activeDisputeId })).data : null;
+    if (!d) fail('NOT_AVAILABLE', 'There is no return to book on this case.');
+    if (!isSeller(c.agreement, c.sub) && c.agreement.senderId !== c.sub) fail('FORBIDDEN');
+    if (isSeller(c.agreement, c.sub) && d!.returnState !== 'WAITING_FOR_SELLER') fail('NOT_AVAILABLE', 'The buyer books the return.');
+    return { return: await bookReturn(client, env.HANDOVER_CODE_KEY, c.agreement, d, c.sub) };
   },
   async attachInternationalTracking(c) {
     return addSellerTracking(c, false);
@@ -529,15 +561,25 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
         fail('COURIER_REJECTED', 'This courier can’t take this delivery. Choose another courier.');
       }
       // Anything else (a timeout, a broken reply) may or may not have booked: hold the slot until staff check with the courier.
-      await bookingReview(client, c.agreement, c.reservedShipmentId);
+      await bookingReview(client, c.agreement, c.reservedShipmentId, provider);
       fail('BOOKING_PENDING', 'Booking confirmation is pending review. Do not book again.');
     }
-    const { s } = await createShipment(c, 'COURIER', { provider, providerRef: bk.providerRef, trackingUrl: bk.trackingUrl, eta: bk.eta, quotedPrice: fromKobo(toKobo(price) + toKobo(cover) + toKobo(markup)), pickup: savedPlace(pickup), dropoff: dh ? savedPlace(signedDropoff) : savedPlace(dropoff), status: 'BOOKED',
-      paidFromHeld: fromKobo(money.fromHeld), paidFromTopUp: fromKobo(money.fromTopUp), paidFromSeller: fromKobo(money.gapKobo) });
-    await appendDeliveryEvent(client, s, { type: 'BOOKED', source: 'COURIER_API', actorId: c.sub, note: `${courierName({ method: 'COURIER', provider, providerRef: bk.providerRef }) ?? 'Courier'} · ${bk.providerRef}` });
-    // The extra payments' own records show what part of them the courier used (the rest goes back at the end).
-    if (money.fromTopUp > 0) await useTopUp(client, c.agreement, fromKobo(money.fromTopUp));
-    if (money.gapKobo > 0) await spendSellerPayment(client, c.agreement, fromKobo(money.gapKobo));
+    // A confirmed provider booking has spent the extra payments even if the deal enters dispute before shipment creation.
+    const saved = await (async () => {
+      try {
+        if (money.fromTopUp > 0) await useTopUp(client, c.agreement, fromKobo(money.fromTopUp));
+        if (money.gapKobo > 0) await spendSellerPayment(client, c.agreement, fromKobo(money.gapKobo));
+        const { s } = await createShipment(c, 'COURIER', { provider, providerRef: bk.providerRef, trackingUrl: bk.trackingUrl, eta: bk.eta, quotedPrice: fromKobo(toKobo(price) + toKobo(cover) + toKobo(markup)), pickup: savedPlace(pickup), dropoff: dh ? savedPlace(signedDropoff) : savedPlace(dropoff), status: 'BOOKED',
+          paidFromHeld: fromKobo(money.fromHeld), paidFromTopUp: fromKobo(money.fromTopUp), paidFromSeller: fromKobo(money.gapKobo) });
+        await appendDeliveryEvent(client, s, { type: 'BOOKED', source: 'COURIER_API', actorId: c.sub, note: `${courierName({ method: 'COURIER', provider, providerRef: bk.providerRef }) ?? 'Courier'} · ${bk.providerRef}` });
+        return s;
+      } catch (error) {
+        logger.error('Confirmed courier booking could not be recorded', { provider, providerRef: bk.providerRef, agreementId: c.agreement.id, error });
+        await bookingReview(client, c.agreement, c.reservedShipmentId!, provider, bk.providerRef);
+        fail('BOOKING_PENDING', 'The courier accepted this delivery. Cleer is checking the booking. Do not book again.');
+      }
+    })();
+    const s = saved!;
     await recordPacking(c, s);
     await notifyBuyer(c, 'Courier booked', `${courierName(s)} is collecting your item from the seller. Follow it in Cleer. When it arrives, check it and confirm in the app.`);
     return { shipment: s };
@@ -569,7 +611,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       const sellerName = String(me?.firstName ?? '').trim(), area = shortPlace((s as any).pickup?.address) ?? (c.agreement.deliveryPickup ? storedPlace(c.agreement.deliveryPickup)?.state ?? undefined : undefined);
       const text = riderPhoneType === 'SMART'
         ? riderText(lang, 'first', { ref: s.riderRef ?? '', seller: sellerName, area, link })
-        : riderText(lang, 'basic', { ref: s.riderRef ?? '', seller: sellerName, area, ussd: process.env.USSD_CODE ?? '*347*2536#' });
+        : riderText(lang, 'basic', { ref: s.riderRef ?? '', seller: sellerName, area, ussd: ussdCode() });
       const notificationSent = await bestEffortSms(riderPhone, text);
       const whatsappSent = riderPhoneType === 'SMART' && await bestEffortRiderWhatsApp(riderPhone, c.p.name, s.riderRef ?? '', `Open ${link} to update this delivery and share your location.`);
       if (riderPhoneType === 'VOICE') {
@@ -679,7 +721,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     assertMedia(c.p.photoKeys);
     await moveShipment(client, s, 'AT_PARK');
     await appendDeliveryEvent(client, s, { type: 'AT_PARK', source: 'BUYER_APP', actorId: c.sub, lat: c.p.lat, lng: c.p.lng, mediaKeys: c.p.photoKeys });
-    await tell(c.agreement.recipientId, 'Parcel at the park', 'The buyer says the parcel has reached the bus park. They will check it and confirm.', c.agreement);
+    await tell(c.agreement.recipientId, 'Your parcel is at the bus park', 'The buyer says the parcel has reached the bus park. They will check it and confirm.', c.agreement);
     return { ok: true };
   },
 
@@ -738,6 +780,20 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'MEDIUM', status: 'OPEN', agreementId: c.agreement.id, userId: c.sub, summary: `Meetup called off by the ${fromSeller ? 'seller' : 'buyer'} (felt unsafe)`,
       suggestedAction: 'Call the person who left to check they are safe, then help both agree another way to deliver.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
     return { ok: true };
+  },
+  /**
+   * Testing only: move the practice courier one step now (collected, on the way, out for delivery, delivered), through
+   * the same path a real courier's update takes, so the alerts and the buyer's check time behave as they will live.
+   */
+  async practiceStep(c) {
+    const s = needShipment(c);
+    if (process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') fail('NOT_ALLOWED', 'The test courier is not available here.');
+    const next = nextPracticeStep(s.status);
+    if (!next || !s.providerRef) fail('NOT_ALLOWED', 'This test delivery has no next step.');
+    await applyCourierStatus(client, s, 'mock', { providerRef: s.providerRef, status: next!, note: 'Test step', occurredAt: new Date().toISOString() });
+    const now = (await client.models.Shipment.get({ id: s.id })).data;
+    if (now?.status !== next) fail('TRY_AGAIN', 'The test courier could not move on just now. Nothing has changed. Please try again.');
+    return { ok: true, status: next };
   },
   async askCancelCourier(c) {
     const s = needShipment(c);
@@ -921,7 +977,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     let texted = false;
     if (c.p.sms === true) {
       const { data: b } = await client.models.User.get({ id: c.agreement.senderId });
-      if (b?.phoneNumber) texted = await bestEffortSms(b.phoneNumber, `Cleer: your delivery code for "${shortDesc(c.agreement)}" is ${current.code}. Give it only after you have checked the item.`);
+      if (b?.phoneNumber && b.isPhoneVerified !== false) texted = await bestEffortSms(b.phoneNumber, `Cleer: your delivery code for "${shortDesc(c.agreement)}" is ${current.code}. Give it only after you have checked the item.`);
     }
     return { handoverCode: current.code, expiresAt: current.expiresAt, ...(c.p.sms === true ? { texted } : {}) }; // shown only to the buyer
   },
@@ -962,7 +1018,7 @@ async function addSellerTracking(c: Ctx, domestic: boolean) {
   const { s } = await createShipment(c, 'COURIER', { ...tracking, status: 'IN_TRANSIT' });
   // The buyer paid Cleer for a courier, and the seller sent it with their own instead: that delivery fee is the
   // seller's now (paid with their payout, as for any parcel the seller ships). Until tracking existed it was the buyer's.
-  const buyerFee = domestic && c.agreement.deliveryFeeState === 'QUOTED' ? deliveryFeeOf(c.agreement) : 0;
+  const buyerFee = c.agreement.deliveryFeeState === 'QUOTED' ? deliveryFeeOf(c.agreement) : 0;
   if (buyerFee > 0 && await updateAgreementIf(client, { id: c.agreement.id, deliveryFeeState: 'SELLER_SHIPS', lastUpdatedBy: c.sub }, { deliveryFeeState: { eq: 'QUOTED' } }))
     await tell(c.sub, 'Delivery fee is yours', `You sent it with your own courier, so the buyer’s ${naira(buyerFee)} delivery fee is paid to you with the item price once the buyer has it.`, c.agreement);
   await appendDeliveryEvent(client, s, {
@@ -971,9 +1027,15 @@ async function addSellerTracking(c: Ctx, domestic: boolean) {
     mediaKeys: c.p.waybillPhotoKey ? [c.p.waybillPhotoKey] : [],
   });
   await recordPacking(c, s);
-  await notifyBuyer(c, domestic ? 'Courier waybill added' : 'Overseas tracking added',
-    'The seller added a courier tracking number. Open the delivery screen for details. Confirm only after you receive and check your parcel.');
-  if (!domestic) await inviteAbroadRecipient(c, s);
+  if (domestic) {
+    await notifyBuyer(c, 'Courier waybill added', 'The seller added a courier tracking number. Open the delivery screen for details. Confirm only after you receive and check your parcel.');
+  } else {
+    const photos = Array.isArray(c.p.packingPhotoKeys) ? c.p.packingPhotoKeys.length : 0;
+    const me = photos > 0 ? (await client.models.User.get({ id: c.sub })).data : null;
+    const say = abroadShippedAlert({ sellerFirstName: me?.firstName, carrier: tracking.provider, photos });
+    await notifyBuyer(c, say.heading, say.body);
+    await inviteAbroadRecipient(c, s);
+  }
   return { shipment: s };
 }
 
@@ -1222,7 +1284,7 @@ async function prequote(sub: string, agreementId: string, p: any) {
   const ph = pickupHash(env.HANDOVER_CODE_KEY, ctx.pickup);
   // Only what the buyer needs: the courier, how long, and the full price they will pay. Never the seller's address.
   const quotes = routed.quotes.map(q => ({
-    provider: q.provider, providerName: providerName(q.provider), serviceName: q.serviceName, etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, coverRequired: (q as any).coverRequired ?? false, tags: (q as any).tags ?? [],
+    provider: q.provider, ...label(q), etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, coverRequired: (q as any).coverRequired ?? false, tags: (q as any).tags ?? [],
     quoteToken: signPrequote(env.HANDOVER_CODE_KEY, { k: ctx.kind, id: ctx.id, n: ctx.quantity, b: sub, s: ctx.sellerId, provider: q.provider, service: q.serviceName,
       price: q.price, cover: q.coverNgn ?? 0, markup: q.markupNgn ?? 0, eta: q.etaHours, weightKg: ctx.weightKg, dims: ctx.dims, dropoff, ph, ...(ctx.valueBound ? { val: ctx.valueNgn } : {}) }, q.expiresAt),
   }));
@@ -1259,7 +1321,7 @@ async function priceCheck(sub: string, p: any) {
   if (routed.quotes.length) await recordDeliveryPrice(pickup!.state, dropoff.state, Math.min(...routed.quotes.map(q => q.totalNgn)));
   return {
     from: { address: pickup!.address, state: pickup!.state }, to: { state: dropoff.state },
-    quotes: routed.quotes.map(q => ({ provider: q.provider, providerName: providerName(q.provider), serviceName: q.serviceName, etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn ?? 0, tags: (q as any).tags ?? [] })),
+    quotes: routed.quotes.map(q => ({ provider: q.provider, ...label(q), etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn ?? 0, tags: (q as any).tags ?? [] })),
     unavailable: results.filter(r => r.status === 'rejected').length, hidden: routed.hidden,
   };
 }
@@ -1327,10 +1389,9 @@ async function setPickup(sub: string, agreementId: string, p: any) {
   const { data: a } = await client.models.Agreement.get({ id: agreementId });
   if (!a || sellerOfDeal(a) !== sub) fail('NOT_FOUND');
   const agreement: any = a;
-  if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(agreement.status)) fail('TOO_LATE', 'Courier delivery can only be offered before the buyer pays.');
-  if (agreement.storefrontListingId) fail('USE_SHOP_PICKUP', 'This is a shop order. Set the pickup address in your shop details.');
-  if (agreement.disbursementType !== 'ONE_TIME' || agreement.currency !== 'NGN' || agreement.serviceKind || !isGoods(agreement)) fail('COURIER_NOT_OFFERED', 'Courier delivery is for one-off sales of physical goods.');
-  if (agreement.deliveryFeeState) fail('QUOTE_CHOSEN', 'The buyer already chose a courier price from your address. Ask them to remove it first.');
+  // Taking the offer off is always allowed before payment; putting it on follows the one shared rule.
+  const refusal = courierOfferRefusal(agreement);
+  if (refusal && !(p.clear === true && refusal.code === 'ABROAD_PRICED_AFTER_ADDRESS')) fail(refusal.code, refusal.message);
   if (p.clear === true) {
     await client.models.Agreement.update({ id: agreement.id, deliveryPickup: null, deliveryParcel: null, lastUpdatedBy: sub } as any);
     return { courierOffered: false };
@@ -1388,7 +1449,16 @@ async function dealForSellerChoice(sub: string, agreementId: string) {
 
 async function paymentStarted(agreementId: string) {
   const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreementId } }, nextToken }));
-  return txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL');
+  if (txs.some(t => t.status === 'SUCCESSFUL')) return true;
+  const pending = txs.filter(t => t.status === 'PENDING');
+  const cutoff = Date.now() - CHECKOUT_EDIT_LOCK_MS;
+  if (pending.some(t => !Number.isFinite(Date.parse(t.createdAt)) || Date.parse(t.createdAt) > cutoff)) return true;
+  for (const tx of pending) {
+    // If a provider confirmation won the race, the conditional update fails and the delivery change stops.
+    await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'CANCELLED', lastUpdatedBy: EXPIRED_CHECKOUT_ACTOR },
+      { status: { eq: 'PENDING' } }).catch(() => fail('PAYMENT_STARTED', 'The payment changed. Refresh the deal before changing delivery.'));
+  }
+  return false;
 }
 
 /**
@@ -1414,7 +1484,7 @@ async function sellerQuotes(sub: string, agreementId: string, p: any) {
   // The most the buyer said they'd pay for delivery: dearer prices are shown but can't be chosen.
   const maxFee = Number(a.maxDeliveryFee) > 0 ? Number(a.maxDeliveryFee) : null;
   const quotes = routed.quotes.map(q => ({
-    provider: q.provider, providerName: providerName(q.provider), serviceName: q.serviceName, etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, tags: (q as any).tags ?? [],
+    provider: q.provider, ...label(q), etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, tags: (q as any).tags ?? [],
     overBuyerMax: maxFee != null && q.totalNgn > maxFee,
     quoteToken: signPrequote(env.HANDOVER_CODE_KEY, { k: 'agreement', id: a.id, n: 1, b: a.senderId, s: sub, by: 'S', dh: sealed.dh, dropoff: sealed.dropoff, provider: q.provider, service: q.serviceName,
       price: q.price, cover: q.coverNgn ?? 0, markup: q.markupNgn ?? 0, eta: q.etaHours, weightKg: parcel.weightKg, dims: parcel.dims, ph, val: item }, q.expiresAt),

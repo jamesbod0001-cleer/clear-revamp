@@ -47,12 +47,19 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
     return JSON.stringify(responseData);
   } catch (error: any) {
     logger.error(`[Proxy Error] Code: ${error.name || 'UNKNOWN'}`, { error_message: error.message, route });
+    // The provider turned down Cleer's own access, not the customer's sign-in. The app reads these two codes as
+    // "log in again", which the customer cannot fix.
+    if (error.name === '10401' || error.name === '10403') {
+      const down = new Error('PAYMENT_SERVICE_UNAVAILABLE|We can’t reach the payment service right now. Try again in a few minutes.');
+      down.name = 'PAYMENT_SERVICE_UNAVAILABLE';
+      throw down;
+    }
     if (error.name && error.name !== 'Error') {
       // The app reads a refusal as "CODE|message": put the provider's code where it can be read.
       if (/^\d+$/.test(error.name) && !String(error.message).includes('|')) error.message = `${error.name}|${error.message}`;
       throw error;
     }
-    const fallbackError = new Error('Payment gateway error.');
+    const fallbackError = new Error('We can’t reach the payment service right now. Try again in a few minutes.');
     fallbackError.name = '500';
     throw fallbackError;
   }

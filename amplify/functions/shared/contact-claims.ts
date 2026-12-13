@@ -101,20 +101,29 @@ export async function contactHolder(client: any, kind: ContactKind, value: unkno
 
 type Row = Record<string, any>;
 
-/** New profile: claims its confirmed phone and email. Refuses when another live account holds either. */
-export async function claimNewProfileContacts(client: any, sub: string, profile: Row): Promise<{ returning: boolean } | { inUse: ContactKind }> {
-  let returning = false;
+/**
+ * New profile: claims its confirmed phone and email. Refuses when another live account holds either.
+ *
+ * `phoneMoved` answers whether the sign-in service now signs this number in to the caller, which means the number
+ * has changed hands. The profile is then allowed, but the number stays with the old account in these records until
+ * the new person has verified their own ID (number-recovery.ts settleNumberMove).
+ */
+export async function claimNewProfileContacts(client: any, sub: string, profile: Row, options: { phoneMoved?: () => Promise<boolean> } = {}): Promise<{ returning: boolean; phonePending?: boolean } | { inUse: ContactKind }> {
+  let returning = false, phonePending = false;
   if (profile.isPhoneVerified === true) {
     const r = await claimContact(client, 'PHONE', profile.phoneNumber, sub);
-    if (r && !r.ok) return { inUse: 'PHONE' };
-    returning ||= !!r?.returning;
+    if (r && !r.ok) {
+      if (!options.phoneMoved || !await options.phoneMoved()) return { inUse: 'PHONE' };
+      phonePending = true;
+    }
+    returning ||= !!(r && r.ok && r.returning);
   }
   if (profile.isEmailVerified === true && profile.email) {
     const r = await claimContact(client, 'EMAIL', profile.email, sub);
     if (r && !r.ok) return { inUse: 'EMAIL' };
     returning ||= !!r?.returning;
   }
-  return { returning };
+  return { returning, ...(phonePending ? { phonePending } : {}) };
 }
 
 /**

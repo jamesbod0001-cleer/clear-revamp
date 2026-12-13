@@ -4,10 +4,11 @@ import { describeLimit, LimitExceededError } from './limits';
 import { itemAmountOf } from './rules';
 
 type Row = Record<string, any>;
+type PayCodeCounter = { prior: Row | null; next: Row };
 export interface VolumeStore {
   getUser(id: string): Promise<Row | null>;
   getLedger(id: string): Promise<Row | null>;
-  commit(changes: { user: Row; ledger: Row | null; nextUser: Row; nextLedger: Row }[]): Promise<boolean>;
+  commit(changes: { user: Row; ledger: Row | null; nextUser: Row; nextLedger: Row }[], payCode?: PayCodeCounter): Promise<boolean>;
 }
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const same = (names: string[], row: Row, values: Row, aliases: Row, prefix: string) => names.map((name, i) => {
@@ -18,7 +19,7 @@ const same = (names: string[], row: Row, values: Row, aliases: Row, prefix: stri
 export const dynamoVolumeStore: VolumeStore = {
   async getUser(id) { return (await ddb.send(new GetCommand({ TableName: process.env.USER_TABLE_NAME!, Key: { id }, ConsistentRead: true }))).Item ?? null; },
   async getLedger(id) { return (await ddb.send(new GetCommand({ TableName: process.env.VOLUME_TABLE_NAME!, Key: { id }, ConsistentRead: true }))).Item ?? null; },
-  async commit(changes) {
+  async commit(changes, payCode) {
     const now = new Date().toISOString();
     const TransactItems: any[] = [];
     for (const { user, ledger, nextUser, nextLedger } of changes) {
@@ -29,10 +30,17 @@ export const dynamoVolumeStore: VolumeStore = {
       TransactItems.push({ Update: { TableName: process.env.USER_TABLE_NAME!, Key: { id: user.id }, ConditionExpression: `attribute_exists(id) AND ${condition}`,
         UpdateExpression: 'SET lifetimeVolume = :used, reservedVolume = :held, updatedAt = :at', ExpressionAttributeNames: aliases, ExpressionAttributeValues: values } });
       const lv: Row = { ':nullType': 'NULL' }, ln: Row = {};
-      const lc = ledger ? same(['status', 'amount'], ledger, lv, ln, 'l') : 'attribute_not_exists(id)';
+      const lc = ledger ? same(['status', 'amount', 'payCodeCounterId'], ledger, lv, ln, 'l') : 'attribute_not_exists(id)';
       if (!lc.includes(':nullType')) delete lv[':nullType'];
       TransactItems.push({ Put: { TableName: process.env.VOLUME_TABLE_NAME!, Item: { ...nextLedger, updatedAt: now, __typename: 'VolumeLedger' }, ConditionExpression: lc,
         ...(Object.keys(ln).length ? { ExpressionAttributeNames: ln } : {}), ...(Object.keys(lv).length ? { ExpressionAttributeValues: lv } : {}) } });
+    }
+    if (payCode) {
+      TransactItems.push({ Put: {
+        TableName: process.env.VOLUME_TABLE_NAME!, Item: { ...payCode.next, updatedAt: now, __typename: 'VolumeLedger' },
+        ...(payCode.prior ? { ConditionExpression: 'amount = :prior', ExpressionAttributeValues: { ':prior': payCode.prior.amount } }
+          : { ConditionExpression: 'attribute_not_exists(id)' }),
+      } });
     }
     try { await ddb.send(new TransactWriteCommand({ TransactItems })); return true; }
     catch (e: any) {
@@ -45,14 +53,17 @@ export const dynamoVolumeStore: VolumeStore = {
 /** Reserve both parties' headroom before creating a processor payment. A retry reuses the same hold.
  * COUNTED is permanent even after refunds; legacy rows without a status have already been counted.
  */
-export async function updateVolume(agreement: Row, action: 'reserve' | 'count' | 'release', store: VolumeStore = dynamoVolumeStore) {
+export async function updateVolume(agreement: Row, action: 'reserve' | 'count' | 'release', store: VolumeStore = dynamoVolumeStore, payCodeLimit?: number | null) {
   if (!agreement.id || !Number.isFinite(agreement.amount) || agreement.amount <= 0) throw new Error('INVALID_AMOUNT');
   const ids = [...new Set([agreement.senderId, agreement.recipientId].filter(Boolean))] as string[];
-  if (action === 'reserve' && ids.length !== 2) throw new Error('PARTIES_REQUIRED');
   // Only the item price counts toward a person's limit: delivery money passes through Cleer to the courier.
   const base = Math.round(itemAmountOf(agreement as any) * 100) / 100;
+  const ownCourierPayment = ids.length === 1 && agreement.senderId === agreement.recipientId && base === 0 &&
+    ['DELIVERY_SELLER', 'DELIVERY_TOPUP'].includes(agreement.serviceKind) && !!agreement.deliveryParentAgreementId;
+  if (action === 'reserve' && ids.length !== 2 && !ownCourierPayment) throw new Error('PARTIES_REQUIRED');
   for (let attempt = 0; attempt < 8; attempt++) {
     const changes = [];
+    let payCode: PayCodeCounter | undefined;
     for (const id of ids) {
       const user = await store.getUser(id), ledger = await store.getLedger(`${agreement.id}#${id}`);
       // A rider paid through their link has no account until they verify after delivery: there is no limit to hold
@@ -66,7 +77,7 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
       if (ledger && ledger.amount !== base && oldStatus === 'RESERVED' && action === 'reserve') throw new Error('RESERVED_AMOUNT_CHANGED');
       const used = Math.max(0, user.lifetimeVolume ?? 0), held = Math.max(0, user.reservedVolume ?? 0);
       if (action === 'reserve' || (action === 'count' && oldStatus !== 'RESERVED')) {
-        if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw new Error('ACCOUNT_RESTRICTED');
+        if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw Object.assign(new Error('ACCOUNT_RESTRICTED'), { userId: id });
         const limit = describeLimit({ ...user, reservedVolume: held - (oldStatus === 'RESERVED' ? amount : 0) });
         const exceeds = limit.tier === 'PHONE' ? Math.round(amount * 100) >= Math.round(limit.remaining * 100) : Math.round(amount * 100) > Math.round(limit.remaining * 100);
         if (exceeds) throw new LimitExceededError(id, limit.tier, limit.remaining);
@@ -74,10 +85,24 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
       if (action === 'reserve' && oldStatus === 'RESERVED') continue;
       const nextUser = { ...user, lifetimeVolume: Math.round((used + (action === 'count' ? amount : 0)) * 100) / 100,
         reservedVolume: Math.round(Math.max(0, held + (action === 'reserve' ? amount : oldStatus === 'RESERVED' ? -amount : 0)) * 100) / 100 };
+      let payCodeCounterId = action === 'reserve' ? undefined : ledger?.payCodeCounterId;
+      if (id === agreement.senderId && action === 'reserve' && payCodeLimit != null && agreement.paymentLinkId) {
+        payCodeCounterId = `PAYCODE#${agreement.paymentLinkId}#${id}`;
+        const prior = await store.getLedger(payCodeCounterId);
+        const total = Math.round((Number(prior?.amount ?? 0) + base) * 100) / 100;
+        if (total > payCodeLimit) throw new Error('PAY_CODE_LIMIT|This payment would exceed the total this pay code can accept from your account.');
+        payCode = { prior, next: { id: payCodeCounterId, userId: id, agreementId: agreement.id,
+          amount: total, status: 'RESERVED', createdAt: prior?.createdAt ?? new Date().toISOString() } };
+      } else if (id === agreement.senderId && action === 'release' && payCodeCounterId) {
+        const prior = await store.getLedger(payCodeCounterId);
+        if (!prior) throw new Error('Pay-code reservation is unavailable');
+        payCode = { prior, next: { ...prior, amount: Math.max(0, Math.round((prior.amount - amount) * 100) / 100) } };
+      }
       changes.push({ user, ledger, nextUser, nextLedger: { id: `${agreement.id}#${id}`, userId: id, agreementId: agreement.id, amount,
+        ...(payCodeCounterId ? { payCodeCounterId } : {}),
         status: action === 'reserve' ? 'RESERVED' : action === 'count' ? 'COUNTED' : 'RELEASED', createdAt: ledger?.createdAt ?? new Date().toISOString() } });
     }
-    if (!changes.length || await store.commit(changes)) return;
+    if (!changes.length || await store.commit(changes, payCode)) return;
   }
   throw new Error('ACCOUNT_LIMIT_BUSY|Please try again.');
 }

@@ -113,6 +113,41 @@ test('accepting a bank name frees a held milestone payout and resets the attempt
   assert.equal(db.table('PayoutDestination').get('0123456789058')!.nameAcceptedName, 'ADE STORES');
 });
 
+test('ending a new bank account’s wait needs a second admin, frees only that wait, and never lifts an account lock', async () => {
+  const soon = new Date(Date.now() + 50 * 60_000).toISOString();
+  db.seed('Agreement', { id: 'a', status: 'PROCESSING_RELEASE', recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '058' });
+  db.seed('User', { id: 'seller', firstPayoutHoldUntil: soon });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'seller', createdAt: new Date(Date.now() - 10 * 60_000).toISOString() });
+  const { releaseStore, holdReleased } = await import('../functions/shared/new-bank-hold');
+  const items = new Map<string, any>();
+  releaseStore.current = { send: async (command: any) => command.input.Item ? (items.set(command.input.Item.id, command.input.Item), {}) : { Item: items.get(command.input.Key.id) } };
+  process.env.ACCOUNT_SECURITY_TABLE = 'security';
+  // One admin alone only files a request: nothing changes yet.
+  const asked = await act('payout.releaseNewBankHold', 'SUPER_ADMIN', { agreementId: 'a' });
+  assert.ok(asked.pendingApprovalId);
+  assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, soon);
+  assert.equal(items.size, 0);
+  const done = await actWithApproval('payout.releaseNewBankHold', 'SUPER_ADMIN', { agreementId: 'a' });
+  assert.equal(done.ok, true);
+  assert.ok(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil) <= Date.now());
+  assert.equal(await holdReleased('seller', { accountNumber: '0123456789', bankCode: '058' }), true);
+  assert.equal([...items.values()][0].releasedBy, 'staff');
+  // Already released: nothing left to end.
+  await assert.rejects(actWithApproval('payout.releaseNewBankHold', 'SUPER_ADMIN', { agreementId: 'a' }), /NOT_WAITING/);
+  // A 30-day account lock is not a new-bank wait.
+  db.seed('Agreement', { id: 'b', status: 'PROCESSING_RELEASE', recipientId: 'locked', recipientAccountNumber: '1111111111', recipientBankCode: '058' });
+  const lockedUntil = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  db.seed('User', { id: 'locked', firstPayoutHoldUntil: lockedUntil });
+  db.seed('PayoutDestination', { accountNumber: '1111111111', bankCode: '058', userId: 'locked', createdAt: new Date().toISOString() });
+  await assert.rejects(actWithApproval('payout.releaseNewBankHold', 'SUPER_ADMIN', { agreementId: 'b' }), /ACCOUNT_LOCKED/);
+  assert.equal(db.table('User').get('locked')!.firstPayoutHoldUntil, lockedUntil);
+  // A deal held for another reason, or not paying out, is refused.
+  db.seed('Agreement', { id: 'c', status: 'PROCESSING_RELEASE', payoutHold: true, payoutHoldReason: 'NAME_MISMATCH', recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '058' });
+  await assert.rejects(actWithApproval('payout.releaseNewBankHold', 'SUPER_ADMIN', { agreementId: 'c' }), /NOT_WAITING/);
+  // Support agents cannot ask at all.
+  await assert.rejects(act('payout.releaseNewBankHold', 'SUPPORT_AGENT', { agreementId: 'a' }), /FORBIDDEN/);
+});
+
 test('changing the payout account works from bank and last four digits, and gives the new account three attempts', async () => {
   db.seed('Agreement', { id: 'a', status: 'PROCESSING_RELEASE', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED', recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '058' });
   db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'seller' });

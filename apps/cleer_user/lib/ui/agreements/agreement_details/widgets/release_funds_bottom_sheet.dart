@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer/domain/providers/milestone/milestone_provider.dart';
 import 'release_auth_dialog.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -20,7 +21,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
   final Agreement agreement;
 
   static Future<void> show(BuildContext context, {required Agreement agreement}) =>
-      CustomBottomSheet.show(context: context, child: ReleaseFundsBottomSheet(agreement: agreement));
+      CustomBottomSheet.show(context: context, scrollable: true, child: ReleaseFundsBottomSheet(agreement: agreement));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,10 +53,16 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
       body = agreement.category == .physicalGoods ? l10n.releaseSheetBodyGoods : l10n.releaseSheetBodyService;
     }
 
-    final dest = agreement.payoutDestination;
-    final last4 = dest == null || dest.accountNumber.length < 4
-        ? ''
-        : dest.accountNumber.substring(dest.accountNumber.length - 4);
+    // The buyer can't read the seller's payout account itself: the server gives the bank, the name and the last four.
+    final own = agreement.payoutDestination;
+    final dest = own != null
+        ? (accountName: own.accountName, bankName: own.bankName)
+        : agreement.payeeAccountName != null
+            ? (accountName: agreement.payeeAccountName!, bankName: agreement.payeeBankName ?? '')
+            : null;
+    final last4 = own != null
+        ? (own.accountNumber.length < 4 ? '' : own.accountNumber.substring(own.accountNumber.length - 4))
+        : agreement.payeeLast4 ?? '';
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -90,16 +97,18 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(dest.accountName, style: context.typo.titleSmall),
                   Gap(Dimens.spacing.sp4),
-                  Text('${dest.bankName} ••••$last4', style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                  Text([if (dest.bankName.isNotEmpty) dest.bankName, if (last4.isNotEmpty) '••••$last4'].join(' '), key: const ValueKey('release-bank'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
                 ]),
               ),
             ]),
           ),
         ],
         Gap(Dimens.spacing.sp24),
+        const OfflineMoneyNotice(OfflineMoney.release),
         PrimaryButton(
-          onPressed: stageLoading ? null : () async {
-            if (!await confirmReleaseAuthentication(context, ref, agreement.id!, milestoneId: shownMilestoneId) || !context.mounted) return;
+          onPressed: () async {
+            if (blockedOffline(context, ref, OfflineMoney.release)) return;
+            if (!await confirmReleaseAuthentication(context, ref, agreement.id!) || !context.mounted) return;
             context.pop();
           },
           child: Text(title),

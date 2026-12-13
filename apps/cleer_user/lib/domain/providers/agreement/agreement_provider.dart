@@ -1,4 +1,5 @@
 import 'package:cleer/domain/policies/agreement_action_policy.dart';
+import 'package:cleer/domain/policies/home_deal_summary.dart';
 import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
@@ -189,6 +190,14 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
     final result = await ref
         .read(agreementRepositoryProvider)
         .getAgreementStatusHistory(agreementId);
+    // The timeline was only ever added to by live events. A missed event left it on an old stage until the deal was
+    // reopened, so it now re-reads like the deal itself: on a change to this deal, and once a minute as a safety net.
+    if (ref.mounted) {
+      attachLiveRefresh(ref, () async {
+        final fresh = await ref.read(agreementRepositoryProvider).getAgreementStatusHistory(agreementId);
+        if (ref.mounted) fresh.fold((list) => state = AsyncData(_sort(list)), (_) {});
+      }, agreementId: agreementId);
+    }
     return _sort(result.getOrThrow());
   }
 
@@ -200,6 +209,8 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
         .listen(
           (newItem) {
             final current = state.value ?? [];
+            // A re-read may already hold this step: never show it twice.
+            if (current.contains(newItem)) return;
             state = AsyncData(_sort([...current, newItem]));
           },
           onError: (e) =>
@@ -324,6 +335,33 @@ Future<double> currentlyProtectedAmount(Ref ref) async {
         .fold<double>(0, (total, milestone) => total + milestone.amount);
   }));
   return amounts.fold<double>(0, (total, amount) => total + amount);
+}
+
+/// Home's money and stage figures: what the user paid that is still held, what is held for them as a seller,
+/// and their open deals by stage. A staged deal counts only the stages not yet released.
+@riverpod
+Future<HomeDealSummary> homeDealSummary(Ref ref) async {
+  final agreements = await ref.watch(userOngoingAgreementsProvider.future);
+  // Wait for the profile: without the user's id every held deal would count as paid by them until it arrived.
+  String? userId;
+  try {
+    userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+  } catch (_) {
+    userId = null;
+  }
+  final staged = agreements
+      .where((agreement) =>
+          agreement.id != null &&
+          agreementHoldsMoney(agreement.status) &&
+          agreement.disbursementType == DisbursementType.milestones)
+      .toList();
+  final unreleased = await Future.wait(staged.map((agreement) async {
+    final milestones = await ref.watch(agreementMilestonesProvider(agreement.id!).future);
+    return milestones.where((m) => m.status != .released)
+        .fold<double>(0, (total, milestone) => total + milestone.amount);
+  }));
+  final heldById = <String, double>{for (final (i, agreement) in staged.indexed) agreement.id!: unreleased[i]};
+  return summariseHomeDeals(agreements, userId, heldAmount: (agreement) => heldById[agreement.id] ?? agreement.amount);
 }
 
 @riverpod

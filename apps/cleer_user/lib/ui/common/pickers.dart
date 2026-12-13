@@ -104,21 +104,144 @@ class _SearchSheet<T> extends HookWidget {
   }
 }
 
-Future<Country?> showCountryPicker(BuildContext context, {bool includeNigeria = false}) => _searchSheet<Country>(
-      context, hint: tr.searchCountryOrCodeEG, search: (q) {
-        const nigeria = Country('NG', 'Nigeria', '+234', 'Lagos', 1);
-        final query = q.trim().toLowerCase();
-        return [
-          if (includeNigeria && (query.isEmpty || 'nigeria'.contains(query) || query == 'ng' || '+234'.startsWith(query) || '234'.startsWith(query))) nigeria,
-          ...searchCountries(q),
-        ];
-      }, total: countries.length + (includeNigeria ? 1 : 0),
-      row: (c) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
-        Text(c.flag, style: const TextStyle(fontSize: 20)), const SizedBox(width: 10),
-        Expanded(child: Text(c.name, style: const TextStyle(fontSize: 14, color: _ink))),
-        Text(c.dial, style: const TextStyle(fontSize: 13, color: _muted)),
-      ])),
+/// Nigeria as a phone country. The abroad list leaves it out, so the pickers that offer it add it first.
+const nigeriaCountry = Country('NG', 'Nigeria', '+234', 'Lagos', 1);
+
+/// The countries the picker lists for what was typed. With nothing typed: Nigeria first when it is offered, then the
+/// countries most people abroad sign up from, then every other country by name. A search keeps Nigeria only when it
+/// matches the name, "NG" or the start of +234.
+List<Country> pickerCountries(String typed, {required bool includeNigeria}) {
+  final q = typed.trim().toLowerCase();
+  final nigeria = includeNigeria && (q.isEmpty || 'nigeria'.contains(q) || q == 'ng' || '+234'.startsWith(q) || '234'.startsWith(q));
+  final hits = searchCountries(typed);
+  if (q.isNotEmpty) return [if (nigeria) nigeriaCountry, ...hits];
+  return [
+    if (nigeria) nigeriaCountry,
+    for (final iso in popularCountryIsos) ...hits.where((c) => c.iso == iso),
+    ...hits.where((c) => !popularCountryIsos.contains(c.iso)),
+  ];
+}
+
+/// The two letters shown beside a country: its ISO code, except the United Kingdom, which people write "UK".
+String countryLetters(Country c) => c.iso == 'GB' ? 'UK' : c.iso;
+
+/// Phone-Country: the sheet for choosing a country, for a phone number unless [title] says otherwise. The country in
+/// use, [selectedIso], carries a tick.
+Future<Country?> showCountryPicker(BuildContext context, {bool includeNigeria = false, String? selectedIso, String? title}) => showModalBottomSheet<Country>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      builder: (_) => _CountrySheet(includeNigeria: includeNigeria, selectedIso: selectedIso, title: title ?? tr.phoneCountryTitle),
     );
+
+class _CountrySheet extends HookWidget {
+  const _CountrySheet({required this.includeNigeria, required this.selectedIso, required this.title});
+  final bool includeNigeria;
+  final String? selectedIso;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = useTextEditingController();
+    useListenable(q);
+    final hits = pickerCountries(q.text, includeNigeria: includeNigeria);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        key: const Key('country-sheet'),
+        height: MediaQuery.sizeOf(context).height * .82,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 8, 0),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                key: const Key('country-close'),
+                tooltip: tr.close,
+                onPressed: () => Navigator.pop(context),
+                icon: const PhosphorIcon(PhosphorIconsBold.x, size: 20, color: _ink),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Text(title, style: const TextStyle(fontSize: 24, height: 1.35, fontWeight: FontWeight.w600, color: _ink)),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: _line)),
+              child: Row(children: [
+                const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 18, color: _muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const Key('country-search'),
+                    controller: q,
+                    style: const TextStyle(fontSize: 15, color: _ink),
+                    decoration: InputDecoration(hintText: tr.searchCountryOrCodeEG, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, isCollapsed: true, filled: false),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: hits.isEmpty
+                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr.nothingMatchesThat, style: const TextStyle(color: _muted))))
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Material(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: _line)),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          padding: EdgeInsets.zero,
+                          itemCount: hits.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1, thickness: 1, color: _div),
+                          itemBuilder: (_, i) {
+                            final c = hits[i];
+                            return InkWell(
+                              key: Key('country-${c.iso}'),
+                              onTap: () => Navigator.pop(context, c),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                child: Row(children: [
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                                    child: Center(child: Text(countryLetters(c), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _navy))),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: Text(c.name, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: _ink))),
+                                  Text(c.dial, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w500, color: AppColors.grey700)),
+                                  if (c.iso == selectedIso) ...[
+                                    const SizedBox(width: 8),
+                                    const PhosphorIcon(PhosphorIconsFill.checkCircle, key: Key('country-selected'), size: 20, color: AppColors.brandDeep),
+                                  ],
+                                ]),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
 Future<NgBank?> showBankPicker(BuildContext context, WidgetRef ref) async {
   final all = await ref.read(banksProvider.future);

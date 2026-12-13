@@ -132,6 +132,21 @@ test('overview defaults to all time so older customer agreements are not present
   assert.equal(result.analytics.funnel.find((s: any) => s.stage === 'funded').count, 1);
   const recent = JSON.parse(await query('overview', 'SUPPORT_AGENT', { days: 7 }));
   assert.equal(recent.analytics.agreementCount, 0);
+  assert.equal(recent.disputesReplyOverdue, 0);
+});
+
+test('Admin-Overview: open disputes whose reply time has passed are counted when the overview is read', async () => {
+  const past = new Date(Date.now() - 3600_000).toISOString(), future = new Date(Date.now() + 3600_000).toISOString();
+  db.seed('Dispute', { id: 'd1', agreementId: 'a', raisedById: 'b', reason: 'x', description: 'x', status: 'OPEN', stage: 'AWAITING_RESPONSE', respondBy: past });
+  db.seed('Dispute', { id: 'd2', agreementId: 'a', raisedById: 'b', reason: 'x', description: 'x', status: 'UNDER_REVIEW', stage: 'AWAITING_RESPONSE', respondBy: past });
+  db.seed('Dispute', { id: 'd3', agreementId: 'a', raisedById: 'b', reason: 'x', description: 'x', status: 'OPEN', stage: 'AWAITING_RESPONSE', respondBy: future });
+  db.seed('Dispute', { id: 'd4', agreementId: 'a', raisedById: 'b', reason: 'x', description: 'x', status: 'OPEN', stage: 'IN_REVIEW', respondBy: past });
+  db.seed('Dispute', { id: 'd5', agreementId: 'a', raisedById: 'b', reason: 'x', description: 'x', status: 'RESOLVED', stage: 'DECIDED', respondBy: past });
+  const store=new CostStore(),tables={projection:'projection',aggregate:'aggregate'};
+  store.rows.set(store.key('projection',{id:'META'}),{id:'META',ready:true,version:0});
+  Object.assign((globalThis as any).__fakeClient,{overviewStore:store,overviewTables:tables});
+  const result = JSON.parse(await query('overview', 'SUPPORT_AGENT'));
+  assert.equal(result.disputesReplyOverdue, 2);
 });
 
 test('customer registration views respect a revoked customer-read permission before native access', async () => {

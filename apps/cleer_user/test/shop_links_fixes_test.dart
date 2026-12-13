@@ -253,6 +253,16 @@ void main() {
       expect(find.text('This link isn’t available'), findsOneWidget);
       expect(find.text('Check a seller or link'), findsOneWidget);
     });
+
+    testWidgets('PayBtn-8: a product the seller paused reads Out of stock', (tester) async {
+      await pumpScreen(tester, const PaymentLinkCheckoutScreen(handle: 'ada', slug: 'logo-ab12'), overrides: [
+        growthRepositoryProvider.overrideWithValue(_Growth(lookups: [{...link, 'active': false}])),
+        userProfileProvider.overrideWith(_NoProfile.new),
+        authUseCaseProvider.overrideWith(_SignedOut.new),
+      ]);
+      expect(find.text('Out of stock'), findsOneWidget);
+      expect(find.text('This link is no longer active'), findsNothing);
+    });
   });
 
   group('new payment link', () {
@@ -408,12 +418,11 @@ void main() {
       expect(posts, isEmpty);
     });
 
-    testWidgets('Staff without a storefront explains how to open one; the Products role matches what staff can do', (tester) async {
+    testWidgets('Staff without a storefront explains how to open one, with no invite button', (tester) async {
       await pumpScreen(tester, const RealStaffScreen(), size: const Size(390, 1200), overrides: [...real()]);
       expect(find.text('Open your storefront first'), findsOneWidget);
       expect(find.textContaining('couldn'), findsNothing);
-      expect(find.text('Adds and edits products and their stock, and answers buyer questions.'), findsOneWidget);
-      expect(find.textContaining('bundles'), findsNothing);
+      expect(find.text('Invite a team member'), findsNothing);
     });
   });
 

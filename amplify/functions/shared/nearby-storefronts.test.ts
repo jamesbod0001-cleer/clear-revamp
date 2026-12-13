@@ -71,6 +71,21 @@ test('a radius hides shops that shared an area beyond it and keeps shops without
 });
 
 
+test('a shop that shows its items only within 5 km is left out for a buyer farther away', async () => {
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [
+      { id: 'farther', ownerId: 'far', name: 'Far shop', handle: 'far-shop', status: 'LIVE', nearbyLatitude: 6.6, nearbyLongitude: 3.37, reachKm: 5 },
+      { id: 'wide', ownerId: 'wide', name: 'Wide shop', handle: 'wide-shop', status: 'LIVE', nearbyLatitude: 6.6, nearbyLongitude: 3.37 },
+    ] }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ active: true, title: 'Phone' }] }) },
+  } };
+  const r = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', latitude: 6.51, longitude: 3.37 });
+  assert.deepEqual(r.sellers.map(seller => seller.handle), ['wide-shop']);
+  const near = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', latitude: 6.58, longitude: 3.37 });
+  assert.deepEqual(near.sellers.map(seller => seller.handle).sort(), ['far-shop', 'wide-shop']);
+});
+
 test('Nearby follows a listing page and distinguishes similar model numbers', async () => {
   const client = { models: {
     Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [
@@ -143,4 +158,77 @@ test('a buyer in an area also finds shops that only gave the surrounding city, h
   asked.length = 0;
   await searchNearbyStorefronts(client, { city: 'Lagos', state: 'Lagos', product: 'phone' });
   assert.deepEqual(asked.sort(), ['LAGOS', 'Lagos', 'lagos']);
+});
+
+test('Find Product / Service: a service search only matches service listings and shows how each result is had', async () => {
+  const shops = [
+    { id: 'plumber', ownerId: 'plumber', name: 'Chidi Plumbing', handle: 'chidi-plumbing', status: 'LIVE', city: 'Lagos', offerPickup: false, courierReady: false },
+    { id: 'shop', ownerId: 'shop', name: 'Sink Shop', handle: 'sink-shop', status: 'LIVE', city: 'Lagos', offerPickup: true, courierReady: true },
+  ];
+  const listings: Record<string, any[]> = {
+    plumber: [{ id: 'l1', active: true, title: 'Kitchen sink repair', price: 18000, category: 'service_work', bookingStartsAt: '2099-01-01T09:00:00Z' }],
+    shop: [{ id: 'l2', active: true, title: 'Kitchen sink', price: 40000, category: 'physical_goods', deliveryMethods: ['RIDER', 'COURIER', 'FAX'] }],
+  };
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: shops }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) => ({ data: listings[storefrontId] }) },
+  } };
+  const service = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink', kind: 'service' });
+  assert.deepEqual(service.sellers.map(s => s.handle), ['chidi-plumbing']);
+  assert.equal(service.sellers[0].category, 'service_work');
+  assert.equal(service.sellers[0].startsAt, '2099-01-01T09:00:00Z');
+  const product = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink', kind: 'product' });
+  assert.deepEqual(product.sellers.map(s => s.handle), ['sink-shop']);
+  assert.deepEqual(product.sellers[0].delivery, ['COURIER', 'RIDER']);
+  assert.equal(product.sellers[0].pickup, true);
+  assert.equal(product.sellers[0].courierReady, true);
+  assert.equal(product.sellers[0].startsAt, null);
+  // An older app sends no kind and gets both.
+  const both = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink' });
+  assert.equal(both.sellers.length, 2);
+});
+
+test('a result is an exact match, or a close one when only the size or count differs', async () => {
+  const { listingMatch } = await import('./nearby-storefronts');
+  const asked = (text: string) => text.toLowerCase().replace(/(\p{L})(\p{N})/gu, '$1 $2').replace(/(\p{N})(\p{L})/gu, '$1 $2').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ');
+  const rice = asked('Rice, 50kg bag');
+  // The buyer said "bag"; a seller who wrote the size without it still has the exact thing.
+  assert.equal(listingMatch('50kg bag of rice, long grain', rice)?.match, 'exact');
+  assert.equal(listingMatch('Rice, 50kg (long grain)', rice)?.match, 'exact');
+  assert.equal(listingMatch('Rice, 50kg (Mama Gold)', rice)?.match, 'exact');
+  // The same thing packed differently.
+  assert.equal(listingMatch('Rice, 25kg × 2 bags', rice)?.match, 'close');
+  assert.equal(listingMatch('Rice 10kg', rice)?.match, 'close');
+  // Something else altogether, or rice with no size given.
+  assert.equal(listingMatch('Beans, 50kg bag', rice), null);
+  assert.equal(listingMatch('Rice (ask for sizes)', rice), null);
+  // A model number is not a size: another model is another phone, but another storage size is close.
+  assert.equal(listingMatch('iPhone 12', asked('iPhone 13')), null);
+  assert.equal(listingMatch('iPhone 13 256GB', asked('iPhone 13 128GB'))?.match, 'close');
+  assert.equal(listingMatch('iPhone 12 128GB', asked('iPhone 13 128GB')), null);
+  // "bag" is the thing itself when no size is given.
+  assert.equal(listingMatch('Leather shoes', asked('Leather bag')), null);
+  assert.equal(listingMatch('Brown leather bag', asked('Leather bag'))?.match, 'exact');
+});
+
+test('exact matches come before close ones, and each result says which it is', async () => {
+  const shops = [
+    { id: 'close', ownerId: 'trusted', name: 'Musa Grains', handle: 'musa-grains', status: 'LIVE', city: 'Ikeja' },
+    { id: 'exact', ownerId: 'newer', name: 'Halima Foods', handle: 'halima-foods', status: 'LIVE', city: 'Ikeja' },
+  ];
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: shops }) },
+    // The shop with only a close match is the more trusted one: an exact match still goes first.
+    User: { get: async ({ id }: { id: string }) => ({ data: { kycTier: 'NIN', trustScore: id === 'trusted' ? 95 : 60 } }) },
+    Rating: { ratingsByRatee: async () => ({ data: [] }) },
+    Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) => ({ data: storefrontId === 'close'
+      ? [{ id: 'l1', active: true, title: 'Rice, 25kg × 2 bags', price: 81500 }]
+      : [{ id: 'l2', active: true, title: 'Rice, 25kg', price: 41000 }, { id: 'l3', active: true, title: '50kg bag of rice, long grain', price: 82000 }] }) },
+  } };
+  const result = await searchNearbyStorefronts(client, { city: 'Ikeja', product: 'Rice, 50kg bag' });
+  assert.deepEqual(result.sellers.map(seller => [seller.handle, seller.product, seller.match]), [
+    ['halima-foods', '50kg bag of rice, long grain', 'exact'],
+    ['musa-grains', 'Rice, 25kg × 2 bags', 'close'],
+  ]);
 });

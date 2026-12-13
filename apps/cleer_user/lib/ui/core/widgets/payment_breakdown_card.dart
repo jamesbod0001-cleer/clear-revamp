@@ -1,4 +1,5 @@
 import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show FeeOffer;
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +12,9 @@ String breakdownNaira(num value) => naira(value);
 /// The one place a deal's money is laid out before anyone pays: item, delivery, payment fee and the total.
 /// The buyer sees what they pay; the seller sees what they receive. Figures come from [PaymentBreakdown] only.
 class PaymentBreakdownCard extends StatelessWidget {
-  const PaymentBreakdownCard({super.key, required this.breakdown, this.viewerIsBuyer = true, this.deliveryNote, this.deliveryToSeller = false});
+  const PaymentBreakdownCard({super.key, required this.breakdown, this.viewerIsBuyer = true, this.deliveryNote, this.deliveryToSeller = false, this.freeDeal});
+  /// Fee-2 proposal (off until switched on): this is one of the buyer's free deals, "Free · deal 3 of your first 5".
+  final FeeOffer? freeDeal;
 
   final PaymentBreakdown breakdown;
   final bool viewerIsBuyer;
@@ -47,7 +50,9 @@ class PaymentBreakdownCard extends StatelessWidget {
         row(tr.delivery, breakdownNaira(b.delivery), note: viewerIsBuyer ? null : (deliveryToSeller ? tr.breakdownDeliveryOwnRider : tr.breakdownDeliveryToCourier))
       else if (deliveryNote != null)
         row(tr.delivery, '—', note: deliveryNote),
-      if (b.feeWaived)
+      if (b.feeWaived && freeDeal != null)
+        row(tr.breakdownPaymentFeeRate, tr.feeFreeDealOf(freeDeal!.dealNo, freeDeal!.of), valueColor: _green)
+      else if (b.feeWaived)
         row(tr.breakdownPaymentFeeRate, tr.free, valueColor: _green, note: tr.breakdownFeeCovered)
       else if (viewerIsBuyer)
         row(tr.breakdownPaymentFeeRate, breakdownNaira(b.buyerFee),

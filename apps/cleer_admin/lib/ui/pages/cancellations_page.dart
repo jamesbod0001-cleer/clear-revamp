@@ -11,7 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 const _reasonLabel = {
   'UNPAID': 'Cancelled before anyone paid', 'PAY_EXPIRED': 'Buyer did not pay within 48 hours', 'NOT_ACCEPTED': 'Seller did not accept in time',
   'BUYER_BEFORE_ACCEPT': 'Buyer cancelled before the seller accepted', 'SELLER_DECLINED': 'Seller declined the deal', 'MUTUAL': 'Both agreed (buyer asked)', 'SELLER_CANCEL': 'Both agreed (seller asked)',
-  'SELLER_NO_DELIVERY': 'Seller did not deliver', 'DISPUTE_BUYER': 'Dispute decided for the buyer', 'PROHIBITED': 'Item is not allowed on Cleer', 'ADMIN': 'Refunded by staff',
+  'SELLER_NO_DELIVERY': 'Seller did not deliver', 'DISPUTE_BUYER': 'Dispute decided for the buyer', 'PROHIBITED': 'Item is not allowed on Cleer', 'PARCEL_LOST': 'Parcel lost by the courier', 'CUSTOMER_NO_SHOW': 'Deposit order not collected', 'ADMIN': 'Refunded by staff',
 };
 const _kept = 'Cleer kept the fee', _fromSeller = 'Buyer got the fee back; the seller owes it', _absorbed = 'Buyer got the fee back; Cleer covered it';
 const _feeRule = {
@@ -69,11 +69,11 @@ class CancellationsPage extends ConsumerWidget {
                       KitTable.cell(_reason(x['reason'])),
                       KitTable.cell((dealCode['${x['agreementId']}'] ?? '').isEmpty ? '—' : dealCode['${x['agreementId']}']!, lines: 1),
                       KitTable.cell(when(x['createdAt'] as String?), muted: true, lines: 1),
-                      TextButton(onPressed: () => context.go('/risk/user/${x['sellerId']}'), child: const Text('Open seller')),
+                      TextButton(onPressed: () => context.go('/risk/user/${x['sellerId']}'), child: Text(tr.openSeller)),
                       TextButton(
                         key: ValueKey('writeoff-${x['id']}'),
                         onPressed: () async { if (await runAdminAction(context, ref, 'debt.writeOff', {'id': x['id']}, sensitive: true, confirmText: 'Write off ${naira(x['amount'] as num?)}')) refresh(); },
-                        child: const Text('Write off'),
+                        child: Text(tr.writeOff),
                       ),
                     ]),
                 ],
@@ -144,7 +144,7 @@ class _Review extends ConsumerWidget {
             if (warnings.isEmpty) const KitBanner('No warning signs on this one.', tone: PillTone.good),
             for (final (i, (tone, text)) in warnings.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: KitBanner(text, tone: tone)),
             const SizedBox(height: 8),
-            const Text('Some people pay and cancel quickly to move money through Cleer. Be careful when the cancel came fast, they never chatted, the accounts are new or both use the same device. An agreed cancellation keeps the 2% fee.',
+            Text(tr.somePeoplePayAndCancelQuickly,
                 style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
           ]),
         ]),

@@ -11,6 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 final riderPodEligibilityProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, shortCode) async {
@@ -40,6 +41,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
           child: RequestFailureView(
             error: eligibility.error!,
             onRetry: () => ref.invalidate(riderPodEligibilityProvider(shortCode)),
+            wayOut: true,
           ),
         ),
       );
@@ -53,7 +55,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(l10n.linkNoLongerActive, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                const Text('It may have been used already, cancelled or typed incorrectly. Ask the sender for the current link.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey700)),
+                Text(tr.itMayHaveBeenUsedAlready, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey700)),
                 const SizedBox(height: 16),
                 DeadEndAction(label: l10n.verifyADifferentLink, filled: true, onPressed: () => const VerifyLinkRoute().push(context)),
                 const SizedBox(height: 6),
@@ -77,6 +79,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
             error: state.error!,
             onRetry:
                 () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)),
+            wayOut: true,
           ),
         ),
       );

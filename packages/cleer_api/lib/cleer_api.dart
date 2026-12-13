@@ -20,7 +20,7 @@ export 'src/repositories/api/v5/amplify_v5_repositories_impl.dart' show kycRepos
 
 // Export the Service Clients / Providers
 export 'src/services/amplify_providers.dart';
-export 'src/services/api/client_write.dart' show sendClientWriteForResult;
+export 'src/services/api/client_write.dart' show sendClientWriteForResult, sendIdentityProof;
 export 'src/services/local/secure_storage_service.dart';
 
 // Export Logging (For main.dart)

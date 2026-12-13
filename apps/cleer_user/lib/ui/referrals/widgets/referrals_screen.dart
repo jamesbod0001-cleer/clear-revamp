@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agents/agent_screens.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart' as share_text;
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -83,7 +84,7 @@ class ReferralsScreen extends HookConsumerWidget {
                 // What reaches the bank: the balance less the bank's transfer charge.
                 if (s.earned >= CleerRules.referralFriendDiscount) ...[
                   const SizedBox(height: 6),
-                  Text('You receive ₦${n.format(s.earned - CleerRules.payoutSendCost(s.earned))} after a ₦${n.format(CleerRules.payoutSendCost(s.earned))} bank transfer charge.',
+                  Text(tr.youReceiveAfterABankTransfer('${n.format(s.earned - CleerRules.payoutSendCost(s.earned))}', '${n.format(CleerRules.payoutSendCost(s.earned))}'),
                       key: const ValueKey('ref-receive'), style: pt(12, c: AppColors.onHeroSoft)),
                 ],
                 const SizedBox(height: 14),
@@ -227,6 +228,22 @@ class ReferralsScreen extends HookConsumerWidget {
                   ]),
                 ),
             ]),
+            const SizedBox(height: 12),
+            KitCard(
+              key: const Key('agent-entry'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgentHomeScreen())),
+              child: Row(children: [
+                const KitIconBox(PhosphorIconsFill.identificationBadge),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr.xtraAgentEntry, style: pt(14, w: w6, c: AppColors.grey1000)),
+                    Text(tr.xtraAgentEntrySub, style: pt(12, c: AppColors.grey600)),
+                  ]),
+                ),
+                const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.grey600),
+              ]),
+            ),
           ],
         );
       },
@@ -235,6 +252,7 @@ class ReferralsScreen extends HookConsumerWidget {
 
   void _howItWorks(BuildContext context) => CustomBottomSheet.show(
     context: context,
+    scrollable: true,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

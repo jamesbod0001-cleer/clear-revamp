@@ -5,17 +5,32 @@ const H = 3_600_000;
 
 export const RULES = {
   limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time) and at most this many
+  // a day. Deal updates and security alerts are not suggestions and always come through. A seller's listing with
+  // lowStockAt or fewer left shows as running low.
+  // Back-1-Home "Buy again": of someone's newest finished deals, at most buyAgainCandidates are checked and
+  // buyAgainShown shop orders are offered.
+  comeBack: { quietFromHour: 21, quietToHour: 7, suggestionsPerDay: 1, lowStockAt: 3, buyAgainCandidates: 12, buyAgainShown: 3 },
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
   fees: { gatewayRate: 0.02, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
-  payouts: { newBankHoldMs: 24 * H, nameMatchMin: 0.85,
+  // A seller's first payout bank account waits an hour before its first payout. A bank added or changed on an account
+  // that already had one waits a day, and so does any new bank when the owner replaced a forgotten password or
+  // recovered their number in the last day (the marks of a stolen sign-in). Owner's choice, 13 Dec 2026.
+  payouts: { newBankHoldMs: 1 * H, changedBankHoldMs: 24 * H, nameMatchMin: 0.85,
     // What the bank charges to send money out, by the amount sent (Flutterwave's published NGN transfer fees).
     // Taken from the money being sent: the seller's payout, or unused delivery money going back to a buyer.
     sendCost: { tiers: [{ upTo: 5_000, cost: 10 }, { upTo: 50_000, cost: 25 }], above: 50 } },
   mutualCancelReviewAbove: 50_000,
+  // The smallest deal one person can start with another, and the smallest price a seller can propose. Shop
+  // listings (storefront.listingMinPrice) and payment links have their own, lower, floor.
+  minDealAmount: 1_500,
+  // Notices the team posts for every customer when banks, payouts, SMS codes or couriers are slow (service-notice.ts).
+  // Each one ends by itself: defaultHours unless staff choose, never more than maxHours. shownAtOnce in the app.
+  serviceNotices: { defaultHours: 6, maxHours: 72, titleMax: 60, bodyMax: 240, shownAtOnce: 2 },
   // v7 · cancellation & refunds
   cancellation: {
     acceptMs: 72 * H,            // seller must accept a buyer-created agreement within 72h
@@ -29,8 +44,24 @@ export const RULES = {
     priceProposalAnswerMs: 72 * H, // the buyer answers a price the seller proposed
   },
   // After the buyer's own release, the payout waits this long so a mistake can still be reported.
-  release: { coolOffMs: 2 * H, extraCheckMs: 24 * H },
-  delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7 },
+  // coolOffMs: every release, the buyer's own or automatic, waits this long before the payout is sent; a problem can be
+  // reported until reportCutoffMs before it ends, so a report can never race the payout.
+  release: { coolOffMs: 2 * H, extraCheckMs: 24 * H, reportCutoffMs: 10 * 60_000 },
+  // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
+  // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
+  // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
+  // newDeviceWindowMs: how long a device is "new" to an account (takeover-lock.ts). While an account is locked its
+  // payouts are held for takeoverPayoutHoldMs, or until it is unlocked. A locked-out person gets
+  // takeoverFaceTriesPerDay tries a day at proving who they are with their ID and a selfie.
+  security: { passwordResetReleaseWaitMs: 24 * H, newDeviceWindowMs: 24 * H, takeoverPayoutHoldMs: 30 * 24 * H, takeoverFaceTriesPerDay: 3 },
+  // When a payment goes wrong (shared/payment-issue.ts). An underpaid transfer is held this long for the rest; a bank
+  // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
+  // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.
+  paymentIssues: { underpaidTopUpMs: 48 * H, debitWatchMs: 24 * H, reversalRepayMs: 24 * H, overpaidRefundWorkingDays: 1, ussdSessionSeconds: 30 },
+  delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7, riderNearMinutes: 5, riderCitySpeedKmh: 20,
+    // Edge-Del-Lost: a courier parcel with no scan for courierQuietMs is chased; the courier then has courierFindMs to
+    // find it before Cleer declares it lost (buyer refunded from the held money, claim on the courier's cover for the seller).
+    courierQuietMs: 48 * H, courierFindMs: 72 * H },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {
     defaultDeliveryDays: 21,
@@ -44,11 +75,108 @@ export const RULES = {
   deliveryEstimate: { minSamples: 5, keep: 30, sameState: [1_500, 3_000] as const, otherState: [3_500, 8_000] as const,
     // When delivery would cost more than this share of the item, the buyer is offered meeting up or picking up instead.
     heavyShare: 0.5 },
+  // Made-to-order deposits and jobs in stages (shared/order-terms.ts). Mirror: CleerRules deposit*/event*/tailor*.
+  orders: {
+    listingMinPrice: 100,
+    // A shop's own delivery on a listing (Nearby: "Delivery · rider, today ₦2,500"): at most this much, the same cap
+    // delivery-action puts on a seller's own rider when no courier price is known. Delivered within this many days.
+    listingOwnDeliveryFeeMax: 5_000, listingOwnDeliveryDaysMax: 7,
+    // A service's call-out fee (Nearby-Service: "Call-out ₦0"), paid with the job and held with it.
+    listingCallOutFeeMax: 50_000,
+    depositPercentMin: 10, depositPercentMax: 90,
+    depositDefaultPercent: { cake: 50, photoVideo: 50, rentals: 50, other: 50, makeup: 30, entertainment: 30, hair: 20 } as Record<string, number>,
+    depositStartDaysMax: 3, depositStartDaysMaxExcellent: 7, depositEarlyStartTrustMin: 85, depositReminderDaysBefore: 1,
+    collectionLateAfterMs: 2 * H, collectionHoldUntilHour: 18,
+    // Dep-7 (shared/deposit-no-show.ts): a customer who hasn't collected is messaged up to noShowNudges times,
+    // noShowNudgeEveryMs apart, from collectionLateAfterMs past the collection time.
+    noShowNudges: 3, noShowNudgeEveryMs: H,
+    eventPartPercents: [20, 50, 30], eventDepositHoldDays: 7, eventShoppingDueDaysBefore: 4, eventShoppingReleaseDaysBefore: 3,
+    eventBalanceDueDaysBefore: 2, eventEarlyCancelKeepPercent: 10,
+    tailorStagePercents: [40, 32, 28], jobReminderDaysBefore: 3,
+    // A service booking with no problem reported is the seller's this long after the booking time (not wired yet).
+    serviceAutoReleaseAfterBookingMs: 2 * H,
+    // A booked customer who doesn't come (shared/booking-no-show.ts). Mirror: CleerRules.bookingNoShow*.
+    bookingNoShowPercent: 30, bookingNoShowWaitMs: 30 * 60_000,
+  },
+  // Pay codes (Pay via Cleer button, QR and typed code). The limits and thresholds are examples for the risk team to set.
+  // Mirror: CleerRules.payCode* (packages/cleer_core/lib/config/cleer_rules.dart). Logic: shared/pay-code-guard.ts.
+  payCodes: {
+    photoAbove: 250_000,          // a live photo of the item is needed above this price
+    reportsToPause: 3,            // this many buyer reports pause a code until a person has looked
+    proofCodeMs: 30 * 60_000,     // the code written beside the item in the live photo is good for this long
+    reviewTargetMs: 1 * H,        // staff aim to look at a code within this, during review hours
+    reviewHours: [8, 20] as const, // Lagos time
+    // By trust score. maxPerBuyer: null = the account limit; 0 = no pay codes.
+    bands: [
+      { band: 'AT_RISK', minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true },
+      { band: 'NEW', minTrust: 0, maxTrust: 100, maxPerBuyer: 50_000, photoAlways: true, reviewAlways: true },
+      { band: 'BUILDING', minTrust: 40, maxTrust: 59, maxPerBuyer: 150_000, photoAlways: false, reviewAlways: true },
+      { band: 'GOOD', minTrust: 60, maxTrust: 79, maxPerBuyer: 500_000, photoAlways: false, reviewAlways: false },
+      { band: 'EXCELLENT', minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false },
+    ],
+    // Items scammers copy most get a person's check whatever the seller's score.
+    secondCheckWords: ['iphone', 'samsung', 'phone', 'laptop', 'macbook', 'playstation', 'ps5', 'xbox', 'car', 'toyota', 'lexus', 'honda', 'generator', 'inverter', 'television', 'tv', 'camera', 'ipad', 'tablet'],
+  },
+  // Seller rewards for bringing buyers (Bring-1..4). Example figures; the fee-free reward is not granted yet.
+  bringBuyers: { firstSaleFreeSales: 1, milestoneBuyers: 10, milestoneFreeSales: 10, newBuyerWindowDays: 30, tellPerDay: 30, tellAgainDays: 30, resultsDays: 30 },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },
-  support: { maxMessagesPerDay: 50 },
+  // priorityLevels (a level perk): people at these levels are answered first in the staff support queue. Everyone
+  // else keeps the same reply targets as before; nobody waits longer than the complaint timelines allow.
+  support: { maxMessagesPerDay: 50, priorityLevels: ['GOLD', 'PLATINUM'] as readonly string[] },
+  // Complaint board, set by Nigerian practice (CBN: a tracking number at once, resolved within two weeks; fintechs reply
+  // within a working day): the number by text and email straight away, a person replies within 1 working day, and it is
+  // resolved within 14 days. Past that, or if they disagree, we tell them how to take it to the FCCPC.
+  complaints: { replyWorkingDays: 1, resolveDays: 14 },
+  // Edge-Del-Return (shared/returns.ts): a seller who owes the return courier has this long to pay for it.
+  // priceMarginPercent: added to what the seller pays, for a dearer price at booking; what isn't used goes back to them.
+  returns: { sellerPayMs: 48 * H, priceMarginPercent: 10 },
+  // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
+  trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
+  // Cleer on WhatsApp (shared/wa-bot/assistant.ts, design boards WA-Chat-*). brand: the header on every button message;
+  // footer: under every button message. cards: the branded pictures under WHATSAPP_MEDIA_BASE; a card is the picture at
+  // the top of its message, with the words as its caption, so it can never arrive after them. The deal steps' cards
+  // (created, shared, pay, paid, release, released) carry the deal's amount and come from shared/wa-card.ts. Limits per number:
+  // botMessages per botWindowSec, connectLinksPerHour, payCodesPerHour. A greeting while waiting for staff is always
+  // answered ("a team member will reply", with the menu button), within botMessages. staffWaitMs: a hand-off nobody picked up, or a team member who
+  // stopped replying, stops keeping the chat quiet after this long. Provider calls wait textTimeoutMs, or mediaTimeoutMs
+  // for a picture (the provider fetches it first).
+  whatsapp: { brand: 'Cleer', footer: 'Cleer · Payment held safely until delivery',
+    cards: { welcome: 'wa-welcome.png' },
+    botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffWaitMs: 2 * H,
+    textTimeoutMs: 8_000, mediaTimeoutMs: 20_000 },
+  // Shop team (Biz-Staff, Staff-Invite; shared/store-staff.ts). maxStaff: people on a shop's team besides the owner.
+  // ordersDays: how far back staff see the shop's orders. chatPerHour: buyer-chat messages one team member may send
+  // in an hour. Staff never see payouts or bank details, and never release or refund money (owner decision, 9 Dec 2026).
+  shopTeam: { maxStaff: 5, ordersDays: 60, chatPerHour: 60, chatMaxChars: 1000 },
   walletEnabled: false,
+  // Pay without an account (shared/guest-session.ts, guest-risk.ts), owner 9 Dec 2026: Nigeria is treated as high risk,
+  // so every check fails closed. Codes only to these countries' numbers; no code for a number whose SIM changed within
+  // simSwapHours, or that is reported (reportsBlockAt or more) or restricted. Without ID a guest may pay up to
+  // perDeal a deal and perDay / perMonth in all, and at most dealsPerDay deals; above that they make an account and
+  // verify their ID.
+  // CBN's tiered KYC: a guest is held to Tier 1, so their BVN is checked (and must be registered to the same number)
+  // and the limits sit inside the lowest published Tier 1 figure (₦30,000 a day). idTriesPerDay: BVN lookups a
+  // number may make in a day, so nobody can try BVNs one after another.
+  guestPay: { countries: ['+234'], simSwapHours: 168, reportsBlockAt: 1, perDeal: 30_000, perDay: 30_000, perMonth: 100_000, dealsPerDay: 3, idTriesPerDay: 3 },
+  // Two pricing proposals, built but switched OFF (9 Dec 2026): the owner turns one on here and in cleer_rules.dart.
+  // Fee-2-Checkout: a buyer's first `deals` deals carry no Cleer fee (Cleer absorbs the payment fee), at most
+  //   `maxFeePerDeal` naira of fee each, so one large deal can't take the offer far. Shared/proposals.ts.
+  // Back-5-Level: levels by deals finished (no dispute lost; buying and selling both count) and Trust Score, with
+  //   their perks. `feeBackPerMonth`: deals a Silver gets the fee back on each month. Deals under `minDeal` and more
+  //   than `samePersonPerYear` deals a year with the same person don't count.
+  proposals: {
+    firstDealsFree: { on: false, deals: 5, maxFeePerDeal: 5_000 },
+    levelPerks: {
+      on: false, minDeal: 2_000, samePersonPerYear: 3,
+      levels: [
+        { level: 'SILVER', deals: 10, trust: 0, feeBackPerMonth: 1, lowerFeeRate: null, sameDayPayout: false },
+        { level: 'GOLD', deals: 40, trust: 80, feeBackPerMonth: 1, lowerFeeRate: 0.015, sameDayPayout: false },
+        { level: 'PLATINUM', deals: 150, trust: 90, feeBackPerMonth: 1, lowerFeeRate: 0.015, sameDayPayout: true },
+      ],
+    },
+  },
 } as const;
 
 export type LevelName = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | string | null | undefined;
@@ -94,6 +222,8 @@ export type CancelReason =
   | 'SELLER_NO_DELIVERY'   // seller missed the delivery date + 48h; buyer cancelled
   | 'DISPUTE_BUYER'        // dispute decided for the buyer
   | 'PROHIBITED'           // banned item listed by the seller
+  | 'PARCEL_LOST'          // the courier lost the parcel (Edge-Del-Lost); the seller is paid from the courier's cover
+  | 'CUSTOMER_NO_SHOW'     // a deposit order the customer never collected (Dep-7): the seller keeps the deposit, the rest goes back
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
@@ -117,6 +247,8 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   SELLER_NO_DELIVERY:  { feeToBuyer: false, recoverFromSeller: false, label: 'Seller didn’t deliver' },
   DISPUTE_BUYER:       { feeToBuyer: false, recoverFromSeller: false, label: 'Dispute decided for the buyer' },
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
+  PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
+  CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 
@@ -209,3 +341,18 @@ export const payoutSendCost = (amountNgn: number): number => sendCostFor(amountN
 export const refundSendCost = (amountNgn: number): number => sendCostFor(amountNgn, flatSendCost(process.env.REFUND_SEND_COST_NGN));
 /** The charge behind a refund of `sentNgn` that was already worked out, so a later run reads the same figures. */
 export const refundSendCostOfSent = (sentNgn: number): number => sendCostOfSent(sentNgn, flatSendCost(process.env.REFUND_SEND_COST_NGN));
+
+/** True when [nowMs] falls in quiet hours, Lagos time (UTC+1, no daylight saving). */
+export function inQuietHours(nowMs: number) {
+  const hour = new Date(nowMs + 3_600_000).getUTCHours();
+  const { quietFromHour: from, quietToHour: to } = RULES.comeBack;
+  return from > to ? hour >= from || hour < to : hour >= from && hour < to;
+}
+
+/**
+ * Back-3-Reminders: whether a suggestion may go out now. Only when the person has suggestions on, outside quiet hours
+ * (when they keep quiet hours on), and when fewer than the daily number went out since Lagos midnight.
+ */
+export function suggestionMaySend(o: { nowMs: number; suggestions: boolean; quietHours: boolean; sentToday: number }) {
+  return o.suggestions && !(o.quietHours && inQuietHours(o.nowMs)) && o.sentToday < RULES.comeBack.suggestionsPerDay;
+}

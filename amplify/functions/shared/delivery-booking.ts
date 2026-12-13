@@ -9,18 +9,23 @@ import { fail } from './auth.utils';
  * Ambiguous bookings remain reserved, and paid for, until staff review them.
  */
 export async function reserveDeliverySlot(client: any, a: any, actor: string, payer: Record<string, unknown> = {}) {
+  if (['PENDING', 'REVIEW'].includes(a.deliveryBookingState)) {
+    fail('BOOKING_PENDING', 'Cleer is checking the previous delivery booking. Do not book again.');
+  }
   const id = randomUUID();
   const previous = a.activeShipmentId;
   const condition = { status: { eq: a.status }, ...(previous ? { activeShipmentId: { eq: previous } } : { or: [{ activeShipmentId: { attributeExists: false } }, { activeShipmentId: { eq: null } }] }) };
   if (!await updateAgreementIf(client, { id: a.id, activeShipmentId: id, deliveryBookingState: 'PENDING', deliveryBookingStartedAt: new Date().toISOString(), lastUpdatedBy: actor, ...payer }, condition)) fail('CHANGED', 'A delivery booking is already being created. Refresh before trying again.');
   return id;
 }
-export async function bookingReview(client: any, a: any, shipmentId: string) {
-  const held = await updateAgreementIf(client, { id:a.id, deliveryBookingState:'REVIEW', lastUpdatedBy:'DELIVERY_BOOKING' }, { activeShipmentId:{eq:shipmentId} });
+export async function bookingReview(client: any, a: any, shipmentId: string, provider?: string, providerRef?: string) {
+  const held = await updateAgreementIf(client, { id:a.id, deliveryBookingState:'REVIEW', lastUpdatedBy:'DELIVERY_BOOKING' }, { activeShipmentId:{eq:shipmentId}, deliveryBookingState:{ne:'COMPLETE'} });
   if (!held) fail('CHANGED');
   const id=`booking-${shipmentId}`;
   const r=await client.models.ExceptionCase.create({id,kind:'DELIVERY_BOOKING',severity:'HIGH',status:'OPEN',agreementId:a.id,
-    summary:'Delivery booking outcome requires reconciliation. Do not book again until the provider confirms cancellation or completion.',suggestedAction:'Reconcile provider booking before clearing the active delivery slot.',createdAt:new Date().toISOString()});
+    summary:'Delivery booking outcome requires reconciliation. Do not book again until the provider confirms cancellation or completion.',suggestedAction:provider
+      ? `Check ${provider} for agreement ${a.id}${providerRef ? ` and booking reference ${providerRef}` : ''}. Confirm the existing booking or its cancellation before clearing the slot.`
+      : 'Reconcile provider booking before clearing the active delivery slot.',createdAt:new Date().toISOString()});
   if(r.errors?.length && !(await client.models.ExceptionCase.get({id})).data) fail('BOOKING_REVIEW_SAVE_FAILED');
 }
 
@@ -40,9 +45,9 @@ export async function reviewStuckBookings(client: any, agreements: any[]) {
     if (a.deliveryBookingState !== 'PENDING' || !a.activeShipmentId) continue;
     const started = Date.parse(a.deliveryBookingStartedAt ?? a.updatedAt ?? '');
     if (!Number.isFinite(started) || started > cutoff) continue;
-    const s = (await client.models.Shipment.get({ id: a.activeShipmentId })).data;
-    if (s) continue; // it finished after all
-    await bookingReview(client, a, a.activeShipmentId).catch(() => undefined);
+    const shipment = await client.models.Shipment.get({ id: a.activeShipmentId });
+    if (shipment.errors?.length) continue;
+    await bookingReview(client, a, a.activeShipmentId, shipment.data?.provider, shipment.data?.providerRef).catch(() => undefined);
   }
 }
 

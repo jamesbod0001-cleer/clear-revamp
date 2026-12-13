@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -76,6 +77,12 @@ class FeeBreakdownCard extends StatelessWidget {
           Gap(Dimens.spacing.sp12),
         ],
         PaymentBreakdownCard(breakdown: b, viewerIsBuyer: !isRequest),
+        // Fee-2-Checkout: how the buyer can pay, under the total they will pay.
+        if (!isRequest)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(tr.buyPoweredBy, key: const Key('fee-powered-by'), style: const TextStyle(fontSize: 12, height: 1.3, color: AppColors.grey700)),
+          ),
         // Cleer charges no service fee today; the line only appears if one is ever set.
         if (cleerFee > 0)
           Padding(

@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -16,6 +17,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 final completedDealRatingProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
+  // The other person's rating arrives later; both show once it does.
+  rereadOnChange(ref, agreementId: id);
   final user = ref.watch(userProfileProvider).value;
   if (user == null) return const {};
   final result = await runGrowth(ref.watch(growthRepositoryProvider), 'completedDealRatingStatus', {'agreementId': id});
@@ -28,7 +31,7 @@ class RateCounterpartySheet extends HookConsumerWidget {
   final List<String> initialTags;
 
   static Future<void> show(BuildContext context, {required Agreement agreement, int initialStars = 0, List<String> initialTags = const []}) =>
-      CustomBottomSheet.show(context: context, child: RateCounterpartySheet(agreement: agreement, initialStars: initialStars, initialTags: initialTags));
+      CustomBottomSheet.show(context: context, scrollable: true, child: RateCounterpartySheet(agreement: agreement, initialStars: initialStars, initialTags: initialTags));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

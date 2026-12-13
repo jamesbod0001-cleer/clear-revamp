@@ -4,6 +4,9 @@
 
 type Row = Record<string, any>;
 
+/** RULES.minDealAmount, written here because this file cannot import (a test keeps the two equal). */
+export const MIN_DEAL_AMOUNT = 1_500;
+
 // Only the transitions the shipped app makes. A row keeping its status always passes.
 // DISPUTED is never set by the app: disputeAction opens the case and holds the money in the same step. A status
 // written by the app would freeze the money with no case for staff to decide and take away the buyer's cancel options.
@@ -32,7 +35,7 @@ const LOCKED_AGREEMENT_FIELDS = [
     'participants', 'recipientAccountNumber', 'recipientBankCode', 'feeBearer', 'category', 'expectedReleaseDate',
     'inspectionWindowSec', 'isPerishable', 'deliveryMethod', 'invitedPhone', 'promoId',
     'storefrontListingId', 'storefrontQuantity', 'bookingStartsAt', 'retainerMonth',
-    'goodsDestination', 'serviceLocation', 'trustedPersonDraft',
+    'goodsDestination', 'serviceLocation', 'trustedPersonDraft', 'orderTerms',
 ];
 
 // "Shipped" decides who can cancel, so delivery progress can only move forward.
@@ -64,7 +67,7 @@ function transitionRefusal(table: Record<string, string[]>, from: string, to: un
 
 export function checkAgreementUpdate(input: Row, stored: Row | null, callerId: string): string | null {
     if (!stored) return 'NOT_FOUND';
-    if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems' || PROPOSAL_FIELDS.includes(field))) return 'SERVER_FIELDS_ONLY';
+    if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'paymentLinkChannel' || field === 'sellerPayoutRetryAt' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems' || PROPOSAL_FIELDS.includes(field))) return 'SERVER_FIELDS_ONLY';
     if (stored.serviceKind === 'RIDER_DELIVERY' && input.status && input.status !== stored.status) return 'USE_RIDER_PAYMENT_FLOW';
     // A delivery top-up follows its item deal; only the server moves it.
     if ((stored.serviceKind === 'DELIVERY_TOPUP' || stored.serviceKind === 'DELIVERY_SELLER') && input.status && input.status !== stored.status) return 'USE_DELIVERY_FLOW';
@@ -95,6 +98,10 @@ export function checkMilestoneUpdate(input: Row, milestone: Row | null, agreemen
     }
     const refusal = transitionRefusal(MILESTONE_TRANSITIONS, milestone.status, input.status);
     if (refusal) return refusal;
+    if (input.status !== milestone.status && ['IN_PROGRESS', 'READY_FOR_RELEASE'].includes(input.status)) {
+        if (callerId !== agreement.recipientId) return 'ONLY_SELLER_CAN_MARK_READY';
+        if (agreement.status !== 'IN_PROGRESS' || agreement.activeMilestoneId !== milestone.id) return 'MILESTONE_NOT_ACTIVE';
+    }
     if (input.status === 'PROCESSING_RELEASE' && milestone.status !== 'PROCESSING_RELEASE' && agreement.senderId !== callerId) {
         return 'ONLY_SENDER_CAN_RELEASE';
     }
@@ -109,7 +116,10 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
         if (input.storefrontListingId != null || input.storefrontQuantity != null || input.bookingStartsAt != null || input.retainerMonth != null) return 'SERVER_FIELDS_ONLY';
         if (input.serviceKind || input.deliveryParentAgreementId || input.deliveryShipmentId || input.riderFeeSource || input.deliveryRiderFeeId || input.activeDisputeId || input.pendingDispute) return 'SERVER_FIELDS_ONLY';
         if (input.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
-        return input.initiatorId === callerId ? null : 'INITIATOR_MUST_BE_CALLER';
+        if (input.initiatorId !== callerId) return 'INITIATOR_MUST_BE_CALLER';
+        // The smallest deal one person can start with another. Shop orders and payment links are created by the
+        // server with their own floor and never pass through here.
+        return typeof input.amount === 'number' && input.amount >= MIN_DEAL_AMOUNT ? null : 'AMOUNT_BELOW_MINIMUM';
     }
     if (field === 'createMilestone') return input.status === 'PENDING' ? null : 'MUST_START_AS_PENDING';
     if (field === 'listPayoutDestinations') return args.filter?.userId?.eq === callerId ? null : 'FILTER_BY_OWN_USER_REQUIRED';
@@ -133,6 +143,8 @@ export function checkUserUpdate(input: Row, stored: Row | null): string | null {
     const fields = ['identityId', 'phoneNumber', 'referredByCode', 'flutterwaveCustomerId', 'referralCode'].filter((f) => (stored[f] ?? null) !== null);
     const changed = changedField(input, stored, fields);
     if (changed) return `LOCKED_FIELD_${changed}`;
+    const suspensionChange = changedField(input, stored, ['suspendedUntil', 'suspendCategory', 'suspendReason']);
+    if (suspensionChange) return `LOCKED_FIELD_${suspensionChange}`;
     if (stored.nameLocked) {
         const name = changedField(input, stored, ['firstName', 'lastName']);
         if (name) return `LOCKED_FIELD_${name}`;

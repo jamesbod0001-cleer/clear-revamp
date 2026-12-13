@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer_core/cleer_core.dart' show PayoutDestination;
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
@@ -91,6 +92,8 @@ class CancelOptions {
 
 final cancelOptionsProvider = FutureProvider.autoDispose
     .family<CancelOptions, String>((ref, agreementId) async {
+      // The other side can ask to cancel, ship, or pay while this page is open: the choices change with the deal.
+      rereadOnChange(ref, agreementId: agreementId);
       if (ref.watch(guestModeProvider))
         return CancelOptions(SampleData.cancelOptions(agreementId));
       return CancelOptions(
@@ -128,6 +131,8 @@ class RefundSummary {
 
 final refundStatusProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, agreementId) async {
+      // A refund moves from "being prepared" to "sent" to "arrived" on the server.
+      rereadOnChange(ref, agreementId: agreementId);
       if (ref.watch(guestModeProvider)) return const {};
       return _m(
         await runGrowth(ref.watch(growthRepositoryProvider), 'refundStatus', {
@@ -200,3 +205,32 @@ Future<Map<String, dynamic>> acceptBuyerInvitation(
     'payoutBankCode': payout.bankCode,
   }),
 );
+
+
+/// The bank account a pay-to-a-bank-account deal pays into, as the invited seller may see it: enough to recognise
+/// their own account, never the full number.
+class NamedPayout {
+  const NamedPayout({required this.bankCode, required this.last4, this.accountName});
+  final String bankCode, last4;
+  final String? accountName;
+
+  /// One of the seller's saved payout banks is the account the buyer named.
+  bool matches(PayoutDestination d) => d.bankCode == bankCode && d.accountNumber.endsWith(last4);
+
+  static NamedPayout? fromJson(Map<String, dynamic> j) {
+    final code = '${j['bankCode'] ?? ''}', last4 = '${j['last4'] ?? ''}';
+    if (j['locked'] != true || code.isEmpty || last4.length != 4) return null;
+    final name = '${j['accountName'] ?? ''}'.trim();
+    return NamedPayout(bankCode: code, last4: last4, accountName: name.isEmpty ? null : name);
+  }
+}
+
+/// Null for an ordinary deal (the seller picks any payout bank of their own), and when the server cannot say.
+final namedPayoutProvider = FutureProvider.autoDispose.family<NamedPayout?, String>((ref, shortCode) async {
+  if (ref.watch(guestModeProvider)) return null;
+  try {
+    return NamedPayout.fromJson(_m(await runGrowth(ref.watch(growthRepositoryProvider), 'namedPayout', {'shortCode': shortCode})));
+  } catch (_) {
+    return null;
+  }
+});

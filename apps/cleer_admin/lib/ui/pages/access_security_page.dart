@@ -43,6 +43,7 @@ class _AccessDetails extends HookConsumerWidget {
       busy.value = true;
       try {
         final result = await ref.read(adminApiProvider).action(action, payload, reason: why);
+        if (result.ok) adminActionDone();
         if (!context.mounted) return;
         if (action == 'session.elevate' && result.ok) {
           confirmedUntil.value = (result.data as Map?)?['expiresAt'] as String?;
@@ -93,7 +94,7 @@ class _AccessDetails extends HookConsumerWidget {
             if (password.text.isEmpty || code.text.length != 6) return say('Enter your password and the 6-digit code.');
             call('session.elevate', {'password': password.text, 'totp': code.text});
           },
-          child: const Text('Confirm it’s me'),
+          child: Text(tr.confirmItsMe),
         ),
       ]),
     );
@@ -118,7 +119,7 @@ class _AccessDetails extends HookConsumerWidget {
                     refresh();
                     ref.invalidate(sessionProvider);
                   },
-                  child: const Text('End now'),
+                  child: Text(tr.endNow),
                 )),
               ]),
           ],
@@ -134,7 +135,7 @@ class _AccessDetails extends HookConsumerWidget {
               onChanged: busy.value ? null : (p) => permission.value = p,
             ),
             Align(alignment: Alignment.centerLeft, child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Text('For ', style: TextStyle(color: kitMuted)),
+              Text(tr.forLabel, style: TextStyle(color: kitMuted)),
               KitSwitch<int>(options: const {15: '15 minutes', 30: '30 minutes', 60: '1 hour'}, value: minutes.value, onChanged: (v) => minutes.value = v),
             ])),
           ]),
@@ -148,7 +149,7 @@ class _AccessDetails extends HookConsumerWidget {
               if (reason.text.trim().length < 5) return say('Say why you need it, in a few words.');
               call('access.request', {'permission': permission.value, 'minutes': minutes.value}, reason.text.trim());
             },
-            child: const Text('Send request'),
+            child: Text(tr.sendRequest),
           ),
         ],
         if (requests.isNotEmpty) ...[
@@ -241,7 +242,7 @@ class _PolicyEditor extends HookConsumerWidget {
               Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                 icon: const Icon(Icons.add, size: 16),
                 onPressed: () => networks.text = [...networks.text.split('\n').where((s) => s.trim().isNotEmpty), currentIp!].toSet().join('\n'),
-                label: Text('Add the network you are on now ($currentIp)'),
+                label: Text(tr.addTheNetworkYouAreOn('$currentIp')),
               )),
           ],
           _gap,
@@ -254,7 +255,7 @@ class _PolicyEditor extends HookConsumerWidget {
               }, sensitive: true, confirmText: tr.requestSecurityPolicyChange);
               refresh();
             },
-            child: const Text('Send for approval'),
+            child: Text(tr.sendForApproval),
           ),
         ]),
       ),
@@ -270,13 +271,13 @@ class _PolicyEditor extends HookConsumerWidget {
           OutlinedButton(
             onPressed: () async {
               if (employee.text.trim().isEmpty || customer.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter both IDs.')));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.enterBothIds)));
                 return;
               }
               await runAdminAction(context, ref, 'staff.linkCustomer', {'staffId': employee.text.trim(), 'userId': customer.text.trim()}, sensitive: true);
               refresh();
             },
-            child: const Text('Send link for approval'),
+            child: Text(tr.sendLinkForApproval),
           ),
         ]),
       ),

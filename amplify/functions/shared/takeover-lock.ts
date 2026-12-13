@@ -1,0 +1,331 @@
+import { createHash } from 'node:crypto';
+import {
+  AdminForgetDeviceCommand, AdminListDevicesCommand, AdminSetUserPasswordCommand, AdminUserGlobalSignOutCommand, ListUsersCommand,
+} from '@aws-sdk/client-cognito-identity-provider';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { fail } from './auth.utils';
+import { canonicalNin, identityEvidenceRejection } from './identity-policy';
+import { hmac } from './limits';
+import { SELFIE_MATCH_THRESHOLD } from './providers/dojah';
+import type { IdentityProvider } from './providers/identity-provider';
+import { RULES } from './rules';
+import { createActivityRecord } from './activity.utils';
+import { sendCodeSms } from './otp-sms';
+
+/**
+ * Edge-ID-Takeover, "We locked your account to protect it". Off unless TAKEOVER_LOCK_ENABLED is 'true'.
+ *
+ * The takeover this stops: someone gets into an account from a phone it has never been used on and at once changes
+ * the payout bank to their own. When a bank change is asked for from a device that first signed in within
+ * RULES.security.newDeviceWindowMs, on an account that already has an older device, the change is refused and the
+ * account is locked: no bank change, no release, and payouts are held. A new bank already waits an hour before
+ * its first payout (new-bank-hold.ts); the lock is what tells the owner and gives them the way to shut the door.
+ *
+ * Who can lift it:
+ *   - On a device the account has used for longer than the window: "It was me" with the password, or "It wasn't
+ *     me", which sets a new password, signs every device out and forgets the new one.
+ *   - On the new device itself, or any other recent one, the password is not enough (whoever got in has it): only
+ *     a selfie that matches the ID this account is verified with lifts the lock (proveByFace).
+ *
+ * The device is the one named in the caller's sign-in token (`device_key`), which the app cannot choose. Where the
+ * token names none, nothing can be told about the device and nothing is locked.
+ *
+ * The lock is one row beside the other security records (ACCOUNT_SECURITY_TABLE). It does not expire by itself.
+ *
+ * What this does not do: the bank itself is saved by the app straight to the database, so the question is one the
+ * app asks before saving. An altered app could skip it; that bank then only meets the 24-hour wait, as today.
+ */
+type Source = Record<string, string | undefined>;
+type Sender = { send: (command: any) => Promise<any> };
+/** `alert` tells the owner their account was locked (Alerts-Map). Tests pass their own. */
+type Deps = { cognito: Sender; store?: Sender; source?: Source; now?: number; alert?: (client: any, sub: string, user: any, lock: SecurityLock) => Promise<void> };
+
+/** The words the owner gets, by push and by text to the account's own number. */
+export function lockAlertText(lock: Pick<SecurityLock, 'deviceName'>) {
+  const device = lock.deviceName ? `a new phone (${lock.deviceName})` : 'a new phone';
+  return {
+    heading: 'We locked your account to keep it safe',
+    body: `Someone on ${device} tried to change your payout bank, so we stopped it and paused your payouts. If it was you, open Cleer and confirm. If it wasn't, open Cleer on your usual phone and secure your account. Cleer will never ask for your PIN or a code.`,
+  };
+}
+
+/**
+ * Alerts-Map: "We locked your account to keep it safe". In the app's activity (so every signed-in phone gets the push)
+ * and by text to the account's own verified number, which the phone that set the lock off may not have. A failed
+ * message never undoes the lock.
+ */
+async function alertOwner(client: any, sub: string, user: any, lock: SecurityLock) {
+  const { heading, body } = lockAlertText(lock);
+  await createActivityRecord(client, sub, 'PAYMENT', heading, body, LOCK_ALERT_TARGET).catch(() => undefined);
+  const phone = typeof user?.phoneNumber === 'string' && /^\+[1-9]\d{9,14}$/.test(user.phoneNumber) ? user.phoneNumber : null;
+  if (phone) await sendCodeSms(phone, `Cleer: ${body}`).catch(() => undefined);
+}
+/** The activity's target: the app opens the account lock screen from it. */
+export const LOCK_ALERT_TARGET = 'account-lock';
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const key = (sub: string) => ({ id: `LOCK#${sub}` });
+const DAY_MS = 86_400_000;
+
+export const takeoverLockEnabled = (source: Source = process.env) => source.TAKEOVER_LOCK_ENABLED === 'true';
+
+export type SecurityLock = {
+  lockedAt: number; tried: 'CHANGE_PAYOUT_BANK'; deviceKey: string; deviceName: string | null;
+  /** What the seller's payout hold was before the lock, put back when it lifts. */
+  payoutHoldBefore: string | null;
+  faceTries?: number; faceTriesDay?: number;
+};
+
+/** The device the caller is signed in on, from their sign-in token. Null when the token names none. */
+export function callerDeviceKey(event: any): string | null {
+  const value = event?.identity?.claims?.device_key;
+  return typeof value === 'string' && /^[\w-]{1,55}$/.test(value) ? value : null;
+}
+
+/** The lock on this account, or null. Always null while the feature is off. */
+export async function readLock(sub: string, store: Sender = db, source: Source = process.env): Promise<SecurityLock | null> {
+  const table = source.ACCOUNT_SECURITY_TABLE;
+  if (!takeoverLockEnabled(source) || !table || !sub) return null;
+  const { Item } = await store.send(new GetCommand({ TableName: table, Key: key(sub), ConsistentRead: true }));
+  return Item && Number(Item.lockedAt) > 0 ? (Item as SecurityLock) : null;
+}
+
+/** What the app shows of a lock: when, on what device, what was tried. Never the device key. */
+export function lockView(lock: SecurityLock | null, deviceKey: string | null) {
+  if (!lock) return { locked: false };
+  return {
+    locked: true, lockedAt: new Date(lock.lockedAt).toISOString(), deviceName: lock.deviceName, tried: lock.tried,
+    // The phone asking is the one that set the lock off, or cannot be told apart from it.
+    thisDevice: !deviceKey || deviceKey === lock.deviceKey,
+  };
+}
+
+type Device = { DeviceKey?: string; DeviceCreateDate?: Date | string | number; DeviceAttributes?: { Name?: string; Value?: string }[] };
+const createdMs = (d: Device) => +new Date(d.DeviceCreateDate as any);
+const deviceName = (d: Device | undefined) => d?.DeviceAttributes?.find(a => a.Name === 'device_name')?.Value?.slice(0, 80) || null;
+
+/** A device counts as established once the account has used it for longer than the window. */
+export function deviceStanding(devices: Device[], deviceKey: string | null, nowMs: number, windowMs: number = RULES.security.newDeviceWindowMs) {
+  const current = deviceKey ? devices.find(d => d.DeviceKey === deviceKey) : undefined;
+  const old = (d: Device) => Number.isFinite(createdMs(d)) && createdMs(d) <= nowMs - windowMs;
+  const established = !!current && old(current);
+  // New to an account that someone else has been using: the case the lock is for. A first phone, or an account
+  // whose every device is recent, is not it.
+  const newcomer = !!current && Number.isFinite(createdMs(current)) && !established && devices.some(d => d.DeviceKey !== deviceKey && old(d));
+  return { known: !!current, established, newcomer, name: deviceName(current) };
+}
+
+async function usernameOf(sub: string, cognito: Sender, source: Source) {
+  const found = await cognito.send(new ListUsersCommand({ UserPoolId: source.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
+  return (found.Users?.[0]?.Username as string | undefined) ?? null;
+}
+
+async function devicesOf(username: string, cognito: Sender, source: Source): Promise<Device[]> {
+  const out: Device[] = [];
+  let token: string | undefined;
+  do {
+    const page = await cognito.send(new AdminListDevicesCommand({ UserPoolId: source.USER_POOL_ID!, Username: username, Limit: 60, PaginationToken: token }));
+    out.push(...(page.Devices ?? []));
+    token = page.PaginationToken;
+  } while (token && out.length < 300);
+  return out;
+}
+
+/**
+ * Asked by the app before a payout bank is added or replaced. `allowed: false` comes with the lock to show. A device
+ * that cannot be identified, or an account with no older device, is allowed: the 24-hour wait on a new bank still
+ * applies to it.
+ */
+export async function guardBankChange(client: any, sub: string, deviceKey: string | null, deps: Deps) {
+  const source = deps.source ?? process.env, store = deps.store ?? db, now = deps.now ?? Date.now();
+  if (!takeoverLockEnabled(source) || !source.ACCOUNT_SECURITY_TABLE) return { allowed: true };
+  const existing = await readLock(sub, store, source);
+  if (existing) return { allowed: false, ...lockView(existing, deviceKey) };
+  if (!deviceKey) return { allowed: true };
+  const username = await usernameOf(sub, deps.cognito, source);
+  if (!username) return { allowed: true };
+  const standing = deviceStanding(await devicesOf(username, deps.cognito, source), deviceKey, now);
+  if (!standing.newcomer) return { allowed: true };
+  const user = (await client.models.User.get({ id: sub })).data;
+  const lock: SecurityLock = { lockedAt: now, tried: 'CHANGE_PAYOUT_BANK', deviceKey, deviceName: standing.name, payoutHoldBefore: user?.firstPayoutHoldUntil ?? null };
+  try {
+    await store.send(new PutCommand({ TableName: source.ACCOUNT_SECURITY_TABLE, Item: { ...key(sub), ...lock }, ConditionExpression: 'attribute_not_exists(id)' }));
+  } catch (error: any) {
+    if (error?.name !== 'ConditionalCheckFailedException') throw error;
+    return { allowed: false, ...lockView(await readLock(sub, store, source) ?? lock, deviceKey) };
+  }
+  // Payouts wait until the lock lifts. A later hold already on the account is kept.
+  const until = now + RULES.security.takeoverPayoutHoldMs;
+  if (!(Date.parse(user?.firstPayoutHoldUntil ?? '') >= until)) await client.models.User.update({ id: sub, firstPayoutHoldUntil: new Date(until).toISOString() });
+  await (deps.alert ?? alertOwner)(client, sub, user, lock).catch(() => undefined);
+  return { allowed: false, ...lockView(lock, deviceKey) };
+}
+
+/** The activity's target for a new sign-in: the app opens the signed-in devices page from it. */
+export const SIGN_IN_ALERT_TARGET = 'account-devices';
+
+/** Alerts-Map "New sign-in on another phone · Was this you?": the words, by push and by text to the account's number. */
+export function signInAlertText(deviceName: string | null) {
+  const device = deviceName ? `a new phone (${deviceName})` : 'a new phone';
+  return {
+    heading: 'New sign-in on another phone',
+    body: `Someone signed in to your Cleer account on ${device}. If it was you, you don't need to do anything. If it wasn't, open Cleer on your usual phone, check your devices and change your password. Cleer will never ask for your PIN or a code.`,
+  };
+}
+
+/**
+ * Called by the app right after a sign-in. When the phone it was made on is new to an account that already has an
+ * older phone (the same test as the lock, deviceStanding), the owner is told once per phone: the activity's fixed id
+ * makes a repeat a no-op, and the text goes only with the first. Under the lock's switch, because it trusts the same
+ * device record. Never throws: a sign-in never fails because an alert couldn't be sent.
+ */
+export async function signInAlert(client: any, sub: string, deviceKey: string | null, deps: Pick<Deps, 'cognito' | 'source' | 'now'> & { sms?: (phone: string, text: string) => Promise<unknown> }) {
+  const source = deps.source ?? process.env, now = deps.now ?? Date.now();
+  try {
+    if (!takeoverLockEnabled(source) || !deviceKey || !sub) return { alerted: false };
+    const username = await usernameOf(sub, deps.cognito, source);
+    if (!username) return { alerted: false };
+    const standing = deviceStanding(await devicesOf(username, deps.cognito, source), deviceKey, now);
+    if (!standing.newcomer) return { alerted: false };
+    const id = `signin-${createHash('sha256').update(`${sub}:${deviceKey}`).digest('hex').slice(0, 32)}`;
+    if ((await client.models.Activity.get({ id })).data) return { alerted: false };
+    const { heading, body } = signInAlertText(standing.name);
+    const made = await createActivityRecord(client, sub, 'PAYMENT', heading, body, SIGN_IN_ALERT_TARGET, undefined, undefined, id);
+    if (!made) return { alerted: false };
+    const user = (await client.models.User.get({ id: sub })).data;
+    const phone = typeof user?.phoneNumber === 'string' && /^\+[1-9]\d{9,14}$/.test(user.phoneNumber) ? user.phoneNumber : null;
+    if (phone) await (deps.sms ?? sendCodeSms)(phone, `Cleer: ${body}`).catch(() => undefined);
+    return { alerted: true };
+  } catch (e) {
+    console.error(JSON.stringify({ level: 'ERROR', message: 'SIGN_IN_ALERT_FAILED', error: String((e as Error)?.message ?? e).slice(0, 200) }));
+    return { alerted: false };
+  }
+}
+
+/** What the app asks on opening: is this account locked, and is this the phone that set it off. */
+export async function lockStatus(sub: string, deviceKey: string | null, deps: Pick<Deps, 'store' | 'source'> = {}) {
+  const source = deps.source ?? process.env;
+  return { enabled: takeoverLockEnabled(source), ...lockView(await readLock(sub, deps.store ?? db, source), deviceKey) };
+}
+
+/** Refuses with a plain sentence while the account is locked. Used where money would move. */
+export async function refuseWhileLocked(sub: string, store: Sender = db, source: Source = process.env) {
+  if (await readLock(sub, store, source)) fail('ACCOUNT_LOCKED', 'Your account is locked for safety. Open Cleer and unlock it first.');
+}
+
+async function lift(client: any, sub: string, lock: SecurityLock, store: Sender, source: Source) {
+  // Put the payout hold back as it was. One that has since passed is simply cleared.
+  await client.models.User.update({ id: sub, firstPayoutHoldUntil: lock.payoutHoldBefore });
+  await store.send(new DeleteCommand({ TableName: source.ACCOUNT_SECURITY_TABLE, Key: key(sub) }));
+}
+
+/** The caller must be on a device the account has used for longer than the window. */
+async function requireEstablishedDevice(sub: string, deviceKey: string | null, lock: SecurityLock, deps: Deps) {
+  const source = deps.source ?? process.env;
+  const username = await usernameOf(sub, deps.cognito, source);
+  const refuse = () => fail('USE_KNOWN_DEVICE', 'Use a phone you have used Cleer on before, or prove it’s you with your ID and a selfie.');
+  if (!username || !deviceKey || deviceKey === lock.deviceKey) refuse();
+  if (!deviceStanding(await devicesOf(username!, deps.cognito, source), deviceKey, deps.now ?? Date.now()).established) refuse();
+  return username!;
+}
+
+/** "It was me", on an established device: the password lifts the lock. */
+export async function confirmItWasMe(client: any, sub: string, deviceKey: string | null, input: { password?: unknown; totp?: unknown },
+  deps: Deps & { checkPassword: (sub: string, input: { password?: unknown; totp?: unknown }) => Promise<unknown> }) {
+  const source = deps.source ?? process.env, store = deps.store ?? db;
+  const lock = await readLock(sub, store, source);
+  if (!lock) return { ok: true, locked: false };
+  await requireEstablishedDevice(sub, deviceKey, lock, deps);
+  await deps.checkPassword(sub, input);
+  await lift(client, sub, lock, store, source);
+  return { ok: true, locked: false };
+}
+
+const WEAK_PASSWORD = 'Choose a password of at least 8 characters with a capital letter, a small letter and a number.';
+
+/**
+ * "It wasn't me: secure my account", on an established device: a new password is set, the new device is forgotten,
+ * every device is signed out, and the lock lifts. The owner then signs in again with the new password.
+ */
+export async function secureAccount(client: any, sub: string, deviceKey: string | null, input: { password?: unknown; totp?: unknown; newPassword?: unknown },
+  deps: Deps & { checkPassword: (sub: string, input: { password?: unknown; totp?: unknown }) => Promise<unknown> }) {
+  const source = deps.source ?? process.env, store = deps.store ?? db;
+  const lock = await readLock(sub, store, source);
+  if (!lock) fail('NOT_LOCKED', 'Your account isn’t locked.');
+  const next = input.newPassword;
+  // The sign-in service's own rule (backend.ts passwordPolicy), checked first so nothing is half done when it is not met.
+  if (typeof next !== 'string' || next.length < 8 || next.length > 256 || !/[A-Z]/.test(next) || !/[a-z]/.test(next) || !/[0-9]/.test(next)) fail('WEAK_PASSWORD', WEAK_PASSWORD);
+  if (next === input.password) fail('SAME_PASSWORD', 'Choose a password you have not used on this account.');
+  const username = await requireEstablishedDevice(sub, deviceKey, lock!, deps);
+  await deps.checkPassword(sub, input);
+  const pool = { UserPoolId: source.USER_POOL_ID!, Username: username };
+  try {
+    await deps.cognito.send(new AdminSetUserPasswordCommand({ ...pool, Password: next as string, Permanent: true }));
+  } catch (error: any) {
+    if (error?.name === 'InvalidPasswordException') fail('WEAK_PASSWORD', WEAK_PASSWORD);
+    throw error;
+  }
+  try {
+    await deps.cognito.send(new AdminForgetDeviceCommand({ ...pool, DeviceKey: lock!.deviceKey }));
+  } catch (error: any) {
+    if (error?.name !== 'ResourceNotFoundException') throw error; // already gone
+  }
+  await deps.cognito.send(new AdminUserGlobalSignOutCommand(pool));
+  await lift(client, sub, lock!, store, source);
+  return { ok: true, locked: false, signedOut: true };
+}
+
+/**
+ * "It was me", on the new device or any recent one: the person enters the NIN or BVN this account is verified with
+ * and takes a selfie. The lock lifts only when the ID is this account's and the face clearly matches it. A few
+ * tries a day (RULES.security.takeoverFaceTriesPerDay), since each one is a paid check.
+ */
+export async function proveByFace(client: any, sub: string, input: { nin: string; selfieKey: string; idType?: string | null },
+  deps: { pepper: string; previousPepper?: string; readSelfie: (key: string) => Promise<Buffer>; provider: () => Promise<IdentityProvider> | IdentityProvider; store?: Sender; source?: Source; now?: number }) {
+  const source = deps.source ?? process.env, store = deps.store ?? db, now = deps.now ?? Date.now();
+  const lock = await readLock(sub, store, source);
+  if (!lock) return { status: 'VERIFIED', reason: 'NOT_LOCKED', attemptsLeft: 0 };
+  const idType = input.idType === 'BVN' ? 'BVN' : 'NIN';
+  const identifier = String(input.nin ?? '').trim();
+  if (!/^\d{11}$/.test(identifier)) fail(idType === 'BVN' ? 'INVALID_BVN' : 'INVALID_NIN', `${idType} must be 11 digits.`);
+  const user = (await client.models.User.get({ id: sub })).data;
+  if (!user || !['NIN', 'BUSINESS'].includes(user.kycTier)) fail('NEEDS_SUPPORT', 'This account has no verified ID to check against. Contact Cleer Support.');
+  if (!user.identityId || !String(input.selfieKey ?? '').startsWith(`kyc/${user.identityId}/`)) fail('INVALID_SELFIE_KEY');
+
+  const day = Math.floor(now / DAY_MS);
+  const used = lock.faceTriesDay === day ? lock.faceTries ?? 0 : 0;
+  const allowed = RULES.security.takeoverFaceTriesPerDay;
+  if (used >= allowed) fail('TOO_MANY', 'You have tried a few times today. Try again tomorrow, or contact Cleer Support.');
+  const left = allowed - used - 1;
+  await store.send(new PutCommand({ TableName: source.ACCOUNT_SECURITY_TABLE, Item: { ...key(sub), ...lock, faceTries: used + 1, faceTriesDay: day } }));
+  const failed = (reason: string) => ({ status: 'FAILED', reason, attemptsLeft: left });
+
+  const mine = async (value: string) => {
+    for (const hash of [hmac(value, deps.pepper), deps.previousPepper ? hmac(value, deps.previousPepper) : null]) {
+      if (!hash) continue;
+      const claim = await client.models.IdentityClaim.get({ id: hash });
+      if (claim.errors?.length) throw new Error('IdentityClaim lookup failed');
+      if (claim.data?.userId === sub) return true;
+    }
+    return false;
+  };
+  // A NIN can be checked against this account before the paid lookup; a BVN is known only by the NIN it leads to.
+  if (idType === 'NIN' && !(await mine(identifier))) return failed('NOT_YOUR_ID');
+  const selfie = await deps.readSelfie(input.selfieKey);
+  if (!selfie.length || selfie.length > 5 * 1024 * 1024) fail('IDENTITY_BAD_INPUT', 'Take a smaller, clear selfie and try again.');
+  const provider = await deps.provider();
+  const evidence = idType === 'BVN' ? await provider.verifyBvnWithSelfie(identifier, selfie) : await provider.verifyNinWithSelfie(identifier, selfie);
+  if (evidence.captureRejection) return failed(evidence.captureRejection);
+  // This NIN is already verified on this account, so "not found" is the selfie service failing, not a wrong number
+  // (Dojah has answered 404 for numbers its dashboard shows as found).
+  if (!evidence.found && idType === 'NIN') fail('NEEDS_SUPPORT', 'We couldn’t compare your selfie with your ID just now. Contact Cleer Support and we’ll unlock your account after a quick check.');
+  if (!evidence.found) return failed(`${idType}_NOT_FOUND`);
+  const rejection = identityEvidenceRejection(evidence);
+  if (rejection) return failed(rejection);
+  const canonical = canonicalNin(idType, identifier, evidence);
+  if (!(await mine(canonical))) return failed('NOT_YOUR_ID');
+  if ((evidence.faceMatchScore ?? 0) < SELFIE_MATCH_THRESHOLD / 100 || evidence.faceMatch === false) return failed('FACE_MISMATCH');
+  await lift(client, sub, lock, store, source);
+  return { status: 'VERIFIED', attemptsLeft: left };
+}

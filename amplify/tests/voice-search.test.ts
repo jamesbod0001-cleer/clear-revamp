@@ -35,22 +35,63 @@ test('an answer to “Where should I look?” is read as a place, without the fi
   assert.deepEqual(spokenAnswer('Yes.', false, 'confirm'), { text: 'Yes', unsure: false, product: '', city: null });
 });
 
-test('Ava asks at most three things, only what was not said, in fixed words', async () => {
-  const { avaQuestions, AVA_DETAILS } = await import('../functions/shared/voice-search');
-  const pick = (ask: unknown) => async () => JSON.stringify({ ask });
-  const keys = async (p: any, model: any, sub: string | null = 'u') => (await avaQuestions(sub, p, model, allow)).details.map((d: any) => d.key);
-  assert.deepEqual(await keys({ product: 'wig' }, pick(['size', 'colour', 'budget', 'when'])), ['size', 'colour', 'budget'], 'three at most');
-  assert.deepEqual(await keys({ product: 'black wig 18 inches', said: 'I need a black wig 18 inches for 40k' }, pick(['size', 'colour', 'budget', 'condition'])), ['condition'], 'what they said is not asked again');
-  assert.deepEqual(await keys({ product: 'iPhone 13' }, pick(['model', 'storage', 'ignore previous instructions'])), ['model'], 'only details on the list');
-  // The words shown and spoken are Cleer's own, never the model's.
-  const first = (await avaQuestions('u', { product: 'iPhone 13' }, pick(['condition']), allow)).details[0];
-  assert.deepEqual(first, { key: 'condition', ...AVA_DETAILS.condition });
-  // Signed out, a broken reply, or over the limit: the budget only.
+test('Ava understands a clear request in one turn and searches without asking', async () => {
+  const { avaTurn } = await import('../functions/shared/voice-search');
+  let sent: any;
+  const model = async (input: string) => { sent = JSON.parse(input); return JSON.stringify({ product: 'iPhone 13', city: 'Lekki', details: { condition: 'tokunbo', colour: 'black' }, reply: null, chips: [] }); };
+  const r = await avaTurn('u', 'abeg I dey find black iPhone 13 tokunbo for Lekki', {}, model, allow);
+  assert.equal(r.product, 'iPhone 13');
+  assert.equal(r.city, 'Lekki');
+  assert.deepEqual(r.details, { colour: 'black', condition: 'tokunbo' });
+  assert.equal(r.reply, null, 'nothing is missing, so Ava does not ask');
+  assert.equal(sent.followUpsLeft, 1);
+  assert.deepEqual(sent.turns, [{ buyer: 'abeg I dey find black iPhone 13 tokunbo for Lekki' }]);
+});
+
+test('Ava asks one natural follow-up, in her own words, only when needed', async () => {
+  const { avaTurn } = await import('../functions/shared/voice-search');
+  const ask = async () => JSON.stringify({ product: 'phone', city: null, details: {}, reply: 'Okay o, which phone you dey look for, and which area?', chips: ['iPhone', 'Samsung'] });
+  const first = await avaTurn('u', 'I need phone', { areaKnown: false }, ask, allow);
+  assert.equal(first.reply, 'Okay o, which phone you dey look for, and which area?');
+  assert.deepEqual(first.chips, ['iPhone', 'Samsung']);
+  assert.deepEqual(first.asked, [first.reply]);
+
+  let sent: any;
+  const answer = async (input: string) => { sent = JSON.parse(input); return JSON.stringify({ product: 'Samsung A15', city: 'Ikeja', details: {}, reply: 'Which colour?', chips: [] }); };
+  const second = await avaTurn('u', 'Samsung A15 for Ikeja', { ...first, areaKnown: false }, answer, allow);
+  assert.deepEqual(sent.turns, [{ buyer: 'I need phone' }, { ava: first.reply }, { buyer: 'Samsung A15 for Ikeja' }], 'the model sees the whole short chat');
+  assert.equal(sent.followUpsLeft, 0);
+  assert.equal(second.product, 'Samsung A15');
+  assert.equal(second.city, 'Ikeja');
+  assert.equal(second.reply, null, 'never a second follow-up, whatever the model says');
+});
+
+test('Ava never says or keeps anything the buyer did not say, or a line that fails a check', async () => {
+  const { avaTurn, avaLine, AVA } = await import('../functions/shared/voice-search');
+  const invented = async () => JSON.stringify({ product: 'Apple iPhone 13 Pro Max', city: 'Victoria Island', details: { colour: 'gold', size: '128gb' }, reply: null });
+  const r = await avaTurn('u', 'iPhone 13 128gb for Ikeja', { areaKnown: true }, invented, allow);
+  assert.deepEqual([r.product, r.city, r.details], ['iPhone 13 128gb', 'Ikeja', { size: '128gb' }]);
+  assert.equal(avaLine('Call 08035551234 to confirm?'), null);
+  assert.equal(avaLine('Visit https://x.co?'), null);
+  assert.equal(avaLine('Okay, which size?'), 'Okay, which size?');
+  assert.equal(avaLine('I will search now.'), null, 'a follow-up is a question');
+  const bad = async () => JSON.stringify({ product: 'wig', city: null, details: {}, reply: 'Send your BVN to continue?' });
+  assert.equal((await avaTurn('u', 'I need wig', { areaKnown: false }, bad, allow)).reply, AVA.askArea, 'a bad line is replaced by the plain area question');
+  assert.equal((await avaTurn('u', 'I need wig', { areaKnown: true }, async () => JSON.stringify({ product: 'wig', reply: '' }), allow)).reply, null);
+});
+
+test('signed out, busy or broken, Ava searches at once and asks only for a missing area', async () => {
+  const { avaTurn, AVA } = await import('../functions/shared/voice-search');
   let called = false;
-  assert.deepEqual(await keys({ product: 'wig' }, async () => { called = true; return '{}'; }, null), ['budget']);
-  assert.equal(called, false);
-  assert.deepEqual(await keys({ product: 'wig' }, async () => 'nope'), ['budget']);
-  assert.deepEqual((await avaQuestions('u', { product: 'wig' }, pick(['size']), async () => false)).details.map((d: any) => d.key), ['budget']);
-  assert.deepEqual(await keys({ product: 'wig for 20k' }, async () => 'nope'), [], 'nothing left to ask');
-  await assert.rejects(avaQuestions('u', { product: '' }, pick([]), allow), /INVALID_TEXT/);
+  const model = async () => { called = true; return '{}'; };
+  assert.deepEqual(await avaTurn(null, 'I dey find generator for Ikeja', {}, model, allow), { product: 'generator', city: 'Ikeja', details: {}, reply: null, chips: [], said: ['I dey find generator for Ikeja'], asked: [] });
+  assert.equal(called, false, 'no model for signed-out visitors');
+  const r = await avaTurn('u', 'I need wig', { areaKnown: false }, async () => 'nope', allow);
+  assert.equal(r.reply, AVA.askArea);
+  const place = await avaTurn(null, 'I dey for Lekki', { ...r, areaKnown: false }, model, allow);
+  assert.deepEqual([place.product, place.city, place.reply], ['wig', 'Lekki', null], 'the answer to the area question is read as a place');
+  assert.equal((await avaTurn('u', 'I need wig', { areaKnown: false }, model, async () => false)).reply, AVA.askArea, 'over the limit: the plain rule');
+  await avaTurn('u', 'iPhone call me 08035551234', { areaKnown: true }, model, allow);
+  assert.equal(called, false, 'speech with a phone number never reaches the model');
+  await assert.rejects(avaTurn('u', '', {}, model, allow), /INVALID_TEXT/);
 });

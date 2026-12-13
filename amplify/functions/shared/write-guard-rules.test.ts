@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from './write-guard-rules';
+import { MIN_DEAL_AMOUNT, checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from './write-guard-rules';
+import { RULES } from './rules';
 
 const funded = {
     status: 'READY_FOR_RELEASE', senderId: 'buyer', recipientId: 'seller', amount: 1000, currency: 'NGN',
@@ -58,11 +59,24 @@ test('milestone release follows the parent agreement sender', () => {
     assert.equal(checkMilestoneUpdate({}, milestone, null, 'buyer'), 'NOT_FOUND');
 });
 
+test('only the seller can mark a funded, active milestone ready', () => {
+    const milestone = { id: 'm1', status: 'IN_PROGRESS' };
+    const parent = { ...funded, status: 'IN_PROGRESS', activeMilestoneId: milestone.id };
+    const input = { status: 'READY_FOR_RELEASE' };
+    assert.equal(checkMilestoneUpdate(input, milestone, parent, 'seller'), null);
+    assert.equal(checkMilestoneUpdate(input, milestone, parent, 'buyer'), 'ONLY_SELLER_CAN_MARK_READY');
+    assert.equal(checkMilestoneUpdate(input, milestone, { ...parent, status: 'AWAITING_FUNDING' }, 'seller'), 'MILESTONE_NOT_ACTIVE');
+    assert.equal(checkMilestoneUpdate(input, milestone, { ...parent, activeMilestoneId: 'm2' }, 'seller'), 'MILESTONE_NOT_ACTIVE');
+});
+
 test('static rules', () => {
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'me' } } }, 'me'), null);
     assert.equal(checkStatic('listPayoutDestinations', {}, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'you' } } }, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
-    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me' } }, 'me'), null);
+    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount: 1_500 } }, 'me'), null);
+    // The smallest deal: refused below it, when missing, and when it is not a number.
+    assert.equal(MIN_DEAL_AMOUNT, RULES.minDealAmount);
+    for (const amount of [1_499.99, 1, 0, -5, undefined, '5000', NaN]) assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount } }, 'me'), 'AMOUNT_BELOW_MINIMUM');
     assert.equal(checkStatic('createAgreement', { input: { status: 'FUNDED', initiatorId: 'me' } }, 'me'), 'MUST_START_AS_DRAFT');
     assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'you' } }, 'me'), 'INITIATOR_MUST_BE_CALLER');
     assert.equal(checkStatic('createMilestone', { input: { status: 'RELEASED' } }, 'me'), 'MUST_START_AS_PENDING');
@@ -182,4 +196,10 @@ test('goods move to ready-for-release only through the delivery flow', () => {
     assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, goods, 'seller'), 'USE_DELIVERY_FLOW');
     assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, { ...funded, status: 'IN_PROGRESS', category: 'services', activeShipmentId: 's1' }, 'seller'), 'USE_DELIVERY_FLOW');
     assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, { ...funded, status: 'IN_PROGRESS', category: 'services' }, 'seller'), null);
+});
+
+test('the app cannot write where a sale came from or when the seller last asked for a payout retry', () => {
+  const stored = { id: 'a', status: 'FUNDED', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'] };
+  assert.equal(checkAgreementUpdate({ paymentLinkChannel: 'VIDEO' }, stored, 'seller'), 'SERVER_FIELDS_ONLY');
+  assert.equal(checkAgreementUpdate({ sellerPayoutRetryAt: '2026-12-08T00:00:00Z' }, stored, 'seller'), 'SERVER_FIELDS_ONLY');
 });

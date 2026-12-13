@@ -1,3 +1,5 @@
+import { EXPIRED_CHECKOUT_ACTOR } from '../shared/checkout-attempt-policy';
+import { heldClaimedFor, paidFromHeld } from '../shared/held-rider-fee';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -41,7 +43,7 @@ export const handler = async () => {
   const collections = await listAll<any>(nextToken => client.models.Transaction.list({ filter: recent, nextToken }));
   let collectionFailures = 0;
   for (const tx of collections) {
-    if (!['PENDING', 'SUCCESSFUL'].includes(tx.status)) continue;
+    if (!['PENDING', 'SUCCESSFUL'].includes(tx.status) && tx.lastUpdatedBy !== EXPIRED_CHECKOUT_ACTOR) continue;
     try { await refreshCollection(client, tx.id, token, businessEnv); }
     catch (error) { collectionFailures++; logger.error('RECONCILE_CHECK_FAILED', { transactionId: tx.id, error }); }
   }
@@ -59,8 +61,14 @@ export const handler = async () => {
     try {
       const { data: agreement } = await client.models.Agreement.get({ id });
       if (!agreement) { mismatches++; logger.error('RECONCILE_MISMATCH', { agreementId: id, reason: 'AGREEMENT_MISSING' }); continue; }
-      const funding = await verifyAgreementFunding(agreement as any, deps);
-      const charged = funding.ok ? (funding.charge.amount as number) : null;
+      const fromHeld = paidFromHeld(agreement);
+      const source = fromHeld && agreement.deliveryParentAgreementId
+        ? (await client.models.Agreement.get({ id: agreement.deliveryParentAgreementId })).data
+        : agreement;
+      const backing = source && (!fromHeld || heldClaimedFor(source, agreement))
+        ? await verifyAgreementFunding(source as any, deps)
+        : null;
+      const charged = backing?.ok ? (fromHeld ? Math.min(agreement.amount, backing.charge.amount as number) : backing.charge.amount as number) : null;
       const allPayouts = await listAll<any>((nextToken) => client.models.Payout.list({ filter: { agreementId: { eq: id } }, nextToken }));
       const allRefunds = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: id } }, nextToken }));
       const problem = ledgerMismatch(charged, allPayouts, allRefunds);

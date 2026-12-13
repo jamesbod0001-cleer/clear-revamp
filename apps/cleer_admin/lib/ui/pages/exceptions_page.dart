@@ -103,7 +103,7 @@ class ExceptionsPage extends HookConsumerWidget {
                         child: Text('${i + 1}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: kitInk))),
                     Expanded(child: Text(step, style: const TextStyle(fontSize: 13.5, color: kitInk, height: 1.35))),
                   ])),
-                if (e['createdAt'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Raised ${when(e['createdAt'])}', style: const TextStyle(fontSize: 12.5, color: kitMuted))),
+                if (e['createdAt'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr.raised('${when(e['createdAt'])}'), style: const TextStyle(fontSize: 12.5, color: kitMuted))),
                 if (e['resolution'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: KitBanner('How it was resolved: ${e['resolution']}', tone: PillTone.good)),
               ]);
               final actions = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -117,7 +117,7 @@ class ExceptionsPage extends HookConsumerWidget {
                     onPressed: () async { if (await runAdminAction(context, ref, 'exception.update', {'id': e['id'], 'status': 'IN_PROGRESS'})) refresh(); }),
                 if (canResolveCase(e, s?.permissions ?? const {})) KitAction(title: 'Mark as resolved', text: 'Write what you did. The case then moves to “Resolved”.', button: tr.resolve, primary: true, onPressed: () async {
                   final c = TextEditingController();
-                  final ok = await showDialog<bool>(context: context, builder: (dd) => AlertDialog(title: const Text('How was this resolved?'), content: SizedBox(width: 400, child: TextField(controller: c, autofocus: true, maxLines: 3, decoration: const InputDecoration(hintText: 'Say what you did, in a sentence or two.', border: OutlineInputBorder()))), actions: [TextButton(onPressed: () => Navigator.pop(dd, false), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(dd, true), child: Text(tr.resolve))]));
+                  final ok = await showDialog<bool>(context: context, builder: (dd) => AlertDialog(title: Text(tr.howWasThisResolved), content: SizedBox(width: 400, child: TextField(controller: c, autofocus: true, maxLines: 3, decoration: const InputDecoration(hintText: 'Say what you did, in a sentence or two.', border: OutlineInputBorder()))), actions: [TextButton(onPressed: () => Navigator.pop(dd, false), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(dd, true), child: Text(tr.resolve))]));
                   if (ok == true && c.text.trim().isNotEmpty && context.mounted && await runAdminAction(context, ref, resolveCaseAction(s?.permissions ?? const {}), {'id': e['id'], 'status': 'RESOLVED', 'resolution': c.text.trim()})) refresh();
                 }),
               ]);

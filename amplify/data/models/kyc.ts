@@ -28,7 +28,16 @@ export const IdentityVerification = a.model({
   livenessPassed: a.boolean(),
   faceMatchScore: a.float(),
   selfieKey: a.string(),
-  failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | PROVIDER_ERROR
+  failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | POSSIBLE_DUPLICATE | FACE_CHECK_UNAVAILABLE
+  /** HMAC of the register's name and date of birth: the same person behind a NIN on one account and a BVN on another. */
+  personHash: a.string(),
+  personVariantHash: a.string(),
+  /** For a POSSIBLE_DUPLICATE review: the account already verified with the same name and date of birth. Staff only. */
+  possibleDuplicateOf: a.id(),
+  /** A NIN "not found" that a plain register lookup confirmed, so the same number is not paid for again that day. */
+  registerChecked: a.boolean(),
+  /** The register's own photo (vault, kyc/), saved when the automatic selfie comparison failed, for a reviewer. */
+  registerPhotoKey: a.string(),
   reviewedById: a.id(),
   reviewNote: a.string(),
   participants: a.string().array(),
@@ -86,6 +95,11 @@ export const IdentityResult = a.customType({
   legalFirstName: a.string(),
   legalLastName: a.string(),
   attemptsLeft: a.integer(),
+  // Only for the holder of an ID that another account is verified with (their selfie matched it): that account's
+  // number, masked, when it opened, and whether it is on the number this account signed up with.
+  otherAccountPhone: a.string(),
+  otherAccountSince: a.string(),
+  otherAccountSameNumber: a.boolean(),
 });
 
 export const BusinessLookup = a.customType({

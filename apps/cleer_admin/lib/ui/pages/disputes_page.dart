@@ -26,7 +26,7 @@ const _sides = {'BUYER': 'Buyer', 'SELLER': 'Seller', 'ADMIN': 'Cleer staff', 'S
 String _sideName(Object? code) => _sides['$code'] ?? codeWords(code);
 PillTone _sideTone(Object? code) => code == 'BUYER' ? PillTone.info : code == 'SELLER' ? PillTone.good : PillTone.neutral;
 const _kinds = {'PHOTO': 'Photo', 'VIDEO': 'Video', 'DOCUMENT': 'Document', 'CHAT_EXPORT': 'Chat history', 'DELIVERY_PROOF': 'Delivery proof', 'NOTE': 'Written note'};
-const _sources = {'COURIER_API': 'Courier company', 'RIDER_USSD': 'Rider, by phone code', 'RIDER_SMS': 'Rider, by text message', 'RIDER_VOICE': 'Rider, by phone call', 'RIDER_WEB': 'Rider, by web link',
+const _sources = {'COURIER_API': 'Courier company', 'RIDER_USSD': 'Rider, by phone code', 'RIDER_SMS': 'Rider, by text message', 'RIDER_VOICE': 'Rider, by phone call', 'RIDER_WEB': 'Rider, by web link', 'RIDER_WHATSAPP': 'Rider, on WhatsApp',
   'SELLER_APP': 'Seller', 'BUYER_APP': 'Buyer', 'PARK_OFFICE': 'Bus park office', 'TRUSTED_PERSON': 'Trusted person', 'SYSTEM': 'Cleer (automatic)', 'ADMIN': 'Cleer staff'};
 
 /// "12 min", "3 h", "2 days": the time between now and [iso], whichever way round.
@@ -130,7 +130,7 @@ class DisputeDetailPage extends ConsumerWidget {
     return PageScaffold(
       title: tr.dispute,
       subtitle: 'Read both sides and the evidence, then decide who gets the money Cleer is holding.',
-      actions: [TextButton.icon(onPressed: () => context.go('/disputes'), icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back to all disputes'))],
+      actions: [TextButton.icon(onPressed: () => context.go('/disputes'), icon: const Icon(Icons.arrow_back, size: 18), label: Text(tr.backToAllDisputes))],
       child: AdminView(view: 'dispute', params: {'id': id}, builder: (context, d, refresh) {
         final dp = Map<String, dynamic>.from(d['dispute']);
         final a = Map<String, dynamic>.from(d['agreement'] ?? {});
@@ -154,7 +154,7 @@ class DisputeDetailPage extends ConsumerWidget {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${_reasonName(dp['reason'])} · ${naira(a['amount'])}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kitInk)),
               const SizedBox(height: 2),
-              Text('Raised by the ${raisedBy.toLowerCase()} on ${when(dp['createdAt'])}${open ? ' · open for ${_span(dp['createdAt'])}' : ''}', style: const TextStyle(fontSize: 13, color: kitMuted)),
+              Text(tr.raisedByTheOn('${raisedBy.toLowerCase()}', '${when(dp['createdAt'])}', '${open ? ' · open for ${_span(dp['createdAt'])}' : ''}'), style: const TextStyle(fontSize: 13, color: kitMuted)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 4, children: [
                 Pill(_stageName(dp['stage']), tone: _stageTone(dp['stage'])),
@@ -202,7 +202,7 @@ class DisputeDetailPage extends ConsumerWidget {
               ],
             ]),
             _gap,
-            OutlinedButton.icon(onPressed: () => context.go('/transactions/${dp['agreementId']}'), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Open the deal')),
+            OutlinedButton.icon(onPressed: () => context.go('/transactions/${dp['agreementId']}'), icon: const Icon(Icons.open_in_new, size: 16), label: Text(tr.openTheDeal)),
           ]),
         );
 
@@ -272,6 +272,33 @@ class DisputeDetailPage extends ConsumerWidget {
                       text: 'Sends one message to both the buyer and the seller saying what to send.',
                       button: 'Ask both sides',
                       onPressed: () => _requestInfo(context, ref, refresh),
+                    ),
+                  if (canDecide && dp['returnState'] == 'REVIEW')
+                    KitAction(
+                      title: 'Rebook the failed return',
+                      text: 'Use this after the courier has refunded its previous booking. A second admin must approve before another booking can be made.',
+                      button: 'Record courier refund',
+                      onPressed: () async {
+                        var reference = '';
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialog) => AlertDialog(
+                            title: const Text('Confirm the courier refund'),
+                            content: TextField(
+                              decoration: const InputDecoration(labelText: 'Courier refund reference'),
+                              onChanged: (value) => reference = value.trim(),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr.cancel)),
+                              FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Request approval')),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || reference.isEmpty || !context.mounted) return;
+                        if (await runAdminAction(context, ref, 'delivery.retryReturn',
+                          {'disputeId': id, 'courierRefundReference': reference}, sensitive: true,
+                          confirmText: 'The previous courier cost has been refunded. Request approval to book again?')) refresh();
+                      },
                     ),
                   if (canDecide) ...[
                     const KitSub('Decide'),
@@ -446,7 +473,7 @@ class _DeliveryRecord extends StatelessWidget {
                   KitTable.cell(when(e['occurredAt']), muted: true),
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (e['note'] != null) Text('${e['note']}', style: const TextStyle(fontSize: 13.5, color: kitInk)),
-                    if (e['lat'] != null) Text('Location ${(e['lat'] as num).toStringAsFixed(5)}, ${(e['lng'] as num).toStringAsFixed(5)}', style: const TextStyle(fontSize: 12.5, color: kitMuted)),
+                    if (e['lat'] != null) Text(tr.location('${(e['lat'] as num).toStringAsFixed(5)}', '${(e['lng'] as num).toStringAsFixed(5)}'), style: const TextStyle(fontSize: 12.5, color: kitMuted)),
                     for (final k in (e['mediaKeys'] as List? ?? [])) FileChip(k: k as String),
                     if (e['note'] == null && e['lat'] == null && (e['mediaKeys'] as List? ?? []).isEmpty) KitTable.cell('—', muted: true),
                   ]),

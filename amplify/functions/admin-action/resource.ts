@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const adminAction = defineFunction({
   name: 'admin-action',
@@ -8,6 +8,7 @@ export const adminAction = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_SUPPORT_ENABLED ?? 'false',
     WHATSAPP_BUSINESS_ACCOUNT_ID: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '',
@@ -22,7 +23,7 @@ export const adminAction = defineFunction({
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
     MESSAGING_VOICE_NUMBER: process.env.MESSAGING_VOICE_NUMBER || '',
-    USSD_CODE: process.env.USSD_CODE || '*347*2536#',
+    USSD_CODE: process.env.USSD_CODE || '',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
     MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
   },

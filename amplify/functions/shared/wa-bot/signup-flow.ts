@@ -1,5 +1,6 @@
 import { isThrowawayEmail } from '../contact-claims';
 import type { WhatsAppInteractive } from '../termii-whatsapp';
+import { RULES } from '../rules';
 
 /**
  * Creating a Cleer account inside WhatsApp, one question at a time. The phone number is never asked: it is the
@@ -21,8 +22,8 @@ export type SignupResult = { replies: SignupReply[]; next: { step: string; draft
   /** The account is ready (connect this number to it). */ userId?: string;
   /** The customer has (or says they have) an account: send the connect link. */ connect?: boolean };
 
-const HEADER = 'Cleer';
-const FOOTER = 'Cleer · Payment held safely until delivery';
+const HEADER = RULES.whatsapp.brand;
+const FOOTER = RULES.whatsapp.footer;
 const CANCEL = { id: 'wa_s_cancel', title: 'Cancel' };
 const BACK_HINT = '_Reply BACK to change your last answer, or CANCEL to stop._';
 const STEPS: Record<string, number> = { s_first: 1, s_last: 2, s_email: 3, s_review: 4, s_code: 5 };
@@ -37,12 +38,13 @@ const buttons = (body: string, options: { id: string; title: string }[], header?
   ({ text: body, interactive: { kind: 'buttons', header, body, footer: FOOTER, options } });
 const ask = (step: string, draft: SignupDraft, reply: SignupReply): SignupResult => ({ replies: [reply], next: { step, draft } });
 
-/** First message to a number with no Cleer account. */
+/** The in-chat sign-up start ("What is Cleer?" and BACK land here; JOIN goes straight to the first question). */
 export function signupWelcome(): SignupResult {
-  return ask('s_intro', {}, { image: 'wa-welcome.png', ...buttons(['*Welcome to Cleer*',
+  // A button message: the Cleer header sits inside it. No separate picture, which could arrive after the buttons.
+  return ask('s_intro', {}, buttons([`*Welcome to ${HEADER}*`,
     'Buy and sell with anyone, safely. Cleer holds the payment until the buyer confirms delivery.', '',
     'Create your free account right here in WhatsApp. It takes about a minute.'].join('\n'),
-  [{ id: 'wa_s_new', title: 'Create my account' }, { id: 'wa_s_have', title: 'I have an account' }, { id: 'wa_s_what', title: 'What is Cleer?' }], HEADER) });
+  [{ id: 'wa_s_new', title: 'Create my account' }, { id: 'wa_s_have', title: 'I have an account' }, { id: 'wa_s_what', title: 'What is Cleer?' }], HEADER));
 }
 
 function prompt(step: string, d: SignupDraft, deps: SignupDeps): SignupResult {

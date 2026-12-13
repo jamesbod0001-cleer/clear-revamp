@@ -18,3 +18,32 @@ export function resolveBusinessEnv(source: NodeJS.ProcessEnv = process.env): 'pr
 export function identitySandbox(source: NodeJS.ProcessEnv = process.env): 'true' | 'false' {
     return source.AWS_BRANCH === 'testing' && source.IDENTITY_SANDBOX === 'true' ? 'true' : 'false';
 }
+
+/**
+ * The opposite case: real identity checks (Dojah's live key) on testing while payments stay in the sandbox, to rehearse
+ * ID verification before production. Build-time only, and only for a deploy to the `testing` branch that asks for it.
+ * Each check is billed by Dojah and stores a real person's verification on testing.
+ */
+export function identityLiveOnTesting(source: NodeJS.ProcessEnv = process.env): boolean {
+    return source.AWS_BRANCH === 'testing' && source.IDENTITY_LIVE_ON_TESTING === 'true' && source.IDENTITY_SANDBOX !== 'true';
+}
+
+/**
+ * Whether an account must pass the ID check before its first transaction. The phone-only allowance exists so the
+ * `testing` branch and local sandboxes can be exercised without a real NIN; production has none, and no setting
+ * can give it one. A testing or sandbox deploy can rehearse the production rule with ID_REQUIRED_FROM_DAY_ONE=true.
+ * Build-time only: the answer is written into every function's environment by backend.ts.
+ */
+export function idRequiredFromDayOne(source: NodeJS.ProcessEnv = process.env): 'true' | 'false' {
+    const production = resolveBusinessEnv(source) === 'prod' && source.AWS_BRANCH !== 'testing';
+    return production || source.ID_REQUIRED_FROM_DAY_ONE === 'true' ? 'true' : 'false';
+}
+
+/**
+ * Which kind of courier key this deploy must hold: 'live' only on production (business env prod, not the testing
+ * branch, which can run live payment rails). Build-time only: written into the courier functions' environment as
+ * SHIPBUBBLE_KEY_MODE, and checked against the key's prefix when the courier starts.
+ */
+export function courierKeyMode(source: NodeJS.ProcessEnv = process.env): 'live' | 'sandbox' {
+    return resolveBusinessEnv(source) === 'prod' && source.AWS_BRANCH !== 'testing' ? 'live' : 'sandbox';
+}

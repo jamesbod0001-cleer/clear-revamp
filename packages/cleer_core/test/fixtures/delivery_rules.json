@@ -30,6 +30,7 @@
     "attachDomesticTracking",
     "attachInternationalTracking",
     "bookCourier",
+    "bookReturn",
     "busArrived",
     "buyerConfirm",
     "callRider",
@@ -53,6 +54,7 @@
     "notArrived",
     "ownCourierAddress",
     "paidCourierOptions",
+    "practiceStep",
     "prequote",
     "priceCheck",
     "proposeMeetupChange",
@@ -603,16 +605,19 @@
     "COURIER_PRACTICE/BOOKED/SELLER": [
       "cancel",
       "paidCourierOptions",
+      "practiceStep",
       "quotes",
       "reportIssue"
     ],
     "COURIER_PRACTICE/BOOKED/BUYER": [
       "buyerConfirm",
       "declineTopUp",
+      "practiceStep",
       "reportIssue"
     ],
     "COURIER_PRACTICE/PICKED_UP/SELLER": [
       "paidCourierOptions",
+      "practiceStep",
       "quotes",
       "reportIssue"
     ],
@@ -620,10 +625,12 @@
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
+      "practiceStep",
       "reportIssue"
     ],
     "COURIER_PRACTICE/IN_TRANSIT/SELLER": [
       "paidCourierOptions",
+      "practiceStep",
       "quotes",
       "reportIssue"
     ],
@@ -631,6 +638,7 @@
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
+      "practiceStep",
       "reportIssue"
     ],
     "COURIER_PRACTICE/AT_PARK/SELLER": [
@@ -644,6 +652,7 @@
     ],
     "COURIER_PRACTICE/OUT_FOR_DELIVERY/SELLER": [
       "paidCourierOptions",
+      "practiceStep",
       "quotes",
       "reportIssue"
     ],
@@ -651,6 +660,7 @@
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
+      "practiceStep",
       "reportIssue"
     ],
     "COURIER_PRACTICE/DELIVERED/SELLER": [

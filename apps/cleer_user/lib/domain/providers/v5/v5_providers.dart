@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/guest/sample_buy.dart';
 import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -29,8 +30,26 @@ String? failureCode(Object e) { try { return (e as dynamic).code as String?; } c
 /// Unwraps growthAction / publicLookup results (JSON null arrives as Box(null)).
 Future<dynamic> runGrowth(GrowthRepository repo, String action, [Map<String, dynamic> payload = const {}]) async {
   final r = (await repo.action(action, payload)).getOrThrow();
-  return r is Box ? r.v : r;
+  final out = r is Box ? r.v : r;
+  // This device just changed a deal: every open screen about it, and the lists it sits in, read again now instead
+  // of waiting for the server's push (which can be late or missed on a weak connection).
+  if (dealChangingActions.contains(action)) {
+    final id = payload['agreementId'] ?? (out is Map ? out['agreementId'] ?? out['id'] : null);
+    dealTouched(id is String ? id : '');
+  }
+  return out;
 }
+
+/// The server actions sent through [runGrowth] that change a deal. Reads are never listed: a read that announced a
+/// change would make the screens that react to changes read again without end.
+const dealChangingActions = <String>{
+  'acceptAsSeller', 'acceptBuyerInvitation', 'declineInvitation',
+  'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery',
+  'proposePrice', 'answerPriceProposal', 'setAgreementOptions', 'regenerateLink', 'revokeLink',
+  'createAgreementFromLink', 'wantedAcceptOffer', 'productRequestShop',
+  'submitRating', 'closeNoShow', 'retryPayout', 'answerPayerName', 'sendReminder',
+  'trustedCreate', 'trustedUpdate', 'trustedRevoke',
+};
 Future<dynamic> runPublic(GrowthRepository repo, String kind, Map<String, dynamic> params) async {
   final r = (await repo.publicLookup(kind, params)).getOrThrow();
   return r is Box ? r.v : r;
@@ -108,9 +127,11 @@ class RiderPayment {
 }
 
 class DeliveryState {
-  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup});
+  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup, this.courierQuietAt});
   /// For shop staff only: the shop's own pickup address, filled in for a rider instead of one saved on their account.
   final String? shopPickup;
+  /// A courier booked through Cleer stopped scanning the parcel: when it last moved. Null while it is moving.
+  final DateTime? courierQuietAt;
   /// The deal's money is held for a check (a dispute, a report, a review): it is not on its way to the seller yet.
   final bool releaseHeld;
   /// A courier booking Cleer could not confirm is being checked by staff: nobody books or sets up anything meanwhile.
@@ -150,7 +171,7 @@ class DeliveryState {
   final List<DeliveryEvent> events;
   final RiderPayment? riderPayment;
   final bool canExtendInspection;
-  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup);
+  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup, courierQuietAt: courierQuietAt);
 }
 
 @riverpod
@@ -158,7 +179,7 @@ class AgreementDelivery extends _$AgreementDelivery {
   LiveRefreshController? _refresh;
   @override
   Future<DeliveryState> build(String agreementId) async {
-    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents, actions: SampleData.shipmentBuyerActions, courierName: 'GIG Logistics');
+    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents, actions: SampleData.shipmentBuyerActions, courierName: 'GIG Logistics', courierQuietAt: SampleBuy.courierQuietAt(agreementId));
     final repo = ref.watch(deliveryRepositoryProvider);
     final initial = await _load(agreementId);
     if (!ref.mounted) return initial;
@@ -194,10 +215,13 @@ class AgreementDelivery extends _$AgreementDelivery {
       pickupCode: m['pickupCode'] as String?,
       cancelRequested: m['cancelRequested'] == true,
       releaseHeld: m['releaseHeld'] == true,
-      shopPickup: m['shopPickup'] as String?);
+      shopPickup: m['shopPickup'] as String?,
+      courierQuietAt: DateTime.tryParse(m['courierQuietAt'] as String? ?? '')?.toLocal());
   }
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
     final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();
+    // The deal itself changes with most delivery steps (its stage, its timeline, the home lists): they re-read too.
+    dealTouched(agreementId);
     if (ref.mounted) await _refresh?.request();
     return out;
   }
@@ -216,6 +240,8 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
   LiveRefreshController? _refresh;
   @override
   Future<DisputeView> build(String agreementId) async {
+    // The preview has no server: its sample disputes come from the guest records.
+    if (ref.read(guestModeProvider)) return DisputeView(dispute: SampleBuy.dispute(agreementId));
     final initial = await _load();
     if (!ref.mounted || ref.read(guestModeProvider)) return initial;
     _refresh = attachLiveRefresh(ref, () async {
@@ -235,6 +261,7 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
   Future<Map<String, dynamic>> run(String action, Map<String, dynamic> payload) async {
     final id = action == 'open' ? 'new' : state.value!.dispute!.id;
     final result = (await ref.read(disputeCaseRepositoryProvider).action(id, action, action == 'open' ? {...payload, 'agreementId': agreementId} : payload)).getOrThrow();
+    dealTouched(agreementId);
     if (ref.mounted) await _refresh?.request();
     return result;
   }
@@ -242,10 +269,16 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
 
 // ---------------- Storefront ----------------
 @riverpod
-Future<StorefrontEligibility> storefrontEligibility(Ref ref) async => ref.watch(guestModeProvider) ? SampleData.eligibility : (await ref.watch(storefrontRepositoryProvider).eligibility()).getOrThrow();
+Future<StorefrontEligibility> storefrontEligibility(Ref ref) async {
+  // Shown on Home, which stays open: a shop becomes possible after the first completed deal or an ID check.
+  rereadOnChange(ref);
+  return ref.watch(guestModeProvider) ? SampleData.eligibility : (await ref.watch(storefrontRepositoryProvider).eligibility()).getOrThrow();
+}
 
 @riverpod
 Future<Storefront?> myStorefront(Ref ref) async {
+  // Stock, orders and a listing's review state change when buyers pay or the Cleer team checks a listing.
+  rereadOnChange(ref);
   final uid = ref.watch(userProfileProvider.select((u) => u.value?.id));
   if (uid == null) return null;
   return (await ref.watch(storefrontRepositoryProvider).mine(uid)).getOrThrow().v;

@@ -19,6 +19,8 @@ void main() {
 
   test('receipt and delivery tab open only when they exist; strangers get nothing', () {
     expect(linkStep(deal(AgreementStatus.released), 'seller', 'receipt', null), 'receipt');
+    // The seller's "You've been paid" WhatsApp alert (Get receipt) goes out while the payout is still processing.
+    expect(linkStep(deal(AgreementStatus.processingRelease), 'seller', 'receipt', null), 'receipt');
     expect(linkStep(deal(AgreementStatus.awaitingFunding), 'buyer', 'receipt', null), isNull);
     expect(linkStep(deal(AgreementStatus.inProgress), 'seller', null, 'delivery'), 'delivery');
     expect(linkStep(deal(AgreementStatus.inProgress, category: AgreementCategory.servicesWork), 'buyer', null, 'delivery'), isNull);

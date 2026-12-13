@@ -1,10 +1,14 @@
+import { HOSTED_COLLECTION_ID_PREFIX } from '../shared/checkout-attempt-policy';
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
+import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
-import { courierName } from '../shared/delivery-rules';
+import { courierName, courierOfferRefusal } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
 import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
 import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
+import { numberMovedTo } from '../shared/number-recovery';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
 import { Amplify } from 'aws-amplify';
@@ -22,7 +26,8 @@ import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.u
 import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
 import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
-import { dropUnpaidWaiver } from '../shared/promo-use';
+import { settleFeeOffer } from '../shared/proposals';
+import { claimGuestDeals } from '../shared/guest-deal';
 import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
 import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
@@ -30,15 +35,21 @@ import { withinRateLimit } from '../shared/rate-limit';
 import { assertWithinLimit } from '../shared/limits';
 import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from '../shared/write-guard-rules';
 import { agreementPatch, deliveryRoleRefusal, milestoneCreateInput, milestonePatch, needsVerifiedFunding, transactionCreateInput } from '../shared/client-write-rules';
+import { passwordResetAtMs, releaseCoolOffMs } from '../shared/password-reset-guard';
 import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
 import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
+import { orderTermsAtCreate } from '../shared/order-terms';
 import { verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
 import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client';
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
+import { confirmIdentity } from '../shared/release-auth';
+import { refuseWhileLocked } from '../shared/takeover-lock';
+import { claimFirstBank } from '../shared/new-bank-hold';
+import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -52,9 +63,22 @@ const token = () => getAccessToken({
 });
 
 const REFUSAL_TEXT: Record<string, string> = {
+  AMOUNT_BELOW_MINIMUM: `Enter an amount of at least ₦${RULES.minDealAmount.toLocaleString('en-NG')}.`,
   DATE_IN_PAST: 'That date has already passed in Nigeria. Choose today or a later date.',
   INVALID_DATE: 'Choose a valid date.',
+  INVALID_ORDER_TERMS: 'The stages changed while you were setting them. Check each stage and try again.',
+  INVALID_DEPOSIT: 'Check the deposit: it must be part of the price, due on the day you start.',
+  INVALID_DEPOSIT_DATES: 'Choose a start day after today and close enough to the collection day.',
   USE_DELIVERY_FLOW: 'Mark it delivered from the delivery screen, so the buyer gets proof of delivery.',
+  MILESTONES_MUST_EQUAL_AMOUNT: 'The stages must add up to the deal amount.',
+  INVALID_MILESTONES: 'Give each stage a name, an amount and a date (up to 20 stages).',
+  INVALID_DESCRIPTION: 'Describe the deal in up to 500 characters.',
+  ONLY_SELLER_CAN_MARK_READY: 'Only the seller can update progress on this stage.',
+  MILESTONE_NOT_ACTIVE: 'Wait for payment and for this stage to become active, then try again.',
+  PAYOUT_REQUIRED: 'Add a bank account to be paid into first.',
+  SELF_AGREEMENT: 'You can’t make a deal with yourself.',
+  INVALID_AMOUNT: 'Enter a valid amount.',
+  INVALID_BANK_DEAL: 'Look up the seller’s bank account again.',
 };
 const refuse = (reason: string | null) => { if (reason) fail(reason, REFUSAL_TEXT[reason] ?? 'This action isn’t allowed right now. Pull to refresh.'); };
 
@@ -80,12 +104,17 @@ export const handler = async (event: any): Promise<string> => {
         if (holders.errors?.length) fail('PROFILE_LOOKUP_FAILED');
         if (holders.data.some((u: any) => u.id !== sub)) fail('INVALID_IDENTITY', 'We couldn’t set up your account. Sign out and sign in again.');
         // One confirmed phone and one email per live account, compared in canonical form (Gmail dots and +tags ignored).
-        const contacts = await claimNewProfileContacts(client, sub, inputProfile);
+        // A number another live account holds is refused, unless Cognito now signs it in to this caller: then it has
+        // changed hands (number-recovery.ts) and the profile is made without taking it over yet.
+        const contacts = await claimNewProfileContacts(client, sub, inputProfile,
+          { phoneMoved: () => numberMovedTo(sub, inputProfile.phoneNumber, new CognitoIdentityProviderClient({})) });
         if ('inUse' in contacts) fail('CONTACT_IN_USE', contacts.inUse === 'PHONE'
           ? 'This phone number is already on another Cleer account. Sign in to that account instead.'
           : 'This email address is already on another Cleer account. Sign in to that account instead.');
         const created = await client.models.User.create({ ...inputProfile, ...(contacts.returning ? { returningContact: true } : {}) });
         profile = created.data;
+        // "Create my account" after paying without one: that confirmed number's guest deals move to this account.
+        if (profile) await claimGuestDeals(client, sub, inputProfile.phoneNumber, inputProfile.isPhoneVerified === true).catch(e => console.warn('GUEST_CLAIM_FAILED', String(e?.message ?? e).slice(0, 80)));
         if (created.errors?.length || !profile) {
           const retry = await client.models.User.get({ id: sub });
           if (!retry.data) fail('PROFILE_CREATE_FAILED');
@@ -138,6 +167,20 @@ export const handler = async (event: any): Promise<string> => {
         if (first === 'Pending' && last === 'Verification') return null;
         return `${first || ''} ${last || ''}`.trim() || null;
       };
+      // Where the money will be paid, for both sides of the deal: the bank, the name on the account and its last four
+      // digits. Only the seller can read their payout account itself, so without this the buyer saw "Paid to" blank.
+      // The full number never leaves here. Null while the seller has not added a bank yet.
+      const payees = new Map<string, { bankName: string; accountName: string; last4: string } | null>();
+      const payee = async (a: any) => {
+        const number = a.recipientAccountNumber, code = a.recipientBankCode;
+        if (!number || !code || number === 'PENDING') return null;
+        const key = `${number}|${code}`;
+        if (!payees.has(key)) {
+          const p = (await client.models.PayoutDestination.get({ accountNumber: number, bankCode: code }).catch(() => ({ data: null }))).data;
+          payees.set(key, p ? { bankName: p.bankName, accountName: p.accountName, last4: String(p.accountNumber).slice(-4) } : null);
+        }
+        return payees.get(key) ?? null;
+      };
       const result: Record<string, any> = {};
       for (const id of ids as string[]) {
         const r = await client.models.Agreement.get({ id });
@@ -145,19 +188,23 @@ export const handler = async (event: any): Promise<string> => {
         const a = r.data;
         if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
         result[id] = { senderId: a.senderId, recipientId: a.recipientId, initiatorId: a.initiatorId,
+          payee: await payee(a),
           senderName: await name(a.senderId), recipientName: await name(a.recipientId), initiatorName: await name(a.initiatorId),
           chatAccepted: chatAccepted(a), canSendChat: canSendChat(a),
           // What the app needs to show the same fee figures the server charges.
           feeBearer: a.feeBearer ?? 'SENDER', feeWaived: waiverStands(a), deliveryFee: (a as any).deliveryFee ?? null, shopOrder: !!a.storefrontListingId && !a.serviceKind,
           // The buyer can add a courier price before paying; the seller can offer one on a one-off sale of goods.
           courierAvailable: !a.serviceKind && (!!a.storefrontListingId || !!(a as any).deliveryPickup),
-          canOfferCourier: !a.serviceKind && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && a.currency === 'NGN' && String(a.category ?? '').toLowerCase() === 'physical_goods'
-            && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status ?? '') && (a.initiatorRole === 'RECIPIENT' ? a.initiatorId : a.recipientId) === sub && !(a as any).deliveryFeeState,
+          canOfferCourier: (a.initiatorRole === 'RECIPIENT' ? a.initiatorId : a.recipientId) === sub && !courierOfferRefusal(a),
+          // Where the goods are going, so the deal page asks for the right kind of address (Nigeria or abroad).
+          goodsDestination: a.goodsDestination ?? null,
           courierOffered: !!(a as any).deliveryPickup,
           // Once the seller has accepted a deal with courier delivery, the buyer can only take it out if the seller
           // changed the price afterwards (the same rule delivery-action applies).
           courierRemovable: buyerMayDeclineDelivery(a),
           shipmentBooked: !!a.activeShipmentId,
+          // A seller's deposit or staged job: the dated terms both sides agreed (shared/order-terms.ts).
+          orderTerms: (() => { const t = (a as any).orderTerms; if (t == null) return null; try { return typeof t === 'string' ? JSON.parse(t) : t; } catch { return null; } })(),
           // The new order of things for a person-to-person sale: the buyer's address (hidden from the seller), the
           // seller's choice of delivery, then the buyer reviews the total and pays.
           deliveryChoice: (a as any).deliveryChoice ?? null, deliveryArea: (a as any).deliveryDropoffArea ?? null,
@@ -180,6 +227,9 @@ export const handler = async (event: any): Promise<string> => {
     case 'saveSplitPayee':
     case 'removeSplitPayee':
       return JSON.stringify(await sellerSplitPayout(client, sub, input, event.arguments.action, s => requireReleaseApproval(client, s, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) })));
+    case 'confirmIdentity':
+      // Asked by a phone set to "ask again before money moves" when it has no fingerprint or face to check.
+      return JSON.stringify(await confirmIdentity(sub, input));
     case 'pinStatus':
       return JSON.stringify(await pinStatus(client, sub));
     case 'setPin':
@@ -191,8 +241,12 @@ export const handler = async (event: any): Promise<string> => {
       const change = { id: agreement.id, status: to };
       refuse(checkAgreementUpdate(change, agreement as any, sub));
       if (agreement.status === to) return JSON.stringify({ id: agreement.id });
+      // An account locked after a bank change from a brand-new phone releases nothing until it is unlocked.
+      await refuseWhileLocked(sub);
       // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
+      // Released soon after a forgotten password was replaced: the money waits out the rest of that day first.
+      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub));
       if (input.milestoneId) {
         const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
         if (!milestone || milestone.agreementId !== agreement.id) fail('NOT_FOUND');
@@ -200,13 +254,13 @@ export const handler = async (event: any): Promise<string> => {
         if (agreement.activeMilestoneId !== milestone.id) fail('CHANGED', 'This stage has already moved on. Open the deal again and check the amount before you release it.');
         refuse(checkMilestoneUpdate({ id: milestone.id, status: to }, milestone as any, agreement as any, sub));
         const result: any = await client.graphql({ query: `mutation ReleaseMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`, variables: {
-          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now) }, condition: { status: { eq: milestone.status } },
+          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now, coolOffMs) }, condition: { status: { eq: milestone.status } },
         } });
         if (result.errors?.length) fail('CHANGED', 'This milestone changed. Refresh and try again.');
         return JSON.stringify({ id: milestone.id });
       }
       if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
-      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now), sub))) fail('CHANGED');
+      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs), sub))) fail('CHANGED');
       return JSON.stringify({ id: agreement.id });
     }
     case 'updateAgreement': return applyAgreementUpdate(input, sub, now);
@@ -262,7 +316,15 @@ export const handler = async (event: any): Promise<string> => {
       // Bank-account deals expire 48 hours after they are published if nobody accepts them.
       const create = { ...draft, shortCode, ...agreementOptionsPatch(input.options ?? {}), ...(draft.payoutLocked ? { acceptBy: new Date(now + BANK_DEAL_ACCEPT_MS).toISOString() } : {}) };
       refuse(checkStatic('createAgreement', { input: create }, sub));
-      const created = await client.models.Agreement.create({ ...(requestId ? { id: requestId } : {}), ...create, ...(await courierAtCreate(create, input.options ?? {}, sub)) } as any);
+      // A seller's deposit or staged job: the terms are kept only if they match the stages (shared/order-terms.ts).
+      let terms: { orderTerms?: string } = {};
+      if (input.options?.orderTerms != null) {
+        const { data: me } = await client.models.User.get({ id: sub });
+        const checked = orderTermsAtCreate(input.options.orderTerms, draft as any, milestones as any, new Date(now + 3_600_000).toISOString().slice(0, 10), (me as any)?.trustScore);
+        if ('refusal' in checked) refuse(checked.refusal);
+        terms = checked as { orderTerms?: string };
+      }
+      const created = await client.models.Agreement.create({ ...(requestId ? { id: requestId } : {}), ...create, ...terms, ...(await courierAtCreate(create, input.options ?? {}, sub)) } as any);
       if (created.errors?.length || !created.data) {
         const raced = await alreadyCreated();
         if (raced) return raced;
@@ -383,6 +445,22 @@ export const handler = async (event: any): Promise<string> => {
       const holdLifted = await moveDealPayout(a, d, sub);
       return JSON.stringify({ ok: true, holdLifted });
     }
+    // Which saved account sales from the seller's links, shop and pay code are paid into.
+    case 'mainPayoutAccount': {
+      const d = await sellerPayoutDestination(client, sub);
+      return JSON.stringify(d ? { accountNumber: d.accountNumber, bankCode: d.bankCode } : {});
+    }
+    // The seller chooses that account. It must be their own and in their verified name, like any payout.
+    case 'setMainPayoutAccount': {
+      // Where money is paid can't change while the account is locked after a suspected takeover.
+      await refuseWhileLocked(sub);
+      const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
+      const choice = { id: sub, userId: sub, accountNumber: d.accountNumber, bankCode: d.bankCode, chosenAt: new Date().toISOString() };
+      const { data: before } = await client.models.MainPayout.get({ id: sub });
+      const { errors } = before ? await client.models.MainPayout.update(choice) : await client.models.MainPayout.create(choice);
+      if (errors?.length) fail('TRY_AGAIN', 'We couldn’t change your main bank just now. Try again.');
+      return JSON.stringify({ ok: true, accountNumber: d.accountNumber, bankCode: d.bankCode });
+    }
     // Removing a saved payout account. Refused while a deal not yet paid out still pays to it, so no payout is left
     // with nowhere to go. With moveTo (another of the seller's own accounts) those deals are moved first, then it goes.
     case 'removePayoutAccount': {
@@ -398,6 +476,9 @@ export const handler = async (event: any): Promise<string> => {
         open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
       }
       if (open.count > 0) return JSON.stringify({ removed: false, reason: 'ACCOUNT_IN_USE', openDeals: open.count, amount: open.amount, currency: open.currency });
+      // Remember that this person has had a bank account before it goes: the next one they add is a changed bank (a
+      // day's wait), not a new seller's first (shared/new-bank-hold.ts). If that cannot be saved, the account stays.
+      await claimFirstBank(sub, d!).catch(() => fail('TRY_AGAIN', 'We couldn’t remove this account just now. Please try again.'));
       const { errors } = await client.models.PayoutDestination.delete({ accountNumber, bankCode });
       if (errors?.length) fail('DELETE_FAILED');
       return JSON.stringify({ removed: true, accountNumber, bankCode });
@@ -408,7 +489,7 @@ export const handler = async (event: any): Promise<string> => {
       await assertPayable(client, a, sub);
       if (!isBuyer(a!, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
       // A waiver left on an unpaid deal by a retired fee-free promo comes off before the card is charged.
-      const agreement = await dropUnpaidWaiver(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
+      const agreement = await settleFeeOffer(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
       const redirect = new URL(String(input.redirectUrl));
       const hosts = (process.env.CHECKOUT_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim());
       if (redirect.protocol !== 'https:' || !hosts.includes(redirect.host)) fail('INVALID_REDIRECT', 'This payment page isn’t allowed.');
@@ -427,7 +508,7 @@ export const handler = async (event: any): Promise<string> => {
       const idPart = agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
       const reference = `${idPart}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
-      const { data: started, errors } = await client.models.Transaction.create({ agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub } as any);
+      const { data: started, errors } = await client.models.Transaction.create({ id: `${HOSTED_COLLECTION_ID_PREFIX}${reference}`, agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub } as any);
       if (errors?.length) fail('CREATE_FAILED');
       let link: string;
       try {
@@ -468,9 +549,13 @@ async function moveDealPayout(a: any, d: any, sub: string): Promise<boolean> {
   const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
   // A milestone already paid doesn't stop later milestones being paid to another account.
   if (payouts.some(p => p.status === 'PENDING' || (p.status === 'SUCCESSFUL' && !p.milestoneId))) fail('TOO_LATE', 'The payout has already been sent.');
-  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || await payoutAccountMissing(client, a));
-  await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
+  // Also when the bank kept refusing the old account and the automatic tries are used up (shared/seller-cash.ts).
+  const triesUsedUp = a.payoutHoldReason === 'PAYOUT_FAILED' && payoutFailure(payouts.filter(p => p.agreementId === a.id), a, Date.now()).waitingForYou;
+  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || triesUsedUp || await payoutAccountMissing(client, a));
+  const moved = await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
     ...(liftHold ? { payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: await failedPayoutCount(client, a.id) } : {}), lastUpdatedBy: sub } as any);
+  // The data client reports a refused save in `errors` instead of throwing: without this the seller is told it moved.
+  if (moved.errors?.length || !moved.data) fail('PAYOUT_MOVE_FAILED', 'We couldn’t move this payout to the new account. Try again.');
   return liftHold;
 }
 

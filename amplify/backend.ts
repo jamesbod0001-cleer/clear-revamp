@@ -7,6 +7,7 @@ import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from '
 import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
+import { cognitoPostConfirmation } from './functions/cognito-post-confirmation/resource';
 import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
 import { whatsappAssistant } from './functions/whatsapp-assistant/resource';
 import { defineBackend } from '@aws-amplify/backend';
@@ -44,6 +45,8 @@ import { trackAccountVolume } from './functions/track-account-volume/resource';
 import { deliveryAction } from './functions/delivery-action/resource';
 import { courierWebhook } from './functions/courier-webhook/resource';
 import { riderGateway } from './functions/rider-gateway/resource';
+import { linkPreview } from './functions/link-preview/resource';
+import { waCard } from './functions/wa-card/resource';
 import { disputeAction } from './functions/dispute-action/resource';
 import { scanChatMessage } from './functions/scan-chat-message/resource';
 import { storefrontAction } from './functions/storefront-action/resource';
@@ -72,13 +75,14 @@ const backend = defineBackend({
   logAgreementStatus, logMilestoneStatus, logDisputeStatus, logMoneyStatus, backfillMoneyStatus, flutterwaveWebhook, previewAgreement,
   generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
   evaluateDeadlines, supportAiAgent,
-  verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
+  verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway, linkPreview, waCard,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation,
 });
 
 if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
-  for (const fn of [backend.verifyIdentity, backend.verifyBusiness, backend.riderGateway]) {
+  // publicLookup: a guest's BVN check before paying without an account (shared/guest-identity.ts).
+  for (const fn of [backend.verifyIdentity, backend.verifyBusiness, backend.riderGateway, backend.publicLookup]) {
     const lambda = fn.resources.lambda as LambdaFn;
     const id = process.env.DOJAH_SECRET_ID;
     const credential = id.startsWith('arn:')
@@ -132,6 +136,20 @@ if (process.env.OTP_DELIVERY === 'aws') {
 const otpLimits = new Table(otpSender.stack, 'OtpSendLimits', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.DESTROY });
 otpLimits.grantReadWriteData(otpSender);
 otpSender.addEnvironment('OTP_LIMIT_TABLE', otpLimits.tableName);
+// The same table holds the time of a forgotten-password reset for a day (shared/password-reset-guard.ts): the
+// sign-in service writes it, and the release path reads it to decide when released money is sent.
+const resetRecorder = backend.cognitoPostConfirmation.resources.lambda as LambdaFn;
+otpLimits.grantWriteData(resetRecorder);
+resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+otpLimits.grantReadWriteData(backend.clientWrite.resources.lambda);
+(backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Payouts use it too: a new bank account waits a day, not an hour, after a reset or when it is not the person's
+// first, and which account was first is remembered there (shared/new-bank-hold.ts).
+otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
+(backend.processPayouts.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
+otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);
+(backend.adminAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Sign-up, resend and reset need no sign-in, so one address is held to a few of them; everything else on the
 // sign-in service gets a loose ceiling. Limits count per address over 5 minutes.
 const authAcl = new CfnWebACL(otpSender.stack, 'AuthRateLimit', {
@@ -207,6 +225,12 @@ const courierUrl = publicUrl(backend.courierWebhook);
 const riderUrl = publicUrl(backend.riderGateway, [HttpMethod.GET, HttpMethod.POST]);
 (backend.deliveryAction.resources.lambda as any).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
 const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
+// WA-Share: the web hosting rewrites /a/<code> here (scripts/deploy-testing.sh hosting) so link previews name the deal.
+const linkPreviewUrl = publicUrl(backend.linkPreview, [HttpMethod.GET]);
+backend.addOutput({ custom: { linkPreviewUrl: linkPreviewUrl.url } });
+// WhatsApp deal cards: the web hosting rewrites /wa/card/<name>.png here (scripts/deploy-testing.sh hosting).
+const waCardUrl = publicUrl(backend.waCard, [HttpMethod.GET]);
+backend.addOutput({ custom: { waCardUrl: waCardUrl.url } });
 const whatsappUrl = publicUrl(backend.whatsappWebhook, [HttpMethod.GET, HttpMethod.POST]);
 backend.addOutput({ custom: { whatsappWebhookUrl: whatsappUrl.url } });
 // The webhook hands each stored message to the assistant; growthAction asks it to greet a newly linked number.
@@ -214,8 +238,16 @@ for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
   (caller.resources.lambda as LambdaFn).addEnvironment('WHATSAPP_ASSISTANT_FUNCTION', backend.whatsappAssistant.resources.lambda.functionName);
   backend.whatsappAssistant.resources.lambda.grantInvoke(caller.resources.lambda);
 }
+// Pay without an account (shared/guest-quote.ts): public-lookup asks the delivery service for a rider price as the
+// guest's own buyer record, after the guest's BVN check.
+(backend.publicLookup.resources.lambda as LambdaFn).addEnvironment('DELIVERY_ACTION_FUNCTION', backend.deliveryAction.resources.lambda.functionName);
+backend.deliveryAction.resources.lambda.grantInvoke(backend.publicLookup.resources.lambda);
 // The assistant creates deals through the app's own createAgreement, as the linked customer.
 (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('CLIENT_WRITE_FUNCTION', backend.clientWrite.resources.lambda.functionName);
+// Riders in WhatsApp chat: the assistant asks the rider gateway (same rules as the rider page) and sends its bank link.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('RIDER_GATEWAY_FUNCTION', backend.riderGateway.resources.lambda.functionName);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
+backend.riderGateway.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 backend.clientWrite.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 // Sign-up in chat (shared/wa-signup.ts): an unverified account whose number Cognito then proves with a texted code.
 // Never sets phone/email verified administratively. The profile comes from client-write syncProfile.
@@ -270,8 +302,13 @@ for (const worker of [backend.flutterwaveWebhook, backend.clientWrite, backend.r
     tables[model].grantReadWriteData(worker.resources.lambda);
   }
 }
-(backend.verifyIdentity.resources.lambda as LambdaFn).addEnvironment('IDENTITY_VERIFICATION_TABLE_NAME', tables.IdentityVerification.tableName);
-tables.IdentityVerification.grantReadData(backend.verifyIdentity.resources.lambda);
+for (const worker of [backend.verifyIdentity, backend.adminAction]) {
+  const lambda = worker.resources.lambda as LambdaFn;
+  lambda.addEnvironment('IDENTITY_VERIFICATION_TABLE_NAME', tables.IdentityVerification.tableName);
+  lambda.addEnvironment('IDENTITY_CLAIM_TABLE_NAME', tables.IdentityClaim.tableName);
+  tables.IdentityVerification.grantReadWriteData(lambda);
+  tables.IdentityClaim.grantReadWriteData(lambda);
+}
 const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY') });
 const moneyStreamFailures = new Queue(Stack.of(backend.data.resources.graphqlApi), 'MoneyStreamFailures', { retentionPeriod: Duration.days(14), enforceSSL: true, encryption: QueueEncryption.SQS_MANAGED });
 const onStream = (fn: any, table: any, filters = [anyModification]) =>
@@ -303,7 +340,7 @@ for (const model of ['Transaction', 'Payout', 'Refund']) onStream(backend.logMon
 onStream(backend.scanChatMessage, tables['AgreementMessage'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
 // track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction)
-for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy]) {
+for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy, backend.growthAction]) {
   const vol = fn.resources.lambda as any;
   tables['User'].grantReadWriteData(vol);
   tables['VolumeLedger'].grantReadWriteData(vol);
@@ -333,6 +370,9 @@ tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lamb
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
 tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('DELIVERY_TABLE_NAME', tables['NotificationDelivery'].tableName);
+// WhatsApp deal alerts name the deal, the other side and (for the seller only) their bank: read-only.
+tables['Agreement'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('AGREEMENT_TABLE_NAME', tables['Agreement'].tableName);
 if (process.env.NOTIFICATION_FROM_EMAIL) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
 if (process.env.NOTIFICATION_FROM_EMAIL) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
@@ -360,7 +400,8 @@ const s3Read = (fn: any, prefixes: string[], write = false) => {
   l.addEnvironment('VAULT_BUCKET', bucket.bucketName);
   l.addToRolePolicy(new PolicyStatement({ actions: ['s3:GetObject', ...(write ? ['s3:PutObject'] : [])], resources: prefixes.map(p => `${bucket.bucketArn}/${p}*`) }));
 };
-s3Read(backend.verifyIdentity, ['kyc/']);
+// Write: the register's photo is saved beside the selfie when the automatic face comparison fails (for a reviewer).
+s3Read(backend.verifyIdentity, ['kyc/'], true);
 s3Read(backend.verifyBusiness, ['kyb/']);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
@@ -377,7 +418,10 @@ const pool = backend.auth.resources.userPool;
 backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
-backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
+// AdminGetUser: who a phone number signs in to now, for a number that has changed hands (number-recovery.ts).
+backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
+(backend.verifyIdentity.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+backend.verifyIdentity.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
@@ -386,7 +430,19 @@ backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
 }));
 
 (backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
-backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser'], resources: [pool.userPoolArn] }));
+// AdminGetUser and AdminUpdateUserAttributes: recovering an account by ID onto the owner's new number.
+backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminUpdateUserAttributes', 'cognito-idp:AdminSetUserPassword',
+  // The account lock (shared/takeover-lock.ts): which devices an account has used, and forgetting one.
+  'cognito-idp:AdminListDevices', 'cognito-idp:AdminForgetDevice'], resources: [pool.userPoolArn] }));
+// The lock checks the account password the same way a release does.
+(backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+// A recovered account waits a day before money it releases is sent, like one whose password was reset.
+(backend.accountAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+otpLimits.grantReadWriteData(backend.accountAction.resources.lambda);
+// A selfie that matches the account's ID lifts an account lock (takeover-lock.ts proveByFace), so the ID check reads
+// and clears the lock row too.
+(backend.verifyIdentity.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+otpLimits.grantReadWriteData(backend.verifyIdentity.resources.lambda);
 
 // Compact cost-control records live separately from customer/financial source tables.
 const costStack = backend.createStack('CostControlsStack');
@@ -406,6 +462,10 @@ overviewAggregate.grantReadData(backend.publicLookup.resources.lambda);
 // Buyers checking courier prices before paying are rate limited through the same table.
 aiBudget.grantReadWriteData(backend.deliveryAction.resources.lambda);
 (backend.deliveryAction.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Bank name checks when a seller adds a payout account are rate limited through the same table. Without it the
+// check fails outright (RATE_LIMIT_UNAVAILABLE) and nobody can add a bank account.
+aiBudget.grantReadWriteData(backend.clientWrite.resources.lambda);
+(backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
 // Perk limits (same-person deals toward levels, monthly cashback allowance) are counted in the shared rate table.
 aiBudget.grantReadWriteData(backend.logAgreementStatus.resources.lambda);
 (backend.logAgreementStatus.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
@@ -429,8 +489,9 @@ aiBudget.grantReadData(backend.dispatchActivityNotification.resources.lambda);
 // --- Schedules ---
 const stack = backend.createStack('CustomInfrastructureStack');
 // Speech to text for the mic (shared/speech.ts): Voxtral, in this Region only.
-for (const fn of [backend.growthAction, backend.storefrontAction, backend.publicLookup]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507'] }));
-for (const fn of [backend.growthAction, backend.storefrontAction]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0', `arn:aws:bedrock:*:${stack.account}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`] }));
+// Voxtral hears the app's mic and (whatsappAssistant, Svc-9) WhatsApp voice notes; Converse uses the same permission.
+for (const fn of [backend.growthAction, backend.storefrontAction, backend.publicLookup, backend.whatsappAssistant]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507'] }));
+for (const fn of [backend.growthAction, backend.storefrontAction, backend.whatsappAssistant]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0', `arn:aws:bedrock:*:${stack.account}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`] }));
 new Rule(stack, 'ProcessPayoutsSweeperSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.processPayouts.resources.lambda));
 new Rule(stack, 'EvaluateDeadlinesSchedule', { schedule: Schedule.expression('cron(0 8 * * ? *)') }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda));
 // v6: every 5 minutes — 2h perishable windows and the 15m reminder need fine-grained checks. evaluate-deadlines checks event.mode to skip the daily nudges.
@@ -474,7 +535,7 @@ for (const [message, fn] of [
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
   ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
   ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
-  ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
+  ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['IDENTITY_POSSIBLE_DUPLICATE', backend.verifyIdentity], ['IDENTITY_PERSON_CLAIM_RACE', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
   // The buyer's bank opened a chargeback: one we tied to a deal (a staff case is open), and one we could not.

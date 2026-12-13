@@ -5,12 +5,14 @@ import 'package:cleer_core/cleer_core.dart';
 
 /// What the Home "Needs your action" row says for one deal: the step that is this person's, in plain words.
 /// Covers every case [needsActionAgreements] can list, so a seller is never asked to pay and a buyer never to send.
-(String head, String sub) needsActionCopy(Agreement a, String? me) {
+(String head, String sub) needsActionCopy(Agreement a, String? me, {bool hideAmounts = false}) {
   final isBuyer = (a.senderId ?? a.sender?.id) == me;
   final other = (isBuyer ? a.recipientName ?? a.recipient?.fullName : a.senderName ?? a.sender?.fullName) ??
       (isBuyer ? tr.theSeller : tr.theBuyer);
   final first = other.split(' ').first;
-  final amount = naira(a.amount);
+  // On a shared phone the amounts on Home can be hidden; the line then still says what to do.
+  String money(num v) => hideAmounts ? tr.amountHidden : naira(v);
+  final amount = money(a.amount);
   final item = a.description.split(':').first;
   final service = a.category.isService;
   final iMadeIt = (a.initiatorId ?? a.initiator?.id) == me;
@@ -45,7 +47,7 @@ import 'package:cleer_core/cleer_core.dart';
       }
       if (sellerActs == false && isBuyer) {
         if (service) {
-          final stageAmount = naira(a.activeMilestoneAmount ?? a.amount);
+          final stageAmount = money(a.activeMilestoneAmount ?? a.amount);
           return (tr.naApproveStageHead(stage ?? tr.naThisStage), tr.naApproveStageSub(first, stageAmount));
         }
         if (a.physicalDeliveryContext?.status == PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {

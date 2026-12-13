@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/verify_email_address/view_model/verify_email_address_view_model.dart';
@@ -147,6 +148,51 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.text('Try again'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'the code screen says where the code went, and a new one waits a minute',
+    (tester) async {
+      final auth = EmailAuth();
+      await pumpScreen(
+        tester,
+        const VerifyEmailAddressScreen(),
+        overrides: [
+          authUseCaseProvider.overrideWith(() => auth),
+          connectionStatusProvider.overrideWith(
+            (ref) => Stream.value(AppConnectionStatus.connected),
+          ),
+        ],
+      );
+      expect(find.text('Check your email'), findsOneWidget);
+      expect(
+        find.text('Enter the 6-digit code we sent to j***@example.com.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Didn’t get it? Check spam, or send a new code in ',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Verify email'), findsOneWidget);
+      expect(find.text('Change email'), findsOneWidget);
+      expect(find.text('Send a new code'), findsNothing);
+      expect(auth.sends, 1);
+
+      await tester.pump(const Duration(seconds: 61));
+      await settle(tester);
+      expect(find.text('Didn’t get it? Check spam.'), findsOneWidget);
+      await tester.tap(find.text('Send a new code'));
+      await settle(tester);
+      expect(auth.sends, 2);
+      expect(
+        find.textContaining('send a new code in '),
+        findsOneWidget,
+        reason: 'the wait starts again',
+      );
+      expect(find.text('Send a new code'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }

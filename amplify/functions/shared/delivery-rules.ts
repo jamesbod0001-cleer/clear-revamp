@@ -150,6 +150,9 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   meetupLeave: { roles: ['SELLER', 'BUYER'], kinds: { MEETUP: ['BOOKED'] } },
   // A courier booked through Cleer can't be cancelled from the app: the seller asks Cleer to do it.
   askCancelCourier: { roles: ['SELLER'], kinds: { COURIER_BOOKED: ['BOOKED'] } },
+  // Testing only: the practice courier moves on by itself every few minutes; either side can also move it one step now,
+  // so a whole delivery can be walked through without waiting. No real courier has this.
+  practiceStep: { roles: ['SELLER', 'BUYER'], kinds: { COURIER_PRACTICE: MOVING } },
   // Only once the parcel is on its way: "not arrived" minutes after booking just worries the seller.
   notArrived: { roles: ['BUYER'], kinds: { RIDER: ON_THE_WAY, COURIER_BOOKED: ON_THE_WAY, COURIER_PRACTICE: ON_THE_WAY, BUS: ['IN_TRANSIT'], OWN_WAYBILL: ['IN_TRANSIT'] } },
   buyerConfirm: { roles: ['BUYER'], kinds: {
@@ -185,7 +188,9 @@ export const START_ACTIONS: Record<string, { roles: readonly Role[]; startsDeliv
 export const PRE_DEAL_ACTIONS = new Set(['prequote', 'selectQuote', 'setPickup', 'myPickup', 'confirmParcel', 'sellerQuotes', 'sellerChooseDelivery', 'setDropoff', 'deliveryEstimate', 'myRiders', 'myDropoff', 'priceCheck']);
 
 /** Every action delivery-action knows, so a new one without rules fails the tests. */
-export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS]);
+/** Checked in refusalFor and by the action itself: a return belongs to the dispute (shared/return-shipping.ts). */
+export const DISPUTE_ACTIONS = ['bookReturn'] as const;
+export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS]);
 
 const ROLE_SENTENCE: Record<Role, string> = { SELLER: 'Only the seller can do this.', BUYER: 'Only the buyer can do this.', STAFF: 'Only the shop owner can do this.' };
 const PAYABLE = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'];
@@ -210,7 +215,9 @@ export function refusalFor(i: GateInput): Refusal | null {
   const { action, role, agreement: a, shipment } = i;
   if (action === 'get') return null;
   if (role === 'STAFF' && !i.staffActions?.has(action)) return { code: 'FORBIDDEN', message: ROLE_SENTENCE.STAFF };
-  if (!PAYABLE.includes(a.status)) return { code: 'NOT_FUNDED', message: 'Delivery starts after the buyer funds escrow.' };
+  // A return (Edge-Del-Return) belongs to the dispute, not to the deal's own delivery: the action checks the rest.
+  if (action === 'bookReturn') return a.status === 'DISPUTED' ? null : { code: 'NOT_AVAILABLE', message: 'There is no return to book on this case.' };
+  if (!PAYABLE.includes(a.status)) return { code: 'NOT_FUNDED', message: 'Delivery starts after the buyer pays.' };
   const shipmentRule = SHIPMENT_ACTIONS[action];
   if (a.status === 'DISPUTED' && !shipmentRule?.allowedInDispute) return { code: 'DISPUTED', message: 'This agreement is in dispute.' };
   if (!shipment && a.activeShipmentId) return { code: 'BOOKING_PENDING', message: 'A delivery booking is pending review. Contact support before booking again.' };
@@ -306,7 +313,7 @@ export async function moveShipment(client: any, shipment: any, to: Status, field
   if (!canMove(kindOf(shipment), shipment.status, to)) throw Object.assign(new Error('CHANGED|This delivery changed. Refresh to see its current status.'), { name: 'CHANGED' });
   // A rider paid from the buyer's delivery money: that money is set aside as the parcel is collected, on every way a
   // pickup can be recorded (seller's app, rider's page, USSD). No money, no pickup.
-  if (to === 'PICKED_UP' && shipment.riderFeeAgreementId) await claimHeldDelivery(client, shipment);
+  if (['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CONFIRMED'].includes(to) && shipment.riderFeeAgreementId) await claimHeldDelivery(client, shipment);
   const result = await client.graphql({
     query: 'mutation MoveShipment($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id status agreementId participants updatedAt } }',
     variables: { input: { id: shipment.id, status: to, ...fields }, condition: { status: { eq: shipment.status }, ...condition } },
@@ -323,4 +330,23 @@ export function deliveryUnderWay(s: any): boolean {
   if (!isActive(s)) return false;
   if (kindOf(s) === 'MEETUP') return s.status !== 'BOOKED';
   return s.status !== 'CREATED';
+}
+
+/**
+ * Whether the seller of this deal may offer courier delivery from their own pickup address (the buyer then sees a
+ * price and adds it before paying). One rule for the deal page and for saving the pickup, so the app never shows a
+ * button the server refuses. A parcel going abroad is priced differently: the buyer gives the address abroad first
+ * and the seller adds the DHL, UPS or FedEx price to it.
+ */
+export function courierOfferRefusal(a: any): { code: string; message: string } | null {
+  if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a?.status ?? '')) return { code: 'TOO_LATE', message: 'Courier delivery can only be offered before the buyer pays.' };
+  if (a.storefrontListingId) return { code: 'USE_SHOP_PICKUP', message: 'This is a shop order. Set the pickup address in your shop details.' };
+  if (a.disbursementType !== 'ONE_TIME' || a.currency !== 'NGN' || a.serviceKind || String(a.category ?? '').toLowerCase() !== 'physical_goods') {
+    return { code: 'COURIER_NOT_OFFERED', message: 'Courier delivery is for one-off sales of physical goods.' };
+  }
+  if (a.goodsDestination === 'shippedAbroad') {
+    return { code: 'ABROAD_PRICED_AFTER_ADDRESS', message: 'This parcel is going abroad. Once the buyer adds their address, you add the shipping price.' };
+  }
+  if (a.deliveryFeeState) return { code: 'QUOTE_CHOSEN', message: 'The buyer already chose a courier price from your address. Ask them to remove it first.' };
+  return null;
 }

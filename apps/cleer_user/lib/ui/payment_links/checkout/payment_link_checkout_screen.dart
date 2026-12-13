@@ -7,6 +7,7 @@ import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/payment_links/guest/guest_checkout_screens.dart' show GuestCheckoutScreen, guestPayAllowed;
 import 'package:go_router/go_router.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show ensureWithinLimit;
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -22,15 +23,19 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/ui/payment_links/pay_code/buyer_guard_screens.dart';
+import 'package:cleer_core/cleer_core.dart' show CleerRules, PayCodeState;
 
 /// PUBLIC buyer checkout — /p/:handle/:slug (works on web + deep link, like AcceptAgreementRoute).
 /// Fixed-price links go to payment. Open-amount links ask the seller to confirm first.
 /// Buyers without an account are sent
 /// to CreateAccountRoute(redirectTo: this location) first.
 class PaymentLinkCheckoutScreen extends HookConsumerWidget {
-  const PaymentLinkCheckoutScreen({super.key, required this.handle, required this.slug});
+  const PaymentLinkCheckoutScreen({super.key, required this.handle, required this.slug, this.channel});
   final String handle;
   final String slug;
+  /// Where the buyer came from (`?c=video`), passed on with the order so the seller sees which share sells.
+  final LinkChannel? channel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,6 +45,8 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
     useListenable(buyerAmt);
     useListenable(purpose);
     final busy = useState(false);
+    // Guard-4: for a pay code, the buyer first checks the seller's live photo and name before paying.
+    final sellerChecked = useState(false);
     final fmt = NumberFormat('#,##0');
 
     return Scaffold(
@@ -51,13 +58,28 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
         error: (e, _) => RequestFailureView(error: e, onRetry: () => ref.invalidate(publicPaymentLinkProvider(handle, slug))),
         data: (link) {
           if (link == null) return _LinkDeadEnd(message: tr.thisLinkIsnTAvailable);
-          if (!link.active) return _LinkDeadEnd(message: tr.thisLinkIsNoLongerActive);
+          // A pay code that buyers reported, or that is still being checked, says so rather than looking dead.
+          if (link.guardState == PayCodeState.paused) return PausedCodePage(link: link, embedded: true);
+          if (link.guardState != null && link.guardState != PayCodeState.live && link.guardState != PayCodeState.rejected) {
+            return NotOpenYetView(link: link);
+          }
+          // PayBtn-8: a product the seller paused reads "Out of stock"; a monthly retainer that was switched off is just closed.
+          if (!link.active) return _LinkDeadEnd(message: link.monthlyRetainer ? tr.thisLinkIsNoLongerActive : tr.outOfStock);
+          if (link.payCode != null && link.guardState == PayCodeState.live && !sellerChecked.value) {
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+              SellerCheckCard(
+                link: link,
+                onSame: () => sellerChecked.value = true,
+                onDifferent: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NamesDontMatchScreen(link: link))),
+              ),
+            ]);
+          }
           final openAmount = link.amount == null;
           final serviceMonth = DateTime.tryParse('${link.retainerMonth}-01');
           final purposeText = purpose.text.trim();
           final amount = link.amount ?? (double.tryParse(buyerAmt.text.replaceAll(',', '')) ?? 0);
           // The growth action enforces the same cap before creating an agreement.
-          final overOpenLinkLimit = openAmount && amount > 500000;
+          final overOpenLinkLimit = openAmount && amount > CleerRules.openLinkMaxAmount;
           final ok = amount.isFinite && amount >= 100 && !overOpenLinkLimit
               && (!openAmount || purposeText.length >= 4)
               && (!link.monthlyRetainer || serviceMonth != null);
@@ -175,6 +197,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                           quoteToken: quoteToken,
                           purpose: openAmount ? purposeText : null,
                           retainerMonth: link.retainerMonth,
+                          channel: channel,
                         );
                         if (context.mounted) AgreementDetailsRoute(id: id).go(context);
                       } catch (e) {
@@ -202,6 +225,18 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
             ),
             const Gap(8),
             Center(child: Text(tr.businessCheckoutMethods, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
+            // PayBtn-6: someone without a Cleer account can still pay a fixed-price link, once their number and BVN
+            // are confirmed (switched on with CleerRules.guestPayOn).
+            if (guestPayAllowed(link) && ref.watch(userProfileProvider).value == null) ...[
+              const Gap(8),
+              Center(
+                child: TextButton(
+                  key: const Key('guest-pay-entry'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GuestCheckoutScreen(link: link, channel: channel ?? LinkChannel.link))),
+                  child: Text(tr.guestPayWithout),
+                ),
+              ),
+            ],
             if (link.monthlyRetainer && ref.watch(userProfileProvider).value != null) ...[
               const Gap(16),
               _RetainerReminderToggle(linkId: link.id),
@@ -273,7 +308,7 @@ class _LinkDeadEnd extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(message, textAlign: TextAlign.center, style: context.typo.titleMedium),
         const SizedBox(height: 18),
-        DeadEndAction(label: 'Check a seller or link', filled: true, onPressed: () => const ScamCheckRoute().push(context)),
+        DeadEndAction(label: tr.rtCheckSellerOrLink, filled: true, onPressed: () => const ScamCheckRoute().push(context)),
         const SizedBox(height: 6),
         const GoToCleerButton(),
       ]),

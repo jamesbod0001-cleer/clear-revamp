@@ -55,13 +55,19 @@ class PoliciesListScreen extends StatelessWidget {
 }
 
 /// Route: PolicyRoute (/policy/:key) — public (also linked from sign-up "Terms" / "Privacy Policy").
+/// Terms of Service and Privacy Policy open as the legal pages (LegalDocScreen); [plain] shows the
+/// plain-English guide for them instead.
 class PolicyReaderScreen extends StatelessWidget {
-  const PolicyReaderScreen({super.key, required this.docKey, this.onAskAva});
+  const PolicyReaderScreen({super.key, required this.docKey, this.onAskAva, this.plain = false});
   final String docKey;
   final VoidCallback? onAskAva;
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
+    if (!plain && legalTexts.containsKey(docKey)) {
+      return LegalDocScreen(docKey: docKey, onPlainGuide: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PolicyReaderScreen(docKey: docKey, onAskAva: onAskAva, plain: true))));
+    }
     final d = policies[docKey] ?? policies['tos']!;
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
@@ -87,6 +93,90 @@ class PolicyReaderScreen extends StatelessWidget {
           ]),
         ),
         if (onAskAva != null) ...[const SizedBox(height: 12), OutlinedButton.icon(onPressed: onAskAva, icon: PhosphorIcon(PhosphorIconsBold.chatsCircle), label: Text(tr.askAvaAboutThis))],
+      ]),
+    );
+  }
+}
+
+/// Legal-Terms / Legal-Privacy: the Terms of Service and Privacy Policy pages. Until counsel's wording is in
+/// [legalTexts], they show a notice, the "In short" summary of what the app already does, and the numbered
+/// headings with "Final wording to follow".
+class LegalDocScreen extends StatelessWidget {
+  const LegalDocScreen({super.key, required this.docKey, this.onPlainGuide, this.text});
+  final String docKey;
+  final VoidCallback? onPlainGuide;
+
+  /// Counsel's wording; defaults to [legalTexts] for [docKey].
+  final LegalText? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final privacy = docKey == 'privacy';
+    final legal = text ?? legalTexts[docKey] ?? const LegalText();
+    final title = privacy ? tr.legalPrivacyTitle : tr.legalTermsTitle;
+    final short = privacy
+        ? [tr.legalPrivacyShort1, tr.legalPrivacyShort2, tr.legalPrivacyShort3, tr.legalPrivacyShort4]
+        : [tr.legalTermsShort1, tr.legalTermsShort2, tr.legalTermsShort3, tr.legalTermsShort4];
+    final heads = privacy
+        ? [tr.legalPrivacy1, tr.legalPrivacy2, tr.legalPrivacy3, tr.legalPrivacy4, tr.legalPrivacy5, tr.legalPrivacy6]
+        : [tr.legalTerms1, tr.legalTerms2, tr.legalTerms3, tr.legalTerms4, tr.legalTerms5, tr.legalTerms6];
+    BoxDecoration card() => BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.outline));
+    return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text(title)),
+      body: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+        if (!legal.isFinal) ...[
+          Container(
+            key: const Key('legal-placeholder'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(12)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PhosphorIcon(PhosphorIconsFill.warning, size: 18, color: AppColors.amberText), const SizedBox(width: 10),
+              Expanded(child: Text(tr.legalPlaceholderNote, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.amberText))),
+            ]),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Container(
+          key: const Key('legal-in-short'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          decoration: card(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr.legalInShort, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+            for (final t in short)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                PhosphorIcon(PhosphorIconsFill.checkCircle, size: 16, color: AppColors.brand), const SizedBox(width: 8),
+                Expanded(child: Text(t, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800))),
+              ])),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          decoration: card(),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < heads.length; i++)
+              DecoratedBox(
+                key: Key('legal-section-${i + 1}'),
+                decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: _div))),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(heads[i], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                  const SizedBox(height: 1),
+                  legal.isFinal && i < legal.sections.length
+                      ? Text(legal.sections[i], style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.grey800))
+                      : Text(tr.legalTextToFollow, style: const TextStyle(fontSize: 12, height: 1.35, color: _muted)),
+                ])),
+              ),
+          ]),
+        ),
+        if (legal.isFinal) ...[
+          const SizedBox(height: 12),
+          Text(tr.legalLastUpdated(legal.updated!), style: const TextStyle(fontSize: 12, height: 1.5, color: _muted)),
+        ],
+        if (onPlainGuide != null) ...[
+          const SizedBox(height: 16),
+          OutlinedButton(key: const Key('legal-plain-guide'), onPressed: onPlainGuide, child: Text(tr.legalReadPlainGuide)),
+        ],
       ]),
     );
   }

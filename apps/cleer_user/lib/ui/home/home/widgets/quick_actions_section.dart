@@ -114,20 +114,20 @@ class _ActionCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(10)),
                 child: Center(child: PhosphorIcon(icon, color: AppColors.secondary, size: 20)),
               ),
-              const Gap(14),
+              const Gap(10),
               Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
               const Gap(3),
               Text(subtitle, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.45, color: AppColors.grey600)),
               if (pill != null || tag != null) ...[
-                const Gap(14),
+                const Gap(10),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   if (pill != null) _Pill(pill!, bg: pillBg ?? AppColors.surfaceSoft, fg: pillFg ?? AppColors.grey800),
                   if (tag != null) _Pill(tag!, bg: AppColors.surfaceSoft, fg: AppColors.grey800),

@@ -5,9 +5,14 @@ import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } fro
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { dispatchNotifications } from '../shared/notification-dispatch';
-import { notificationAvailability } from '../shared/notification-preferences';
+import { guestText, guestTrackKey, guestTrackLink } from '../shared/guest-texts';
+import { notificationAvailability, pushContent, pushDetailsHidden } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
-import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
+import { sendTermiiWhatsAppImage, sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate, sendTermiiWhatsAppTemplateMedia } from '../shared/termii-whatsapp';
+import type { AlertContext } from '../shared/wa-bot/seller-cards';
+import { sendWhatsAppAlert } from '../shared/wa-bot/alert-send';
+import { cardBase } from '../shared/public-web-base';
+import { cardKey } from '../shared/wa-card';
 import { WaStore } from '../shared/wa-bot/store';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Logger } from "@aws-lambda-powertools/logger";
@@ -48,6 +53,12 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             }
 
             const user = unmarshall(userResponse.Item);
+            // A buyer who paid without an account has no app: every update on their deal goes by text to the number
+            // on the deal, with their own tracking link (shared/guest-texts.ts). Claimed once, like any notice.
+            if (String(userId).startsWith('guest-')) {
+                await textGuest(activity, userId);
+                continue;
+            }
             const deviceToken = user.deviceToken;
 
             // 2. Determine Platform (Apple APNs tokens are always 64-character hex strings)
@@ -78,12 +89,24 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     }
                     if (channel === 'sms') { await getMessaging().sendSms(user.phoneNumber, `Cleer: ${heading}. Open the app for details.`); return; }
                     if (channel === 'whatsapp') {
-                        // One approved UTILITY template: "Hi {{1}}, Cleer update: {{2}}. {{3}} Reply MENU to see your deals."
-                        await sendTermiiWhatsAppTemplate((await whatsappNumber())!, process.env.WA_TPL_UPDATE!, {
-                            '1': String(user.firstName ?? 'there').slice(0, 40), '2': String(heading ?? 'Deal update').slice(0, 120),
-                            '3': String(supportingText ?? '').slice(0, 250) || 'Open Cleer for details.' });
+                        // Deal updates come on their card (shared/wa-bot/alert-send.ts): in the open chat with numbered
+                        // replies, else through the approved update template.
+                        const to = (await whatsappNumber())!;
+                        const store = new WaStore();
+                        await sendWhatsAppAlert(to, String(user.firstName ?? ''), { ...activity, userId, heading, supportingText }, {
+                            session: n => store.session(n), saveSession: (n, s) => store.saveSession(n, s),
+                            context: () => alertContext(activity, userId),
+                            image: (n, url, caption) => sendTermiiWhatsAppImage(n, url, caption),
+                            interactive: (n, m) => sendTermiiWhatsAppInteractive(n, m),
+                            template: (n, tpl, data) => sendTermiiWhatsAppTemplate(n, tpl, data),
+                            templateMedia: (n, tpl, data, url) => sendTermiiWhatsAppTemplateMedia(n, tpl, data, url),
+                            cardBase: cardBase(), cardKey: cardKey(),
+                            updateTemplate: process.env.WA_TPL_UPDATE!, updateCardTemplate: process.env.WA_TPL_UPDATE_CARD || '',
+                        });
                         return;
                     }
+            // Someone who hides notification details gets a push that only says there is an update.
+            const push = pushContent(activity, pushDetailsHidden(user.notificationPreferences));
             // 3. Dispatch Push Notification via Pinpoint
             const pinpointResponse = await pinpointClient.send(new SendMessagesCommand({
                 ApplicationId: process.env.PINPOINT_APP_ID,
@@ -98,26 +121,26 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         GCMMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: push.body,
                             Data: {
                                 route,
                                 activityType: type,
                                 activityId: id,
-                                formattedAmount: activity.formattedAmount || "",
-                                description: activity.description || ""
+                                formattedAmount: push.formattedAmount,
+                                description: push.description
                             },
                         },
                         // Configuration for Apple iOS devices
                         APNSMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: push.body,
                             Data: {
                                 route,
                                 activityType: type,
                                 activityId: id,
-                                formattedAmount: activity.formattedAmount || "",
-                                description: activity.description || ""
+                                formattedAmount: push.formattedAmount,
+                                description: push.description
                             },
                         }
                     }
@@ -151,3 +174,52 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
     return { batchItemFailures };
 };
+
+/**
+ * The deal and the other side's name for a WhatsApp alert, read straight from the tables. Any failure just gives a
+ * plainer alert: an alert is never held up or lost because these couldn't be read.
+ */
+async function alertContext(activity: any, userId: string): Promise<AlertContext> {
+    const table = process.env.AGREEMENT_TABLE_NAME;
+    if (!table || typeof activity.entityId !== 'string' || !activity.entityId) return {};
+    try {
+        const got = await ddbClient.send(new GetItemCommand({ TableName: table, Key: { id: { S: activity.entityId } },
+            ProjectionExpression: '#f0, #f1, #f2, #f3, #f4, #f5, #f6', ExpressionAttributeNames: { '#f0': 'shortCode', '#f1': 'description', '#f2': 'amount', '#f3': 'senderId', '#f4': 'recipientId', '#f5': 'recipientAccountNumber', '#f6': 'recipientBankCode' } }));
+        const deal = got.Item ? unmarshall(got.Item) : null;
+        if (!deal || (deal.senderId !== userId && deal.recipientId !== userId)) return {};
+        // The account number is only ever shown, as its last four digits, to the seller it belongs to.
+        if (deal.recipientId !== userId) { delete deal.recipientAccountNumber; delete deal.recipientBankCode; }
+        const otherId = deal.senderId === userId ? deal.recipientId : deal.senderId;
+        let otherName = '';
+        if (otherId) {
+            const other = await ddbClient.send(new GetItemCommand({ TableName: process.env.USER_TABLE_NAME, Key: { id: { S: otherId } },
+                ProjectionExpression: '#a, #b', ExpressionAttributeNames: { '#a': 'firstName', '#b': 'lastName' } }));
+            const o = other.Item ? unmarshall(other.Item) : {};
+            otherName = [o.firstName, o.lastName].filter((x: unknown) => typeof x === 'string' && x.trim()).join(' ');
+        }
+        return { deal, otherName };
+    } catch (e) {
+        logger.warn('WhatsApp alert details unavailable', { activityId: activity.id, error: String(e) });
+        return {};
+    }
+}
+
+/** One text to a guest buyer for this update, to the number on the deal. Nothing is sent if the deal isn't theirs. */
+async function textGuest(activity: any, userId: string) {
+    const table = process.env.AGREEMENT_TABLE_NAME, secret = process.env.HANDOVER_CODE_KEY;
+    if (!table || !secret || typeof activity.entityId !== 'string' || !activity.entityId) return;
+    const got = await ddbClient.send(new GetItemCommand({ TableName: table, Key: { id: { S: activity.entityId } },
+        ProjectionExpression: '#a, #b, #c, #d', ExpressionAttributeNames: { '#a': 'id', '#b': 'shortCode', '#c': 'invitedPhone', '#d': 'senderId' } }));
+    const deal = got.Item ? unmarshall(got.Item) : null;
+    if (!deal || deal.senderId !== userId || !deal.invitedPhone || !deal.shortCode) return;
+    const deliveryId = `${activity.id}:sms`;
+    try {
+        await ddbClient.send(new PutItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME,
+            Item: { id: { S: deliveryId }, activityId: { S: activity.id }, channel: { S: 'sms' }, status: { S: 'PENDING' }, createdAt: { S: new Date().toISOString() } },
+            ConditionExpression: 'attribute_not_exists(id)' }));
+    } catch (e: any) { if (e.name === 'ConditionalCheckFailedException') return; throw e; }
+    const link = guestTrackLink(process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com', deal.shortCode, guestTrackKey(secret, deal.id, deal.invitedPhone));
+    await getMessaging().sendSms(deal.invitedPhone, guestText(activity.heading, link));
+    await ddbClient.send(new UpdateItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME, Key: { id: { S: deliveryId } },
+        UpdateExpression: 'SET #status = :sent', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':sent': { S: 'SENT' } } }));
+}

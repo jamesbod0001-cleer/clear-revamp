@@ -47,3 +47,10 @@ test('a BVN reply with no NIN to link does not use an attempt or count towards t
   assert.equal(attemptDecision([...five, fail(1, 'IDENTITY_LINK_REQUIRED')], null, now).action, 'ALLOW');
   assert.deepEqual(attemptDecision([fail(1, 'IDENTITY_LINK_REQUIRED'), fail(2, 'IDENTITY_LINK_REQUIRED'), fail(3, 'IDENTITY_LINK_REQUIRED')], null, now), { action: 'ALLOW', attemptsLeft: 3 });
 });
+
+test('a photo with no face or several faces is a retake: it uses no attempt, up to 10 a day', () => {
+  const retakes = (n: number) => Array.from({ length: n }, (_, i) => fail(i + 1, i % 2 ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED'));
+  assert.deepEqual(attemptDecision(retakes(9), null, now), { action: 'ALLOW', attemptsLeft: 3 });
+  assert.equal(attemptDecision(retakes(10), null, now).action, 'REVIEW');
+  assert.equal(attemptDecision([...retakes(4), fail(30), fail(31), fail(32), fail(33)], null, now).action, 'ALLOW', 'retakes never count towards the 7-day lock');
+});

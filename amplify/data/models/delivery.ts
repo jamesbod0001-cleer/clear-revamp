@@ -49,6 +49,8 @@ export const Shipment = a.model({
   lastPolledAt: a.datetime(),
   /** A failed courier parcel the courier reported back with the seller. Tracking stops then; money moves only by staff. */
   returnedAt: a.datetime(),
+  /** A return booked through Cleer (buyer → seller) for this dispute; it never moves the deal's own delivery. */
+  returnForDisputeId: a.id(),
   orderedById: a.id(),
   riderUserId: a.id(),
   riderFeeAgreementId: a.id(),
@@ -95,6 +97,8 @@ export const Shipment = a.model({
   pickupCodeHash: a.string(),
   /** Set when the rider accepts the job on the rider link, and when they tell us they are at pickup. */
   riderAcceptedAt: a.datetime(),
+  // The rider tapped "Not for me" before accepting (rider page or WhatsApp). The seller picks another rider.
+  riderDeclinedAt: a.datetime(),
   riderArrivedPickupAt: a.datetime(),
   eta: a.datetime(),
   lastLat: a.float(),
@@ -122,8 +126,10 @@ export const DeliveryEvent = a.model({
   agreementId: a.id().required(),
   type: a.enum(['BOOKED', 'RIDER_ASSIGNED', 'PICKED_UP', 'LOCATION', 'LOADED', 'DEPARTED', 'AT_PARK', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CODE_CONFIRMED', 'BUYER_CONFIRMED', 'PACKING_PHOTO', 'PACKING_VIDEO', 'WAYBILL', 'HANDOVER_PHOTO', 'MEETUP_SET', 'MEETUP_CHECKIN', 'MEETUP_CHECKLIST', 'ISSUE', 'FAILED', 'CANCELLED', 'ADMIN_NOTE', 'RIDER_PHOTO', 'MEETUP_LATE', 'NOT_ARRIVED',
     // Rider at the buyer's gate; a rider couldn't deliver; the parcel is back with the seller; meetup changes.
-    'AT_DOOR', 'NOT_DELIVERED', 'RETURNED', 'NO_SHOW', 'MEETUP_PROPOSED', 'MEETUP_LEFT']),
-  source: a.enum(['COURIER_API', 'RIDER_USSD', 'RIDER_SMS', 'RIDER_VOICE', 'RIDER_WEB', 'SELLER_APP', 'BUYER_APP', 'PARK_OFFICE', 'TRUSTED_PERSON', 'SYSTEM', 'ADMIN']),
+    'AT_DOOR', 'NOT_DELIVERED', 'RETURNED', 'NO_SHOW', 'MEETUP_PROPOSED', 'MEETUP_LEFT',
+    // A rider's job before pickup (RWA-Everyone): accepted, fee held by Cleer, at the seller's.
+    'RIDER_ACCEPTED', 'RIDER_FEE_SECURED', 'RIDER_AT_PICKUP']),
+  source: a.enum(['COURIER_API', 'RIDER_USSD', 'RIDER_SMS', 'RIDER_VOICE', 'RIDER_WEB', 'RIDER_WHATSAPP', 'SELLER_APP', 'BUYER_APP', 'PARK_OFFICE', 'TRUSTED_PERSON', 'SYSTEM', 'ADMIN']),
   actorId: a.string(),
   note: a.string(),
   mediaKeys: a.string().array(),
@@ -150,6 +156,23 @@ export const CourierQuote = a.customType({
   quoteId: a.string().required(),
   expiresAt: a.datetime(),
 });
+
+/**
+ * A notice the team posts for every customer while something outside Cleer is slow (bank transfers, payouts, SMS
+ * codes, couriers). Shown in the app until it ends; it always ends by itself (functions/shared/service-notice.ts).
+ * Only staff actions write it; customers read it through the app's own call, never directly.
+ */
+export const ServiceNotice = a.model({
+  kind: a.string().required(),        // PAYMENTS | PAYOUTS | CODES | DELIVERY | GENERAL
+  title: a.string().required(),
+  body: a.string().required(),
+  startsAt: a.datetime().required(),
+  endsAt: a.datetime().required(),
+  endedAt: a.datetime(),              // set when staff end it early
+  createdById: a.id(),
+  endedById: a.id(),
+  createdAt: a.datetime(),
+}).authorization(allow => [allow.authenticated().to(['read'])]).disableOperations(['subscriptions']);
 
 /** A day couriers are not moving (holiday, sit-at-home, election, curfew, strike). Delivery deadlines pause on it. */
 export const NonDeliveryDay = a.model({

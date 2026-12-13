@@ -13,15 +13,29 @@ export interface NinResult {
   livenessScore?: number;   // 0..1
   nin?: string;            // authoritative NIN returned by a BVN provider; never a caller assertion
   ref?: string;
+  /** The register's photo (base64 JPEG), from a plain lookup only. Saved to the vault for a reviewer, never logged. */
+  photo?: string;
+  /** The provider's own reason for a not-found answer, masked, for the logs only. */
+  providerNote?: string;
 }
 export interface CacResult {
   found: boolean;
   name?: string; status?: string; type?: 'BN' | 'RC';
   people?: { name: string; role: string }[];
 }
+/** A BVN's record, for a guest's Tier 1 check: the phone numbers the bank holds, the name and date of birth. */
+export interface BvnRecord {
+  found: boolean;
+  phones?: string[];
+  firstName?: string; lastName?: string; dob?: string;
+}
 export interface IdentityProvider {
   name: string;
+  /** BVN lookup without a selfie (Tier 1). Optional: a provider without it can't serve guest pay. */
+  lookupBvn?(bvn: string): Promise<BvnRecord>;
   verifyNinWithSelfie(nin: string, selfieJpeg: Buffer): Promise<NinResult>;
+  /** NIN register lookup without a selfie, to confirm a "not found" from the selfie check. Optional. */
+  lookupNin?(nin: string): Promise<NinResult>;
   /** v6 · BVN (NIBSS) + selfie. Same result shape as NIN. */
   verifyBvnWithSelfie(bvn: string, selfieJpeg: Buffer): Promise<NinResult>;
   lookupCac(type: 'BN' | 'RC', number: string, includeAffiliates?: boolean): Promise<CacResult>;
@@ -35,6 +49,14 @@ class MockIdentityProvider implements IdentityProvider {
     return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', nin, faceMatchScore: nin.endsWith('9999') ? 0.4 : 0.93, livenessScore: 0.97, ref: `mock_${Date.now()}` };
   }
   async verifyBvnWithSelfie(bvn: string, selfie: Buffer): Promise<NinResult> { return this.verifyNinWithSelfie(bvn); }
+  async lookupNin(nin: string): Promise<NinResult> {
+    if (nin.endsWith('0000')) return { found: false };
+    return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', nin };
+  }
+  async lookupBvn(bvn: string): Promise<BvnRecord> {
+    if (bvn.endsWith('0000')) return { found: false };
+    return { found: true, phones: ['08031234567'], firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15' };
+  }
   async lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult> {
     if (number.endsWith('000')) return { found: false };
     return { found: true, type, name: type === 'BN' ? 'TUNDE’S GADGETS ENTERPRISES' : 'TUNDE GADGETS LIMITED', status: 'ACTIVE', people: [{ name: 'TUNDE BAKARE', role: type === 'BN' ? 'proprietor' : 'director' }] };

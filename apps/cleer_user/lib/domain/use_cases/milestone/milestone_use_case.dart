@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -37,6 +38,8 @@ class MilestoneUseCase extends _$MilestoneUseCase {
     result.fold(
       (milestone) {
         _log.info('Milestone updated: $milestone');
+        final dealId = milestone.agreement?.id;
+        if (dealId != null) dealTouched(dealId);
       },
       (failure) {
         _log.error('Error updating milestone', failure);
@@ -96,6 +99,8 @@ class MilestoneUseCase extends _$MilestoneUseCase {
     result.fold(
       (milestone) {
         _log.info('Successfully released funds for milestone');
+        // A stage release moves the deal too; without its id every open deal screen still re-reads after a short wait.
+        dealTouched(milestone.agreement?.id ?? id);
       },
       (failure) {
         _log.error('Error releasing funds for milestone', failure);

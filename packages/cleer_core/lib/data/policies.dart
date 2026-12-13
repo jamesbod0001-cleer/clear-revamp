@@ -79,7 +79,7 @@ const policies = <String, PolicyDoc>{
     PolicySection('Link safety', body: 'Real Cleer links start with cleerpayments.com. Buyers can paste any link into “Verify a link” to check it.'),
   ]),
   'levels': PolicyDoc('levels', 'Seller badge & Cleer Levels', 'How levels and badges are earned and lost', '30 Oct 2026', 2, [
-    PolicySection('Levels', bullets: ['Bronze · 1+ completed transaction: buyer protection and standard support.', 'Silver · 25+ completed, 0 lost disputes: standard 24h auto-release, 10% fee cashback, Silver badge.', 'Gold · 50+ completed, ID verified: 12h auto-release, 25% fee cashback, priority support, featured storefront.', 'Platinum · 200+ completed, business verified: lowest fees, a dedicated account manager, same-day dispute decisions.']),
+    PolicySection('Levels', bullets: ['Bronze · 1+ completed transaction: buyer protection and standard support.', 'Silver · 25+ completed, 0 lost disputes: standard 24h auto-release, 10% of your fee back, Silver badge.', 'Gold · 50+ completed, ID verified: 12h auto-release, 25% of your fee back, priority support, Gold badge on your shop.', 'Platinum · 200+ completed, business verified: everything in Gold, with the Platinum badge on your shop.']),
     PolicySection('Badges', body: 'Your Verified or Registered business badge, level and trust score show on your profile, payment links and storefront.'),
     PolicySection('Losing a badge', body: 'Lost disputes, prohibited items or signs of fraud can lower your level or remove your badge. Your trust score is tied to your NIN or BVN, so it can’t be reset with a new account.'),
   ]),
@@ -98,4 +98,22 @@ const policies = <String, PolicyDoc>{
     PolicySection('What we do', bullets: ['A selfie check before payout bank changes.', 'A 24-hour hold on payouts to a new bank.', 'An alert when a new device signs in.', 'If we suspect a takeover, we freeze the account, sign out all devices and ask for a selfie check.']),
     PolicySection('What you should do', body: 'Never share your password, SMS codes or handover code with anyone, including people claiming to be Cleer. Cleer staff will never ask for them.'),
   ]),
+};
+
+/// The lawyer's final wording for the Terms of Service and Privacy Policy pages (boards Legal-Terms, Legal-Privacy).
+/// One entry per numbered section, in the page's order (six each). Empty until counsel signs it off: until
+/// then each page shows a notice, the plain "In short" summary of what the app already does, and the
+/// section headings with "Final wording to follow".
+class LegalText {
+  const LegalText({this.sections = const [], this.updated});
+  final List<String> sections;
+  final String? updated;
+  bool get isFinal => sections.isNotEmpty && updated != null;
+}
+
+const legalSectionCount = 6;
+
+const legalTexts = <String, LegalText>{
+  'tos': LegalText(),
+  'privacy': LegalText(),
 };

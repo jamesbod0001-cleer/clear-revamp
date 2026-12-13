@@ -18,7 +18,10 @@ void main() {
     await snap(tester, 'badge_story');
     await tester.tap(find.text('Post'));
     await settle(tester);
-    expect(find.text('Share post'), findsOneWidget);
+    // Trust-Share board: posted to WhatsApp status as a picture with the link.
+    expect(find.text('Post to my WhatsApp status'), findsOneWidget);
+    expect(find.text('Goes out as a picture with the link'), findsOneWidget);
+    expect(find.text('Your score on the badge updates by itself. If it drops, the badge changes colour too.', skipOffstage: false), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Light'));
     await settle(tester);
     await snap(tester, 'badge_post_light');

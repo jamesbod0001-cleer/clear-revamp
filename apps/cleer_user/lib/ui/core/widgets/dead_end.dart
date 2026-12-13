@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 const _navy = AppColors.secondary;
 
@@ -18,7 +19,7 @@ class GoToCleerButton extends ConsumerWidget {
     final signedIn = ref.watch(authUseCaseProvider).value?.isAuthenticated ?? false;
     return TextButton(
       onPressed: () => signedIn ? HomeRoute().go(context) : context.go('/'),
-      child: Text(signedIn ? 'Back to Home' : 'Go to Cleer', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _navy)),
+      child: Text(signedIn ? tr.rtBackToHome : tr.rtGoToCleer, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _navy)),
     );
   }
 }
@@ -55,11 +56,11 @@ class NotFoundScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('We can’t find that page', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                Text(tr.weCantFindThatPage, textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
                 const SizedBox(height: 8),
-                const Text('The address may be mistyped, or the page may have moved. If someone sent you a payment link, check it before you pay.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey700)),
+                Text(tr.theAddressMayBeMistypedOr, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey700)),
                 const SizedBox(height: 18),
-                DeadEndAction(label: 'Check a link', filled: true, onPressed: () => const VerifyLinkRoute().push(context)),
+                DeadEndAction(label: tr.rtCheckALink, filled: true, onPressed: () => const VerifyLinkRoute().push(context)),
                 const SizedBox(height: 6),
                 const GoToCleerButton(),
               ]),

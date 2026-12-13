@@ -4,6 +4,8 @@ import { updateAgreementIf } from './conditional-update';
 import { plainMoney } from './currency.utils';
 import { listAll } from './list-all';
 import { V3_PREFIX } from './flutterwave-v3';
+import { reversedIssue } from './payment-issue';
+import { RULES } from './rules';
 
 /** A provider event about a chargeback or a card dispute, whatever the provider calls it. */
 export const isChargebackEvent = (eventType: unknown): boolean => /chargeback|dispute/i.test(String(eventType ?? ''));
@@ -66,10 +68,13 @@ export async function openChargeback(client: any, tx: any, agreement: any, data:
         if (latest?.payoutHold !== true) throw new Error('Chargeback hold could not be placed; retry required');
       }
     }
-    await tellOnce(client, `${id}-SELLER`, seller, 'Payout on hold',
-      'The buyer’s bank is reviewing this payment. Your payout is on hold until the bank decides. Keep your delivery proof.', agreement);
-    await tellOnce(client, `${id}-BUYER`, buyer, 'Your bank is reviewing this payment',
-      'Your bank opened a chargeback on this payment. Cleer has paused the deal while the bank decides.', agreement);
+    // Both people see it on the deal: the seller is told not to send, the buyer is asked to pay again.
+    try {
+      await client.models.Agreement.update({ id: agreement.id, paymentIssue: JSON.stringify(reversedIssue(amount, Number(agreement.amount ?? amount), currency, Date.now(), chargeId)), lastUpdatedBy: actor });
+    } catch { /* the hold and the staff case are what protect the money; the screen can wait for staff */ }
+    const say = reversalAlertText(amount, currency);
+    await tellOnce(client, `${id}-SELLER`, seller, say.seller.heading, say.seller.body, agreement);
+    await tellOnce(client, `${id}-BUYER`, buyer, say.buyer.heading, say.buyer.body, agreement);
   }
 
   const state = paidOut
@@ -86,6 +91,20 @@ export async function openChargeback(client: any, tx: any, agreement: any, data:
     if (check.errors?.length || !check.data) throw new Error('Chargeback review could not be saved');
   }
   return paidOut ? 'ALREADY_PAID_OUT' : closed ? 'DEAL_CLOSED' : 'HELD';
+}
+
+/**
+ * Alerts-Map / Edge-Pay-Reversed: what each side is told when the buyer's bank pulls a card payment back. The
+ * seller's alert leads with the action (don't send it) because an item sent now may not be paid for. Both open
+ * the deal, where the reversed-payment screen explains the rest.
+ */
+export function reversalAlertText(amount: number, currency: string) {
+  return {
+    seller: { heading: 'A card payment was reversed',
+      body: `The buyer’s bank reversed the ${plainMoney(amount, currency)} card payment, so it is no longer held. Don’t send the item, or stop the delivery if you can. If you already sent it, tell us now.` },
+    buyer: { heading: 'Your bank reversed this payment',
+      body: 'Your bank has questioned this payment. The deal is paused. Contact Cleer Support if you didn’t ask for this.' },
+  };
 }
 
 /** One message per person per chargeback: the fixed id makes a repeat a no-op. A failed message never undoes the hold. */

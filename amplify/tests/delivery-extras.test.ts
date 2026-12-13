@@ -234,8 +234,11 @@ test('shop staff with the Shipping role can book the courier the buyer paid for,
   assert.equal(db.rows('FeeRecovery').length, 0, 'nothing is taken from the owner');
   assert.equal((await call('get', {}, 'kemi')).paidDeliveryFee, 0, 'once booked, nothing is held for another courier');
   await assert.rejects(call('cancel', {}, 'kemi'), /Only the shop owner can do this/);
+  // A Manager can do the same; a removed one can't.
   db.seed('StoreStaff', { ...db.table('StoreStaff').get('st1')!, role: 'LISTINGS' });
-  await assert.rejects(call('paidCourierOptions', {}, 'kemi'), /You don’t have access to this as staff/);
+  assert.ok(await call('get', {}, 'kemi'));
+  db.seed('StoreStaff', { ...db.table('StoreStaff').get('st1')!, status: 'REMOVED' });
+  await assert.rejects(call('get', {}, 'kemi'), /no longer on this shop’s team/);
 });
 
 test('an unpaid request disappears when the item deal ends or is replaced', async () => {

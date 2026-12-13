@@ -6,6 +6,7 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
+import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/business/tools/biz_mode.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart' show LoadFailedNote, nigerianNational;
@@ -48,14 +49,14 @@ List<(IconData, String, String, bool)> realSteps(BizMode mode) => switch (mode) 
           (PhosphorIconsBold.package, tr.bizStepP2, tr.bizStepP2n, false),
           (PhosphorIconsBold.handArrowUp, tr.bizStepP3, tr.bizStepP3n, true),
           (PhosphorIconsBold.mapPin, tr.bizStepP4, tr.bizStepP4n, false),
-          (PhosphorIconsBold.sealCheck, tr.bizStepP5, 'After confirmed delivery and the inspection deadline. If proof is missing or there’s a dispute, Cleer checks first.', false),
+          (PhosphorIconsBold.sealCheck, tr.bizStepP5, tr.rtStepPaidAfter, false),
           (PhosphorIconsBold.receipt, tr.bizStepP6, tr.bizStepP6n, false),
         ],
       BizMode.services => [
           (PhosphorIconsBold.lockKey, tr.bizStepS1, tr.bizStepS1n, false),
           (PhosphorIconsBold.bell, tr.bizStepS2, tr.bizStepS2n, false),
           (PhosphorIconsBold.sparkle, tr.bizStepS3, tr.bizStepS3n, true),
-          (PhosphorIconsBold.sealCheck, tr.bizStepS4, 'Cleer reviews a no-show claim before any money moves.', false),
+          (PhosphorIconsBold.sealCheck, tr.bizStepS4, tr.rtStepNoShow, false),
           (PhosphorIconsBold.chatCircleText, tr.bizStepS5, tr.bizStepS5n, false),
         ],
       BizMode.contractors => [
@@ -87,10 +88,12 @@ class RealAutopilotScreen extends HookConsumerWidget {
     final settingsKnown = settings.every((setting) => setting.hasValue && !setting.hasError);
     final yours = steps.where((s) => s.$4).length;
     return PScreen(
-      title: 'Autopilot',
-      tag: on > 0 ? 'On' : settingsKnown ? 'Off' : 'Checking',
+      title: tr.rtAutopilot,
+      tag: on > 0 ? tr.rtOn : settingsKnown ? tr.rtOff : tr.rtChecking,
       tagGreen: on > 0,
       children: [
+        // Biz-Autopilot: what autopilot is, in one line, before the figures.
+        Text(tr.bizAutoIntro, key: const Key('auto-intro'), style: pt(13, c: PC.slate, h: 1.45)),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: HeroCard.decoration(radius: 20),
@@ -98,7 +101,7 @@ class RealAutopilotScreen extends HookConsumerWidget {
             Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Cleer does', style: pt(12, c: PC.navySub)),
+                  Text(tr.bizAutoCleerDid, style: pt(12, c: PC.navySub)),
                   const SizedBox(height: 2),
                   Text('${steps.length - yours} steps', style: pt(26, w: w6, c: AppColors.onHero)),
                 ]),
@@ -106,7 +109,7 @@ class RealAutopilotScreen extends HookConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('You do', style: pt(12, c: PC.navySub)),
+                  Text(tr.bizAutoYouDid, style: pt(12, c: PC.navySub)),
                   const SizedBox(height: 2),
                   Text('$yours ${yours == 1 ? 'step' : 'steps'}', style: pt(26, w: w6, c: AppColors.onHero)),
                 ]),
@@ -139,7 +142,7 @@ class RealAutopilotScreen extends HookConsumerWidget {
               ]),
             ),
         ]),
-        Text('Autopilot rules', style: pt(15, w: w6, c: PC.navy)),
+        Text(tr.bizAutoRules, style: pt(15, w: w6, c: PC.navy)),
         PList(rows: [
           for (final r in rules)
             Builder(builder: (_) {
@@ -182,9 +185,62 @@ class RealAutopilotScreen extends HookConsumerWidget {
               );
             }),
         ]),
-        Text('Cleer never moves money without the buyer’s confirmation or the deadline both sides agreed.', style: pt(12, c: PC.mute, h: 1.45)),
+        const _ShopRules(),
+        Text(tr.bizAutoNever, key: const Key('auto-never'), style: pt(12, c: PC.mute, h: 1.45)),
       ],
     );
+  }
+}
+
+/// Autopilot rules for a shop (Biz-Autopilot): orders at the listed price are always accepted, sold-out items can be
+/// hidden, and booking a courier on payment is not built yet. Shown only to a seller with a shop.
+class _ShopRules extends HookConsumerWidget {
+  const _ShopRules();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(myStorefrontProvider).value;
+    final saving = useState(false);
+    if (store == null) return const SizedBox.shrink();
+    Future<void> toggle() async {
+      saving.value = true;
+      try {
+        final r = await ref.read(storefrontRepositoryProvider).action('update', {'hideSoldOut': !store.hideSoldOut});
+        r.getOrThrow();
+        if (context.mounted) ref.invalidate(myStorefrontProvider);
+      } catch (e) {
+        if (context.mounted) say(context, failureText(e));
+      } finally {
+        if (context.mounted) saving.value = false;
+      }
+    }
+
+    Widget row(String title, String sub, Widget trailing, {Key? key, VoidCallback? onTap}) => InkWell(
+          key: key,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: pt(14)),
+                  const SizedBox(height: 2),
+                  Text(sub, style: pt(12, c: PC.mute)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              trailing,
+            ]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr.sellAutoShopRules, style: pt(15, w: w6, c: PC.navy)),
+      const SizedBox(height: 8),
+      PList(rows: [
+        row(tr.sellAutoAccept, tr.sellAutoAcceptSub, Text(tr.sellAutoAlwaysOn, style: pt(12, w: w6, c: PC.green)), key: const Key('auto-accept')),
+        row(tr.sellAutoCourier, tr.sellAutoCourierSub, Text(tr.sellNotYet, style: pt(12, w: w6, c: PC.amber)), key: const Key('auto-courier')),
+        row(tr.sellAutoSoldOut, tr.sellAutoSoldOutSub, saving.value ? const PSpin() : PToggle(store.hideSoldOut), key: const Key('auto-sold-out'), onTap: saving.value ? null : toggle),
+      ]),
+    ]);
   }
 }
 
@@ -207,7 +263,7 @@ class RealTodayScreen extends ConsumerWidget {
       trailing: '${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]}',
       children: [
         PHero(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16), gap: 6, children: [
-          Text('Your sales right now', style: pt(13, c: PC.navySub)),
+          Text(tr.yourSalesRightNow, style: pt(13, c: PC.navySub)),
           Text(
             ongoing.isLoading && !ongoing.hasValue
                 ? '…'
@@ -215,7 +271,7 @@ class RealTodayScreen extends ConsumerWidget {
             style: pt(22, w: w6, c: AppColors.onHero, h: 1.25),
           ),
         ]),
-        Text('Needs you · ${needs.isEmpty ? 'all clear' : '${needs.length} left'}', style: pt(15, w: w6, c: PC.navy)),
+        Text(tr.needsYou('${needs.isEmpty ? 'all clear' : '${needs.length} left'}'), style: pt(15, w: w6, c: PC.navy)),
         if (ongoing.hasError || user.hasError) ...[
           PNote(tone: PTone.red, body: tr.businessTasksUnavailable),
           TextButton(
@@ -226,7 +282,7 @@ class RealTodayScreen extends ConsumerWidget {
             child: Text(tr.businessRetry),
           ),
         ] else if (needs.isEmpty && !ongoing.isLoading && !user.isLoading)
-          const PNote(icon: PhosphorIconsFill.checkCircle, body: 'Nothing needs you right now.'),
+          PNote(icon: PhosphorIconsFill.checkCircle, body: tr.rtNothingNeedsYou),
         for (final a in needs)
           PBox(
             border: PC.amberLine,
@@ -245,12 +301,12 @@ class RealTodayScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(color: PC.mint, borderRadius: BorderRadius.circular(10)),
-                child: Text('Open', style: pt(13, w: w6, c: PC.navy)),
+                child: Text(tr.open, style: pt(13, w: w6, c: PC.navy)),
               ),
             ]),
           ),
         if (waiting.isNotEmpty) ...[
-          Text('Other open sales', style: pt(15, w: w6, c: PC.navy)),
+          Text(tr.otherOpenSales, style: pt(15, w: w6, c: PC.navy)),
           PList(rows: [
             for (final a in waiting.take(8))
               InkWell(
@@ -295,9 +351,9 @@ final warmLeadsProvider = FutureProvider.autoDispose<List<WarmLead>>((ref) async
 });
 
 String _leadReason(String r) => switch (r) {
-      'CHECKOUT' => 'Started checkout, didn’t pay',
-      'QUESTION' => 'Asked a question',
-      _ => 'Wants it back in stock',
+      'CHECKOUT' => tr.rtLeadCheckout,
+      'QUESTION' => tr.rtLeadQuestion,
+      _ => tr.rtLeadRestock,
     };
 
 String _leadAgo(DateTime? t) {
@@ -322,7 +378,7 @@ class WarmLeadsCard extends HookConsumerWidget {
         r.getOrThrow();
         if (!context.mounted) return;
         sent.value = {...sent.value, l.id};
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reminder sent to ${l.firstName}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.reminderSentTo5e638('${l.firstName}'))));
       } catch (e) {
         if (context.mounted) say(context, failureText(e));
       } finally {
@@ -334,9 +390,9 @@ class WarmLeadsCard extends HookConsumerWidget {
     return PBox(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Warm leads · last 14 days', style: pt(13, w: w6, c: PC.navy)),
+        Text(tr.warmLeadsLast14Days, style: pt(13, w: w6, c: PC.navy)),
         const SizedBox(height: 4),
-        Text('People who started buying, asked about or wanted one of your items back, and haven’t bought yet.', style: pt(12, c: PC.slate, h: 1.4)),
+        Text(tr.peopleWhoStartedBuyingAskedAbout, style: pt(12, c: PC.slate, h: 1.4)),
         const SizedBox(height: 10),
         if (leads.isLoading && !leads.hasValue) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.brandDeep))),
         if (leads.hasError)
@@ -345,7 +401,7 @@ class WarmLeadsCard extends HookConsumerWidget {
             child: Text(tr.businessRetry),
           )
         else if (leads.hasValue && rows.isEmpty)
-          Text('No warm leads right now.', style: pt(13, c: PC.mute)),
+          Text(tr.noWarmLeadsRightNow, style: pt(13, c: PC.mute)),
         for (final l in rows)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -381,33 +437,66 @@ class RealCustomersScreen extends ConsumerWidget {
             Text(k, style: pt(12, c: PC.slate)),
           ]),
         );
-    return PScreen(title: 'Customers', children: [
+    return PScreen(title: tr.rtCustomers, children: [
       if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
       if (data.hasError && !data.isLoading) LoadFailedNote(error: data.error!, onRetry: () => ref.invalidate(_customersProvider)),
-      if (data.hasValue && !data.hasError && c == null) const PNote(tone: PTone.grey, body: 'Customers appear here once you have a storefront and completed shop orders.'),
+      if (data.hasValue && !data.hasError && c == null) PNote(tone: PTone.grey, body: tr.rtCustomersEmpty),
       if (c != null) ...[
         PBox(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Shop buyers · last 12 months', style: pt(13, w: w6, c: PC.navy)),
+            Text(tr.shopBuyersLast12Months, style: pt(13, w: w6, c: PC.navy)),
             const SizedBox(height: 12),
-            Row(children: [stat(n(c['buyers']), 'Buyers'), stat(n(c['repeatBuyers']), 'Came back'), stat(n(c['quietBuyers']), 'Quiet 90+ days')]),
+            Row(children: [stat(n(c['buyers']), tr.rtStatBuyers), stat(n(c['repeatBuyers']), tr.rtStatCameBack), stat(n(c['quietBuyers']), tr.rtStatQuiet)]),
           ]),
         ),
         if (f != null)
           PBox(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Shop checkouts · last 30 days', style: pt(13, w: w6, c: PC.navy)),
+              Text(tr.shopCheckoutsLast30Days, style: pt(13, w: w6, c: PC.navy)),
               const SizedBox(height: 12),
-              Row(children: [stat(n(f['checkouts']), 'Started'), stat(n(f['funded']), 'Paid'), stat(n(f['awaitingPayment']), 'Not paid yet')]),
+              Row(children: [stat(n(f['checkouts']), tr.rtStatStarted), stat(n(f['funded']), tr.rtStatPaid), stat(n(f['awaitingPayment']), tr.rtStatNotPaid)]),
             ]),
           ),
+        for (final (key, title, rows) in [('customers-repeat', tr.sellCustRepeat, c['repeat']), ('customers-quiet', tr.sellCustQuiet, c['quiet'])])
+          if (rows is List && rows.isNotEmpty)
+            PBox(
+              key: Key(key),
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: pt(13, w: w6, c: PC.navy)),
+                for (final r in rows.whereType<Map>())
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${r['name']}', style: pt(13, w: w6, c: PC.navy)),
+                          Text(
+                            key == 'customers-repeat'
+                                ? tr.sellCustOrdersLast((r['orders'] as num?)?.toInt() ?? 0, _shortDate(r['lastAt']))
+                                : tr.sellCustLastOrder(_shortDate(r['lastAt'])),
+                            style: pt(11, c: PC.slate),
+                          ),
+                        ]),
+                      ),
+                      Text(naira((r['spent'] as num?) ?? 0), style: pt(13, w: w6, c: PC.navy)),
+                    ]),
+                  ),
+              ]),
+            ),
         const WarmLeadsCard(),
+        Row(children: [PBtn(tr.sellCustBringBack, key: const Key('customers-bring'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BringTellScreen())))]),
       ],
-      Text('Built from your Cleer deals. Sellers see first names only, never numbers. Cleer sends reminders for you, at most once a week each, and buyers can turn shop reminders off.', style: pt(12, c: PC.mute, h: 1.45)),
+      Text(tr.builtFromYourCleerDealsSellers, style: pt(12, c: PC.mute, h: 1.45)),
     ]);
   }
+}
+
+String _shortDate(Object? iso) {
+  final d = DateTime.tryParse('${iso ?? ''}');
+  return d == null ? '' : DateFormat('d MMM').format(d.toLocal());
 }
 
 String _monthYear(String date) {
@@ -450,14 +539,14 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
     final lost = (r?['lostDisputes'] as num?)?.toInt() ?? 0;
     final deals = (r?['completedCount'] as num?)?.toInt() ?? 0;
     return PScreen(
-      title: 'Check a buyer',
+      title: tr.rtCheckBuyer,
       children: [
-        Text('Before you ship, see this phone number’s record on Cleer.', style: pt(14, c: PC.slate, h: 1.5)),
+        Text(tr.beforeYouShipSeeThisPhone, style: pt(14, c: PC.slate, h: 1.5)),
         TextField(
           controller: phone,
           keyboardType: TextInputType.phone,
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(18)],
-          decoration: InputDecoration(labelText: 'Buyer’s phone number', hintText: '0803 000 0000', errorText: !validPhone && digits.length >= 11 ? tr.phoneNumberNotValid : null),
+          decoration: InputDecoration(labelText: tr.rtBuyerPhone, hintText: tr.rtBuyerPhoneHint, errorText: !validPhone && digits.length >= 11 ? tr.phoneNumberNotValid : null),
           onChanged: (_) {
             result.value = null;
             error.value = null;
@@ -466,7 +555,7 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
         ),
         if (error.value != null) PNote(tone: PTone.red, body: error.value),
         if (r != null && !found)
-          const PNote(tone: PTone.grey, icon: PhosphorIconsFill.userCircleDashed, title: 'No public Cleer profile found', body: 'Wait until the agreement shows Funds held before you ship. Screenshots and bank alerts can be faked.'),
+          PNote(tone: PTone.grey, icon: PhosphorIconsFill.userCircleDashed, title: tr.rtNoProfileTitle, body: tr.rtNoProfileBody),
         if (found) ...[
           PBox(
             child: Row(children: [
@@ -475,24 +564,24 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${r['name'] ?? ''}', style: pt(14, w: w6)),
-                  if (r['memberSince'] != null) Text('On Cleer since ${_monthYear('${r['memberSince']}')}', style: pt(13, c: PC.slate)),
+                  if (r['memberSince'] != null) Text(tr.onCleerSince('${_monthYear('${r['memberSince']}')}'), style: pt(13, c: PC.slate)),
                 ]),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: r['verified'] == true ? PC.greenBg : PC.chip, borderRadius: BorderRadius.circular(20)),
-                child: Text(r['verified'] == true ? 'ID verified' : 'ID not verified', style: pt(12, w: w6, c: r['verified'] == true ? PC.green : PC.slate)),
+                child: Text(r['verified'] == true ? tr.rtIdVerified : tr.rtIdNotVerified, style: pt(12, w: w6, c: r['verified'] == true ? PC.green : PC.slate)),
               ),
             ]),
           ),
           if (lost > 0)
-            PNote(tone: PTone.red, border: true, icon: PhosphorIconsFill.warning, title: 'Disputes lost: $lost', body: 'Ship with a packing photo and tracking, and only after the deal shows Funds held.')
+            PNote(tone: PTone.red, border: true, icon: PhosphorIconsFill.warning, title: tr.rtDisputesLost(lost), body: tr.rtDisputesLostBody)
           else if (deals == 0)
-            const PNote(tone: PTone.blue, icon: PhosphorIconsFill.info, title: 'New to Cleer', body: 'No completed deals yet. That is normal for a first-time buyer. Wait for Funds held before you ship.')
+            PNote(tone: PTone.blue, icon: PhosphorIconsFill.info, title: tr.rtNewToCleer, body: tr.rtNewToCleerBody)
           else
-            PNote(icon: PhosphorIconsFill.checkCircle, title: 'No disputes lost', body: '$deals completed Cleer ${deals == 1 ? 'deal' : 'deals'}. Still wait for Funds held before you hand anything over.'),
+            PNote(icon: PhosphorIconsFill.checkCircle, title: tr.rtNoDisputesLost, body: tr.rtCompletedDeals(deals)),
         ],
-        Text('Lookups are limited each hour to protect buyers’ privacy.', style: pt(12, c: PC.mute, h: 1.45)),
+        Text(tr.lookupsAreLimitedEachHourTo, style: pt(12, c: PC.mute, h: 1.45)),
       ],
       footer: [PBtn('Check', icon: PhosphorIconsBold.magnifyingGlass, kind: PBtnKind.mint, spin: busy.value, onTap: validPhone && !busy.value ? check : null)],
     );

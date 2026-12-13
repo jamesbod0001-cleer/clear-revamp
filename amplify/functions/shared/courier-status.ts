@@ -1,9 +1,12 @@
+import { returnInfo } from './return-shipping';
+import { moneyUpdate } from './payment-settlement';
 import { listAll } from './list-all';
 import { appendDeliveryEvent } from './proof-chain';
 import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
 import { kindOf, canMove, courierName } from './delivery-rules';
 import { createActivityRecord } from './activity.utils';
+import { refundAfterReturn } from './returns';
 import type { CourierUpdate } from './providers/courier-provider';
 import { ShipbubbleCourier } from './providers/shipbubble';
 
@@ -27,6 +30,7 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
   if (ref.errors?.length) throw new Error('Shipment lookup failed');
   const s = ref.data;
   // Only deliveries Cleer booked with this courier take its updates; a seller's own waybill never does.
+  if (s?.returnForDisputeId) return applyReturnStatus(client, s, provider, update);
   const kind = kindOf(s);
   if (s && s.status === 'FAILED' && s.provider === provider && s.providerRef === update.providerRef) return followReturn(client, s, update);
   if (!s || s.provider !== provider || s.providerRef !== update.providerRef || (kind !== 'COURIER_BOOKED' && kind !== 'COURIER_PRACTICE') ||
@@ -80,6 +84,42 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
   }
 }
 
+/**
+ * A return booked through Cleer (shared/return-shipping.ts): its scans move only the return itself, and its delivery
+ * at the seller refunds the buyer from the held money, once.
+ */
+async function applyReturnStatus(client: any, s: any, provider: string, update: CourierUpdate) {
+  const terminal = ['FAILED', 'CANCELLED'].includes(update.status);
+  if (s.provider !== provider || s.providerRef !== update.providerRef ||
+      !([...open, 'DELIVERED'].includes(s.status) || (terminal && s.status === update.status))) return;
+  if (s.status !== update.status) {
+    if (!canMove('COURIER_BOOKED', s.status, update.status)) return;
+    const written = await client.graphql({
+      query: 'mutation ReturnStatus($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id } }',
+      variables: { input: { id: s.id, status: update.status, ...(update.status === 'DELIVERED' ? { deliveredAt: update.occurredAt } : {}) }, condition: { status: { eq: s.status }, providerRef: { eq: s.providerRef } } },
+    });
+    if (written.errors?.length || !written.data?.updateShipment?.id) return;
+    await appendDeliveryEvent(client, s, { type: eventFor[update.status], source: 'COURIER_API', note: update.note ? `Return · ${update.note}` : 'Return', lat: update.lat, lng: update.lng, occurredAt: update.occurredAt });
+  }
+  if (terminal) {
+    const row = await client.models.Dispute.get({ id: s.returnForDisputeId });
+    if (row.errors?.length) throw new Error('Return dispute lookup failed');
+    const dispute = row.data;
+    if (dispute?.returnState === 'BOOKED' && returnInfo(dispute).shipmentId === s.id) {
+      await moneyUpdate(client, 'Dispute', { id: dispute.id, returnState: 'REVIEW' },
+        { returnState: { eq: 'BOOKED' }, returnInfo: { eq: dispute.returnInfo } });
+    }
+    const id = `return-exception-${s.id}`;
+    const filed = await client.models.ExceptionCase.create({ id, kind: 'RETURN_REVIEW', severity: 'HIGH', status: 'OPEN', agreementId: s.agreementId,
+      summary: `${provider} reported the return ${update.status.toLowerCase()}`, suggestedAction: 'Check the courier refund before rebooking or decide the dispute.', createdAt: new Date().toISOString() });
+    if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) throw new Error('Return review could not be saved');
+    return;
+  }
+  if (update.status !== 'DELIVERED') return;
+  const [a, d] = await Promise.all([client.models.Agreement.get({ id: s.agreementId }), client.models.Dispute.get({ id: s.returnForDisputeId })]);
+  if (a.data && d.data && returnInfo(d.data).shipmentId === s.id) await refundAfterReturn(client, a.data, d.data, `COURIER:${provider}`, 'SCAN');
+}
+
 /** How long a failed parcel is followed until the courier reports it back with the seller. */
 export const FOLLOW_RETURN_MS = 30 * 86_400_000;
 /**
@@ -100,7 +140,7 @@ async function followReturn(client: any, s: any, update: CourierUpdate) {
   const name = courierName(s) ?? 'The courier';
   if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', 'Parcel back with you',
     `${name} says the parcel is back with you. Check it, then send it again or agree a cancellation with the buyer. Cleer is handling the courier cost.`, agreement.id).catch(() => undefined);
-  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Parcel went back to the seller',
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Delivery failed. It went back to the seller',
     `${name} returned the parcel to the seller. Your money stays held. The seller can send it again, or you can agree to cancel.`, agreement.id).catch(() => undefined);
   const caseId = `courier-exception-${s.id}`;
   const old = (await client.models.ExceptionCase.get({ id: caseId })).data;

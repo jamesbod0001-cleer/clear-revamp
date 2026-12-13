@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer_api/cleer_api.dart';
@@ -34,6 +35,7 @@ class DisputeUseCase extends _$DisputeUseCase {
     return result.fold(
       (createdDispute) async {
         _log.info('Successfully created dispute: ${createdDispute.id}');
+        dealTouched(targetAgreementId);
 
         // The server sets the deal or stage to DISPUTED when it opens the case; the app never writes that status.
         return Success(createdDispute);

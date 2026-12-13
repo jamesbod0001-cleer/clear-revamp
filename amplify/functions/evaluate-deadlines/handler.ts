@@ -2,9 +2,10 @@ import { reviewStuckBookings } from '../shared/delivery-booking';
 import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
 import { syncShipbubbleTracking, syncTrackedShipments } from '../shared/courier-status';
+import { bookPaidReturns } from '../shared/return-shipping';
 import { practiceTrack } from '../shared/providers/courier-provider';
 import { FezCourier } from '../shared/providers/fez';
-import { ShipbubbleCourier } from '../shared/providers/shipbubble';
+import { ShipbubbleCourier, shipbubbleKey } from '../shared/providers/shipbubble';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -21,6 +22,8 @@ import { sweepCancellations } from '../shared/cancel';
 import { runRestockAlerts } from '../shared/restock-watch';
 import { runRequestNudges } from '../shared/product-requests';
 import { runBookingReminders } from './booking-reminders';
+import { sweepDepositNoShows } from '../shared/deposit-no-show';
+import { sweepJobReminders } from '../shared/job-reminders';
 import { runReleaseReminders } from './reminders';
 
 const logger = new Logger({ serviceName: "evaluate-deadlines-sweeper" });
@@ -42,9 +45,9 @@ export const handler = async (event: any) => {
     return { success: true };
   }
   if (event?.mode === 'courierTracking') {
-    const key = process.env.SHIPBUBBLE_API_KEY;
     const failures: unknown[] = [];
-    if (key) await syncShipbubbleTracking(client, new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', key)).catch(e => failures.push(e));
+    // shipbubbleKey() refuses a key meant for the other environment; that shows here as a failure, not a silent skip.
+    if (process.env.SHIPBUBBLE_API_KEY) await (async () => syncShipbubbleTracking(client, new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', shipbubbleKey())))().catch(e => failures.push(e));
     // Fez sends no webhooks (sandbox, 26 Nov 2026), so its statuses come from polling.
     if (process.env.FEZ_USER_ID && process.env.FEZ_PASSWORD) {
       const fez = new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID, process.env.FEZ_PASSWORD);
@@ -53,7 +56,13 @@ export const handler = async (event: any) => {
     // The practice courier (testing only) steps through its stages by itself; it never counts as courier proof.
     if ((process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(x => x.trim()).includes('mock') && process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod')
       await syncTrackedShipments(client, 'mock', { track: async (ref: string) => practiceTrack(ref) }, 100, 'COURIER_PRACTICE').catch(e => failures.push(e));
-    if (failures.length) throw new AggregateError(failures, 'Courier tracking had failures');
+    // Returns the seller has paid for are booked here, within a quarter of an hour (return-shipping.ts).
+    if (process.env.HANDOVER_CODE_KEY) await bookPaidReturns(client, process.env.HANDOVER_CODE_KEY).catch(e => failures.push(e));
+    if (failures.length) {
+      // The thrown error alone shows only "Courier tracking had failures"; the reasons go in the log.
+      logger.error('COURIER_TRACKING_FAILED', { causes: failures.map(String) });
+      throw new AggregateError(failures, 'Courier tracking had failures');
+    }
     return { success: true };
   }
   if (event?.mode === 'restock') {
@@ -82,6 +91,8 @@ export const handler = async (event: any) => {
     await step('overdueDecisions', flagOverdueDecisions);
     await step('overdueDisputes', escalateOverdueDisputes);
     await step('bookingReminders', () => runBookingReminders(client));
+    await step('depositNoShows', () => sweepDepositNoShows(client)); // Dep-7: message a customer who hasn't collected, close after the hold time
+    await step('jobReminders', () => sweepJobReminders(client)); // Svc-7: remind the seller 3 days before the ready date; tell both if late
     await step('productRequests', () => runRequestNudges(client)); // Find a product: slow shops, unaccepted deals
     await step('cancellations', () => sweepCancellations(client)); // v7: accept 72h · pay 48h · cancel reply 24h → dispute · non-delivery notice
     return { success: !failed.length, failed };

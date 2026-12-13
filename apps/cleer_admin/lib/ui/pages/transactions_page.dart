@@ -66,6 +66,7 @@ const _releaseBlock = {
   'CANCEL_REVIEW': 'a cancellation is waiting for review',
   'DELIVERY_ISSUE': 'there is a problem with the delivery',
   'TRUSTED_PERSON_REPORT': 'a trusted person reported a problem',
+  'WHATSAPP_PROBLEM': 'the buyer or seller reported a problem on WhatsApp',
 };
 String _releaseBlockWords(Object? r) => r == null ? 'no reason was recorded' : '$r'.startsWith('DISPUTE:') ? _releaseBlock['DISPUTE']! : _releaseBlock['$r'] ?? _lower(r);
 
@@ -188,7 +189,7 @@ class TransactionsPage extends HookWidget {
                             ],
                           ),
                           if (page.length < rows.length)
-                            Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => shown.value += _pageSize, child: Text('Show ${(rows.length - page.length).clamp(0, _pageSize)} more'))),
+                            Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => shown.value += _pageSize, child: Text(tr.showMore('${(rows.length - page.length).clamp(0, _pageSize)}')))),
                         ]),
                 ),
               ]);
@@ -231,7 +232,7 @@ class TransactionDetailPage extends HookConsumerWidget {
             icon: Icon(reveal.value ? Icons.visibility_off : Icons.visibility, size: 18),
             label: Text(reveal.value ? 'Hide full names and phone numbers' : 'Show full names and phone numbers (logged)'),
           ),
-        TextButton.icon(onPressed: () => context.go('/transactions'), icon: const Icon(Icons.arrow_back, size: 18), label: const Text('All deals')),
+        TextButton.icon(onPressed: () => context.go('/transactions'), icon: const Icon(Icons.arrow_back, size: 18), label: Text(tr.allDeals)),
       ],
       child: AdminView(
         view: 'transaction',
@@ -317,7 +318,7 @@ class TransactionDetailPage extends HookConsumerWidget {
                           ('Total traded', KitFacts.text(naira(u['lifetimeVolume'] as num?))),
                         ]),
                         const SizedBox(height: 8),
-                        OutlinedButton(onPressed: () => context.go('/risk/user/${u['id']}'), child: Text('Open this ${label.toLowerCase()}')),
+                        OutlinedButton(onPressed: () => context.go('/risk/user/${u['id']}'), child: Text(tr.openThis('${label.toLowerCase()}'))),
                       ]),
               );
 
@@ -337,6 +338,32 @@ class TransactionDetailPage extends HookConsumerWidget {
                 button: tr.unblockRelease,
                 onPressed: () async {
                   if (await runAdminAction(context, ref, 'release.unblock', {'agreementId': id}, sensitive: true, confirmText: tr.unblockAutoRelease)) refresh();
+                },
+              ),
+            // Courier lost the parcel: the buyer was refunded; the courier's insurance pays the seller the item's value.
+            // One person records it, a second approves (the server holds it for approval), once per deal.
+            if (a['cancelReason'] == 'PARCEL_LOST' && s?.can('refund.issue') == true)
+              KitAction(
+                title: 'Pay the seller the courier’s insurance',
+                text: 'Enter what the courier paid Cleer for the lost parcel and their settlement reference. Up to the item’s value. A second admin must approve before it is sent.',
+                button: 'Record insurance payout',
+                onPressed: () async {
+                  final claim = await _insuranceDialog(context, itemValue: ((a['amount'] as num?) ?? 0) - ((a['deliveryFee'] as num?) ?? 0));
+                  if (claim == null || !context.mounted) return;
+                  if (await runAdminAction(context, ref, 'delivery.insurancePayout', {'agreementId': id, 'amount': claim.amount, 'courierReference': claim.reference}, sensitive: true,
+                      confirmText: 'Send ₦${claim.amount} to the seller for courier settlement ${claim.reference}? A second admin must approve first.')) refresh();
+                },
+              ),
+            // A payout waiting only because the seller's bank account is new: payout staff can ask to end the wait.
+            if (s?.can('payout.retry') == true && d['newBankWait'] is Map)
+              KitAction(
+                title: 'End the new-bank wait',
+                text: 'The seller’s ${d['newBankWait']['bank']} account ••${d['newBankWait']['last4']} is new, so this payout waits until ${when(d['newBankWait']['until'])} as a safety check. '
+                    'End the wait only after checking with the seller that they added this account. A second admin must approve.',
+                button: 'End wait',
+                onPressed: () async {
+                  if (await runAdminAction(context, ref, 'payout.releaseNewBankHold', {'agreementId': id}, sensitive: true,
+                      confirmText: 'End the new-bank wait and pay this seller now? A second admin must approve first.')) refresh();
                 },
               ),
             // The server says when a held payout is waiting: the deal itself, or one milestone of a deal still in progress.
@@ -390,6 +417,18 @@ class TransactionDetailPage extends HookConsumerWidget {
                 },
               ),
             ],
+            if (s?.can('refund.issue') == true)
+              for (final refund in (d['retryableRefunds'] as List? ?? const []).whereType<Map>())
+                KitAction(
+                  title: 'Retry failed partial refund',
+                  text: 'Cleer checks the original refund with Flutterwave before sending this amount again. A second admin must approve.',
+                  button: refund['retryRequested'] != true ? 'Request refund retry' : 'Retry requested',
+                  onPressed: () async {
+                    if (refund['retryRequested'] == true) return;
+                    if (await runAdminAction(context, ref, 'refund.retryReleased', {'refundId': refund['id']}, sensitive: true,
+                        confirmText: 'Retry the failed refund of ${naira(refund['amount'] as num?)}? A second admin must approve.')) refresh();
+                  },
+                ),
             if (s?.can('refund.issue') == true &&
                 ['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'CANCELLED', 'REJECTED'].contains(a['status']))
               KitAction(
@@ -505,6 +544,11 @@ Future<bool> _refundDialog(
                   tr.feeRefundedToBuyerTakenFrom,
                 ),
                 (
+                  'PARCEL_LOST',
+                  tr.parcelLostByCourier,
+                  tr.parcelLostRefundHint,
+                ),
+                (
                   'ADMIN',
                   tr.otherChooseFeeHandling,
                   tr.useForGoodwillOrCleerErrors,
@@ -520,9 +564,9 @@ Future<bool> _refundDialog(
                 ),
               // The money is the same for every reason: the payment fee and any courier money already spent are
               // not refunded, and the seller owes nothing afterwards.
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('The buyer gets back what they paid, less the 2% payment fee and any delivery money already used. Nothing is charged to the seller later.'),
+                child: Text(tr.theBuyerGetsBackWhatThey),
               ),
             ],
           ),
@@ -575,8 +619,8 @@ class _NameCheck extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: AppColors.amberTint.withValues(alpha: 0.45), border: Border.all(color: kitLine), borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Is this the same person?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: kitInk)),
-        const Text('The bank’s name for the payout account did not match the seller’s verified name. Banks often join words, drop a hyphen or shorten a middle name. Compare the two names.',
+        Text(tr.isThisTheSamePerson, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: kitInk)),
+        Text(tr.theBanksNameForThePayout,
             style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
         const SizedBox(height: 8),
         KitFacts([
@@ -596,9 +640,44 @@ class _NameCheck extends StatelessWidget {
           button: 'Accept bank name',
           onPressed: bankName == null || verified == null ? null : () => onAccept(bankName),
         ),
-        const Text('Different person: do not accept. Ask the seller to add a bank account in their own name, then use “Pay a different bank account” below.',
+        Text(tr.differentPersonDoNotAcceptAsk,
             style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
       ]),
     );
   }
+}
+
+
+/// What the courier paid for a lost parcel, and their settlement reference. Capped at the item's value.
+Future<({num amount, String reference})?> _insuranceDialog(BuildContext context, {required num itemValue}) {
+  final amount = TextEditingController(), reference = TextEditingController();
+  return showDialog<({num amount, String reference})>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(builder: (dialog, setState) {
+      final n = num.tryParse(amount.text.replaceAll(',', '').trim());
+      final ok = n != null && n > 0 && n <= itemValue && reference.text.trim().length >= 3;
+      return AlertDialog(
+        title: const Text('Courier insurance payout'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            key: const Key('insurance-amount'),
+            controller: amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: 'Amount the courier paid (₦)', helperText: 'Up to the item’s value: ₦$itemValue'),
+            onChanged: (_) => setState(() {}),
+          ),
+          TextField(
+            key: const Key('insurance-reference'),
+            controller: reference,
+            decoration: const InputDecoration(labelText: 'Courier’s settlement reference'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('Cancel')),
+          FilledButton(onPressed: ok ? () => Navigator.of(dialog).pop((amount: n, reference: reference.text.trim())) : null, child: const Text('Continue')),
+        ],
+      );
+    }),
+  );
 }

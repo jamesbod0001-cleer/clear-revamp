@@ -48,7 +48,7 @@ test('staff send a rider paid directly; paying through Cleer is the owner’s ch
 test('owner-only steps, a changed role and a removed member each get a plain answer', async () => {
   await assert.rejects(call('requestSellerPayment', {}), /Only the shop owner can do this/);
   db.seed('StoreStaff', { ...db.table('StoreStaff').get('st1')!, role: 'LISTINGS' });
-  await assert.rejects(call('get'), /You don’t have access to this as staff/);
+  assert.ok(await call('get'), 'a Manager sends orders too');
   db.seed('StoreStaff', { ...db.table('StoreStaff').get('st1')!, role: 'SHIPPING', status: 'REMOVED' });
   await assert.rejects(call('get'), /You’re no longer on this shop’s team/);
   // Anyone else learns nothing about the order.

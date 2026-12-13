@@ -2,6 +2,7 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/models/bank/bank.dart';
+import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer/ui/core/extensions/string_extensions.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -19,6 +20,9 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/payment_problems/pay_help_screens.dart';
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart';
 
 class PayWithUSSDStep extends HookConsumerWidget {
   const PayWithUSSDStep({super.key, required this.agreementId});
@@ -193,6 +197,12 @@ class PayWithUSSDStep extends HookConsumerWidget {
                         onPressed: () => viewModel.verifyTransaction(),
                         child: Text(l10n.iHaveCompletedTheUSSDPayment),
                       ),
+                      // The session closed before they finished (Edge-USSD-Timeout).
+                      TextButton(
+                        key: const Key('ussd-ran-out'),
+                        onPressed: state.value == null ? null : () => openUssdTimeout(context, viewModel, state.value!.agreement, ussd, state.value?.selectedUSSDBank?.name),
+                        child: Text(tr.buyUssdRanOut),
+                      ),
                     ],
                   );
                 },
@@ -234,4 +244,26 @@ class PayWithUSSDStep extends HookConsumerWidget {
           viewModel.selectUSSDBank(bank);
         }
       });
+}
+
+/// Edge-USSD-Timeout, then Edge-Pay-Debited if the buyer was debited.
+void openUssdTimeout(BuildContext context, PaymentOrchestratorViewModel viewModel, Agreement agreement, String code, String? bank) {
+  final nav = Navigator.of(context);
+  nav.push(MaterialPageRoute<void>(builder: (ctx) => UssdTimeoutScreen(
+        code: code,
+        onDialAgain: () => Navigator.of(ctx).pop(),
+        onChangeMethod: () {
+          Navigator.of(ctx).pop();
+          viewModel.changePaymentMethod();
+        },
+        onDebited: () => Navigator.of(ctx).pushReplacement(MaterialPageRoute<void>(builder: (dctx) => DebitedScreen(
+              agreement: agreement,
+              sentAt: DateTime.now(),
+              bank: bank,
+              onCheckAgain: () async {
+                Navigator.of(dctx).pop();
+                await viewModel.verifyTransaction();
+              },
+            ))),
+      )));
 }

@@ -1,3 +1,6 @@
+import 'package:cleer/domain/providers/security_lock_provider.dart';
+import 'package:cleer/ui/security/takeover/takeover_screens.dart';
+import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -193,10 +196,26 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
               CustomTextFormField(
                 controller: accountNumberController,
                 labelText: l10n.accountNumber,
+                // Digits first, then the length: a pasted "0266 850 794" must keep all ten digits, not be cut at ten
+                // characters with the spaces still in it.
                 inputFormatters: [
-                  LengthLimitingTextInputFormatter(10),
                   FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
                 ],
+                // One tap to paste a copied account number, without the long-press menu.
+                suffixIcon: TextButton(
+                  onPressed: () async {
+                    final copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+                    final digits = copied.replaceAll(RegExp(r'\D'), '');
+                    if (digits.isEmpty) return;
+                    final number = digits.length > 10 ? digits.substring(0, 10) : digits;
+                    accountNumberController.value = TextEditingValue(
+                      text: number,
+                      selection: TextSelection.collapsed(offset: number.length),
+                    );
+                  },
+                  child: Text(l10n.pasteAction),
+                ),
                 textInputType: .number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -322,14 +341,24 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                             (isFormValid &&
                                 resolveAccountName.isNotEmpty &&
                                 !resolveAccountCommand.isRunning.value)
-                            ? () => createPayoutDestinationCommand.run(
-                                PayoutDestination(
+                            ? () async {
+                                final account = PayoutDestination(
                                   accountNumber: accountNumberController.text,
                                   bankCode: selectedBank.value!.code,
                                   bankName: selectedBank.value!.name,
                                   accountName: resolveAccountName,
-                                ),
-                              )
+                                );
+                                // A new payout bank is where money will go: a shared phone asks again first.
+                                if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
+                                // Edge-ID-Takeover: a bank change from a phone that is new to the account is
+                                // refused by the server, which locks the account and says why.
+                                final lock = await ref.read(securityLockActionsProvider).guardBankChange();
+                                if (lock != null) {
+                                  if (context.mounted) await showLockIfLocked(context, ref, known: lock);
+                                  return;
+                                }
+                                createPayoutDestinationCommand.run(account);
+                              }
                             : null,
                         child: Text(l10n.addAccount),
                       );

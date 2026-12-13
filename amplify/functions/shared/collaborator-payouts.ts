@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { fail } from './auth.utils';
 import { updateAgreementIf } from './conditional-update';
 import { feeShares } from './level-perks';
-import { itemAmountOf } from './rules';
+import { deliveryFeeOf, itemAmountOf } from './rules';
 import { listAll } from './list-all';
 import { sellerPayoutDestination } from './seller-checkout';
 
@@ -49,7 +49,8 @@ export function collaboratorPayoutAmounts(agreement: any) {
   if (!Number.isSafeInteger(net)) throw new Error('Invalid collaborator payout amount');
   const parts = shares.map(p => ({ ...p, kobo: Math.floor(net * p.percent / 100) }));
   const remaining = net - parts.reduce((sum, p) => sum + p.kobo, 0);
-  const seller = { id: agreement.recipientId as string, percent: 100 - shares.reduce((sum, p) => sum + p.percent, 0), kobo: remaining };
+  const shipping = agreement.deliveryFeeState === 'SELLER_SHIPS' && agreement.activeShipmentId ? deliveryFeeOf(agreement) : 0;
+  const seller = { id: agreement.recipientId as string, percent: 100 - shares.reduce((sum, p) => sum + p.percent, 0), kobo: remaining + Math.round(shipping * 100) };
   return [seller, ...parts].map(p => ({ id: p.id, percent: p.percent, amount: p.kobo / 100, meetsMinimum: p.kobo >= minTransferKobo }));
 }
 

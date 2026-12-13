@@ -85,8 +85,8 @@ export async function nudgeLead(client: any, sellerId: string, id: unknown, now 
   if (!(await limit('nudgeLeadSeller', sellerId, WARM_LEADS.nudgesPerDay, 86_400))) fail('TOO_MANY', 'You’ve sent today’s reminders. Try again tomorrow.');
   const item = titles.get(s!.listingId) ?? 'an item';
   const text = s!.agreementId
-    ? `${store.name} is ready when you are. Your order for ${item} is waiting for payment into Cleer escrow.`
-    : `${store.name} reminded you about ${item}. Pay through Cleer escrow when you’re ready.`;
+    ? `${store.name} is ready when you are. Your order for ${item} is waiting for payment through Cleer.`
+    : `${store.name} reminded you about ${item}. Pay through Cleer when you’re ready.`;
   await createActivityRecord(client, s!.buyerId, 'AGREEMENT', `From ${store.name}`, text, s!.agreementId ?? `storefront:${store.handle}`);
   return { ok: true };
 }

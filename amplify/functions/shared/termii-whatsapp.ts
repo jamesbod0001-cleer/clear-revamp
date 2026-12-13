@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { WhatsAppInbound } from './whatsapp-support';
+import { RULES } from './rules';
 
 /** WhatsApp through Termii's device API. The key travels in the body, so it only ever goes to a termii.com host. */
 export function termiiWhatsAppConfig(source: Record<string, string | undefined> = process.env) {
@@ -13,10 +14,10 @@ export function termiiWhatsAppConfig(source: Record<string, string | undefined> 
   return { base: base.origin, key, device, template: source.WHATSAPP_OTP_TEMPLATE ?? '' };
 }
 
-async function post(path: string, body: Record<string, unknown>, request: typeof fetch) {
+async function post(path: string, body: Record<string, unknown>, request: typeof fetch, timeoutMs: number = RULES.whatsapp.textTimeoutMs) {
   let response: Response;
   try {
-    response = await request(path, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+    response = await request(path, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch { throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED'); }
   return response;
@@ -98,9 +99,25 @@ export function parseTermiiEvents(payload: any, account: string, device: string,
       : '[Message without text received. Ask the customer to describe it in text; attachments are not imported.]';
     const name = typeof e.senderName === 'string' && e.senderName.trim() ? e.senderName.trim().slice(0, 100) : 'WhatsApp customer';
     messages.push({ id: `termii:${id}`, accountId: account, phoneId: device, address: `+${digits}`, name, text: body, at,
-      ...(choice ? { choiceId: choice.id } : {}) });
+      ...(choice ? { choiceId: choice.id } : {}), ...termiiAudio(e) });
   }
   return { messages, statuses: [] };
+}
+
+/**
+ * A voice note's file link, if the event carries one (Svc-9). Termii documents no media shape, so the usual places are
+ * read; only an https link is kept, and wa-media.ts fetches it only from known media hosts. The webhook logs each
+ * event's shape (termiiShape), which shows where a real voice note puts it.
+ */
+export function termiiAudio(e: any): { audio?: { provider: 'termii'; url: string; mime?: string } } {
+  const kind = String(e?.messageType ?? e?.message_type ?? e?.message?.type ?? e?.type_of_message ?? '').toLowerCase();
+  const m = typeof e?.message === 'object' && e.message ? e.message : {};
+  const url = [m.audio?.url, m.audio?.link, m.voice?.url, m.media?.url, m.url, m.mediaUrl, e?.mediaUrl, e?.media_url, e?.media?.url]
+    .find(v => typeof v === 'string' && /^https:\/\/[^\s]{8,2000}$/.test(v));
+  if (!url || !(['audio', 'voice', 'ptt'].includes(kind) || m.audio || m.voice)) return {};
+  const mime = [m.audio?.mime_type, m.audio?.mimeType, m.voice?.mime_type, m.mime_type, m.mimeType, e?.mimeType]
+    .find(v => typeof v === 'string' && /^audio\/[a-z0-9.+-]{1,40}(?:;\s*codecs=[a-z0-9.-]{1,20})?$/i.test(v));
+  return { audio: { provider: 'termii', url, ...(mime ? { mime: String(mime).toLowerCase() } : {}) } };
 }
 
 /** Termii hands a tapped button or list row over as text: "Type: button_reply | Title: Yes | ID: wa_yes" (seen 2026-12-01). */
@@ -151,9 +168,15 @@ export async function sendTermiiWhatsAppImage(to: string, mediaUrl: string, capt
   if (source.WHATSAPP_SUPPORT_ENABLED !== 'true') throw new Error('WHATSAPP_SUPPORT_NOT_READY');
   const c = termiiWhatsAppConfig(source);
   if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^https:\/\/[^\s]+\.(png|jpe?g)$/i.test(mediaUrl) || caption.length > 1024) throw new Error('WHATSAPP_REPLY_INVALID');
+  // Termii fetches the picture before sending, so it gets longer. A timeout is unconfirmed (the card may still arrive);
+  // only a clear refusal is WHATSAPP_MEDIA_REFUSED, which the caller may send again as plain text. Sending the words
+  // again after a timeout is what made the card turn up after its own message.
   const response = await post(`${c.base}/api/whatsapp/freeform`,
-    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), type: 'image', media_url: mediaUrl, caption }, request);
-  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), type: 'image', media_url: mediaUrl, caption }, request, RULES.whatsapp.mediaTimeoutMs);
+  if (!response.ok) throw new Error('WHATSAPP_MEDIA_REFUSED');
+  let result: any;
+  try { result = await response.clone().json(); } catch { throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED'); }
+  if (result?.code !== undefined && result.code !== 'ok') throw new Error('WHATSAPP_MEDIA_REFUSED');
   return accepted(response);
 }
 
@@ -165,6 +188,22 @@ export async function sendTermiiWhatsAppTemplate(to: string, templateId: string,
   const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v).replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').slice(0, 300)]));
   const response = await post(`${c.base}/api/send/template`,
     { api_key: c.key, device_id: c.device, template_id: templateId, phone_number: to.slice(1), data: clean }, request);
+  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return accepted(response);
+}
+
+/**
+ * An approved template whose header is a picture (the deal card), through Termii's media template endpoint. The picture
+ * is fetched by Termii, so it must be an https PNG or JPEG. Same acceptance check and no automatic retry, as above.
+ */
+export async function sendTermiiWhatsAppTemplateMedia(to: string, templateId: string, data: Record<string, string>, mediaUrl: string,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  const c = termiiWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^[A-Za-z0-9-]{4,64}$/.test(templateId) || !/^https:\/\/[^\s]+\.(png|jpe?g)$/i.test(mediaUrl)) throw new Error('WHATSAPP_REPLY_INVALID');
+  const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v).replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').slice(0, 300)]));
+  const response = await post(`${c.base}/api/send/template/media`,
+    { api_key: c.key, device_id: c.device, template_id: templateId, phone_number: to.slice(1), data: clean, media: { url: mediaUrl, caption: 'Cleer' } },
+    request, RULES.whatsapp.mediaTimeoutMs);
   if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
   return accepted(response);
 }

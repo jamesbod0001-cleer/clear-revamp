@@ -2140,7 +2140,7 @@
     }
   },
   "theUsualRuleForAnyNew": "Iwu a na-agbaso maka ụlọ akụ nnata ego ọhụrụ ọ bụla, ka onye weghaara akaụntụ gị ghara inwe ike ibupụ ego dị na ya.",
-  "t24hHoldOnYourFirstPayout": "Nchere awa 24 n’ego mbụ ị ga-anata",
+  "t24hHoldOnYourFirstPayout": "Nchere awa 1 n’ego mbụ ị ga-anata",
   "addCacBusinessRegistrationToRaise": "Tinye ndebanye aha achụmnta ego CAC ka i bulie ya ruo ₦20m.",
   "t1mAccountLimit": "Oke akaụntụ ₦1m",
   "neverSmsFaceIdCoversLog": "Ọ dịghị SMS ma ọlị. Face ID na-ahụ maka mbanye na nhapụ ego.",
@@ -2912,14 +2912,6 @@
   "bookACourier": "Hazie onye na-ebuga",
   "noCourierCoversThisRouteRight": "Ọ dịghị onye na-ebuga na-aga ụzọ a ugbu a. Nwaa onye ọkada ma ọ bụ bọs.",
   "saveChecklist": "Chekwaa ndepụta nlele",
-  "photoSAdded": "E tinyela foto {p0}",
-  "@photoSAdded": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
   "photoOfTheItem": "Foto ihe ahụ",
   "checkBeforeYouPayOut": "Lelee tupu ị kwụọ ụgwọ",
   "accessoriesIncluded": "Ihe ndị so ya dị",
@@ -4172,7 +4164,6 @@
     }
   },
   "testCourier": "Onye na-ebuga nnwale",
-  "testCourierNoTracking": "Onye na-ebuga nnwale: enweghị nsochi ndụ. Onye na-azụ na-akwado mgbe ihe ahụ rutere.",
   "riderNeedsName": "Tinye aha onye ọkada.",
   "riderNeedsPhone": "Tinye nọmba ekwentị onye ọkada (opekata mpe ọnụọgụ 10).",
   "riderNeedsFee": "Tinye ụgwọ ọrụ onye ọkada nke dị opekata mpe ₦100, ma ọ bụ gbanyụọ ịkwụ ụgwọ site na Cleer.",
@@ -4327,7 +4318,7 @@
   "shipRiderCallPreviewTitle": "Oku a na-akpọ onye ọkada",
   "shipRiderSmsPreviewSmart": "“Nnyefe Cleer [ref]. Meghee njikọ a ka i melite nnyefe a ma gosi ebe ị nọ.” Njikọ ahụ achọghị ngwa.",
   "shipRiderSmsPreviewBasic": "“Nnyefe Cleer [ref]. Pịa koodu USSD ma ọ bụ jiri SMS zaa: PICKUP, DELIVERED ya na koodu onye na-azụ, ma ọ bụ PROBLEM.”",
-  "shipRiderCallPreview": "Cleer na-akpọ {name}: “Pịa 1 mgbe i buliri ya, 2 mgbe ị nọ n’ụzọ, ma ọ bụ 3 mgbe i nyefere ya.” Ọ na-anatakwa SMS ahụ.",
+  "shipRiderCallPreview": "Cleer na-akpọ {name}: “Pịa 1 mgbe ị natara ya, ya na koodu onye na-ere. Pịa 5 n’ọnụ ụzọ onye na-azụ. Pịa 3 na koodu ọnụọgụ 6 nke onye na-azụ mgbe i nyefere ya.” Ọ na-anatakwa SMS ahụ.",
   "@shipRiderCallPreview": {
     "placeholders": {
       "name": {
@@ -5062,7 +5053,8 @@
   "trustDlCancelReply": "Zaghachi arịrịọ ịkagbu",
   "trustDlDisputeReply": "Zaghachi nsogbu a kọrọ",
   "trustDlDecision": "Cleer na-ekpebi esemokwu",
-  "trustDlNewBank": "Njide ego ị ga-anata na-aga ụlọ akụ ọhụrụ",
+  "trustDlNewBank": "Njide ego ị ga-anata na-aga ụlọ akụ mbụ gị",
+  "trustDlChangedBank": "Njide mgbe ị gbanwere ụlọ akụ",
   "trustMakeComplaint": "Mee mkpesa",
   "trustComplaintLocked": "Ego dị n’azụmahịa e nwere esemokwu na ya na-anọgide na mkpọchi ruo mgbe e nwere mkpebi ikpeazụ.",
   "trustComplaintCleer": "Malite na ndị enyemaka Cleer",
@@ -6072,7 +6064,6 @@
   "riderWhatsAppMessage": "Nnyefe Cleer {ref}. Meghee njikọ a ka i kwuo otu nnyefe si aga ma gosi ebe ị nọ: {link}",
   "riderLinkSentAlso": "Anyị zigaara onye ọkada njikọ a n’ozi ederede. Zigakwa ya na WhatsApp. Ọ na-arụ ọrụ ruo ụbọchị 7.",
   "riderWhatsAppSent": "Anyị zigaara onye ọkada njikọ a na WhatsApp nakwa site na SMS. Ọ na-arụ ọrụ ruo ụbọchị 7.",
-  "practiceCourierBuyer": "Onye na-ebuga mmụta: enweghị nsochi ndụ.",
   "trackWaybillCarrier": "Waybill {waybill} · {name}",
   "trackCourierDeliveredTitle": "Onye na-ebuga ebutela ya",
   "trackCourierDeliveredBuyer": "Lelee ihe ahụ ugbu a. Kwado ya na Cleer, ma ọ bụ kọọ nsogbu tupu oge nleleta agwụ.",
@@ -6114,5 +6105,7 @@
   "riderFeeOverHeld": "Onye na-azụ kwụrụ {amount} maka nnyefe, ya mere ụgwọ onye ọkwọ ụgbọ agaghị agafe {amount}.",
   "acceptRiderFeeFromHeld": "Kwụọ onye ọkwọ ụgbọ {amount} site n’ego nnyefe onye na-azụ kwụrụ, ozugbo e nyefere ngwa ahịa.",
   "riderFeeAwaitingRiderHeld": "A na-eche ka onye ọkwọ ụgbọ nabata. Ụgwọ ya ga-esi n’ego nnyefe onye na-azụ kwụrụ. Ị gaghị akwụ ihe ọ bụla.",
-  "riderFeeSecuredHeld": "E debere ya site n’ego nnyefe onye na-azụ kwụrụ. A ga-akwụ onye ọkwọ ụgbọ mgbe e kwadoro nnyefe."
+  "riderFeeSecuredHeld": "E debere ya site n’ego nnyefe onye na-azụ kwụrụ. A ga-akwụ onye ọkwọ ụgbọ mgbe e kwadoro nnyefe.",
+  "sellBringMessage": "Ndewo! Ọ bụ {store}. Ugbu a, ị nwere ike ịtụ ihe ma kwụọ m ụgwọ n’enweghị nsogbu site na Cleer. A ga-echekwa ego gị nke ọma ruo mgbe ị natara ihe ị kwụrụ ụgwọ ya. Pịa ebe a ka ị hụ ọnụahịa m:",
+  "sellBringMessageNamed": "Ndewo! Ọ bụ m, {name} si {store}. Ugbu a, ị nwere ike ịtụ ihe ma kwụọ m ụgwọ n’enweghị nsogbu site na Cleer. A ga-echekwa ego gị nke ọma ruo mgbe ị natara ihe ị kwụrụ ụgwọ ya. Pịa ebe a ka ị hụ ọnụahịa m:"
 }

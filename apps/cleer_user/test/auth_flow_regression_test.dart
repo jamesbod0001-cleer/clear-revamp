@@ -82,11 +82,25 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+      // One line covers both ways in, and there is a way back to log in.
+      expect(
+        find.text('Enter the phone number or email you confirmed when you signed up. We’ll send a 6-digit code to reset it.'),
+        findsOneWidget,
+      );
+      expect(find.text('Send code'), findsOneWidget);
+      expect(find.text('Back to log in'), findsOneWidget);
+      // What a reset changes, said before the code is sent.
+      expect(
+        find.text(
+          'For your safety, money you release in the 24 hours after a password reset is sent once that time has passed. Money in your deals stays held, and payouts to your bank are not paused.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Use Email Instead'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'buyer@example.com');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request Code'));
+      await tester.tap(find.text('Send code'));
       await tester.pump();
       expect(find.text('Requesting code…'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
@@ -142,11 +156,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '8012345678');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request Code'));
+      await tester.tap(find.text('Send code'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Send code'));
+      // The consent step's own button carries the same words as the one behind it.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Send code'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(auth.resets.single, '+2348012345678');

@@ -1,4 +1,13 @@
+import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
+import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
+import 'package:cleer/ui/trust/trust_band_ui.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, DoorReleaseCard, LateReportBanner, SilentBuyerCard, reportDeadline;
+import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
+import 'package:cleer/ui/first_deal/first_deal_done_screen.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/chat_tile.dart';
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
 import 'package:cleer/domain/policies/agreement_action_policy.dart';
@@ -20,7 +29,9 @@ import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/routing/routes.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart' as v5icons;
 import 'package:cleer/domain/providers/dispute/dispute_provider.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadCheckCard;
 import 'package:cleer/ui/cancel/cancel_widgets.dart';
+import 'package:cleer/ui/get_paid/get_paid_screens.dart' show PayoutFailedBanner;
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/dynamic_agreement_header.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/issue_status_timeline.dart';
@@ -101,9 +112,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
       agreementStatusHistoryProvider(agreement.id!),
     );
 
-    if (state.hasValue && state.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
-    }
+    // While the deal is being re-read (the other person did something, or an action just finished) the page stays as
+    // it is and the new details replace the old when they arrive. Swapping the whole page for a spinner flashed on
+    // every change and threw away whatever was open on it, so a sheet's result had nowhere to land.
 
     return AppOfflineBannerWrapper(
       child: Scaffold(
@@ -122,18 +133,8 @@ class AgreementDetailsScreen extends ConsumerWidget {
           ),
           title: Text('#${agreement.shortCode}', style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
           actions: [
-            if (agreement.id != null && agreement.chatAccepted)
-              IconButton(
-                onPressed: () => guestGuard(context, ref, () => AgreementChatRoute(id: agreement.id!).push(context)),
-                icon: Stack(clipBehavior: Clip.none, children: [
-                  const PhosphorIcon(v5icons.PhosphorIconsRegular.chatCircleDots, color: AppColors.secondary, size: 22),
-                  Positioned(
-                    top: -2,
-                    right: -4,
-                    child: Container(width: 9, height: 9, decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2))),
-                  ),
-                ]),
-              ),
+            // Chat is opened from its row on the page, which also says when a message has come in. The icon that used
+            // to sit here carried a dot that was always on, whether or not there was anything to read.
             IconButton(
               onPressed: () => shareText(context, agreement.shareLink),
               icon: const PhosphorIcon(v5icons.PhosphorIconsRegular.shareNetwork, color: AppColors.secondary, size: 22),
@@ -151,6 +152,29 @@ class AgreementDetailsScreen extends ConsumerWidget {
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         _DealHeader(agreement: agreement, user: user),
+                        // Where the money is, the same strip both people see, and any payment problem on the deal.
+                        if (agreement.participants?.contains(user?.id) ?? false) ...[
+                          _GapAbove(child: _DealMoney(agreement: agreement, userId: user?.id)),
+                          if (agreement.id != null) _GapAbove(child: PaymentIssueBanner(agreement: agreement)),
+                          if (agreement.id != null && agreement.status == AgreementStatus.awaitingFunding && (agreement.senderId ?? agreement.sender?.id) == user?.id)
+                            _GapAbove(child: DebitedLink(agreement: agreement)),
+                          if (agreement.id != null && (agreement.senderId ?? agreement.sender?.id) == user?.id)
+                            _GapAbove(child: LateReportBanner(agreement: agreement)),
+                          // The buyer of a parcel shipped abroad, once it arrives: what to check before releasing (Abroad-8-Check).
+                          if (agreement.id != null && agreement.shippedAbroad && agreement.status == AgreementStatus.readyForRelease && (agreement.senderId ?? agreement.sender?.id) == user?.id)
+                            _GapAbove(child: AbroadCheckCard(agreement: agreement, deliveredAt: ref.watch(agreementDeliveryProvider(agreement.id!)).value?.shipment?.deliveredAt)),
+                          // The seller, after delivery: no need to chase a buyer who hasn't confirmed.
+                          if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
+                            _GapAbove(child: SilentBuyerCard(agreement: agreement, shipment: agreement.status == AgreementStatus.readyForRelease && agreement.category == AgreementCategory.physicalGoods ? ref.watch(agreementDeliveryProvider(agreement.id!)).value?.shipment : null)),
+                          // The seller, after a handover with the buyer's code (Cash-2-Door): when the payout goes.
+                          if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
+                            _GapAbove(child: DoorReleaseCard(agreement: agreement)),
+                          // The seller, before the money is in: a bank alert or a screenshot is not payment.
+                          if (agreement.status == AgreementStatus.awaitingFunding && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
+                            _GapAbove(child: FakeAlertWarning(agreementId: agreement.id)),
+                          if (agreement.id != null) _GapAbove(child: DecidedDisputeLink(agreement: agreement)),
+                          if (agreement.id != null) _GapAbove(child: DealCourierQuiet(agreement: agreement, isBuyer: (agreement.senderId ?? agreement.sender?.id) == user?.id)),
+                        ],
                         // Every block under the header sits 16 px below what is above it, and takes no room at all
                         // when it has nothing to show (_GapAbove), so the first visible item is always 16 px down.
                         // Prototype order: trusted person first, then the action card.
@@ -291,6 +315,8 @@ class AgreementDetailsScreen extends ConsumerWidget {
                             },
                           ),
                         ],
+                        // What the other person sees on their own screen right now.
+                        if (agreement.participants?.contains(user?.id) ?? false) _GapAbove(child: _DealMirror(agreement: agreement, userId: user?.id)),
                         // The link to share lives on the waiting card above, shown only to whoever has to send it.
                         if ([
                           AgreementStatus.awaitingFunding,
@@ -350,7 +376,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    agreement.payoutDestination == null ? '—' : '${agreement.payoutDestination?.bankName} - ${agreement.payoutDestination?.accountName}',
+                                    paidToLine(agreement, isSeller: (agreement.recipientId ?? agreement.recipient?.id) == user?.id),
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),
@@ -361,7 +387,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                            if (agreement.payoutDestination != null)
+                            if (agreement.payoutDestination != null || agreement.payeeLast4 != null)
                             Row(
                               mainAxisAlignment: .spaceBetween,
                               children: [
@@ -375,16 +401,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    (agreement.senderId ?? agreement.sender?.id) == user?.id
-                                        ? agreement
-                                                  .payoutDestination
-                                                  ?.accountNumber
-                                                  .maskAccountNumber ??
-                                              ''
-                                        : agreement
-                                                  .payoutDestination
-                                                  ?.accountNumber ??
-                                              '',
+                                    paidToNumber(agreement, isSeller: (agreement.recipientId ?? agreement.recipient?.id) == user?.id),
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),
@@ -534,6 +551,47 @@ class AgreementDetailsScreen extends ConsumerWidget {
 
 
 /// v5 — entry points to Delivery, Chat and Dispute. Shown once the agreement is funded.
+/// The deal's money strip, for whoever is looking.
+class _DealMoney extends ConsumerWidget {
+  const _DealMoney({required this.agreement, required this.userId});
+  final Agreement agreement;
+  final String? userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isBuyer = (agreement.senderId ?? agreement.sender?.id) == userId;
+    final copy = _moneyCopy(ref, agreement, isBuyer);
+    final (buyer, seller) = dealFirstNames(agreement);
+    return MoneyStrip(at: copy.at, line: copy.line, buyerName: buyer, sellerName: seller, isBuyer: isBuyer);
+  }
+}
+
+class _DealMirror extends ConsumerWidget {
+  const _DealMirror({required this.agreement, required this.userId});
+  final Agreement agreement;
+  final String? userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mirror = _moneyCopy(ref, agreement, (agreement.senderId ?? agreement.sender?.id) == userId).mirror;
+    return mirror == null ? const SizedBox.shrink() : MirrorBox(mirror);
+  }
+}
+
+DealMoneyCopy _moneyCopy(WidgetRef ref, Agreement agreement, bool isBuyer) {
+  final id = agreement.id;
+  final physical = agreement.category == AgreementCategory.physicalGoods;
+  final ended = const [AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status);
+  return dealMoneyCopy(agreement,
+      isBuyer: isBuyer,
+      shipment: id != null && physical && !ended ? ref.watch(agreementDeliveryProvider(id)).value?.shipment : null,
+      paid: id != null && ended ? (ref.watch(cancelOptionsProvider(id)).value?.paid ?? 0).toDouble() : 0,
+      cancel: switch (id != null && !ended ? ref.watch(cancelOptionsProvider(id)).value?.request : null) {
+        final r? => (status: r.status, byMe: r.byMe, respondBy: r.respondBy),
+        null => null,
+      });
+}
+
 class _V5AgreementActions extends ConsumerWidget {
   const _V5AgreementActions({required this.agreement, required this.userId});
   final Agreement agreement;
@@ -570,6 +628,14 @@ class _V5AgreementActions extends ConsumerWidget {
     final rating = agreement.status == AgreementStatus.released ? ref.watch(completedDealRatingProvider(id)).value : null;
     // No padding of its own: the page puts the gap above this block, and only when it shows something.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // A message has come in: it leads the page until the chat is opened.
+        if (agreement.chatAccepted)
+          DealChatTile(agreementId: id, otherFirstName: agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first,
+              place: ChatTilePlace.top, onOpen: () => guarded(() => AgreementChatRoute(id: id).push(context))),
+        // A made-to-order deal: the buyer sees the terms agreed before paying; the seller gets the order's own screen.
+        if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
+        // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
+        if (!isBuyer && agreement.status == AgreementStatus.processingRelease) PayoutFailedBanner(agreementId: id),
         // v7 · accept → pay, cancel requests, non-delivery, refunds
         // Before payment the cancel section carries the main card (accept, pay). Once paid, "what happens now" leads
         // and cancelling is a quiet link under it.
@@ -595,17 +661,12 @@ class _V5AgreementActions extends ConsumerWidget {
           ),
           Gap(Dimens.spacing.sp8),
         ],
-        if (agreement.chatAccepted) ...[
-          _DetailsLinkTile(
-            icon: v5icons.PhosphorIconsFill.chatCircleDots,
-            title: tr.detailsChatWith(agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first),
-            subtitle: tr.detailsChatSub,
-            onTap: () => guarded(() => AgreementChatRoute(id: id).push(context)),
-          ),
-          Gap(Dimens.spacing.sp8),
-        ],
-        // The inspection card already carries Report issue; show this entry point in the other funded states.
-        if (funded && !(inspection != null)) Row(children: [
+        if (agreement.chatAccepted)
+          DealChatTile(agreementId: id, otherFirstName: agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first,
+              place: ChatTilePlace.usual, onOpen: () => guarded(() => AgreementChatRoute(id: id).push(context))),
+        // The inspection card already carries Report issue; show this entry point in the other funded states, and to the
+        // buyer in the pause after a release, until shortly before the payout (shared/release-pause.ts).
+        if ((funded && !(inspection != null)) || (isBuyer && (reportDeadline(agreement)?.isAfter(DateTime.now()) ?? false))) Row(children: [
           chip(v5icons.PhosphorIconsRegular.warningCircle, agreement.status == AgreementStatus.disputed ? tr.dispute : tr.detailsReportProblem, () => DisputeRoute(id: id).push(context)),
         ]),
         if ((agreement.recipientId ?? agreement.recipient?.id) == userId &&
@@ -618,7 +679,11 @@ class _V5AgreementActions extends ConsumerWidget {
             icon: const Icon(Icons.call_split),
             label: Text(tr.splitPayouts),
           ),
-        if (rating?['available'] == true) RatePrompt(agreement: agreement),
+        // Back-2-Reorder: the buyer of a finished shop order can order the same thing again.
+        if (isBuyer && agreement.status == AgreementStatus.released) ReorderEntry(agreementId: id),
+        // First-4-Done: a first deal opens "First deal done" once (it has its own Rate row). Any other finished deal
+        // opens the rating card by itself the first time.
+        FirstDealDonePrompt(agreement: agreement, otherwise: rating?['available'] == true ? RatePrompt(agreement: agreement) : null),
         if (rating?['receivedStars'] case final int stars)
           Text(tr.dealReceivedRating(stars)),
         if (rating?['available'] == true || rating?['editable'] == true)
@@ -838,14 +903,21 @@ class _DealHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Gap(4),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          decoration: BoxDecoration(color: pill.$1, borderRadius: BorderRadius.circular(20)),
-          child: Text(
-            tr.statusDotCategory(agreement.getStatusText(context, me: me), _sentence(agreement.category.label)),
-            style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: pill.$2),
+        Row(children: [
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(color: pill.$1, borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                tr.statusDotCategory(agreement.getStatusText(context, me: me), _sentence(agreement.category.label)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: pill.$2),
+              ),
+            ),
           ),
-        ),
+          if (agreement.participants?.contains(me) ?? false) ...[const Gap(8), RolePill(isBuyer: iAmBuyer)],
+        ]),
         const Gap(8),
         Text(
           naira(agreement.amount),
@@ -933,9 +1005,8 @@ class _TrustChip extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const v5icons.PhosphorIcon(v5icons.PhosphorIconsDuotone.shootingStar, size: 13, color: AppColors.success),
-          const Gap(3),
-          Text('${r['trustScore']}', style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.success)),
+          // The other person's score in its band's colour, with the band's icon and word (Trust 91 · Excellent).
+          TrustBandPill(score: (r['trustScore'] as num).toInt(), hasHistory: deals > 0 || lost > 0),
           if (stars != null) ...[
             const Gap(8),
             const v5icons.PhosphorIcon(v5icons.PhosphorIconsFill.star, size: 13, color: AppColors.amberBright),
@@ -1017,14 +1088,34 @@ class _ProtoTimeline extends StatelessWidget {
     final steps = <(String, String, int)>[
       (reached >= 2 ? tr.tlAccepted : tr.tlAcceptWaiting(other), at(['AWAITING_FUNDING', 'FUNDED']) ?? '', 2),
       (reached >= 3 ? tr.tlFunded : tr.tlFundWaiting, reached >= 3 ? [amount, at(['FUNDED'])].whereType<String>().join(' · ') : '', 3),
-      (goods ? (meetup ? tr.tlMeetHandOver : tr.tlOnTheWay) : tr.tlWorkInProgress, at(['IN_PROGRESS', 'READY_FOR_RELEASE']) ?? '', 5),
-      (goods ? tr.tlConfirmItem : tr.tlApproveWork, isBuyer ? tr.tlWaitingOnYou : tr.tlWaitingOn(other), 6),
+      // "On its way" only once something has been sent: until a delivery is booked the step says who sends it.
+      (
+        !goods
+            ? tr.tlWorkInProgress
+            : meetup
+                ? tr.tlMeetHandOver
+                : reached < 5 && !agreement.shipmentBooked
+                    ? (isBuyer ? tr.tlSellerSends(other) : tr.tlYouSend)
+                    : tr.tlOnTheWay,
+        at(['IN_PROGRESS', 'READY_FOR_RELEASE']) ?? '',
+        5,
+      ),
+      // "Waiting on …" is filled in below, only while this is the step happening now.
+      (goods ? tr.tlConfirmItem : tr.tlApproveWork, '', 6),
       (seller == null ? tr.tlReleasedToYou : tr.tlReleasedTo(seller), at(['RELEASED']) ?? tr.tlToVerifiedBank, 7),
     ];
     final current = steps.indexWhere((s) => reached < s.$3);
+    // The confirm step said "Waiting on you" at every stage: before the item had even been sent, and still after the
+    // money was released. It now says who it waits on only while it is the current step, and when it was done after.
+    String confirmMeta(int state) => switch (state) {
+          1 => isBuyer ? tr.tlWaitingOnYou : tr.tlWaitingOn(other),
+          0 => at(['PROCESSING_RELEASE', 'RELEASED']) ?? '',
+          _ => '',
+        };
+    // state: 0 done, 1 current, 2 later, 3 bad
+    int stateOf(int i) => current == -1 || i < current ? 0 : (i == current && !closed && st != AgreementStatus.disputed ? 1 : 2);
     final rows = <(String, String, int)>[
-      // state: 0 done, 1 current, 2 later, 3 bad
-      for (final (i, s) in steps.indexed) (s.$1, s.$2, current == -1 || i < current ? 0 : (i == current && !closed && st != AgreementStatus.disputed ? 1 : 2)),
+      for (final (i, s) in steps.indexed) (s.$1, i == 3 ? confirmMeta(stateOf(i)) : s.$2, stateOf(i)),
     ];
     if (st == AgreementStatus.disputed) rows.insert(current < 0 ? rows.length : current, (tr.tlIssue, tr.tlIssueSub, 3));
     if (closed) rows.insert(current < 0 ? rows.length : current, (tr.tlCancelled, at(['CANCELLED', 'REJECTED']) ?? '', 3));
@@ -1110,12 +1201,13 @@ String? linkStep(Agreement a, String? userId, String? action, String? tab) {
   const funded = [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed];
   switch (action) {
     case 'pay':
-      if (isBuyer && a.status == AgreementStatus.awaitingFunding) return 'pay';
+      if (isBuyer && a.status == AgreementStatus.awaitingFunding && !deliveryPendingBeforePayment(a)) return 'pay';
     case 'release':
       final milestoneReady = a.disbursementType == DisbursementType.milestones && a.activeMilestoneStatus == 'READY_FOR_RELEASE';
       if (isBuyer && (a.status == AgreementStatus.readyForRelease || milestoneReady)) return 'release';
     case 'receipt':
-      if (funded.contains(a.status) || const [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(a.status)) return 'receipt';
+      // Same deals as the Receipt button on this page: the seller's "You've been paid" alert links here while the payout is processing.
+      if (funded.contains(a.status) || const [AgreementStatus.processingRelease, AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(a.status)) return 'receipt';
   }
   if (tab == 'delivery' && a.category == AgreementCategory.physicalGoods && funded.contains(a.status)) return 'delivery';
   return null;
@@ -1142,4 +1234,21 @@ class _LinkActionRunnerState extends ConsumerState<_LinkActionRunner> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// "Paid to" on the deal: the bank and the name on the account, for both sides. The seller reads their own payout
+/// account; the buyer gets the same two facts from the server. When the seller has not added a bank yet, the line
+/// says so instead of staying blank.
+String paidToLine(Agreement a, {required bool isSeller}) {
+  final bank = a.payoutDestination?.bankName ?? a.payeeBankName, name = a.payoutDestination?.accountName ?? a.payeeAccountName;
+  if ((bank ?? '').isEmpty && (name ?? '').isEmpty) return isSeller ? tr.detailsPaidToAddBank : tr.detailsPaidToNotYet;
+  return [if ((bank ?? '').isNotEmpty) bank!, if ((name ?? '').isNotEmpty) name!].join(' · ');
+}
+
+/// The account number as each side may see it: the seller their own number, the buyer only its last four digits.
+String paidToNumber(Agreement a, {required bool isSeller}) {
+  final full = a.payoutDestination?.accountNumber;
+  if (isSeller && full != null) return full;
+  final last4 = a.payeeLast4 ?? (full != null && full.length >= 4 ? full.substring(full.length - 4) : null);
+  return last4 == null ? '' : '••••$last4';
 }

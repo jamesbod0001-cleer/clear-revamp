@@ -58,3 +58,15 @@ export async function refundV3Charge(id: string, amount: number): Promise<any> {
     if (!response.ok) throw new Error(`Refund failed with status ${response.status}`);
     return response.json();
 }
+
+
+export async function fetchV3Refund(id: string) {
+    if (!/^\d{1,20}$/.test(id)) throw new Error('Invalid legacy refund ID');
+    const response = await fetch(`${BASE}/refunds/${id}`, { headers: headers(), signal: AbortSignal.timeout(15000) });
+    const body = await response.json().catch(() => null);
+    const refund = body?.data ?? body;
+    if (!response.ok || String(refund?.id) !== id || !/^\d+$/.test(String(refund.transaction_id))) {
+        throw new Error('Legacy refund could not be verified');
+    }
+    return { ...refund, charge_id: `${V3_PREFIX}${refund.transaction_id}` };
+}

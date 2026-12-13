@@ -1,24 +1,75 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// Ava's voice: says short lines out loud with the device's own speech, and remembers when it has been switched off.
-/// Speech is a nicety on top of the words on screen, so nothing here ever throws or blocks a flow for long.
+/// Ava's own voice (a natural Nigerian English voice the server makes), played as audio. When the server has no voice
+/// for a line, or it can't play, Ava uses the device's speech instead.
+abstract class VoiceAudio {
+  /// The line as base64 MP3, or null when the server has no voice for it.
+  Future<String?> fetch(String text);
+
+  /// Plays [mp3] and finishes when it ends, or after [maxWait]. False when it couldn't play.
+  Future<bool> play(Uint8List mp3, Duration maxWait);
+  Future<void> stop();
+}
+
+/// The real player: the server's `avaSay` for the audio, and audioplayers to play it.
+class ServerVoiceAudio implements VoiceAudio {
+  ServerVoiceAudio(this._fetch);
+  final Future<String?> Function(String text) _fetch;
+  AudioPlayer? _player;
+
+  @override
+  Future<String?> fetch(String text) => _fetch(text);
+
+  @override
+  Future<bool> play(Uint8List mp3, Duration maxWait) async {
+    final player = _player ??= AudioPlayer();
+    final ended = player.onPlayerComplete.first;
+    await player.play(BytesSource(mp3, mimeType: 'audio/mpeg'));
+    await Future.any<void>([ended, Future<void>.delayed(maxWait)]);
+    return true;
+  }
+
+  @override
+  Future<void> stop() async => _player?.stop();
+}
+
+/// Ava's voice: says short lines out loud, in her own voice from the server where it's set up and the device's speech
+/// otherwise, and remembers when it has been switched off. Speech is a nicety on top of the words on screen, so nothing
+/// here ever throws or blocks a flow for long.
 class VoiceReply {
-  VoiceReply({FlutterTts? tts, FlutterSecureStorage? storage})
+  VoiceReply({FlutterTts? tts, FlutterSecureStorage? storage, VoiceAudio? audio})
       : _tts = tts ?? FlutterTts(),
-        _storage = storage ?? const FlutterSecureStorage();
+        _storage = storage ?? const FlutterSecureStorage(),
+        _audio = audio;
 
   /// No speaker and nothing saved: tests, and anywhere speech is not wanted.
   VoiceReply.silent()
       : _tts = null,
-        _storage = null;
+        _storage = null,
+        _audio = null;
 
   final FlutterTts? _tts;
   final FlutterSecureStorage? _storage;
+  final VoiceAudio? _audio;
+
+  /// How long Ava waits for her own voice before speaking with the device's.
+  static const fetchWait = Duration(seconds: 3);
+
+  /// Lines Ava says often ("Hi, I'm Ava") are fetched once per visit.
+  static const _keep = 20;
+  final _clips = <String, String>{};
+  int _said = 0;
   static const _mutedKey = 'ava_voice_off', _metKey = 'ava_met';
 
   final muted = ValueNotifier<bool>(false);
@@ -86,25 +137,65 @@ class VoiceReply {
     } catch (_) {/* No voice here. */}
   }
 
-  /// Says [text]. Finishes when it has been said, at once when the voice is off, and after a few seconds at most.
-  Future<void> speak(String text) async {
+  static Duration _longest(String text) => Duration(milliseconds: 2500 + text.length * 70);
+
+  void _keepClip(String text, String clip) {
+    if (_clips.length >= _keep) _clips.remove(_clips.keys.first);
+    _clips[text] = clip;
+  }
+
+  /// Says [text], in Ava's own voice when [audio] (base64 MP3 from the server) is given or the server has one, else with
+  /// the device's speech. Finishes when it has been said, at once when the voice is off, and after a few seconds at most.
+  Future<void> speak(String text, [String? audio]) async {
     final tts = _tts;
-    if (tts == null || muted.value || text.trim().isEmpty) return;
+    if ((tts == null && _audio == null) || muted.value || text.trim().isEmpty) return;
+    final turn = ++_said;
+    speaking.value = true;
     try {
+      if (await _playOwn(text, audio, turn) || turn != _said || tts == null) return;
       await _setUp();
-      speaking.value = true;
-      await Future.any<void>([tts.speak(text).then((_) {}), Future<void>.delayed(Duration(milliseconds: 2500 + text.length * 70))]);
+      await Future.any<void>([tts.speak(text).then((_) {}), Future<void>.delayed(_longest(text))]);
     } catch (_) {/* The words are on screen. */} finally {
-      speaking.value = false;
+      if (turn == _said) speaking.value = false;
+    }
+  }
+
+  /// True when Ava's own voice said the line (or she was stopped while fetching it).
+  Future<bool> _playOwn(String text, String? given, int turn) async {
+    final out = _audio;
+    if (out == null) return false;
+    try {
+      var clip = given ?? _clips[text];
+      clip ??= await out.fetch(text).timeout(fetchWait);
+      if (turn != _said) return true;
+      if (clip == null || clip.isEmpty) return false;
+      _keepClip(text, clip);
+      return await out.play(base64Decode(clip), _longest(text));
+    } catch (_) {
+      return false;
     }
   }
 
   Future<void> stop() async {
+    _said++;
     speaking.value = false;
+    try {
+      await _audio?.stop();
+    } catch (_) {/* Nothing was playing. */}
     try {
       await _tts?.stop();
     } catch (_) {/* Nothing was playing. */}
   }
 }
 
-final voiceReplyProvider = Provider<VoiceReply>((ref) => VoiceReply());
+final voiceReplyProvider = Provider<VoiceReply>((ref) {
+  // Ava's own voice comes from the server (`avaSay`); signed out, the public lookup serves the same voice.
+  Future<String?> fetch(String text) async {
+    final repo = ref.read(growthRepositoryProvider);
+    final signedIn = ref.read(authUseCaseProvider).value?.currentUserAuthIdentity != null;
+    final r = signedIn ? await runGrowth(repo, 'avaSay', {'text': text}) : await runPublic(repo, 'avaSay', {'text': text});
+    return r is Map ? r['voice'] as String? : null;
+  }
+
+  return VoiceReply(audio: ServerVoiceAudio(fetch));
+});

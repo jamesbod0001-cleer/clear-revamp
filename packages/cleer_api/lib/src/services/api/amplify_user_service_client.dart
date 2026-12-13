@@ -43,6 +43,10 @@ class AmplifyUserServiceClient with ApiErrorChecker {
         .map((e) => e.message)
         .where((m) => m.startsWith('CONTACT_IN_USE|'));
     if (inUse.isNotEmpty) throw BackendException(inUse.first.split('|').last);
+    // Any other refusal the server wrote for the customer ("CODE|Sentence") is shown as written: "please retry"
+    // hides a reason retrying cannot fix.
+    final coded = response.errors.map((e) => e.message).where((m) => RegExp(r'^[A-Z][A-Z0-9_]*\|').hasMatch(m));
+    if (coded.isNotEmpty) throw BackendException.fromServer(coded.first);
     if (response.errors.isNotEmpty || response.data == null)
       throw BackendException(
         'Unable to initialize your account. Please retry.',

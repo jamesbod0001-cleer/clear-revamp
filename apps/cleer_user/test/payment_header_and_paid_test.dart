@@ -6,6 +6,7 @@ import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_vi
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'screenshots/harness.dart';
 
@@ -32,6 +33,8 @@ Future<void> _open(WidgetTester tester, Agreement a) => pumpScreen(tester, Payme
     ]);
 
 void main() {
+  // A phone with nothing switched on: "Ask again before money moves" is read from the phone's own storage.
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('the payment page says what the money is for, never the payer’s own email', (tester) async {
     await _open(tester, _deal);
     final header = find.byKey(const ValueKey('pay-header'));

@@ -1,3 +1,4 @@
+import { EXPIRED_CHECKOUT_ACTOR } from './checkout-attempt-policy';
 import { collaboratorPayoutsComplete } from './collaborator-payouts';
 import { listPayouts } from './funding-deps';
 import { storefrontStockStore } from './storefront-stock';
@@ -102,9 +103,41 @@ async function createDraftTrustedPerson(client: any, agreement: any) {
 /** A successful money row is NOT a completion marker for its agreement projection. */
 export async function settleFunding(client: any, txId: string, chargeId: string, gatewayFee?: number | null, changedBy = actor) {
   const tx = await moneyRecord(client, 'Transaction', txId);
+  if (tx.status === 'CANCELLED' && tx.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR) {
+    const agreement = await moneyRecord(client, 'Agreement', tx.agreementId);
+    const id = `SUPERSEDED-COLLECTION-${chargeId}`;
+    const review = await client.models.ExceptionCase.get({ id });
+    if (review.errors?.length) throw new Error('Superseded checkout review could not be checked');
+    if (!review.data) {
+      const filed = await client.models.ExceptionCase.create({ id, kind: 'OTHER', severity: 'HIGH', status: 'OPEN',
+        agreementId: agreement.id, userId: tx.owner,
+        summary: `Charge ${chargeId} arrived for an expired checkout`,
+        suggestedAction: 'Verify and refund this charge separately. It must not fund the current agreement.',
+      });
+      if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) throw new Error('Superseded checkout review could not be saved');
+    }
+    return { agreement, late: false, closed: true };
+  }
+  if (tx.status === 'SUCCESSFUL' && tx.flutterwaveId !== chargeId) {
+    const agreement = await moneyRecord(client, 'Agreement', tx.agreementId);
+    await moneyUpdate(client, 'Agreement', { id: agreement.id, payoutHold: true, payoutHoldReason: 'DUPLICATE_COLLECTION' }, statusIs(agreement.status));
+    const id = `DUPLICATE-COLLECTION-${chargeId}`;
+    const review = await client.models.ExceptionCase.get({ id });
+    if (review.errors?.length) throw new Error('Duplicate collection review could not be checked');
+    if (!review.data) {
+      const filed = await client.models.ExceptionCase.create({ id, kind: 'OTHER', severity: 'HIGH', status: 'OPEN',
+        agreementId: agreement.id, userId: agreement.senderId,
+        summary: `Charge ${chargeId} repeated the reference for charge ${tx.flutterwaveId}`,
+        suggestedAction: `Verify charge ${chargeId} and return only the duplicate through Flutterwave.`,
+      });
+      if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) throw new Error('Duplicate collection review could not be saved');
+    }
+    return { agreement, late: false, closed: true };
+  }
   const keepVan = typeof tx.flutterwaveId === 'string' && tx.flutterwaveId.startsWith('van_') && tx.flutterwaveId !== chargeId && !tx.virtualAccountId;
   await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}),
-    ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) }, statusIs(tx.status));
+    ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) },
+    { ...statusIs(tx.status), flutterwaveId: tx.flutterwaveId == null ? { attributeExists: false } : { eq: tx.flutterwaveId } });
   let a = await moneyRecord(client, 'Agreement', tx.agreementId);
   const other = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { agreementId: { eq: a.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
   if (other.some(t => t.id !== tx.id && t.flutterwaveId !== chargeId)) {
@@ -132,7 +165,18 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     return { agreement: { ...a, ...patch }, late: false };
   }
   if (['CANCELLED', 'REJECTED'].includes(a.status)) {
-    return { agreement: a, late: !['STOCK_UNAVAILABLE', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'].includes(a.cancelReason) };
+    const wasSettled = tx.status === 'SUCCESSFUL' && tx.flutterwaveId === chargeId;
+    const alreadyFunded = wasSettled && a.fundedAt && a.cancelledAt && a.fundedAt <= a.cancelledAt;
+    if (alreadyFunded || ['STOCK_UNAVAILABLE', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'].includes(a.cancelReason)) {
+      return { agreement: a, late: false, closed: true };
+    }
+    if (wasSettled) {
+      const refunds = await listAll<any>(nextToken => client.models.Refund.list({
+        filter: { agreementId: { eq: a.id }, chargeId: { eq: chargeId } }, nextToken,
+      }));
+      if (refunds.length) return { agreement: a, late: false, closed: true };
+    }
+    return { agreement: a, late: true };
   }
   if (!active.includes(a.status)) {
     if (!['DRAFT', 'AWAITING_FUNDING', 'AWAITING_RECIPIENT'].includes(a.status)) throw new Error('Unsupported funding state');
@@ -174,7 +218,7 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
 /** Verified failures cannot overwrite a success that committed concurrently. */
 export async function settleMoneyFailure(client: any, model: 'Transaction' | 'Payout' | 'Refund', id: string, status: 'FAILED' | 'CANCELLED', failureReason?: string, changedBy = 'SYSTEM') {
   const row = await moneyRecord(client, model, id);
-  if (row.status === 'SUCCESSFUL') return;
+  if (row.status === 'SUCCESSFUL' || (model === 'Transaction' && row.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR)) return;
   await moneyUpdate(client, model, { id, status, lastUpdatedBy: changedBy, ...(failureReason ? { failureReason } : {}) }, statusIs(row.status));
   if (model === 'Refund' && status === 'FAILED' && row.status !== 'FAILED') await flagFailedRefund(client, row);
 }
@@ -186,7 +230,9 @@ async function flagFailedRefund(client: any, refund: any) {
     const buyer = a?.senderId ?? a?.initiatorId;
     const made = await client.models.ExceptionCase.create({ id: `REFUND-FAILED-${refund.id}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: refund.agreementId, userId: buyer,
       summary: `Refund of ${refund.currency ?? 'NGN'} ${refund.amount} failed after it was sent to the provider`,
-      suggestedAction: 'The buyer has not been paid back. Check why it failed in Flutterwave, then send the refund again (“Issue refund” on a cancelled transaction).', createdAt: new Date().toISOString() });
+      suggestedAction: a?.status === 'RELEASED'
+        ? 'Check the original refund in Flutterwave. Use “Retry failed partial refund” on the deal when available.'
+        : 'The buyer has not been paid back. Check why it failed in Flutterwave, then use “Issue refund” on a cancelled deal.', createdAt: new Date().toISOString() });
     if (!made.errors?.length && buyer) await createActivityRecord(client, buyer, 'PAYMENT', 'Refund delayed',
       'Your refund did not go through at the bank. Our team is checking it now. Your money is safe.', refund.agreementId);
   } catch (error) {
@@ -202,6 +248,8 @@ export async function settlePayout(client: any, payoutId: string, changedBy = ac
       id: p.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, settledAt: new Date().toISOString(),
     }, statusIs(p.status));
   }
+  // A courier insurance payout (shared/insurance-payout.ts) is filed under its own ledger: there is no deal to move on.
+  if (String(p.id).startsWith('INSURE-')) return;
   const a = await moneyRecord(client, 'Agreement', p.agreementId);
   // A provider success must not undo a dispute or cancellation that won the race.
   if (!['PROCESSING_RELEASE', 'IN_PROGRESS', 'FUNDED', 'READY_FOR_RELEASE', 'RELEASED'].includes(a.status)) {

@@ -7,7 +7,7 @@ import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 import { flutterwaveWebhook } from '../functions/flutterwave-webhook/resource';
 import { User } from "./models/user";
 import { Agreement, ServiceKind } from "./models/agreement";
-import { PayoutDestination } from "./models/payout-destination";
+import { PayoutDestination, MainPayout } from "./models/payout-destination";
 import { Transaction } from "./models/transaction";
 import { Milestone } from "./models/milestone";
 import { StatusHistory } from "./models/status-history";
@@ -38,16 +38,17 @@ import { backfillMoneyStatus } from "../functions/backfill-money-status/resource
 // v1–v4
 import { Rating } from "./models/rating";
 import { Referral } from "./models/referral";
-import { RetainerReminder, PaymentLink, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
+import { RetainerReminder, PaymentLink, PhotoMark, BringInvite, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
 import { SupportThread, SupportMessage } from "./models/support";
 import { LinkEvent } from "./models/agreement.link-security";
 import { CashbackCredit, Promo, ExitSurvey, ScamReport } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
-import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay } from "./models/delivery";
+import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
+import { UserBlock } from "./models/block";
 import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
 import { verifyIdentity } from "../functions/verify-identity/resource";
 import { verifyBusiness } from "../functions/verify-business/resource";
@@ -56,6 +57,7 @@ import { trackAccountVolume } from "../functions/track-account-volume/resource";
 import { deliveryAction } from "../functions/delivery-action/resource";
 import { courierWebhook } from "../functions/courier-webhook/resource";
 import { riderGateway } from "../functions/rider-gateway/resource";
+import { linkPreview } from "../functions/link-preview/resource";
 import { disputeAction } from "../functions/dispute-action/resource";
 import { scanChatMessage } from "../functions/scan-chat-message/resource";
 import { storefrontAction } from "../functions/storefront-action/resource";
@@ -77,15 +79,16 @@ import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
   LiveChange, AvaRequest, RiskAssessment, RiskLabel, RiskLabelReview,
-  User, Agreement, ServiceKind, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
+  User, Agreement, ServiceKind, PayoutDestination, MainPayout, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
-  Rating, Referral, PaymentLink, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
+  Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
   IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
-  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay,
+  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice,
   Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
   AgreementMessage,
   StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
+  UserBlock,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
 
   trustedLinkAction: a.mutation()
@@ -127,7 +130,7 @@ const schema = a.schema({
     .handler(a.handler.function(supportAiAgent)),
 
   // ---- v5: identity + limits ----
-  verifyIdentity: a.mutation().arguments({ nin: a.string().required(), selfieKey: a.string().required(), idType: a.string() })
+  verifyIdentity: a.mutation().arguments({ nin: a.string().required(), selfieKey: a.string().required(), idType: a.string(), purpose: a.string() })
     .returns(a.ref('IdentityResult'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyIdentity)),
@@ -219,7 +222,7 @@ const schema = a.schema({
   allow.resource(processRefund), allow.resource(evaluateDeadlines), allow.resource(supportAiAgent),
   allow.resource(walletAction), allow.resource(clientWrite), allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
   allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
-  allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(disputeAction),
+  allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(linkPreview), allow.resource(disputeAction),
   allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(whatsappAssistant), allow.resource(publicLookup),
 ]);
 
