@@ -11,6 +11,7 @@ String naira(num? v) => '₦${_n.format(v ?? 0)}';
 String when(String? iso) => iso == null ? '—' : DateFormat('d MMM, HH:mm').format(DateTime.parse(iso).toLocal());
 
 String staffErrorMessage(Object error) {
+  if (error is AdminError && error.code == 'READ_FAILED') return error.message;
   final match = RegExp(r'\b[A-Z][A-Z_0-9]+\|([^\r\n]+)').firstMatch(error.toString());
   return match?.group(1) ?? 'Something went wrong. Try again, or contact the tech team if it keeps happening.';
 }
