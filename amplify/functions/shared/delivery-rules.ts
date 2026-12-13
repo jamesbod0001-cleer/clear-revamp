@@ -47,6 +47,16 @@ export function kindOf(s: any): Kind {
   }
 }
 
+const CLEER_CARRIED: readonly Kind[] = ['RIDER', 'COURIER_BOOKED', 'COURIER_PRACTICE'];
+const MOVED_STATUSES: readonly string[] = ['PICKED_UP', 'IN_TRANSIT', 'AT_PARK', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CONFIRMED'];
+/**
+ * True only when Cleer's own record shows the item has moved: a rider or courier that reports to Cleer. A link
+ * holder's word, a bus, or the seller's own waybill can never prove it, so they never release money on their own.
+ */
+export function cleerWitnessedMove(s: any): boolean {
+  return !!s && CLEER_CARRIED.includes(kindOf(s)) && MOVED_STATUSES.includes(s.status);
+}
+
 // The practice courier has no person at the door to take a code, so the only one who could type it was the seller
 // (who would then mark their own delivery done with the buyer's code). The buyer confirms instead.
 const PROOF: Record<Kind, Proof> = {

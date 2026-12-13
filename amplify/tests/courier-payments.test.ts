@@ -22,6 +22,15 @@ const { shipbubbleErrorKind } = await import('../functions/shared/providers/ship
 const call = async (action: string, payload: any = {}, sub = 'seller') =>
   JSON.parse(await Promise.resolve(delivery({ identity: { sub }, arguments: { agreementId: 'a', action, payload: JSON.stringify(payload) } } as any, {} as any, () => {})) as string);
 const act = (action: string, payload: unknown) => (admin as any)({ identity: { sub: 'staff', groups: ['SUPERVISOR'], claims: { jti: 's' } }, arguments: { action, payload: JSON.stringify(payload), reason: 'Settled with the courier by phone' } });
+/** Closing a courier booking moves money, so it is four-eyes: the supervisor asks, a super admin approves, the supervisor carries it out. */
+async function closeBooking(payload: object) {
+  const asked = await act('delivery.close', payload);
+  assert.equal(asked.ok, false);
+  assert.ok(asked.pendingApprovalId, 'a close without approval must be queued, not carried out');
+  db.seed('StaffMember', { id: 'boss', name: 'Boss', status: 'ACTIVE', shift: '00:00–00:00' });
+  await (admin as any)({ identity: { sub: 'boss', groups: ['SUPER_ADMIN'], claims: { jti: 'b' } }, arguments: { action: 'approval.decide', payload: JSON.stringify({ id: asked.pendingApprovalId, approve: true }), reason: 'Checked the courier record' } });
+  return (admin as any)({ identity: { sub: 'staff', groups: ['SUPERVISOR'], claims: { jti: 's' } }, arguments: { action: 'approval.execute', payload: JSON.stringify({ id: asked.pendingApprovalId }), reason: 'Settled with the courier by phone' } });
+}
 const pickup = { name: 'Shop', address: '12 Allen Avenue, Ikeja', state: 'Lagos' }, dropoff = { name: 'Buyer', address: '4 Admiralty Way, Lekki', state: 'Lagos', phone: '08000000001' };
 const deal = () => db.table('Agreement').get('a')!;
 
@@ -96,7 +105,7 @@ test('a courier booked through Cleer cannot be cancelled in the app until its re
 test('staff close a courier booking: the cost stays paid unless they confirm the courier refunded it', async () => {
   const { payId } = await sellerPaidBooking();
   const shipmentId = deal().activeShipmentId;
-  const kept = await act('delivery.close', { agreementId: 'a' });
+  const kept = await closeBooking({ agreementId: 'a' });
   assert.equal(kept.ok, true, JSON.stringify(kept));
   assert.equal(db.table('Shipment').get(shipmentId)!.status, 'CANCELLED');
   assert.deepEqual([deal().activeShipmentId, deal().deliverySellerPaymentUsed], [null, true], 'still spent');
@@ -107,7 +116,7 @@ test('staff close a courier booking: the cost stays paid unless they confirm the
   db.seed('Agreement', { ...deal(), deliverySellerPaymentUsed: false });
   const q = (await call('quotes', { pickup, dropoff })).quotes[0];
   await call('bookCourier', { quoteToken: q.quoteToken });
-  const refunded = await act('delivery.close', { agreementId: 'a', courierRefunded: true });
+  const refunded = await closeBooking({ agreementId: 'a', courierRefunded: true });
   assert.equal(refunded.ok, true, JSON.stringify(refunded));
   assert.equal(deal().deliverySellerPaymentUsed, false);
   assert.equal(db.table('Agreement').get(payId)!.deliveryFeeState, 'QUOTED');

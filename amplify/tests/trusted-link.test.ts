@@ -89,6 +89,14 @@ test('a meet-up or a courier Cleer does not track is not proof enough for a link
   assert.notEqual(db.table('Agreement').get('a')!.status, 'PROCESSING_RELEASE');
 });
 
+test('a link tick on an unwitnessed delivery does not record the handover as done', async () => {
+  // The link holder's word must not write CONFIRMED or BUYER_CONFIRMED: auto-release reads that as the buyer's own confirmation.
+  db.seed('Shipment', { ...db.table('Shipment').get('s')!, method: 'MEETUP', status: 'BOOKED' });
+  await call('revealCode');
+  await call('approve');
+  assert.equal(db.table('Shipment').get('s')!.status, 'BOOKED');
+});
+
 test('the code is not shown before the rider has picked the item up', async () => {
   db.seed('Shipment', { ...db.table('Shipment').get('s')!, status: 'BOOKED' });
   await assert.rejects(call('revealCode'), /NOT_YET/);

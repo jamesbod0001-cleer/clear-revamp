@@ -14,7 +14,7 @@ import { setHandoverCode } from '../shared/handover-code';
 import { holdRelease } from '../shared/dispute-holds';
 import { withinRateLimit } from '../shared/rate-limit';
 import { listAll } from '../shared/list-all';
-import { kindOf, usesHandoverCode, canMove, courierName, moveShipment } from '../shared/delivery-rules';
+import { kindOf, usesHandoverCode, canMove, courierName, moveShipment, cleerWitnessedMove } from '../shared/delivery-rules';
 
 const logger = new Logger({ serviceName: 'trusted-link' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -26,7 +26,6 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const CHECKS = ['match', 'works', 'damage'];
 // A link is a bearer secret sent by text. It may release money on its own only when a rider, courier or bus park
 // booked through Cleer has already moved the item; otherwise the owner confirms the release.
-const MOVED = ['PICKED_UP', 'IN_TRANSIT', 'AT_PARK', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CONFIRMED'];
 // Cleer's own record that the item moved: a rider or courier that reports to Cleer itself. A bus (the seller says it
 // left) and the seller's own waybill are the seller's word only, so they never let the link release money alone.
 const cleerCarried = (s: any) => !!s && ['RIDER', 'COURIER_BOOKED', 'COURIER_PRACTICE'].includes(kindOf(s));
@@ -154,11 +153,13 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
       if (needsCode(s) && !tp!.codeRevealedAt) fail('CODE_FIRST', 'Check the item and show the code to the rider first.');
       if ((tp!.checks ?? []).filter(k => CHECKS.includes(String(k))).length < CHECKS.length) fail('CHECK_FIRST', 'Tick all 3 checks before you approve.');
       // Without Cleer's own record that the item moved, the link holder's word is passed to the owner instead of releasing.
-      const witnessed = cleerCarried(s) && MOVED.includes(s!.status!);
+      const witnessed = cleerWitnessedMove(s);
       if (tp!.canRelease && !witnessed) tp!.canRelease = false;
       await client.models.TrustedPerson.update({ id: tp!.id, status: 'APPROVED', actedAt: now, canRelease: tp!.canRelease });
       tp!.status = 'APPROVED';
-      if (s) {
+      // The handover is recorded as done only when Cleer's own record shows the move. A link holder's tick alone must
+      // never write CONFIRMED or BUYER_CONFIRMED, because auto-release treats BUYER_CONFIRMED as the buyer's word.
+      if (s && witnessed) {
         if (canMove(kindOf(s), s.status!, 'CONFIRMED')) {
           // The handover happened: record it so delivery (and any rider fee) is complete.
           await moveShipment(client, s, 'CONFIRMED', { confirmedAt: now, ...(s.deliveredAt ? {} : { deliveredAt: now }) });

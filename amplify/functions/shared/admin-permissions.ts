@@ -30,6 +30,10 @@ DUAL_APPROVAL.add('delivery.retryReturn');
 DUAL_APPROVAL.add('identity.unlock');
 DUAL_APPROVAL.add('identity.allowRetry');
 DUAL_APPROVAL.add('dataExport.fulfil');
+// A courier charge moves money to the seller or the buyer, and closing a booking returns courier money to the hold:
+// neither may be done by one support agent alone.
+DUAL_APPROVAL.add('delivery.charge');
+DUAL_APPROVAL.add('delivery.close');
 // Ending a new bank account's safety wait early sends money sooner to an account nobody has had time to question: always four-eyes.
 DUAL_APPROVAL.add('payout.releaseNewBankHold');
 

@@ -239,6 +239,12 @@ class AmplifyFlutterwaveRepositoryImpl
   // CHARGES
   // ==========================================
 
+  // A charge whose answer has not come back (a timed-out tap, a dropped connection) keeps its reference here for
+  // up to 10 minutes. The server's idempotency key is built from the reference, so the next tap sends the same key
+  // and gets that charge back instead of creating a second one. The entry is cleared once the provider has answered.
+  static final Map<String, ({String reference, DateTime firstSentAt})> _unansweredCharges = {};
+  static const _unansweredChargeWindow = Duration(minutes: 10);
+
   @override
   Future<ResultDart<Charge, DataFailure>> createCharge(
       CreateChargeParams params,
@@ -251,9 +257,16 @@ class AmplifyFlutterwaveRepositoryImpl
         log.info('Creating charge for Agreement ID: ${params.agreementId}');
         log.info(params.redirectUrl.toString());
 
+        final attemptKey = '${params.agreementId}|${params.paymentMethodId}';
+        final now = DateTime.now();
+        final unanswered = _unansweredCharges[attemptKey];
+        final live = unanswered != null && now.difference(unanswered.firstSentAt) < _unansweredChargeWindow ? unanswered : null;
+        final reference = live?.reference ?? ReferenceGenerator.generate(params.agreementId);
+        _unansweredCharges[attemptKey] = (reference: reference, firstSentAt: live?.firstSentAt ?? now);
+
         final request = CreateChargeRequest(
           amount: params.amount,
-          reference: ReferenceGenerator.generate(params.agreementId),
+          reference: reference,
           customerId: params.customerId,
           paymentMethodId: params.paymentMethodId,
           redirectUrl: params.redirectUrl,
@@ -261,6 +274,8 @@ class AmplifyFlutterwaveRepositoryImpl
         );
 
         final response = await _proxyServiceClient.createCharge(request);
+        // The provider answered, so this attempt is settled: a new tap starts a new charge.
+        _unansweredCharges.remove(attemptKey);
         return response.data.toDomain(params.agreementId);
       },
     );

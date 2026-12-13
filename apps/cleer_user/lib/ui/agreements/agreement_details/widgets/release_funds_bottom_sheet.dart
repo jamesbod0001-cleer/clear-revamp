@@ -32,15 +32,20 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
 
     // (title and button, who gets how much, the one rule)
     late String title, receives, body;
+    // The stage this sheet approves. Null while the stages load: the button stays off, so nothing is released for a stage not shown.
+    String? shownMilestoneId;
+    var stageLoading = false;
     if (agreement.disbursementType == .milestones && agreement.category != .physicalGoods) {
       final milestones = ref.watch(agreementMilestonesProvider(agreement.id!)).value ?? [];
       final milestone = milestones.firstWhereOrNull((m) => m.id == agreement.activeMilestoneId);
-      title = l10n.releaseMilestonePaymentTitle(milestone?.order ?? 1);
-      // What arrives: the stage amount less the bank transfer charge.
+      shownMilestoneId = milestone?.id;
+      stageLoading = milestone == null;
+      title = milestone == null ? l10n.releaseFunds : l10n.releaseMilestonePaymentTitle(milestone.order);
+      // What arrives: the stage amount less the bank transfer charge. Not shown until the stage is known.
       final stage = (milestone?.amount ?? 0).toDouble();
       final arrives = stage - CleerRules.payoutSendCost(stage);
-      receives = l10n.releaseSheetStageReceives(seller, naira(arrives < 0 ? 0 : arrives), milestone?.name ?? l10n.thisMilestone);
-      body = l10n.releaseSheetBodyStage;
+      receives = milestone == null ? '' : l10n.releaseSheetStageReceives(seller, naira(arrives < 0 ? 0 : arrives), milestone.name);
+      body = milestone == null ? '' : l10n.releaseSheetBodyStage;
     } else {
       title = l10n.releaseFunds;
       // What the seller really gets: the item price less any part of the payment fee they bear.
