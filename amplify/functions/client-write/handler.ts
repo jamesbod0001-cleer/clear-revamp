@@ -195,7 +195,9 @@ export const handler = async (event: any): Promise<string> => {
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
       if (input.milestoneId) {
         const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
-        if (!milestone || milestone.agreementId !== agreement.id || agreement.activeMilestoneId !== milestone.id) fail('NOT_FOUND');
+        if (!milestone || milestone.agreementId !== agreement.id) fail('NOT_FOUND');
+        // The buyer approved the stage shown on their sheet. If the deal has moved on since, refuse rather than release a stage they did not see.
+        if (agreement.activeMilestoneId !== milestone.id) fail('CHANGED', 'This stage has already moved on. Open the deal again and check the amount before you release it.');
         refuse(checkMilestoneUpdate({ id: milestone.id, status: to }, milestone as any, agreement as any, sub));
         const result: any = await client.graphql({ query: `mutation ReleaseMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`, variables: {
           input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now) }, condition: { status: { eq: milestone.status } },

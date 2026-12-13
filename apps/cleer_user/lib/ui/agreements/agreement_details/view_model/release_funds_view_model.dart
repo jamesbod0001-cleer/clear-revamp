@@ -16,7 +16,9 @@ class ReleaseFundsViewModel extends _$ReleaseFundsViewModel {
   @override
   FutureOr<void> build(String agreementId) {}
 
-  Future<void> releaseFunds({required String password, String? totp}) async {
+  /// [milestoneId] is the stage the buyer saw on the release sheet. It is sent as-is: the server refuses if the deal
+  /// has moved on, instead of releasing whichever stage is active now.
+  Future<void> releaseFunds({required String password, String? totp, String? milestoneId}) async {
     _log.info('Attempting to release funds for agreement: $agreementId');
 
     // Prevent premature disposal when the parent widget unmounts this card
@@ -42,13 +44,11 @@ class ReleaseFundsViewModel extends _$ReleaseFundsViewModel {
 
       final isMilestone =
           agreement.disbursementType == DisbursementType.milestones;
-      final activeMilestoneId = agreement.activeMilestoneId;
-
-      if (isMilestone && activeMilestoneId == null) throw StateError('No active milestone');
+      if (isMilestone && (milestoneId == null || milestoneId.isEmpty)) throw StateError('The stage was not shown. Reopen the release sheet.');
       final request = GraphQLRequest<String>(
         document: r'mutation W($action: String!, $input: AWSJSON!) { clientWrite(action: $action, input: $input) }',
         variables: {'action': 'releaseFunds', 'input': jsonEncode({'agreementId': agreementId, 'password': password,
-          if (totp != null && totp.isNotEmpty) 'totp': totp, if (isMilestone) 'milestoneId': activeMilestoneId})},
+          if (totp != null && totp.isNotEmpty) 'totp': totp, if (isMilestone) 'milestoneId': milestoneId})},
         authorizationMode: APIAuthorizationType.userPools,
       );
       final response = await ref.read(amplifyAPIProvider).mutate(request: request).response;

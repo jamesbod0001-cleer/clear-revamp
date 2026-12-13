@@ -25,6 +25,10 @@ DUAL_APPROVAL.add('debt.writeOff');
 // Accepting a bank name that failed the automatic check decides who is paid: always four-eyes.
 DUAL_APPROVAL.add('payout.acceptName');
 DUAL_APPROVAL.add('dataExport.fulfil');
+// A courier charge moves money to the seller or the buyer, and closing a booking returns courier money to the hold:
+// neither may be done by one support agent alone.
+DUAL_APPROVAL.add('delivery.charge');
+DUAL_APPROVAL.add('delivery.close');
 
 export function roleOf(groups: string[]): Role | null {
   for (const r of ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'] as Role[]) if (groups.includes(r)) return r;

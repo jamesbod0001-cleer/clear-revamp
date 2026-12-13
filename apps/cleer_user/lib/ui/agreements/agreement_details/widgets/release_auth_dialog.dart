@@ -8,16 +8,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-Future<bool> confirmReleaseAuthentication(BuildContext context, WidgetRef ref, String agreementId) async {
+Future<bool> confirmReleaseAuthentication(BuildContext context, WidgetRef ref, String agreementId, {String? milestoneId}) async {
   final biometrics = ref.read(biometricServiceProvider);
   if (await biometrics.isAvailable() && !await biometrics.unlock(reason: tr.confirmReleaseIdentity)) return false;
   if (!context.mounted) return false;
-  return await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _ReleaseAuthDialog(agreementId: agreementId)) ?? false;
+  return await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _ReleaseAuthDialog(agreementId: agreementId, milestoneId: milestoneId)) ?? false;
 }
 
 class _ReleaseAuthDialog extends HookConsumerWidget {
-  const _ReleaseAuthDialog({required this.agreementId});
+  const _ReleaseAuthDialog({required this.agreementId, this.milestoneId});
   final String agreementId;
+  final String? milestoneId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final password = useTextEditingController(), code = useTextEditingController();
@@ -39,7 +40,7 @@ class _ReleaseAuthDialog extends HookConsumerWidget {
         FilledButton(onPressed: busy.value ? null : () async {
           if (password.text.isEmpty) return;
           busy.value = true; error.value = null;
-          await ref.read(releaseFundsViewModelProvider(agreementId).notifier).releaseFunds(password: password.text, totp: code.text);
+          await ref.read(releaseFundsViewModelProvider(agreementId).notifier).releaseFunds(password: password.text, totp: code.text, milestoneId: milestoneId);
           if (!context.mounted) return;
           final result = ref.read(releaseFundsViewModelProvider(agreementId));
           if (!result.hasError) { Navigator.pop(context, true); return; }

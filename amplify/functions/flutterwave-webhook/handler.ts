@@ -70,7 +70,13 @@ export const handler: Handler = async (event) => {
         }
         // Refunds
         else if (eventType === 'refund.completed' || eventType === 'refund.succeeded' || eventType === 'refund.failed') {
-            const verified = isV3Event ? payload.data : await fetchOutflow('Refund', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
+            // Hosted (v3) refunds have no provider lookup we can verify, so their payload is never trusted to set a
+            // refund's status. The refund stays as it is for staff to check against the provider; nothing is marked paid.
+            if (isV3Event) {
+                logger.error('REFUND_WEBHOOK_UNVERIFIED', { eventType, refundId: payload.data?.id });
+                return { statusCode: 200, body: 'Refund not applied: unverified hosted refund' };
+            }
+            const verified = await fetchOutflow('Refund', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
             await processRefundWebhook(verified, eventType);
         }
         // Chargebacks and card disputes: the buyer's bank is pulling a payment back.

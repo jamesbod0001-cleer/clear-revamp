@@ -6,7 +6,7 @@ import { milestoneSilenceOver } from '../shared/level-perks';
 import { listAll } from '../shared/list-all';
 import { holdRelease } from '../shared/dispute-holds';
 import { eachSafely } from '../shared/each-safely';
-import { kindOf, proofOf } from '../shared/delivery-rules';
+import { kindOf, proofOf, cleerWitnessedMove } from '../shared/delivery-rules';
 import { courierByName, type CourierUpdate } from '../shared/providers/courier-provider';
 import { applyCourierStatus, COURIER_RECORD_MIN_WINDOW_MS } from '../shared/courier-status';
 
@@ -90,7 +90,9 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
       if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', why, a.id);
       if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Payment released', `${sellerWhy} Cleer is now paying you out.`, a.id);
     };
-    const buyerConfirmed = events.some((e: any) => e.type === 'BUYER_CONFIRMED');
+    // A trusted person's approval counts as the buyer's only when Cleer's own record shows the item moved. Older
+    // rows written before that rule are ignored here too.
+    const buyerConfirmed = events.some((e: any) => e.type === 'BUYER_CONFIRMED' && (e.source !== 'TRUSTED_PERSON' || cleerWitnessedMove(shipment)));
     const codeTyped = proof === 'CODE' && events.some((e: any) => e.type === 'CODE_CONFIRMED');
     // Staff checked the proof and approved releasing on this delivery (release.unblock).
     const staffApproved = a.releaseApprovedFor === a.activeShipmentId;
