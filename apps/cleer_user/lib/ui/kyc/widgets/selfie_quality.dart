@@ -103,3 +103,71 @@ double frameBrightness(Uint8List plane, int width, int height, int rowStride) {
   }
   return n == 0 ? 128 : sum / n;
 }
+
+/// One look at the live camera by the web's face finder (web/face/face_guide.mjs). Positions are 0–1 of the raw
+/// camera frame; the eye and nose points are missing when the finder gave none.
+class FaceSighting {
+  const FaceSighting({
+    required this.count,
+    required this.frameWidth,
+    required this.frameHeight,
+    this.others = 0,
+    this.x = 0,
+    this.y = 0,
+    this.w = 0,
+    this.h = 0,
+    this.rightEye,
+    this.leftEye,
+    this.nose,
+    this.faceLight = 128,
+    this.frameLight = 128,
+  });
+  final int count, others;
+  final double frameWidth, frameHeight, x, y, w, h, faceLight, frameLight;
+  final (double, double)? rightEye, leftEye, nose;
+}
+
+/// What the person should change before the photo is taken, most important first. [good] means take it now.
+enum FaceAdvice { noFace, moreThanOne, tooFar, tooClose, offCentre, tooDark, tooBright, backlit, lookStraight, good }
+
+/// The part of the camera frame the oval shows (left, top, width, height, all 0–1): the preview fills the oval and
+/// cuts off whatever does not fit, so this is also the part of the frame the person saw and the part sent.
+(double, double, double, double) ovalWindow(double frameWidth, double frameHeight, double ovalAspect) {
+  if (frameWidth <= 0 || frameHeight <= 0 || ovalAspect <= 0) return (0, 0, 1, 1);
+  final frame = frameWidth / frameHeight;
+  if (frame > ovalAspect) {
+    final fw = ovalAspect / frame;
+    return ((1 - fw) / 2, 0, fw, 1);
+  }
+  final fh = frame / ovalAspect;
+  return (0, (1 - fh) / 2, 1, fh);
+}
+
+/// Turns a sighting into the one thing to fix. The face must fill most of the oval, sit in its middle, be lit from
+/// the front and look at the camera: what the ID check needs to match it with the ID photo.
+FaceAdvice faceAdvice(FaceSighting s, {required double ovalAspect}) {
+  if (s.count == 0) return s.frameLight < darkBelow ? FaceAdvice.tooDark : FaceAdvice.noFace;
+  if (s.others > 0) return FaceAdvice.moreThanOne;
+  final (wx, wy, ww, wh) = ovalWindow(s.frameWidth, s.frameHeight, ovalAspect);
+  final size = s.w / ww;
+  final cx = (s.x + s.w / 2 - wx) / ww, cy = (s.y + s.h / 2 - wy) / wh;
+  if (size < 0.42) return FaceAdvice.tooFar;
+  if (size > 0.9) return FaceAdvice.tooClose;
+  if ((cx - 0.5).abs() > 0.15 || cy < 0.3 || cy > 0.66) return FaceAdvice.offCentre;
+  if (s.faceLight < 60) return FaceAdvice.tooDark;
+  if (s.faceLight > 215) return FaceAdvice.tooBright;
+  if (s.frameLight - s.faceLight > 55 && s.faceLight < 100) return FaceAdvice.backlit;
+  final re = s.rightEye, le = s.leftEye, no = s.nose;
+  if (re != null && le != null && no != null) {
+    final ex = (le.$1 - re.$1) * s.frameWidth, ey = (le.$2 - re.$2) * s.frameHeight;
+    final eyes = math.sqrt(ex * ex + ey * ey);
+    if (eyes > 0) {
+      final midX = (le.$1 + re.$1) / 2 * s.frameWidth, midY = (le.$2 + re.$2) / 2 * s.frameHeight;
+      final turn = (no.$1 * s.frameWidth - midX) / eyes; // 0 looking straight, ± turned to a side
+      final nod = (no.$2 * s.frameHeight - midY) / eyes; // about 0.5–0.8 looking straight
+      final tilt = ey.abs() / ex.abs().clamp(1e-6, double.infinity);
+      if (turn.abs() > 0.3 || tilt > 0.3 || nod < 0.2 || nod > 1.2) return FaceAdvice.lookStraight;
+    }
+  }
+  return FaceAdvice.good;
+}
