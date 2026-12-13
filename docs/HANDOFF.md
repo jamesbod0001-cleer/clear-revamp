@@ -553,7 +553,7 @@ Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits are **�
     - Create a KMS key, `senderKmsKey`, on the user pool.
     - `addEnvironment('KMS_KEY_ARN', key.keyArn)` plus a `kms:Decrypt` grant.
 - **N** `functions/bank-check-webhook`: Lambda function URL for credits to the Cleer Verify collection account.
-  - Name match ≥ 0.85 → PayoutDestination created, User.firstPayoutHoldUntil = now + 24h, ₦50 refunded.
+  - Name match ≥ 0.85 → PayoutDestination created, User.firstPayoutHoldUntil = now + 1h (RULES.payouts.newBankHoldMs; a day after a recent password reset, see shared/new-bank-hold.ts), ₦50 refunded.
   - Mismatch → ₦50 refunded.
   - Idempotent on the inbound credit id.
 - **N** `growth-action/v6-actions.ts`: `bankCheckStart` (issues the CLR-XXXX reference and returns the collection account), `bankCheckStatus`, `banks`.

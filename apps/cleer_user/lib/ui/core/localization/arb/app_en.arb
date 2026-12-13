@@ -2067,7 +2067,7 @@
     }
   },
   "theUsualRuleForAnyNew": "The usual rule for any new payout bank, so a takeover can’t drain it.",
-  "t24hHoldOnYourFirstPayout": "24h hold on your first payout",
+  "t24hHoldOnYourFirstPayout": "1 hour hold on your first payout",
   "addCacBusinessRegistrationToRaise": "Add CAC business registration to raise it to ₦20m.",
   "t1mAccountLimit": "₦1m account limit",
   "neverSmsFaceIdCoversLog": "Never SMS. Face ID covers log-in and releases.",
@@ -4988,7 +4988,7 @@
   "trustFeeSellerReceives": "Seller receives",
   "trustFeeNote": "The payment fee is charged by the payment processor. Your bank may add its own transfer charge.",
   "trustDeadlinesWeKeep": "Deadlines we keep",
-  "trustHours": "{hours} hours",
+  "trustHours": "{hours, plural, =1{1 hour} other{{hours} hours}}",
   "@trustHours": {
     "placeholders": {
       "hours": {

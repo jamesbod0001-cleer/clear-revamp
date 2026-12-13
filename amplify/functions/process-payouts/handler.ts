@@ -56,7 +56,8 @@ function generateReference(entityType: string, id: string, retryCount = 0): stri
 }
 
 import { payoutReviewGate } from '../shared/payout-review';
-import { holdForNewBank, newBankHoldEndsMs } from '../shared/new-bank-hold';
+import { holdForNewBank, newBankHoldAfterResetCheck } from '../shared/new-bank-hold';
+import { passwordResetAtMs } from '../shared/password-reset-guard';
 const round2 = (n: number) => Math.round(n * 100) / 100;
 export const splitOf = (statusReason?: string | null) => {
   const m = /^SPLIT:(\d{1,2})$/.exec(statusReason ?? '');
@@ -160,7 +161,7 @@ async function tellSellerOnce(agreement: any, entityId: string, kind: string, ti
  */
 async function payoutHoldEndsMs(user: any, destination: any): Promise<number> {
   const existing = Date.parse(user?.firstPayoutHoldUntil ?? '') || 0;
-  const fromBank = newBankHoldEndsMs(destination, user?.id);
+  const fromBank = await newBankHoldAfterResetCheck(destination, user?.id, passwordResetAtMs, (error) => logger.error('Password reset time not read', { userId: user?.id, error }));
   if (fromBank <= existing || fromBank <= Date.now()) return existing;
   try { return await holdForNewBank(client, user.id, fromBank, user); } catch (error) { logger.error('New bank hold not saved', { userId: user.id, error }); return fromBank; }
 }
@@ -171,13 +172,13 @@ async function blockPayout(agreement: any, reason: string, milestoneId?: string)
 }
 
 async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', entityId: string, agreement: any, amount: number, participants: string[], destination: any, flwBaseUrl: string, flwToken: string, businessEnv: string, verifiedChargeAmount: number, payeeId?: string, feeBase?: number) {
-  // v6 · 24h hold on the first payout to a new payout bank (bank check / bank change). Skipped this run; retried next sweep.
+  // A short hold on the first payout to a new payout bank, a day after a password reset (shared/new-bank-hold.ts). Skipped this run; retried next sweep.
   if (agreement.recipientId) {
     const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
     const holdEnds = await payoutHoldEndsMs(seller, destination);
     if (holdEnds > Date.now()) {
       await tellSellerOnce(agreement, entityId, 'newbank', 'Payout waiting: new bank account',
-        `Your first payout to a new bank account waits 24 hours as a safety check. It will be sent after ${new Date(holdEnds).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short', hour: 'numeric', minute: '2-digit' })}. You don't need to do anything.`);
+        `Your first payout to a new bank account waits a short time as a safety check. It will be sent after ${new Date(holdEnds).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short', hour: 'numeric', minute: '2-digit' })}. You don't need to do anything.`);
       return false;
     }
     if (seller?.accountStatus === 'FROZEN' || seller?.accountStatus === 'CLOSED') { await blockPayout(agreement, `SELLER_${seller.accountStatus}`); return false; }

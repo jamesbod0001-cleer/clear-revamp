@@ -26,6 +26,8 @@ DUAL_APPROVAL.add('debt.writeOff');
 // Accepting a bank name that failed the automatic check decides who is paid: always four-eyes.
 DUAL_APPROVAL.add('payout.acceptName');
 DUAL_APPROVAL.add('dataExport.fulfil');
+// Ending a new bank account's safety wait early sends money sooner to an account nobody has had time to question: always four-eyes.
+DUAL_APPROVAL.add('payout.releaseNewBankHold');
 
 export function roleOf(groups: string[]): Role | null {
   for (const r of ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'] as Role[]) if (groups.includes(r)) return r;

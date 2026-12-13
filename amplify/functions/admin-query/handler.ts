@@ -25,6 +25,7 @@ import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
 import { supportQueue } from '../shared/support-priority';
 import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
+import { newBankWaitFor } from '../shared/new-bank-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
@@ -174,7 +175,14 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         payoutHeld = { accounts: accounts.map(d => ({ bank: d.bankName, bankCode: d.bankCode, last4: String(d.accountNumber).slice(-4),
           current: d.accountNumber === a.recipientAccountNumber && d.bankCode === a.recipientBankCode })) };
       }
-      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld };
+      // A payout waiting only because the seller's bank account is new: when it ends, so payout staff can ask to end it early.
+      let newBankWait: any = null;
+      if (!a.payoutHold && a.recipientAccountNumber && a.recipientBankCode && can(role, 'payout.retry', overrides) && await payoutWaiting(client, a)) {
+        const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+        const wait = newBankWaitFor(r?.data as any, d);
+        if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
+      }
+      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, newBankWait };
     },
     async disputes() {
       const data = await listAll<any>(nextToken => p.status

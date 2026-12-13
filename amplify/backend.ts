@@ -143,6 +143,12 @@ otpLimits.grantWriteData(resetRecorder);
 resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 otpLimits.grantReadData(backend.clientWrite.resources.lambda);
 (backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Payouts read it too: a new bank account waits a day, not an hour, after a reset (shared/new-bank-hold.ts).
+otpLimits.grantReadData(backend.processPayouts.resources.lambda);
+(backend.processPayouts.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
+otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);
+(backend.adminAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Sign-up, resend and reset need no sign-in, so one address is held to a few of them; everything else on the
 // sign-in service gets a loose ceiling. Limits count per address over 5 minutes.
 const authAcl = new CfnWebACL(otpSender.stack, 'AuthRateLimit', {

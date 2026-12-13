@@ -19,7 +19,7 @@ import { sendCodeSms } from './otp-sms';
  * The takeover this stops: someone gets into an account from a phone it has never been used on and at once changes
  * the payout bank to their own. When a bank change is asked for from a device that first signed in within
  * RULES.security.newDeviceWindowMs, on an account that already has an older device, the change is refused and the
- * account is locked: no bank change, no release, and payouts are held. A new bank already waits 24 hours before
+ * account is locked: no bank change, no release, and payouts are held. A new bank already waits an hour before
  * its first payout (new-bank-hold.ts); the lock is what tells the owner and gives them the way to shut the door.
  *
  * Who can lift it:

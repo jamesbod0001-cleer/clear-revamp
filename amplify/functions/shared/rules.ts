@@ -17,7 +17,9 @@ export const RULES = {
   fees: { gatewayRate: 0.02, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
-  payouts: { newBankHoldMs: 24 * H, nameMatchMin: 0.85,
+  // A new payout bank account waits an hour before its first payout; a day when the owner replaced a forgotten
+  // password or recovered their number in the last day (the mark of a stolen sign-in). Owner's choice, 13 Dec 2026.
+  payouts: { newBankHoldMs: 1 * H, newBankHoldAfterResetMs: 24 * H, nameMatchMin: 0.85,
     // What the bank charges to send money out, by the amount sent (Flutterwave's published NGN transfer fees).
     // Taken from the money being sent: the seller's payout, or unused delivery money going back to a buyer.
     sendCost: { tiers: [{ upTo: 5_000, cost: 10 }, { upTo: 50_000, cost: 25 }], above: 50 } },

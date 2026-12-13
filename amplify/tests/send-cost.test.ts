@@ -16,7 +16,7 @@ const { cancelAction } = await import('../functions/shared/cancel');
 const { RULES, FEE_POLICY, payoutSendCost, refundSendCost, refundSendCostOfSent, refundBreakdown, gatewayFeeFor } = await import('../functions/shared/rules');
 const { feeShares, collectTotal } = await import('../functions/shared/level-perks');
 const { committedPayouts } = await import('../functions/shared/funding-check');
-const { holdForNewBank, newBankHoldEndsMs, NEW_BANK_HOLD_FROM_MS } = await import('../functions/shared/new-bank-hold');
+const { holdForNewBank, newBankHoldEndsMs, newBankHoldAfterResetCheck, newBankWaitFor, recordHoldRelease, holdReleased, releaseStore, NEW_BANK_HOLD_FROM_MS } = await import('../functions/shared/new-bank-hold');
 
 const ID = 'abcd1234-ffff', REF = 'abcd1234-ref';
 const past = new Date(Date.now() - 60_000).toISOString();
@@ -296,28 +296,29 @@ for (const reason of ['NOT_ACCEPTED', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'] as 
   });
 }
 
-// ---------------------------------------------------------------- 5 · every new payout bank waits 24 hours
+// ---------------------------------------------------------------- 5 · every new payout bank waits an hour
 
-test('a payout bank saved in the app in the last 24 hours holds the payout, and the seller is told once', async () => {
+test('a payout bank saved in the app in the last hour holds the payout, and the seller is told once', async () => {
   const { flw } = seed(10_000);
-  const savedAt = Date.now() - 3_600_000;
+  const savedAt = Date.now() - 30 * 60_000;
   db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(savedAt).toISOString() });
   await payouts({});
   await payouts({});
   assert.equal(flw.transfers.length, 0);
+  assert.equal(RULES.payouts.newBankHoldMs, 3_600_000);
   assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + RULES.payouts.newBankHoldMs, 'the hold is written to the account');
   const notes = db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout waiting: new bank account');
   assert.equal(notes.length, 1);
-  assert.match(notes[0].supportingText, /^Your first payout to a new bank account waits 24 hours as a safety check\./);
-  // A day after the bank was saved, the payout goes.
-  db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+  assert.match(notes[0].supportingText, /^Your first payout to a new bank account waits a short time as a safety check\. It will be sent after /);
+  // An hour and a minute after the bank was saved, the payout goes.
+  db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(Date.now() - 61 * 60_000).toISOString() });
   db.seed('User', { ...db.table('User').get('seller')!, firstPayoutHoldUntil: new Date(Date.now() - 1000).toISOString() });
   await payouts({});
   assert.deepEqual(sent(flw), [9_975]);
 });
 
-test('a bank added before this rule, or more than a day ago, is not held', async () => {
-  for (const createdAt of [undefined, new Date(NEW_BANK_HOLD_FROM_MS - 1000).toISOString(), new Date(Date.now() - 25 * 3_600_000).toISOString()]) {
+test('a bank added before this rule, or more than an hour ago, is not held', async () => {
+  for (const createdAt of [undefined, new Date(NEW_BANK_HOLD_FROM_MS - 1000).toISOString(), new Date(Date.now() - 61 * 60_000).toISOString()]) {
     const { flw } = seed(10_000);
     db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt });
     await payouts({});
@@ -330,6 +331,77 @@ test('a bank added before this rule, or more than a day ago, is not held', async
   assert.equal(newBankHoldEndsMs(null, 'seller'), 0);
 });
 
+test('after a password reset or number recovery in the last day, a new bank waits a day, not an hour', async () => {
+  const now = Date.now(), H = 3_600_000;
+  const bank = { userId: 'seller', createdAt: new Date(now - 5 * H).toISOString() };
+  assert.equal(newBankHoldEndsMs(bank, 'seller', 0, now), now - 4 * H, 'no reset: the hour is long over');
+  assert.equal(newBankHoldEndsMs(bank, 'seller', now - 2 * H, now), now + 19 * H, 'reset two hours ago: a day from when the bank was saved');
+  assert.equal(newBankHoldEndsMs(bank, 'seller', now - 23 * H, now), now + 19 * H);
+  assert.equal(newBankHoldEndsMs(bank, 'seller', now - 25 * H, now), now - 4 * H, 'a reset more than a day ago no longer counts');
+  assert.equal(newBankHoldEndsMs(bank, 'seller', now + 60_000, now), now + 19 * H, 'a reset time ahead of the clock counts');
+  // The lookup: made only while the account is inside the longest wait, and a failed lookup means the longer wait.
+  let reads = 0;
+  const read = (at: number) => async () => { reads++; return at; };
+  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(now - 2 * H), undefined, now), now + 19 * H);
+  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(0), undefined, now), now - 4 * H);
+  assert.equal(reads, 2);
+  const old = { userId: 'seller', createdAt: new Date(now - 25 * H).toISOString() };
+  assert.equal(await newBankHoldAfterResetCheck(old, 'seller', read(now - H), undefined, now), now - 24 * H, 'a bank older than a day is never held');
+  assert.equal(reads, 2, 'and the reset time is not even read for it');
+  let failed = 0;
+  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', async () => { throw new Error('table down'); }, () => { failed++; }, now), now + 19 * H);
+  assert.equal(failed, 1);
+});
+
+test('a bank account whose wait staff ended early is not held, and an account lock is never offered for release', async () => {
+  const now = Date.now(), H = 3_600_000;
+  const fresh = { userId: 'seller', accountNumber: '0123456789', bankCode: '058', createdAt: new Date(now - 60_000).toISOString() };
+  const table = securityTable();
+  assert.equal(await holdReleased('seller', fresh, table, 'security'), false);
+  assert.equal(await recordHoldRelease('seller', fresh, 'staff', now, table, 'security'), true);
+  assert.equal(await holdReleased('seller', fresh, table, 'security'), true);
+  assert.equal(await holdReleased('seller', { ...fresh, accountNumber: '9999999999' }, table, 'security'), false, 'only that one account');
+  assert.equal(await holdReleased('other', fresh, table, 'security'), false);
+  assert.ok([...table.items.values()][0].expiresAt * 1000 > Date.parse(fresh.createdAt) + 24 * H, 'kept until no wait could still apply');
+  assert.equal(await recordHoldRelease('seller', fresh, 'staff', now, table, undefined), false, 'nowhere to save it: not released');
+  const reset = async () => now - H;
+  assert.equal(await newBankHoldAfterResetCheck(fresh, 'seller', reset, undefined, now, async () => true), 0);
+  assert.equal(await newBankHoldAfterResetCheck(fresh, 'seller', reset, undefined, now, async () => false), Date.parse(fresh.createdAt) + 24 * H);
+  assert.equal(await newBankHoldAfterResetCheck(fresh, 'seller', reset, undefined, now, async () => { throw new Error('table down'); }), Date.parse(fresh.createdAt) + 24 * H, 'a release that cannot be read is no release');
+  assert.equal(newBankWaitFor({ id: 'seller' }, fresh, now, true), null);
+  assert.deepEqual(newBankWaitFor({ id: 'seller' }, fresh, now), { until: new Date(Date.parse(fresh.createdAt) + H).toISOString() });
+  const day = new Date(Date.parse(fresh.createdAt) + 24 * H).toISOString();
+  assert.deepEqual(newBankWaitFor({ id: 'seller', firstPayoutHoldUntil: day }, fresh, now), { until: day }, 'the saved day-long wait after a reset');
+  assert.deepEqual(newBankWaitFor({ id: 'seller', firstPayoutHoldUntil: new Date(now + 30 * 24 * H).toISOString() }, fresh, now), { locked: true });
+  assert.equal(newBankWaitFor({ id: 'seller' }, { ...fresh, createdAt: new Date(now - 2 * H).toISOString() }, now), null);
+  assert.equal(newBankWaitFor({ id: 'seller' }, { ...fresh, userId: 'other' }, now), null);
+  // In the payout run: a released account pays at once.
+  const { flw } = seed(10_000);
+  const dest = { ...db.rows('PayoutDestination')[0], createdAt: new Date().toISOString() };
+  db.seed('PayoutDestination', dest);
+  const before = { store: releaseStore.current, table: process.env.ACCOUNT_SECURITY_TABLE };
+  releaseStore.current = table; process.env.ACCOUNT_SECURITY_TABLE = 'security';
+  try {
+    await recordHoldRelease('seller', dest, 'staff');
+    await payouts({});
+    assert.equal(flw.transfers.length, 1);
+  } finally {
+    releaseStore.current = before.store;
+    if (before.table === undefined) delete process.env.ACCOUNT_SECURITY_TABLE; else process.env.ACCOUNT_SECURITY_TABLE = before.table;
+  }
+});
+
+/** A stand-in for the account security table. */
+function securityTable() {
+  const items = new Map<string, any>();
+  return { items, send: async (command: any) => {
+    const input = command.input;
+    if (input.Item) { items.set(input.Item.id, input.Item); return {}; }
+    return { Item: items.get(input.Key.id) };
+  } };
+}
+
+
 test('a new bank never shortens a hold that already ends later', async () => {
   const { flw } = seed(10_000);
   const later = new Date(Date.now() + 40 * 3_600_000).toISOString();
@@ -340,8 +412,8 @@ test('a new bank never shortens a hold that already ends later', async () => {
   assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, later);
   assert.equal(await holdForNewBank(db.client(), 'seller'), Date.parse(later));
   assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, later);
-  // With no hold, or an earlier one, it is set to 24 hours from now.
-  db.seed('User', { ...db.table('User').get('seller')!, firstPayoutHoldUntil: new Date(Date.now() + 3_600_000).toISOString() });
+  // With no hold, or an earlier one, it is set to an hour from now.
+  db.seed('User', { ...db.table('User').get('seller')!, firstPayoutHoldUntil: new Date(Date.now() + 60_000).toISOString() });
   const until = await holdForNewBank(db.client(), 'seller');
   assert.ok(Math.abs(until - (Date.now() + RULES.payouts.newBankHoldMs)) < 5_000);
   assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), until);

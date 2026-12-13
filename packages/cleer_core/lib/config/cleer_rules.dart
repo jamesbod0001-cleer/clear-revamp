@@ -101,7 +101,7 @@ abstract final class CleerRules {
   // Disputes, refunds, payouts
   static const Duration disputeResponse = Duration(hours: 48);
   static const Duration disputeDecision = Duration(hours: 72);
-  static const Duration newPayoutBankHold = Duration(hours: 24);
+  static const Duration newPayoutBankHold = Duration(hours: 1);
   static const int mutualCancelReviewAbove = 50000;
 
   /// How often an open app re-checks that this device is still signed in (it also checks each time the app is

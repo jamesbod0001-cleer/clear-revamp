@@ -28,7 +28,7 @@
     "internationalInspection": 4320,
     "disputeResponse": 2880,
     "disputeDecision": 4320,
-    "newPayoutBankHold": 1440,
+    "newPayoutBankHold": 60,
     "sellerAcceptWindow": 4320,
     "payAfterAcceptWindow": 2880,
     "cancelRequestReply": 1440,
