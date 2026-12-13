@@ -95,10 +95,20 @@ async function writePickupCode(client: any, s: any, codeKey: string, expect: str
     input: { id: s.id, pickupCodeHash: hash }, condition,
   } });
   if (r.errors?.length || !r.data?.updateShipment) return null; // another request wrote one first
-  const row = { id: pickupRow(s.id), hash, sealed: sealCode(codeKey, code) };
+  // A new code starts with a clean count of wrong tries.
+  const row = { id: pickupRow(s.id), hash, sealed: sealCode(codeKey, code), attempts: 0, lockedUntil: null };
   const created = await client.models.HandoverCode.create(row);
   if (created.errors?.length || !created.data) await client.models.HandoverCode.update(row);
   return code;
+}
+
+/**
+ * A parcel that is going back gets a new 4-digit code, shown only on the seller's delivery screen. The rider typed the
+ * pickup code when they collected, so that code can't prove the parcel is back in the seller's hands.
+ */
+export async function newReturnCode(client: any, s: any, codeKey: string) {
+  if (!codeKey || !s.pickupCodeHash) return;
+  if (!await writePickupCode(client, s, codeKey, s.pickupCodeHash)) throw new Error('Return code could not be issued');
 }
 
 /**

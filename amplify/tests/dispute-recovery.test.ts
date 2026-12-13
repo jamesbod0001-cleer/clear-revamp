@@ -102,6 +102,31 @@ const unansweredCancel = async (requester: 'buyer' | 'seller', amount = 20000) =
   return db.rows('Dispute')[0];
 };
 
+test('a buyer accepting a seller’s claim before anything was handed over goes to staff, and no money moves', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'IN_PROGRESS', autoReleaseBlocked: false, autoReleaseBlockReason: null });
+  const opened = await call('new', 'open', { ...claim, reason: 'OTHER', description: 'Courier needs confirmation, tap Accept to receive your item' }, 'seller');
+  const d = db.rows('Dispute')[0];
+  assert.equal(d.respondentId, 'buyer', JSON.stringify(opened));
+  const r = await call(d.id, 'respond', { accept: true, body: '' }, 'buyer');
+  assert.equal(r.outcome, 'REVIEW');
+  const a = db.table('Agreement').get('a')!;
+  assert.equal(a.status, 'DISPUTED');
+  assert.ok(!a.releaseEligibleAt);
+  assert.equal(db.table('Dispute').get(d.id)!.status, 'UNDER_REVIEW');
+  assert.equal(db.rows('ExceptionCase').filter(c => /before anything was handed over/.test(c.summary)).length, 1);
+});
+
+test('a buyer accepting a seller’s claim after delivery releases, but only after the usual pause', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, autoReleaseBlocked: false, autoReleaseBlockReason: null });
+  await call('new', 'open', { ...claim, reason: 'OTHER', description: 'Buyer has the item and has gone quiet' }, 'seller');
+  const d = db.rows('Dispute')[0];
+  const r = await call(d.id, 'respond', { accept: true, body: '' }, 'buyer');
+  assert.equal(r.outcome, 'RELEASE_TO_SELLER');
+  const a = db.table('Agreement').get('a')!;
+  assert.equal(a.status, 'PROCESSING_RELEASE');
+  assert.ok(Date.parse(a.releaseEligibleAt) > Date.now() + 3_600_000, 'not sent straight away');
+});
+
 test('a buyer accepting the seller’s unanswered cancel request is refunded, never released to the seller', async () => {
   const d = await unansweredCancel('seller');
   assert.equal(d.respondentId, 'buyer');

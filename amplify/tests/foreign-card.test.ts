@@ -109,6 +109,42 @@ test('a charge that does not say where the card is from funds as before', async 
   assert.equal(db.rows('ExceptionCase').length, 0);
 });
 
+test('checking a paid deal again does not call the buyer’s fee an overpayment', async () => {
+  installFlutterwave({ charges: { chg_1: charge(102000) } });
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.equal(db.table('Agreement').get(id)!.status, 'IN_PROGRESS');
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.equal(db.rows('ExceptionCase').length, 0);
+  assert.ok(!db.table('Agreement').get(id)!.paymentIssue);
+  // A real overpayment is still caught on a later check.
+  installFlutterwave({ charges: { chg_1: charge(105000) } });
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.deepEqual(db.rows('ExceptionCase').map(c => c.id), ['OVERPAID-chg_1']);
+});
+
+test('a deal that was paid and then cancelled is not reported as a late payment when checked again', async () => {
+  installFlutterwave({ charges: { chg_1: charge(102000) } });
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  db.seed('Agreement', { ...db.table('Agreement').get(id)!, status: 'CANCELLED', cancelReason: 'SELLER_DECLINED' });
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.equal(db.rows('ExceptionCase').length, 0);
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'buyer' && /refund/i.test(r.supportingText ?? '')).length, 0);
+  // An older deal with no paid-at time: the refund already started for this charge shows it was paid before.
+  db.seed('Agreement', { ...db.table('Agreement').get(id)!, fundedAt: null });
+  db.seed('Refund', { id: 'r', agreementId: id, chargeId: 'chg_1', amount: 100000, status: 'SUCCESSFUL' });
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.equal(db.rows('ExceptionCase').length, 0);
+});
+
+test('a first payment that lands on a closed deal is still reported as late, also on a retry', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id)!, status: 'CANCELLED', cancelReason: 'SELLER_DECLINED' });
+  installFlutterwave({ charges: { chg_1: charge(100000) } });
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.deepEqual(db.rows('ExceptionCase').map(c => c.id), ['LATE-PAYMENT-tx']);
+});
+
 test('the payment check that polls treats a foreign card the same way as the webhook', async () => {
   installFlutterwave({ charges: { chg_1: charge(102000, 'GB') } });
   await refreshCollection(client, 'tx', 'token', 'sandbox');

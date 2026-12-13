@@ -98,6 +98,16 @@ export function checkMilestoneUpdate(input: Row, milestone: Row | null, agreemen
     }
     const refusal = transitionRefusal(MILESTONE_TRANSITIONS, milestone.status, input.status);
     if (refusal) return refusal;
+    const moving = (input.status ?? null) !== null && input.status !== milestone.status;
+    // A stage starts only once the deal is paid. Marked early, the 72-hour silent release ran out before the buyer paid
+    // and every stage was paid out within the hour of funding.
+    if (moving && input.status === 'IN_PROGRESS' && agreement.status !== 'FUNDED' && agreement.status !== 'IN_PROGRESS') return 'DEAL_NOT_STARTED';
+    // Only the seller says a stage is done, only for the stage that is live now, and only while the work is under way.
+    if (moving && input.status === 'READY_FOR_RELEASE') {
+        if (agreement.status !== 'IN_PROGRESS') return 'DEAL_NOT_STARTED';
+        if (agreement.recipientId !== callerId) return 'ONLY_SELLER_CAN_MARK_DONE';
+        if (!milestone.id || agreement.activeMilestoneId !== milestone.id) return 'NOT_THE_ACTIVE_STAGE';
+    }
     if (input.status === 'PROCESSING_RELEASE' && milestone.status !== 'PROCESSING_RELEASE' && agreement.senderId !== callerId) {
         return 'ONLY_SENDER_CAN_RELEASE';
     }

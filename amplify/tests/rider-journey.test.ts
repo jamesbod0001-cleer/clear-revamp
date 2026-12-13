@@ -44,6 +44,39 @@ test('back with the seller: only the seller’s own code ends a return, and only
   assert.equal(moving.table('Shipment').get('s')!.status, 'OUT_FOR_DELIVERY');
 });
 
+test('a parcel going back gets a new seller code: the pickup code the rider already typed cannot end the return', async () => {
+  const db = returning('OUT_FOR_DELIVERY');
+  const client = db.client();
+  const s = () => db.table('Shipment').get('s')!;
+  await quiet(() => applyRiderOp(client, s(), '6', 'REFUSED', 'RIDER_WEB', KEY));
+  assert.equal(s().status, 'RETURNING');
+  assert.notEqual(s().pickupCodeHash, hashHandoverCode('4829', KEY), 'the pickup code was replaced');
+  assert.match(await applyRiderOp(client, s(), '8', '4829', 'RIDER_WEB', KEY), /doesn’t match/);
+  assert.equal(s().status, 'RETURNING');
+  assert.match(db.rows('Activity').find((x: any) => x.userId === 'seller')!.supportingText, /new 4-digit code/);
+  // The seller's screen shows the new code; typed by the rider, it ends the return.
+  const { pickupCodeFor } = await import('../functions/shared/rider-web');
+  const fresh = await pickupCodeFor(client, s(), KEY);
+  assert.match(fresh ?? '', /^\d{4}$/);
+  assert.equal(await applyRiderOp(client, s(), '8', fresh!, 'RIDER_WEB', KEY), 'Parcel returned. Thank you.');
+  assert.equal(s().status, 'RETURNED');
+});
+
+test('five wrong tries at the seller’s code lock it and tell staff, even for the right code', async () => {
+  const db = returning();
+  const client = db.client();
+  const s = () => db.table('Shipment').get('s')!;
+  for (const guess of ['0001', '0002', '0003', '0004', '0005']) assert.match(await applyRiderOp(client, s(), '8', guess, 'RIDER_WEB', KEY), /doesn’t match/);
+  assert.match(await applyRiderOp(client, s(), '8', '4829', 'RIDER_WEB', KEY), /Too many wrong codes/);
+  assert.equal(s().status, 'RETURNING');
+  assert.equal(db.rows('ExceptionCase').filter((c: any) => /^SELLER-CODE-LOCK-s-/.test(c.id)).length, 1);
+  // Pickup is counted the same way.
+  const pickup = returning('BOOKED'), pc = pickup.client(), ps = () => pickup.table('Shipment').get('s')!;
+  for (const guess of ['0001', '0002', '0003', '0004', '0005']) assert.match(await applyRiderOp(pc, ps(), '1', guess, 'RIDER_WEB', KEY), /doesn’t match/);
+  assert.match(await applyRiderOp(pc, ps(), '1', '4829', 'RIDER_WEB', KEY), /Too many wrong codes/);
+  assert.equal(ps().status, 'BOOKED');
+});
+
 test('the rider page’s “Back with the seller” needs a 4-digit code before anything is tried', async () => {
   const db = returning();
   const calls: string[] = [];

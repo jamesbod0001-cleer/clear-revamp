@@ -83,9 +83,12 @@ export function cashbackFor(level: string | null | undefined, feePaid: number, f
  * A milestone is released when the buyer stays silent this long after it was marked ready. One that was only moved on
  * by its date (the retired daily fast-forward) never counts: nobody said the work was done.
  */
-export function milestoneSilenceOver(milestone: { status?: string | null; updatedAt?: string | null; lastUpdatedBy?: string | null }, nowMs: number): boolean {
+export function milestoneSilenceOver(milestone: { status?: string | null; updatedAt?: string | null; lastUpdatedBy?: string | null }, nowMs: number, fundedAt?: string | null): boolean {
     if (milestone.lastUpdatedBy === 'SYSTEM_DEADLINE_SWEEPER') return false;
-    return milestone.status === 'READY_FOR_RELEASE' && !!milestone.updatedAt && nowMs - Date.parse(milestone.updatedAt) >= RULES.inspection.milestoneSilenceMs;
+    if (milestone.status !== 'READY_FOR_RELEASE' || !milestone.updatedAt) return false;
+    // The buyer's 72 hours start when they could first see the stage as done: never before the deal was paid.
+    const since = Math.max(Date.parse(milestone.updatedAt), fundedAt ? Date.parse(fundedAt) || 0 : 0);
+    return nowMs - since >= RULES.inspection.milestoneSilenceMs;
 }
 
 /** Cleer promises a decision within this long of the report. */

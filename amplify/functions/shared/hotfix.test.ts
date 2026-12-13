@@ -248,6 +248,9 @@ test('level perks, fee sharing and deadlines', async () => {
     assert.equal(milestoneSilenceOver({ status: 'READY_FOR_RELEASE', updatedAt: '2026-11-01T00:00:00Z' }, now), true);
     assert.equal(milestoneSilenceOver({ status: 'READY_FOR_RELEASE', updatedAt: '2026-11-04T00:00:00Z' }, now), false);
     assert.equal(milestoneSilenceOver({ status: 'DISPUTED', updatedAt: '2026-11-01T00:00:00Z' }, now), false);
+    // Marked done before the buyer paid: the 72 hours run from payment.
+    assert.equal(milestoneSilenceOver({ status: 'READY_FOR_RELEASE', updatedAt: '2026-11-01T00:00:00Z' }, now, '2026-11-04T00:00:00Z'), false);
+    assert.equal(milestoneSilenceOver({ status: 'READY_FOR_RELEASE', updatedAt: '2026-11-04T00:00:00Z' }, now, '2026-11-01T00:00:00Z'), false);
     assert.equal(decisionOverdue({ status: 'UNDER_REVIEW', createdAt: '2026-11-01T00:00:00Z' }, now), true);
     assert.equal(decisionOverdue({ status: 'RESOLVED', createdAt: '2026-11-01T00:00:00Z' }, now), false);
 });

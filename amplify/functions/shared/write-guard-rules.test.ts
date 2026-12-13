@@ -59,6 +59,22 @@ test('milestone release follows the parent agreement sender', () => {
     assert.equal(checkMilestoneUpdate({}, milestone, null, 'buyer'), 'NOT_FOUND');
 });
 
+test('a stage starts only after payment and only the seller marks the live stage done', () => {
+    const parent = { ...funded, status: 'IN_PROGRESS', activeMilestoneId: 'm1' };
+    const pending = { id: 'm1', status: 'PENDING', amount: 100, agreementId: 'a1' };
+    assert.equal(checkMilestoneUpdate({ status: 'IN_PROGRESS' }, pending, { ...funded, status: 'DRAFT' }, 'seller'), 'DEAL_NOT_STARTED');
+    assert.equal(checkMilestoneUpdate({ status: 'IN_PROGRESS' }, pending, { ...funded, status: 'AWAITING_FUNDING' }, 'buyer'), 'DEAL_NOT_STARTED');
+    assert.equal(checkMilestoneUpdate({ status: 'IN_PROGRESS' }, pending, { ...funded, status: 'FUNDED' }, 'buyer'), null);
+    assert.equal(checkMilestoneUpdate({ status: 'IN_PROGRESS' }, pending, parent, 'seller'), null);
+    const working = { ...pending, status: 'IN_PROGRESS' };
+    assert.equal(checkMilestoneUpdate({ status: 'READY_FOR_RELEASE' }, working, parent, 'seller'), null);
+    assert.equal(checkMilestoneUpdate({ status: 'READY_FOR_RELEASE' }, working, parent, 'buyer'), 'ONLY_SELLER_CAN_MARK_DONE');
+    assert.equal(checkMilestoneUpdate({ status: 'READY_FOR_RELEASE' }, working, { ...parent, status: 'FUNDED' }, 'seller'), 'DEAL_NOT_STARTED');
+    assert.equal(checkMilestoneUpdate({ status: 'READY_FOR_RELEASE' }, { ...working, id: 'm2' }, parent, 'seller'), 'NOT_THE_ACTIVE_STAGE');
+    // Saving the same status again, or other fields, is not a move.
+    assert.equal(checkMilestoneUpdate({ status: 'IN_PROGRESS', name: 'x' }, working, { ...funded, status: 'DRAFT' }, 'seller'), null);
+});
+
 test('static rules', () => {
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'me' } } }, 'me'), null);
     assert.equal(checkStatic('listPayoutDestinations', {}, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');

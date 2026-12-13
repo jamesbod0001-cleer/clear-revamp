@@ -1,6 +1,6 @@
 import { storefrontStockStore } from '../shared/storefront-stock';
 import { moneyRecord, moneyUpdate } from '../shared/payment-settlement';
-import { reserveOutflow } from '../shared/outflow-reservations';
+import { reserveOutflow, dynamoOutflowStore } from '../shared/outflow-reservations';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -105,12 +105,21 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       if (!chargeId) { await refundBlocked(n, 'CHARGE_ID_MISSING'); continue; }
 
       const gatewayFee = refundGatewayFee(tx.gatewayFee, n.amount);
-      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf(n), creditedBack: await feeBackCredited(client, n as any) });
-      if (b.chargesKept > 0) await client.models.Agreement.update({ id: n.id, deliveryChargesTaken: Math.round((Number((n as any).deliveryChargesTaken ?? 0) + b.chargesKept) * 100) / 100 } as any);
+      const existing = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: n.id } }, nextToken }));
+      // Courier charges earlier refund attempts on this deal already held back are counted as still owed here, so the
+      // total comes out the same every time. Counted as settled, a retry after a refused refund handed them back.
+      const round2 = (v: number) => Math.round(v * 100) / 100;
+      // Read straight from the table: `chargesKept` is kept on the refund row but is not a schema field, and the
+      // running total on the deal must be the live one, not the one in this stream record.
+      const live = await ((client as any).outflowStore ?? dynamoOutflowStore).snapshot(n.id);
+      const keptBefore = round2(live.refunds.reduce((s: number, r: any) => s + (Number(r.chargesKept) || 0), 0));
+      const takenSoFar = Number(live.agreement.deliveryChargesTaken) || 0;
+      const takenElsewhere = Math.max(0, round2(takenSoFar - keptBefore));
+      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf({ ...n, deliveryChargesTaken: takenElsewhere }), creditedBack: await feeBackCredited(client, n as any) });
+      const keptNow = Math.max(0, round2(b.chargesKept - keptBefore));
       const ceiling = refundCeiling(o?.status, charged, await listPayouts(client, n.id), n.disbursementType === 'MILESTONES');
       if (ceiling <= 0) { await refundBlocked(n, 'SELLER_ALREADY_PAID', { oldStatus: o?.status }); continue; }
 
-      const existing = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: n.id } }, nextToken }));
       const already = existing.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((s, r) => s + r.amount, 0);
       const amount = Math.round((Math.min(b.refund, ceiling) - already) * 100) / 100;
       if (amount <= 0) { logger.info(`Refund already covered for ${n.id}`); continue; }
@@ -123,7 +132,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       try {
         reserved = await reserveOutflow(client, 'Refund', { id: `REF-${n.id}-${attempt}`, agreementId: n.id, transactionId: tx.id, chargeId, amount, currency: n.currency,
           reason: `${FEE_POLICY[reason].label} (${n.status})`, status: 'PENDING', participants: n.participants, lastUpdatedBy: 'SYSTEM:REFUND_PROCESSOR',
-          cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, createdAt: new Date().toISOString() }, charged);
+          cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, ...(keptNow > 0 ? { chargesKept: keptNow } : {}), createdAt: new Date().toISOString() }, charged);
       } catch (error: any) {
         // reserveOutflow throws when the refund is not allowed. A retry gives the same answer, so staff must look at it.
         // Anything else (a write conflict, a database fault) is rethrown so the stream record is tried again.
@@ -135,6 +144,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const { data: claim, errors: claimErrors } = reserved;
       if (claimErrors?.includes('ALREADY_RESERVED')) { logger.info(`Refund already claimed for ${n.id}`); continue; }
       if (claimErrors || !claim) { await refundBlocked(n, 'CLAIM_FAILED', { errors: claimErrors }); continue; }
+      // Only once the refund is reserved: a refund that was blocked or never made must not mark charges as taken.
+      if (keptNow > 0) await client.models.Agreement.update({ id: n.id, deliveryChargesTaken: round2(takenSoFar + keptNow) } as any);
 
       let initialStatus: 'PENDING' | 'SUCCESSFUL' | 'FAILED' = 'PENDING', refundId: string | undefined;
       try {

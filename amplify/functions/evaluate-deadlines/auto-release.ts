@@ -45,9 +45,13 @@ export async function runMilestoneSilence(client: any) {
     if (!milestoneSilenceOver(m, nowMs)) return;
     const { data: a } = await client.models.Agreement.get({ id: m.agreementId });
     if (!a || a.status !== 'IN_PROGRESS' || a.autoReleaseBlocked || a.payoutHold) return;
+    // Counted from payment too: a stage marked done before the buyer paid must still give them 72 hours.
+    if (!milestoneSilenceOver(m, nowMs, a.fundedAt)) return;
+    // Only the stage the deal is on now; later stages wait their turn.
+    if (a.activeMilestoneId && a.activeMilestoneId !== m.id) return;
     // Conditional: a dispute or release that landed meanwhile must not be overwritten.
     const moved = await client.graphql({ query: `mutation SilentMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`,
-      variables: { input: { id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' }, condition: { status: { eq: 'READY_FOR_RELEASE' } } } }).catch(() => null);
+      variables: { input: { id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: new Date(nowMs + RULES.release.coolOffMs).toISOString(), lastUpdatedBy: 'AUTO_RELEASE' }, condition: { status: { eq: 'READY_FOR_RELEASE' } } } }).catch(() => null);
     if (!moved || moved.errors?.length || !moved.data?.updateMilestone) return;
     if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Milestone released', `“${m.name}” was released: no response in 72 hours.`, a.id);
     if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Milestone released', `The buyer didn’t respond in 72 hours, so “${m.name}” is on its way to you.`, a.id);

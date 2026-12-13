@@ -503,6 +503,31 @@ test('a buyer refund that could not be reserved is retried for the same amount, 
   assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
+test('a cancellation refund retried after the bank refused it keeps the buyer’s courier charges again', async () => {
+  const a = seed({ status: 'DISPUTED', deliveryChargesBuyer: 300 });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  let outcome: 'refuse' | 'accept' = 'refuse';
+  refundsAnswer(flw, () => outcome);
+  const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER' };
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  assert.equal(db.rows('Refund')[0].status, 'FAILED');
+  assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.deliveryChargesTaken, 300);
+  // Staff press Issue refund: the deal as it now stands, with the charges already marked as taken.
+  outcome = 'accept';
+  const now = db.table('Agreement').get(AGREEMENT_ID)!;
+  await refunds(stream({ ...now, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER' }, { ...now, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER', refundRequestedAt: new Date().toISOString() }), {} as any, () => {});
+  assert.deepEqual(flw.refunds.map(r => r.amount), [700, 700], '1,020 less the 20 fee and the 300 courier charge, both times');
+  assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.deliveryChargesTaken, 300, 'counted once');
+});
+
+test('a refund that is blocked does not mark the buyer’s courier charges as taken', async () => {
+  const a = seed({ status: 'RELEASED', deliveryChargesBuyer: 300 });
+  db.seed('Payout', { id: 'p', agreementId: AGREEMENT_ID, status: 'SUCCESSFUL', amount: 1000 });
+  installFlutterwave({ charges: { chg_1: realCharge } });
+  await refunds(stream(a, { ...a, status: 'CANCELLED', cancelReason: 'ADMIN' }), {} as any, () => {});
+  assert.ok(!db.table('Agreement').get(AGREEMENT_ID)!.deliveryChargesTaken);
+});
+
 test('a refund that cannot start reaches the staff queue and the buyer is told, once', async () => {
   const a = seed({ status: 'RELEASED' });
   db.seed('Payout', { id: 'p', agreementId: AGREEMENT_ID, status: 'SUCCESSFUL', amount: 1000 });

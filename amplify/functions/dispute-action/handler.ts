@@ -16,6 +16,7 @@ import { updateAgreementIf } from '../shared/conditional-update';
 import { moveAfterDispute, restoredDisputeHold } from '../shared/dispute-holds';
 import { refundAfterReturn, returnCaseAction, returnPayer } from '../shared/returns';
 import { RULES } from '../shared/rules';
+import { refuseWhileLocked } from '../shared/takeover-lock';
 import { agreedCancelReason, needsCancelReview, sendAgreedCancelToReview, closeAgreedCancelReview, CANCEL_NOT_ANSWERED, isShipped } from '../shared/cancel';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -172,8 +173,22 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
             suggestedAction: returnCaseAction(payer, RULES.returns.sellerPayMs / 3_600_000), createdAt: now });
           return JSON.stringify({ ok: true, outcome: 'REVIEW' });
         }
+        // The buyer agreeing to pay the seller is a release, and the seller chose the words the buyer is agreeing to.
+        // It gets the same care as the release button: refused while the account is locked, never before the item or
+        // work was handed over (staff check with the buyer first), and the same pause before money is sent.
+        if (decision === 'RELEASE_TO_SELLER') {
+          await refuseWhileLocked(sub);
+          if ((a as any).preDisputeStatus !== 'READY_FOR_RELEASE') {
+            await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
+            await client.models.ExceptionCase.create({ kind: 'OTHER', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: sub,
+              summary: `Buyer agreed to pay the seller before anything was handed over · dispute ${d.id}`,
+              suggestedAction: 'Call the buyer on the number saved on their account and check they understand they are paying the seller now, with nothing received. Only then decide the dispute for the seller. If they were told to tap Accept by the seller, decide for the buyer and review the seller.', createdAt: now });
+            return JSON.stringify({ ok: true, outcome: 'REVIEW' });
+          }
+        }
+        const sendAt = decision === 'RELEASE_TO_SELLER' ? new Date(Date.now() + RULES.release.coolOffMs).toISOString() : now;
         const cancelReason = agreedCancel ? agreedCancelReason(a) : 'DISPUTE_BUYER';
-        if (!(await moveAfterDispute(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason, cancelledAt: now } : {}), releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+        if (!(await moveAfterDispute(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason, cancelledAt: now } : {}), releaseEligibleAt: sendAt }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
         await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, decidedById: sub, decidedAt: now, decisionNote: agreedCancel ? 'Cancellation agreed by respondent' : 'Accepted by respondent', lastUpdatedBy: sub });
         return JSON.stringify({ ok: true, outcome: decision });
       } else {

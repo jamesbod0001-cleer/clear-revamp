@@ -143,6 +143,9 @@ otpLimits.grantWriteData(resetRecorder);
 resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 otpLimits.grantReadData(backend.clientWrite.resources.lambda);
 (backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// A buyer accepting a seller's dispute claim releases money too, so it reads the same account lock.
+otpLimits.grantReadData(backend.disputeAction.resources.lambda);
+(backend.disputeAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Sign-up, resend and reset need no sign-in, so one address is held to a few of them; everything else on the
 // sign-in service gets a loose ceiling. Limits count per address over 5 minutes.
 const authAcl = new CfnWebACL(otpSender.stack, 'AuthRateLimit', {

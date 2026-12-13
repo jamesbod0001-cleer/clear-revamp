@@ -75,6 +75,22 @@ test('a past-due stage is not advanced by its date, and silence only counts once
   assert.equal(db.table('Milestone').get('done')!.status, 'PROCESSING_RELEASE', 'the seller marked it done 72 hours ago');
 });
 
+test('silence pays only the live stage, never one marked before payment, and only after the release pause', async () => {
+  const { runMilestoneSilence } = await import('../functions/evaluate-deadlines/auto-release');
+  const longAgo = new Date(Date.now() - 80 * 3_600_000).toISOString(), justPaid = new Date(Date.now() - 3_600_000).toISOString();
+  db.seed('Agreement', { id: 'early', status: 'IN_PROGRESS', disbursementType: 'MILESTONES', senderId: 'b', recipientId: 'r', amount: 2000, currency: 'NGN', fundedAt: justPaid, activeMilestoneId: 'e1' });
+  db.seed('Milestone', { id: 'e1', agreementId: 'early', name: 'One', amount: 1000, status: 'READY_FOR_RELEASE', updatedAt: longAgo, lastUpdatedBy: 'r' });
+  db.seed('Agreement', { id: 'live', status: 'IN_PROGRESS', disbursementType: 'MILESTONES', senderId: 'b', recipientId: 'r', amount: 2000, currency: 'NGN', fundedAt: longAgo, activeMilestoneId: 'l1' });
+  db.seed('Milestone', { id: 'l1', agreementId: 'live', name: 'One', amount: 1000, status: 'READY_FOR_RELEASE', updatedAt: longAgo, lastUpdatedBy: 'r' });
+  db.seed('Milestone', { id: 'l2', agreementId: 'live', name: 'Two', amount: 1000, status: 'READY_FOR_RELEASE', updatedAt: longAgo, lastUpdatedBy: 'r' });
+  await runMilestoneSilence(db.client());
+  assert.equal(db.table('Milestone').get('e1')!.status, 'READY_FOR_RELEASE', 'marked done before payment: the buyer still gets 72 hours');
+  assert.equal(db.table('Milestone').get('l2')!.status, 'READY_FOR_RELEASE', 'a later stage waits its turn');
+  const paid = db.table('Milestone').get('l1')!;
+  assert.equal(paid.status, 'PROCESSING_RELEASE');
+  assert.ok(Date.parse(paid.releaseEligibleAt) > Date.now() + 3_600_000, 'the release pause still applies');
+});
+
 test('past-due physical goods are never advanced towards payment by date alone', async () => {
   db.seed('Agreement', { id: 'g', status: 'IN_PROGRESS', category: 'physical_goods', expectedReleaseDate: past, senderId: 'b', recipientId: 'r', amount: 1000, currency: 'NGN' });
   await handler({});

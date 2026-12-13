@@ -26,7 +26,9 @@ export async function refreshCollection(client: any, txId: string, token: string
     if (claims.some(c => c.agreementId !== a.id)) throw new Error('CHARGE_REUSED');
     const settled = await settleFunding(client, tx.id, charge.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
     if (settled.late) await flagFundingReview(client, settled.agreement, tx);
-    else await flagFundingIssues(client, settled.agreement, charge, expectedCollection(a, charge));
+    // Measured against what the buyer was asked to pay. Read after funding, the deal's target is its bare amount, and a
+    // buyer who paid the amount plus their fee was told they had overpaid.
+    else await flagFundingIssues(client, settled.agreement, charge, expectedCollection({ ...a, status: 'AWAITING_FUNDING' }, charge));
     return;
   }
   // An empty virtual account or an underpayment is not an authorization to erase a later deposit.

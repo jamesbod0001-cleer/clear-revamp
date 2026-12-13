@@ -1,11 +1,11 @@
 import { moveRiderShipment } from './rider-state';
 import { getMessaging } from './providers/messaging-provider';
-import { appendDeliveryEvent, handoverCodeMatches } from './proof-chain';
-import { checkHandoverCode } from './handover-code';
+import { appendDeliveryEvent } from './proof-chain';
+import { checkHandoverCode, checkSellerCode } from './handover-code';
 import { createActivityRecord } from './activity.utils';
 import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
-import { buyerForRider } from './rider-web';
+import { buyerForRider, newReturnCode } from './rider-web';
 import { riderText } from './rider-texts';
 import { riderFeeFunded, needsRiderBank } from './rider-payments';
 
@@ -30,7 +30,11 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     case '1':
       // The seller's pickup code proves the rider is collecting this parcel. SMS: PICKUP <ref> <code>.
       if (s.pickupCodeHash && !(arg ?? '').trim()) return `Pickup needs the seller’s 4-digit code. Ask the seller for it${source === 'RIDER_SMS' ? `, then reply PICKUP ${s.riderRef} and the code` : ' and try again'}.`;
-      if (s.pickupCodeHash && !handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That pickup code doesn’t match. Ask the seller for the code.';
+      if (s.pickupCodeHash) {
+        const check = await checkSellerCode(client, s, arg ?? '', codeKey);
+        if (check === 'LOCKED') return SELLER_CODE_LOCKED;
+        if (check !== 'OK') return 'That pickup code doesn’t match. Ask the seller for the code.';
+      }
       await moveRiderShipment(client, s, 'PICKED_UP');
       await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor, ...(s.pickupCodeHash ? { note: 'Seller’s 4-digit code accepted' } : {}) });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Rider picked up your item', `${s.riderName ?? 'The rider'} is on the way.`, s.agreementId);
@@ -94,12 +98,14 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     case '6': {
       // Couldn't deliver. The money stays held, the buyer gets an hour to call the rider, then the parcel goes back.
       const reason = ({ UNREACHABLE: 'Buyer not picking up', REFUSED: 'Buyer refused the item', WRONG_ADDRESS: 'Wrong address', ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
+      // The pickup code is replaced first: the rider knows it, so it must not be what ends the return.
+      await newReturnCode(client, s, codeKey);
       await moveRiderShipment(client, s, 'RETURNING', { issueOpenAt: new Date().toISOString() });
       await appendDeliveryEvent(client, s, { type: 'NOT_DELIVERED', source, actorId: actor, note: reason });
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
       if (ag) await holdRelease(client, ag, 'DELIVERY_FAILED', actor).catch(() => undefined);
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. Call ${s.riderName ?? 'the rider'} on ${s.riderPhone} within the hour, or the parcel goes back to the seller. Your money stays held.`, s.agreementId);
-      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. If the buyer doesn’t call within the hour, the rider brings it back to you. Tap “Item is back with me” when you have it.`, s.agreementId);
+      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. If the buyer doesn’t call within the hour, the rider brings it back to you. Your delivery screen shows a new 4-digit code: give it to the rider only when the item is in your hands, or tap “Item is back with me”.`, s.agreementId);
       await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: 'MEDIUM', status: 'OPEN', agreementId: s.agreementId, userId: s.sellerId, summary: `Rider couldn’t deliver: ${reason}`,
         suggestedAction: 'Find out who caused it. Buyer unreachable, wrong address or refused without cause: the buyer pays the trip back (use a split so the seller is repaid from the buyer’s refund). Item wrong or damaged: the seller pays it. Then arrange a new delivery or cancel. Cleer pays nothing.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
       // The buyer who isn't picking up gets a call from Cleer too, so the rider isn't the only one trying.
@@ -113,10 +119,13 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);
       return 'Back on the way to the buyer.';
     case '8': {
-      // Back with the seller: the seller's own 4-digit code (the one shown at pickup) proves the parcel is back in their hands.
+      // Back with the seller: the seller's new 4-digit code (issued when the return started, never the pickup code the
+      // rider already typed) proves the parcel is back in their hands.
       if (!s.pickupCodeHash) return 'Ask the seller to tap “Item is back with me” in Cleer.';
       if (!(arg ?? '').trim()) return 'Ask the seller for their 4-digit code and type it.';
-      if (!handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That code doesn’t match. Ask the seller for their 4-digit code.';
+      const check = await checkSellerCode(client, s, arg ?? '', codeKey);
+      if (check === 'LOCKED') return SELLER_CODE_LOCKED;
+      if (check !== 'OK') return 'That code doesn’t match. Ask the seller for the new 4-digit code on their delivery screen.';
       await moveRiderShipment(client, s, 'RETURNED', { issueOpenAt: s.issueOpenAt ?? new Date().toISOString() });
       await appendDeliveryEvent(client, s, { type: 'RETURNED', source, actorId: actor, note: 'Seller’s code typed by the rider' });
       await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Your item is back with you', `${s.riderName ?? 'The rider'} brought it back and typed your code. Cleer will help you sort out what happens next.`, s.agreementId);
@@ -126,6 +135,8 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     default: return 'Unknown option.';
   }
 }
+
+const SELLER_CODE_LOCKED = 'Too many wrong codes. Wait 30 minutes, then ask the seller for the code again.';
 
 /** What a couldn't-deliver reply starts with when Cleer is calling the buyer, so the chat and page can say so. */
 export const RIDER_CALLING_BUYER = 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.';

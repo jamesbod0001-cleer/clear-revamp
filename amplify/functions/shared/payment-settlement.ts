@@ -99,9 +99,17 @@ async function createDraftTrustedPerson(client: any, agreement: any) {
   }
 }
 
+/** A refund was already started for this charge on this deal: the deal was paid by it before it closed. */
+async function hasRefundFor(client: any, agreementId: string, chargeId: string) {
+  const rows = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: agreementId } }, nextToken }));
+  return rows.some(r => r.chargeId === chargeId);
+}
+
 /** A successful money row is NOT a completion marker for its agreement projection. */
 export async function settleFunding(client: any, txId: string, chargeId: string, gatewayFee?: number | null, changedBy = actor) {
   const tx = await moneyRecord(client, 'Transaction', txId);
+  // This same charge was already recorded as paid before this call (a webhook retry or the nightly check).
+  const wasSettled = tx.status === 'SUCCESSFUL' && tx.flutterwaveId === chargeId;
   const keepVan = typeof tx.flutterwaveId === 'string' && tx.flutterwaveId.startsWith('van_') && tx.flutterwaveId !== chargeId && !tx.virtualAccountId;
   await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}),
     ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) }, statusIs(tx.status));
@@ -132,7 +140,12 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     return { agreement: { ...a, ...patch }, late: false };
   }
   if (['CANCELLED', 'REJECTED'].includes(a.status)) {
-    return { agreement: a, late: !['STOCK_UNAVAILABLE', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'].includes(a.cancelReason) };
+    if (['STOCK_UNAVAILABLE', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'].includes(a.cancelReason)) return { agreement: a, late: false };
+    // Not late: this is the payment that funded the deal before it was closed, seen again. Its refund is the normal
+    // cancellation refund. Called late, staff were told to refund the same payment a second time.
+    // (A second, different payment never reaches here: it is held as a duplicate above.)
+    if (wasSettled && (a.fundedAt || await hasRefundFor(client, a.id, chargeId))) return { agreement: a, late: false };
+    return { agreement: a, late: true };
   }
   if (!active.includes(a.status)) {
     if (!['DRAFT', 'AWAITING_FUNDING', 'AWAITING_RECIPIENT'].includes(a.status)) throw new Error('Unsupported funding state');
