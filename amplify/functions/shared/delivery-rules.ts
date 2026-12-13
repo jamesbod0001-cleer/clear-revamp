@@ -303,7 +303,7 @@ export async function moveShipment(client: any, shipment: any, to: Status, field
   if (!canMove(kindOf(shipment), shipment.status, to)) throw Object.assign(new Error('CHANGED|This delivery changed. Refresh to see its current status.'), { name: 'CHANGED' });
   // A rider paid from the buyer's delivery money: that money is set aside as the parcel is collected, on every way a
   // pickup can be recorded (seller's app, rider's page, USSD). No money, no pickup.
-  if (to === 'PICKED_UP' && shipment.riderFeeAgreementId) await claimHeldDelivery(client, shipment);
+  if (['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CONFIRMED'].includes(to) && shipment.riderFeeAgreementId) await claimHeldDelivery(client, shipment);
   const result = await client.graphql({
     query: 'mutation MoveShipment($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id status agreementId participants updatedAt } }',
     variables: { input: { id: shipment.id, status: to, ...fields }, condition: { status: { eq: shipment.status }, ...condition } },

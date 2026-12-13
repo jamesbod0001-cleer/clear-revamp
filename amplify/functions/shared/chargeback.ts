@@ -99,12 +99,11 @@ export async function openChargeback(client: any, tx: any, agreement: any, data:
  * the deal, where the reversed-payment screen explains the rest.
  */
 export function reversalAlertText(amount: number, currency: string) {
-  const hours = Math.round(RULES.paymentIssues.reversalRepayMs / 3_600_000);
   return {
     seller: { heading: 'A card payment was reversed',
       body: `The buyer’s bank reversed the ${plainMoney(amount, currency)} card payment, so it is no longer held. Don’t send the item, or stop the delivery if you can. If you already sent it, tell us now.` },
     buyer: { heading: 'Your bank reversed this payment',
-      body: `Pay again within ${hours} hours to continue, or tell us if you didn’t ask for this.` },
+      body: 'Your bank has questioned this payment. The deal is paused. Contact Cleer Support if you didn’t ask for this.' },
   };
 }
 

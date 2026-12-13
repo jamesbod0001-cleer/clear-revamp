@@ -10,6 +10,11 @@ final _n = NumberFormat('#,##0');
 String naira(num? v) => '₦${_n.format(v ?? 0)}';
 String when(String? iso) => iso == null ? '—' : DateFormat('d MMM, HH:mm').format(DateTime.parse(iso).toLocal());
 
+String staffErrorMessage(Object error) {
+  final match = RegExp(r'\b[A-Z][A-Z_0-9]+\|([^\r\n]+)').firstMatch(error.toString());
+  return match?.group(1) ?? 'Something went wrong. Try again, or contact the tech team if it keeps happening.';
+}
+
 class PageScaffold extends StatelessWidget {
   const PageScaffold({super.key, required this.title, required this.child, this.actions = const [], this.subtitle});
   final String title;
@@ -48,7 +53,7 @@ class AdminView extends ConsumerWidget {
     final key = vk(view, params);
     return ref.watch(viewProvider(key)).when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$e'), TextButton(onPressed: () => ref.invalidate(viewProvider(key)), child: Text(tr.retry))])),
+          error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(staffErrorMessage(e)), TextButton(onPressed: () => ref.invalidate(viewProvider(key)), child: Text(tr.retry))])),
           data: (d) {
             final body = builder(context, d, () => ref.invalidate(viewProvider(key)));
             if (params['reveal'] != true) return body;

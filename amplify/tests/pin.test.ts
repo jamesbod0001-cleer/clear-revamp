@@ -68,3 +68,14 @@ test('release approval: PIN when set, password fallback when not, and strict mod
   await requireReleaseApproval(client, 'u', { pin: '482916' }, { password });
   assert.deepEqual(seen, ['bad', 'good']);
 });
+
+test('a second lockout lasts an hour until a correct PIN resets the count', async () => {
+  await setPin(client, 'u', { pin: '482916' });
+  const t = Date.now();
+  for (let i = 0; i < PIN_MAX_ATTEMPTS; i++) await checkPin(client, 'u', '000001', '', t);
+  const second = t + 31 * 60_000;
+  for (let i = 0; i < PIN_MAX_ATTEMPTS; i++) await checkPin(client, 'u', '000001', '', second);
+  assert.equal((await checkPin(client, 'u', '482916', '', second + 31 * 60_000)).status, 'LOCKED');
+  assert.equal((await checkPin(client, 'u', '482916', '', second + 61 * 60_000)).status, 'OK');
+  assert.equal(db.rows('UserPin')[0].attempts, 0);
+});

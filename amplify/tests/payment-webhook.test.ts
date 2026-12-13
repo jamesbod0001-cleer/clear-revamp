@@ -127,3 +127,13 @@ test('a failed transfer is recorded whatever the status casing', async () => {
   await send('transfer.disburse', { id: 'trf_1', reference: 'p-ref' });
   assert.equal(db.table('Payout').get('p')!.status, 'FAILED');
 });
+
+test('a superseded checkout payment never funds the edited deal, even on webhook replay', async () => {
+  db.seed('Transaction', { ...db.table('Transaction').get('tx'), status: 'CANCELLED', lastUpdatedBy: 'SYSTEM:SUPERSEDED_CHECKOUT' });
+  assert.equal((await send('charge.completed', charge)).statusCode, 200);
+  assert.equal((await send('charge.completed', charge)).statusCode, 200);
+  assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
+  assert.equal(db.table('Transaction').get('tx')!.status, 'CANCELLED');
+  assert.equal(db.rows('ExceptionCase').length, 1);
+  assert.equal(db.rows('ExceptionCase')[0].id, 'SUPERSEDED-COLLECTION-chg_1');
+});

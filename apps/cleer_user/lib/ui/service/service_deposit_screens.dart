@@ -23,7 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
 
 // ---------------- Kinds of order ----------------
 
@@ -447,7 +447,7 @@ class DepOrderScreen extends HookConsumerWidget {
     }
 
     final (String? primary, VoidCallback? onPrimary) = !paid
-        ? (tr.svcSharePayLink, () => SharePlus.instance.share(ShareParams(text: tr.svcPayLinkText(name, '${AppConfig.publicBaseUrl}/a/${a.shortCode}'))))
+        ? (tr.svcSharePayLink, () => shareText(context, tr.svcPayLinkText(name, '${AppConfig.publicBaseUrl}/a/${a.shortCode}')))
         : canStart
             ? (tr.svcIHaveStarted, markDone)
             : depositReleased && !balanceAsked && a.status != AgreementStatus.released

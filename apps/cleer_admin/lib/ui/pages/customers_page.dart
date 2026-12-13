@@ -242,7 +242,7 @@ class CustomerJourneyPage extends HookConsumerWidget {
                 refresh();
               }
             } catch (e) {
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(staffErrorMessage(e))));
             } finally {
               if (context.mounted) busy.value = false;
             }

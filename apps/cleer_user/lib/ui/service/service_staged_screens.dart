@@ -19,7 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
 
 String triggerName(StageTrigger t) => switch (t) {
       StageTrigger.onStart => tr.svcWhenIStart,
@@ -451,7 +451,7 @@ class StagedJobScreen extends HookConsumerWidget {
     }
 
     final (String? primary, VoidCallback? onPrimary) = !paid
-        ? (tr.svcSharePayLink, () => SharePlus.instance.share(ShareParams(text: tr.svcJobPayLinkText(name, '${AppConfig.publicBaseUrl}/a/${a.shortCode}'))))
+        ? (tr.svcSharePayLink, () => shareText(context, tr.svcJobPayLinkText(name, '${AppConfig.publicBaseUrl}/a/${a.shortCode}')))
         : active != null && waiting == null && !asked.value && !tooEarly
             ? (tr.svcStageDoneAsk(active.name, name), markDone)
             : (null, null);

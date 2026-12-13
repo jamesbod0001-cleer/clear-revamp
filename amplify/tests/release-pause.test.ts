@@ -31,7 +31,7 @@ test('the pause after a release is 2 hours, and closes 10 minutes before the pay
   assert.equal(releasePauseOpen(deal({ releaseEligibleAt: inMs(11 * 60_000) }), now), true);
   assert.equal(releasePauseOpen(deal({ releaseEligibleAt: inMs(9 * 60_000) }), now), false, 'too close to the payout');
   assert.equal(releasePauseOpen(deal({ releaseEligibleAt: inMs(-60_000) }), now), false, 'the payout is due');
-  assert.equal(releasePauseOpen(deal({ disbursementType: 'MILESTONE' }), now), false, 'paid in stages: the pause is per milestone');
+  assert.equal(releasePauseOpen(deal({ disbursementType: 'MILESTONES' }), now), false, 'paid in stages: the pause is per milestone');
   assert.equal(releasePauseOpen(deal({ status: 'READY_FOR_RELEASE' }), now), false);
 });
 

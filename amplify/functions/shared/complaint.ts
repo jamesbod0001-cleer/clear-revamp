@@ -26,7 +26,7 @@ export function readComplaint(p: any): ComplaintInput {
   const text = typeof p?.text === 'string' ? p.text.trim() : '';
   if (text.length < 10 || text.length > 4000) throw new Error('INVALID_TEXT');
   const code = typeof p?.dealCode === 'string' ? p.dealCode.trim().replace(/^#/, '').toUpperCase() : '';
-  if (code && !/^[A-Z0-9]{4,10}$/.test(code)) throw new Error('INVALID_DEAL_CODE');
+  if (code && !/^(?:[A-Z0-9]{4,10}|[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2})$/.test(code)) throw new Error('INVALID_DEAL_CODE');
   return { topic, text, dealCode: code || null };
 }
 

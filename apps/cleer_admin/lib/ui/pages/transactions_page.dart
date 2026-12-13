@@ -405,6 +405,18 @@ class TransactionDetailPage extends HookConsumerWidget {
                 },
               ),
             ],
+            if (s?.can('refund.issue') == true)
+              for (final refund in (d['retryableRefunds'] as List? ?? const []).whereType<Map>())
+                KitAction(
+                  title: 'Retry failed partial refund',
+                  text: 'Cleer checks the original refund with Flutterwave before sending this amount again. A second admin must approve.',
+                  button: refund['retryRequested'] != true ? 'Request refund retry' : 'Retry requested',
+                  onPressed: () async {
+                    if (refund['retryRequested'] == true) return;
+                    if (await runAdminAction(context, ref, 'refund.retryReleased', {'refundId': refund['id']}, sensitive: true,
+                        confirmText: 'Retry the failed refund of ${naira(refund['amount'] as num?)}? A second admin must approve.')) refresh();
+                  },
+                ),
             if (s?.can('refund.issue') == true &&
                 ['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'CANCELLED', 'REJECTED'].contains(a['status']))
               KitAction(

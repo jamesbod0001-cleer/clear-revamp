@@ -355,3 +355,57 @@ test('a collaborator’s new bank holds the split payout too', async () => {
   assert.equal(flw.transfers.length, 0);
   assert.ok(Date.parse(db.table('User').get('partner')!.firstPayoutHoldUntil) > Date.now());
 });
+
+test('a released refund retries once, for exactly the amount Flutterwave confirms failed', async () => {
+  const { flw } = seed(10_000, { status: 'RELEASED' });
+  const id = `REF-${ID}-SPLIT`;
+  db.seed('Refund', { id, agreementId: ID, transactionId: 't1', chargeId: 'chg_1',
+    flutterwaveRefundId: 'rfd_old', currency: 'NGN', amount: 1000, status: 'FAILED',
+    participants: ['buyer', 'seller'], lastUpdatedBy: 'REFUND_RETRY_APPROVED:staff' });
+  flw.refundRecords.rfd_old = { id: 'rfd_old', charge_id: 'chg_1', amount_refunded: 1000, status: 'pending' };
+  await payouts({});
+  assert.equal(flw.refunds.length, 0);
+  flw.refundRecords.rfd_old.status = 'failed';
+  await payouts({});
+  await payouts({});
+  assert.deepEqual(flw.refunds.map(row => row.amount), [1000]);
+  assert.equal(db.table('Refund').get(`${id}-RETRY`)?.status, 'SUCCESSFUL');
+  assert.equal(db.table('Agreement').get(ID)?.status, 'RELEASED');
+  assert.equal(flw.transfers.length, 0);
+});
+
+test('a staged cancellation keeps the payment fee after an earlier stage payout', async () => {
+  const { a, flw } = seed(10_000, { status: 'IN_PROGRESS', disbursementType: 'MILESTONES', feeBearer: 'SENDER' });
+  db.seed('Payout', { id: 'stage-pay', agreementId: ID, milestoneId: 'first', amount: 4990, fee: 10, currency: 'NGN', status: 'SUCCESSFUL' });
+  await (refunds as any)(stream(a, { ...a, status: 'CANCELLED', cancelReason: 'ADMIN' }));
+  assert.equal(flw.refunds.length, 1);
+  assert.ok(flw.refunds[0].amount <= 5000);
+});
+
+test('a split with seller-borne payment fees deducts the whole fee, not just the seller’s split', async () => {
+  const { flw } = seed(10_000, { feeBearer: 'RECIPIENT', statusReason: 'SPLIT:50' });
+  flw.charges.chg_1.amount = 10_000;
+  await payouts({});
+  assert.deepEqual(sent(flw), [5000 - gatewayFeeFor(10_000) - payoutSendCost(5000 - gatewayFeeFor(10_000))]);
+  assert.equal(flw.refunds[0].amount, 5000 - refundSendCost(5000));
+});
+
+test('legacy refund lookup matches the original charge before a retry is allowed', async () => {
+  const { verifiedRefundStatus } = await import('../functions/shared/outflow-refresh');
+  const previous = process.env.FLW_V3_SECRET_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.FLW_V3_SECRET_KEY = 'fake-test-key';
+  const row = { chargeId: 'v3_123', flutterwaveRefundId: '456', amount: 1000 };
+  try {
+    globalThis.fetch = (async (url: string) => {
+      assert.match(String(url), /\/v3\/refunds\/456$/);
+      return Response.json({ id: 456, transaction_id: 123, amount_refunded: 0, status: 'failed' });
+    }) as typeof fetch;
+    assert.equal(await verifiedRefundStatus(row, '', 'sandbox'), 'failed');
+    await assert.rejects(verifiedRefundStatus({ ...row, chargeId: 'v3_999' }, '', 'sandbox'), /does not match/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.FLW_V3_SECRET_KEY;
+    else process.env.FLW_V3_SECRET_KEY = previous;
+  }
+});

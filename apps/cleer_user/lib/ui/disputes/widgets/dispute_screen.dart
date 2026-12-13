@@ -151,7 +151,12 @@ class DisputeScreen extends HookConsumerWidget {
                   if (d.reason != 'booking_no_show') ...[
                     Expanded(child: OutlinedButton(onPressed: !sideKnown ? null : () async {
                       final note = await confirmDisputeStep(context, title: acceptTitle, body: acceptBody, cta: acceptLabel, dismiss: tr.cancel, withNote: true);
-                      if (note != null) await run('respond', {'accept': true, 'body': note}, tr.thanksResolved);
+                      if (note != null) {
+                        final done = outcome == DisputeAcceptOutcome.releaseToSeller
+                            ? tr.sentCleerWillReviewBothSides
+                            : tr.thanksResolved;
+                        await run('respond', {'accept': true, 'body': note}, done);
+                      }
                     }, child: Text(acceptLabel))),
                     const Gap(8),
                   ],

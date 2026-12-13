@@ -31,6 +31,7 @@ export const IdentityVerification = a.model({
   failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | POSSIBLE_DUPLICATE | FACE_CHECK_UNAVAILABLE
   /** HMAC of the register's name and date of birth: the same person behind a NIN on one account and a BVN on another. */
   personHash: a.string(),
+  personVariantHash: a.string(),
   /** For a POSSIBLE_DUPLICATE review: the account already verified with the same name and date of birth. Staff only. */
   possibleDuplicateOf: a.id(),
   /** A NIN "not found" that a plain register lookup confirmed, so the same number is not paid for again that day. */

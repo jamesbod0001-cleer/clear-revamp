@@ -44,10 +44,14 @@ export async function runMilestoneSilence(client: any) {
   await eachSafely(ready, 'silent milestones', async (m) => {
     if (!milestoneSilenceOver(m, nowMs)) return;
     const { data: a } = await client.models.Agreement.get({ id: m.agreementId });
-    if (!a || a.status !== 'IN_PROGRESS' || a.autoReleaseBlocked || a.payoutHold) return;
+    if (!a || a.status !== 'IN_PROGRESS' || a.activeMilestoneId !== m.id || a.autoReleaseBlocked || a.payoutHold) return;
+    // Legacy deals without a funding timestamp need buyer confirmation or staff review.
+    const fundedAt = Date.parse(a.fundedAt ?? '');
+    if (!Number.isFinite(fundedAt) || nowMs - fundedAt < RULES.inspection.milestoneSilenceMs) return;
+    const releaseEligibleAt = new Date(nowMs + RULES.release.coolOffMs).toISOString();
     // Conditional: a dispute or release that landed meanwhile must not be overwritten.
     const moved = await client.graphql({ query: `mutation SilentMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`,
-      variables: { input: { id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' }, condition: { status: { eq: 'READY_FOR_RELEASE' } } } }).catch(() => null);
+      variables: { input: { id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt, lastUpdatedBy: 'AUTO_RELEASE' }, condition: { status: { eq: 'READY_FOR_RELEASE' } } } }).catch(() => null);
     if (!moved || moved.errors?.length || !moved.data?.updateMilestone) return;
     if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Milestone released', `“${m.name}” was released: no response in 72 hours.`, a.id);
     if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Milestone released', `The buyer didn’t respond in 72 hours, so “${m.name}” is on its way to you.`, a.id);

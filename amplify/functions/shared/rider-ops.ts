@@ -112,17 +112,8 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);
       return 'Back on the way to the buyer.';
-    case '8': {
-      // Back with the seller: the seller's own 4-digit code (the one shown at pickup) proves the parcel is back in their hands.
-      if (!s.pickupCodeHash) return 'Ask the seller to tap “Item is back with me” in Cleer.';
-      if (!(arg ?? '').trim()) return 'Ask the seller for their 4-digit code and type it.';
-      if (!handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That code doesn’t match. Ask the seller for their 4-digit code.';
-      await moveRiderShipment(client, s, 'RETURNED', { issueOpenAt: s.issueOpenAt ?? new Date().toISOString() });
-      await appendDeliveryEvent(client, s, { type: 'RETURNED', source, actorId: actor, note: 'Seller’s code typed by the rider' });
-      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Your item is back with you', `${s.riderName ?? 'The rider'} brought it back and typed your code. Cleer will help you sort out what happens next.`, s.agreementId);
-      await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your item went back to the seller', 'The rider couldn’t deliver it. Your money stays held while Cleer and the seller sort out what happens next.', s.agreementId);
-      return 'Parcel returned. Thank you.';
-    }
+    case '8':
+      return 'Ask the seller to tap “Item is back with me” in Cleer.';
     default: return 'Unknown option.';
   }
 }

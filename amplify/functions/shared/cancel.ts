@@ -209,7 +209,7 @@ export async function cancelOptions(client: any, a: any, sub: string) {
     courierLive,
     canRequest: !bookingCancelReason && FUNDED_STATES.includes(a.status) && !pendingReq && !shipped && !a.releaseEligibleAt && !courierLive,
     mustDispute: FUNDED_STATES.includes(a.status) && (shipped || !!a.releaseEligibleAt),
-    canNoDelivery: FUNDED_STATES.includes(a.status) && buyer && !shipped && !courierLive && !!noDeliveryFrom && now >= noDeliveryFrom,
+    canNoDelivery: a.disbursementType !== 'MILESTONES' && FUNDED_STATES.includes(a.status) && buyer && !shipped && !courierLive && !!noDeliveryFrom && now >= noDeliveryFrom,
     noDeliveryFrom: noDeliveryFrom ? iso(noDeliveryFrom) : null,
     request: a.cancelRequestStatus ? {
       status: a.cancelRequestStatus, byMe: a.cancelRequestedById === sub, reason: a.cancelRequestReason,
@@ -340,8 +340,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
         for (const u of [buyerOf(a), sellerOf(a)]) await notify(client, u, a, 'Cancellation agreed', 'Both of you agreed. Cleer checks cancellations over ₦50,000. Usually within 1 working day.');
         return { ok: true, status: 'REVIEW' };
       }
-      await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'APPROVED', lastUpdatedBy: sub });
-      await finalizeCancel(client, { ...a, cancelRequestStatus: 'APPROVED' }, agreedCancelReason(a), sub);
+      await finalizeCancel(client, a, agreedCancelReason(a), sub, { cancelRequestStatus: 'APPROVED' });
       await notify(client, a.cancelRequestedById, a, 'Cancellation agreed', 'The agreement is cancelled. Any refund goes back to the payment method used.');
       return { ok: true, status: 'APPROVED' };
     }

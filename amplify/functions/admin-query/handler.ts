@@ -174,7 +174,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         payoutHeld = { accounts: accounts.map(d => ({ bank: d.bankName, bankCode: d.bankCode, last4: String(d.accountNumber).slice(-4),
           current: d.accountNumber === a.recipientAccountNumber && d.bankCode === a.recipientBankCode })) };
       }
-      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld };
+      const refunds = a.status === 'RELEASED' && can(role, 'refund.issue', overrides)
+        ? await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken })) : [];
+      const retryableRefunds = refunds.filter(row => row.status === 'FAILED' && row.flutterwaveRefundId &&
+        String(row.id).startsWith(`REF-${a.id}-SPLIT`) &&
+        !refunds.some(retry => retry.id === `${row.id}-RETRY`))
+        .map(row => ({ id: row.id, amount: row.amount, retryRequested: String(row.lastUpdatedBy ?? '').startsWith('REFUND_RETRY_APPROVED:') }));
+      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, retryableRefunds };
     },
     async disputes() {
       const data = await listAll<any>(nextToken => p.status

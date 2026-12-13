@@ -152,22 +152,16 @@ test('the job card shows how far the drop-off is, and a rider with a saved bank 
   assert.doesNotMatch(plain.out[0].text, /about .* km/, 'no distance is made up without both pins');
 });
 
-test('couldn’t deliver: when Cleer is calling the buyer the rider is told, and the seller’s code ends the return', async () => {
+test('couldn’t deliver: when Cleer is calling the buyer the rider is told, and the seller must confirm the return', async () => {
   const onWay = job({ status: 'OUT_FOR_DELIVERY', accepted: true, arrived: true, buyer: { name: 'Tunde', phone: '+2348030000002', address: '14 Adeniyi Jones Ave' },
     fee: { amount: 2500, status: 'FUNDED', accepted: true, bankDue: false, bankLast4: null, paidAt: null } });
-  const { d, acts } = deps([onWay], { couldntDeliver: { ok: true, message: 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.' },
-    returned: { ok: false, message: 'That code doesn’t match. Ask the seller for their 4-digit code.' } });
+  const { d, acts } = deps([onWay], { couldntDeliver: { ok: true, message: 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.' } });
   const r = await riderChat(PHONE, '', 'r_reason:UNREACHABLE', { step: 'rider:reason', draft: { lang: 'en', jobId: 'ship-1' } }, d);
   const back = r.out.find(o => o.interactive)!;
-  assert.match(back.text, /We’re calling Tunde now\. .* take it back to Adaeze and type the code Adaeze gives you\./);
-  assert.equal(r.session?.step, 'rider:returnCode');
-  const wrong = await riderChat(PHONE, '1111', undefined, r.session, d);
-  assert.deepEqual(acts.at(-1), ['ship-1', 'returned', { code: '1111' }]);
-  assert.match(wrong.out[0].text, /isn’t right\. Ask Adaeze for their 4-digit code again/);
-  d.act = async () => ({ ok: true, message: 'Parcel returned. Thank you.' });
-  const done = await riderChat(PHONE, '4829', undefined, r.session, d);
-  assert.match(done.out[0].text, /Parcel returned/);
-  assert.equal(done.session?.step, 'rider');
+  assert.match(back.text, /ask them to confirm they have it in Cleer/);
+  assert.equal(r.session?.step, 'rider');
+  await riderChat(PHONE, '1111', undefined, r.session, d);
+  assert.equal(acts.some(([, action]) => action === 'returned'), false);
 });
 
 test('a paid rider sees where the money went, can get a receipt, and is told they won’t be asked for the bank again', async () => {
