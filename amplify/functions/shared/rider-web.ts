@@ -95,7 +95,8 @@ async function writePickupCode(client: any, s: any, codeKey: string, expect: str
     input: { id: s.id, pickupCodeHash: hash }, condition,
   } });
   if (r.errors?.length || !r.data?.updateShipment) return null; // another request wrote one first
-  const row = { id: pickupRow(s.id), hash, sealed: sealCode(codeKey, code) };
+  // A new code starts with a clean count of wrong tries.
+  const row = { id: pickupRow(s.id), hash, sealed: sealCode(codeKey, code), attempts: 0, lockedUntil: null };
   const created = await client.models.HandoverCode.create(row);
   if (created.errors?.length || !created.data) await client.models.HandoverCode.update(row);
   return code;

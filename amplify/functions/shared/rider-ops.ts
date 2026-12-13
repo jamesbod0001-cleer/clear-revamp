@@ -1,7 +1,7 @@
 import { moveRiderShipment } from './rider-state';
 import { getMessaging } from './providers/messaging-provider';
-import { appendDeliveryEvent, handoverCodeMatches } from './proof-chain';
-import { checkHandoverCode } from './handover-code';
+import { appendDeliveryEvent } from './proof-chain';
+import { checkHandoverCode, checkSellerCode } from './handover-code';
 import { createActivityRecord } from './activity.utils';
 import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
@@ -30,7 +30,12 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     case '1':
       // The seller's pickup code proves the rider is collecting this parcel. SMS: PICKUP <ref> <code>.
       if (s.pickupCodeHash && !(arg ?? '').trim()) return `Pickup needs the seller’s 4-digit code. Ask the seller for it${source === 'RIDER_SMS' ? `, then reply PICKUP ${s.riderRef} and the code` : ' and try again'}.`;
-      if (s.pickupCodeHash && !handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That pickup code doesn’t match. Ask the seller for the code.';
+      if (s.pickupCodeHash) {
+        // Counted: with no limit, all 10,000 codes could simply be tried.
+        const check = await checkSellerCode(client, s, arg ?? '', codeKey);
+        if (check === 'LOCKED') return 'Too many wrong codes. Wait 30 minutes, then ask the seller for the code again.';
+        if (check !== 'OK') return 'That pickup code doesn’t match. Ask the seller for the code.';
+      }
       await moveRiderShipment(client, s, 'PICKED_UP');
       await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor, ...(s.pickupCodeHash ? { note: 'Seller’s 4-digit code accepted' } : {}) });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Rider picked up your item', `${s.riderName ?? 'The rider'} is on the way.`, s.agreementId);
