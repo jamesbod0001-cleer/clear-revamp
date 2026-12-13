@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart' show PopupCountObserver;
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
@@ -554,7 +555,7 @@ class TrustedPersonRoute extends GoRouteData with $TrustedPersonRoute {
       final agreement = ref.watch(agreementDetailsProvider(id));
       return agreement.when(
         data: (value) => TrustedPersonSetupScreen(agreement: value),
-        loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        loading: () => const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
         error: (_, _) => Scaffold(
           body: Center(child: TextButton(
             onPressed: () => ref.invalidate(agreementDetailsProvider(id)),
