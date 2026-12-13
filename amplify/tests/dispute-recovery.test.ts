@@ -102,6 +102,16 @@ const unansweredCancel = async (requester: 'buyer' | 'seller', amount = 20000) =
   return db.rows('Dispute')[0];
 };
 
+test('a buyer accepting a seller’s claim moves no money and opens one staff case to call the buyer', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'IN_PROGRESS', autoReleaseBlocked: false, autoReleaseBlockReason: null });
+  await call('new', 'open', { ...claim, reason: 'OTHER', description: 'Courier needs confirmation, tap Accept to receive your item' }, 'seller');
+  const d = db.rows('Dispute')[0];
+  assert.equal(d.respondentId, 'buyer');
+  assert.equal((await call(d.id, 'respond', { accept: true, body: '' }, 'buyer')).outcome, 'REVIEW');
+  assert.equal(db.table('Agreement').get('a')!.status, 'DISPUTED');
+  assert.deepEqual(db.rows('ExceptionCase').filter(c => /^BUYER-ACCEPTED-/.test(c.id)).map(c => c.id), [`BUYER-ACCEPTED-${d.id}`]);
+});
+
 test('a buyer accepting the seller’s unanswered cancel request is refunded, never released to the seller', async () => {
   const d = await unansweredCancel('seller');
   assert.equal(d.respondentId, 'buyer');

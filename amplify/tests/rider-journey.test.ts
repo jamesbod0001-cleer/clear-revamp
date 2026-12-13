@@ -38,6 +38,19 @@ test('the rider cannot confirm a return with the pickup code over SMS or the web
   assert.equal(db.table('Shipment').get('s')!.status, 'RETURNING');
 });
 
+test('five wrong tries at the seller’s pickup code lock it and tell staff, even for the right code', async () => {
+  const db = returning('BOOKED'), client = db.client(), s = () => db.table('Shipment').get('s')!;
+  for (const guess of ['0001', '0002', '0003', '0004', '0005']) assert.match(await applyRiderOp(client, s(), '1', guess, 'RIDER_WEB', KEY), /doesn’t match/);
+  assert.match(await applyRiderOp(client, s(), '1', '4829', 'RIDER_WEB', KEY), /Too many wrong codes/);
+  assert.equal(s().status, 'BOOKED');
+  assert.equal(db.rows('ExceptionCase').filter((c: any) => /^SELLER-CODE-LOCK-s-/.test(c.id)).length, 1);
+  // A few wrong tries do not stop the right code.
+  const ok = returning('BOOKED'), oc = ok.client();
+  assert.match(await applyRiderOp(oc, ok.table('Shipment').get('s')!, '1', '0001', 'RIDER_WEB', KEY), /doesn’t match/);
+  await applyRiderOp(oc, ok.table('Shipment').get('s')!, '1', '4829', 'RIDER_WEB', KEY);
+  assert.equal(ok.table('Shipment').get('s')!.status, 'PICKED_UP');
+});
+
 test('a buyer who isn’t picking up gets a call from Cleer; other reasons don’t call anyone', async () => {
   const said: string[] = [];
   const unreachable = returning('OUT_FOR_DELIVERY');

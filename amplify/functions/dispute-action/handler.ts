@@ -170,6 +170,10 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
             lastUpdatedBy: sub,
           });
           if (result.errors?.length || !result.data) fail('CHANGED', 'Could not send this case for review. Refresh and try again.');
+          // The seller chose the words the buyer agreed to, so staff hear the buyer first. Best effort: the dispute is already in review.
+          await client.models.ExceptionCase.create({ id: `BUYER-ACCEPTED-${d.id}`, kind: 'OTHER', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: sub,
+            summary: `Buyer accepted the seller’s claim · dispute ${d.id}`,
+            suggestedAction: 'Call the buyer on the number saved on their account and check they understand they are agreeing to pay the seller. Only then decide the dispute for the seller. If the seller told them to tap Accept, decide for the buyer and review the seller.', createdAt: now }).catch(() => undefined);
           return JSON.stringify({ ok: true, outcome: 'REVIEW' });
         }
         // Once the item was sent, a refund needs the item back first: staff decide and arrange the return, so the buyer
