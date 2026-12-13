@@ -14,7 +14,7 @@ import { setHandoverCode } from '../shared/handover-code';
 import { holdRelease } from '../shared/dispute-holds';
 import { withinRateLimit } from '../shared/rate-limit';
 import { listAll } from '../shared/list-all';
-import { kindOf, usesHandoverCode, canMove, courierName, moveShipment } from '../shared/delivery-rules';
+import { kindOf, usesHandoverCode, canMove, courierName, moveShipment, cleerWitnessedMove } from '../shared/delivery-rules';
 
 const logger = new Logger({ serviceName: 'trusted-link' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
