@@ -267,6 +267,20 @@ class Run:
             self.report['courierPrices']={'quotes':[{'provider':q['provider'],'price':q['price'],'etaHours':q.get('etaHours')} for q in r['quotes']],'unavailable':r.get('unavailable'),'hidden':r.get('hidden')}
             if not r['quotes']:raise AssertionError('no courier returned a price for Ikeja to Surulere; unavailable='+str(r.get('unavailable')))
         self.check('Courier prices come back for a Lagos route before any order',courier)
+        def courier_checkout():
+            # The app's one-step checkout: address, courier price for the listing, then the order made with that price on it.
+            dq='mutation($id:ID!,$a:String!,$p:AWSJSON){deliveryAction(agreementId:$id,action:$a,payload:$p)}'
+            store('seller','update',{'pickupPlace':{'name':'QA shop','address':'12 Allen Avenue, Ikeja, near Allen roundabout, Lagos','state':'Lagos','phone':'+2348012345678'}})
+            item=store('seller','upsertListing',{'title':'Courier lantern '+word,'price':3000,'category':'physical_goods','stock':5,'weightKg':1,'deliveryMethods':['COURIER','MEETUP']});self.ids.add(item['id']);self.save()
+            dropoff={'name':'QA buyer','address':'5 Bode Thomas Street, Surulere, Lagos','state':'Lagos','phone':'+2348098765432'}
+            r=self.gql('buyer',dq,{'id':'-','a':'prequote','p':json.dumps({'listingId':item['id'],'quantity':1,'dropoff':dropoff})},'deliveryAction')
+            if not r['quotes']:raise AssertionError('no courier priced the listing; unavailable='+str(r.get('unavailable')))
+            q=sorted(r['quotes'],key=lambda x:x['price'])[0]
+            deal=store('buyer','buyListing',{'listingId':item['id'],'quantity':1,'expectedUnitPrice':3000,'quoteToken':q['quoteToken']});self.ids.add(deal['id']);self.save()
+            a=aws('dynamodb','get-item','--table-name',self.tables['Agreement'],'--key',json.dumps({'id':{'S':deal['id']}}))['Item']
+            self.report['courierCheckout']={'provider':q['provider'],'price':q['price']}
+            assert_true(a['status']['S']=='AWAITING_FUNDING' and a['deliveryFeeState']['S']=='QUOTED' and float(a['deliveryFee']['N'])==q['price'] and float(a['amount']['N'])==3000+q['price'])
+        self.check('Checkout with a courier: the order is made with the delivery price on it, total is item plus delivery',courier_checkout)
         def hidden():
             aws('dynamodb','delete-item',body={'TableName':self.tables['PayoutDestination'],'Key':{'accountNumber':{'S':acct},'bankCode':{'S':'044'}}})
             r=search('public',title);assert_true(not any(x.get('listingId')==state['item']['id'] for x in r.get('sellers',[])))

@@ -25,6 +25,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer/ui/storefront/find/find_area_store.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -59,7 +60,10 @@ enum _Stage { idle, searching, done, failed }
 /// Laid out one for one from the prototype: one search box with a mic, a location chip with 5/10/25 km,
 /// step-by-step progress, then protected Cleer results and unprotected shops from Google.
 class NearbyStorefrontsScreen extends HookConsumerWidget {
-  const NearbyStorefrontsScreen({super.key, this.initialQuery, this.ava});
+  const NearbyStorefrontsScreen({super.key, this.initialQuery, this.initialArea, this.ava});
+
+  /// The area a link asked for (`?area=Ikeja`); searched by name.
+  final String? initialArea;
 
   /// Pre-filled from the home search bar.
   final String? initialQuery;
@@ -236,6 +240,9 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       }
       locOpen.value = false;
       final km = location.value == null ? null : radius.value;
+      // Remembered on this device, so the next search opened from a link does not ask where again.
+      unawaited(ref.read(findAreaStoreProvider).save(typed: typedArea.value, label: place.value?.label, area: place.value?.area,
+          latitude: place.value == null ? null : location.value?.latitude, longitude: place.value == null ? null : location.value?.longitude));
       try {
         final repository = ref.read(growthRepositoryProvider);
         final query = {
@@ -436,10 +443,32 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         if (!context.mounted) return;
         // Use the location only if it was already allowed; never prompt just for opening the page.
         quietLocate.value = locate(ask: false).whenComplete(() => quietLocate.value = null);
+        // Where to look, without asking: the area a link named, else the device's location if already allowed,
+        // else the area last searched in on this device. With none of these a search opens the area picker.
+        Future<void> restoreArea() async {
+          if (location.value != null || typedArea.value.isNotEmpty) return;
+          final last = await ref.read(findAreaStoreProvider).load();
+          if (!context.mounted || last == null || location.value != null || typedArea.value.isNotEmpty) return;
+          if (last['typed'] is String) {
+            typedArea.value = last['typed'] as String;
+          } else if (last['latitude'] is num && last['longitude'] is num) {
+            location.value = (latitude: (last['latitude'] as num).toDouble(), longitude: (last['longitude'] as num).toDouble());
+            place.value = (label: '${last['label']}', area: '${last['area']}');
+          }
+        }
+
+        if ((initialArea ?? '').trim().isNotEmpty) typedArea.value = initialArea!.trim();
         if (ava != null) {
+          // Ava heard the area herself; her own steps decide where to look.
           unawaited(applyAva(ava!));
         } else if ((initialQuery ?? '').trim().isNotEmpty) {
-          unawaited(search());
+          // As a search does: give an allowed location a moment, then fall back to the remembered area.
+          await quietLocate.value?.timeout(const Duration(seconds: 3), onTimeout: () => false);
+          if (!context.mounted) return;
+          await restoreArea();
+          if (context.mounted) unawaited(search());
+        } else {
+          unawaited(quietLocate.value?.then((_) => restoreArea()));
         }
       });
       return null;

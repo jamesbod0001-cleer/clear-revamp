@@ -330,6 +330,7 @@ class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
         load: nearby_shops.loadLibrary,
         builder: () => nearby_shops.NearbyStorefrontsScreen(
           initialQuery: state.uri.queryParameters['q'],
+          initialArea: state.uri.queryParameters['area'],
           // From the home mic: what Ava worked out. Not in the address, so a reload or a shared link never replays it.
           ava: state.extra is AvaResult ? state.extra as AvaResult : null,
         ),

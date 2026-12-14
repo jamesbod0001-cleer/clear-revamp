@@ -461,7 +461,8 @@ class _ListingCard extends HookConsumerWidget {
         if (!context.mounted) return;
         result.fold(
           (agreement) =>
-              AgreementDetailsRoute(id: agreement['id'] as String).go(context),
+              // "Continue to Payment" opens the payment step on the deal; closing it leaves the buyer on the deal page.
+              AgreementDetailsRoute(id: agreement['id'] as String, action: 'pay').go(context),
           (error) {
             ScaffoldMessenger.of(
               context,

@@ -474,7 +474,7 @@ class _OfferRow extends HookConsumerWidget {
         final id = r['agreementId'] as String;
         // The shop gave a parcel size: the buyer picks a courier now, so the price is on the deal before they pay.
         if (r['courier'] == true && context.mounted) await addCourierToNewDeal(context, ref, id, o.price.toDouble());
-        if (context.mounted) AgreementDetailsRoute(id: id).push(context);
+        if (context.mounted) AgreementDetailsRoute(id: id, action: 'pay').push(context);
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
       } finally {
