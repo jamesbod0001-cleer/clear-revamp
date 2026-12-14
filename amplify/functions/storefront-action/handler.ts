@@ -23,6 +23,7 @@ import { upsertBundle, assertBundleAvailable } from '../shared/storefront-bundle
 import { bundlePartsOf } from '../shared/storefront-stock';
 import { assertListingMedia, assertShopLogo } from '../shared/upload-ownership';
 import { cleanShopName, instagramHandle, nameChange } from '../shared/shop-details';
+import { areaAfterCityChange, shopArea } from '../shared/shop-area';
 import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
@@ -154,7 +155,9 @@ export const handler = async (event: any) => {
       const { data: taken } = await client.models.Storefront.storefrontByHandle({ handle });
       if (taken.length) fail('HANDLE_TAKEN');
       const city = cityOf(p.city);
-      const created = await client.models.Storefront.create({ ownerId: sub, handle, name: p.name == null || p.name === '' ? `${user.legalFirstName}'s store` : cleanShopName(p.name), bio: p.bio, ...(city ? { city } : {}), whatsapp: p.whatsapp, instagram: instagramHandle(p.instagram), status: 'LIVE', isRegisteredBusiness: user.kycTier === 'BUSINESS', createdAt: now });
+      // The shop is on the map from the start: at the point the seller shared, or the centre of the area they named.
+      const { nearbyLatitude, nearbyLongitude, geoCell } = shopArea({ city, latitude: p.latitude, longitude: p.longitude });
+      const created = await client.models.Storefront.create({ ownerId: sub, handle, name: p.name == null || p.name === '' ? `${user.legalFirstName}'s store` : cleanShopName(p.name), bio: p.bio, ...(city ? { city } : {}), ...(geoCell ? { nearbyLatitude, nearbyLongitude, geoCell } : {}), whatsapp: p.whatsapp, instagram: instagramHandle(p.instagram), status: 'LIVE', isRegisteredBusiness: user.kycTier === 'BUSINESS', createdAt: now });
       if (created.errors?.length || !created.data) fail('SAVE_FAILED', 'We could not create your storefront. Please try again.');
       return JSON.stringify(created.data);
     }
@@ -169,7 +172,10 @@ export const handler = async (event: any) => {
       for (const k of ['deliveryInfo', 'returnsInfo', 'hours', 'bio']) {
         if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
       }
-      if (Object.hasOwn(patch, 'city')) patch.city = cityOf(patch.city);
+      if (Object.hasOwn(patch, 'city')) {
+        patch.city = cityOf(patch.city);
+        if (patch.city !== (store.city ?? null)) Object.assign(patch, areaAfterCityChange(store, patch.city));
+      }
       // Edit shop: the name is tidied and changes at most once every 30 days; the picture must be the seller's own upload.
       if (Object.hasOwn(patch, 'name')) {
         patch.name = cleanShopName(patch.name);

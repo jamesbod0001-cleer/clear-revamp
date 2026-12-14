@@ -3,6 +3,7 @@ import { sellerPayoutDestination } from './seller-checkout';
 import { isNewSeller } from './shop-rules';
 import { fail } from './auth.utils';
 import { publicSeller } from './public-seller';
+import { placeIn } from './shop-area';
 
 export const clean = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -156,7 +157,10 @@ const titled = (key: string) => key.replace(/\b\p{L}/gu, letter => letter.toUppe
 /** Every way a seller may have typed a place the buyer named: as typed, "Ikeja", "ikeja" and "IKEJA". */
 export const cityVariants = (raw: string) => {
   const key = clean(raw);
-  return key ? [raw, titled(key), key, key.toUpperCase()] : [];
+  if (!key) return [];
+  // "Lekki Phase 1, Lagos" is also looked up as "Lekki Phase 1" and as "Lagos", so a comma never hides a shop.
+  const parts = raw.includes(',') ? raw.split(',').map(part => part.trim()).filter(part => clean(part)) : [];
+  return [...new Set([raw, ...parts].flatMap(text => { const k = clean(text); return [text, titled(k), k, k.toUpperCase()]; }))];
 };
 
 export async function searchNearbyStorefronts(client: any, input: NearbySearchInput) {
@@ -167,15 +171,19 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   if (city.length > 60 || product.length > 100) fail('INVALID_SEARCH', 'Enter a shorter city or product name.');
   const cityKey = clean(city);
   const productKey = clean(product).replace(/^(?:i (?:dey|de|day|they) find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
-  const location = approximateNearbyLocation(input?.latitude, input?.longitude);
+  const shared = approximateNearbyLocation(input?.latitude, input?.longitude);
+  // A buyer who only typed an area is placed at its centre, so shops around it are found even when the shop wrote
+  // its area another way. That centre finds and orders shops; distances are only shown from a shared location.
+  const named = shared ? null : placeIn(city);
+  const location = shared ?? (named ? approximateNearbyLocation(named.latitude, named.longitude) : null);
   const kind = findKind(input?.kind);
   // A shared location is enough on its own; without one, the buyer names a city or area.
   if (!productKey) fail('INVALID_SEARCH', 'Say or type what you’re looking for.');
-  if (!cityKey && !location) fail('INVALID_SEARCH', 'Turn on location or enter your city or area.');
+  if (!cityKey && !shared) fail('INVALID_SEARCH', 'Turn on location or enter your city or area.');
   const words = productWords(productKey);
   const now = Date.now();
   // A radius only means something once the buyer shares a location.
-  const radiusKm = location ? nearbyRadius(input?.radiusKm) : null;
+  const radiusKm = shared ? nearbyRadius(input?.radiusKm) : null;
   // Paused and draft shops share these lists with live ones, so enough is read that they cannot crowd live shops out.
   const lookups = await Promise.allSettled([
     ...(cityKey ? [...new Set([...cityVariants(city), ...cityVariants(state)])].map(value =>
@@ -196,7 +204,9 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   }
   const matches = await Promise.all([...shops.values()].map(async shop => {
     const shopLocation = approximateNearbyLocation(shop.nearbyLatitude, shop.nearbyLongitude);
-    const distance = location && shopLocation ? distanceKm(location, shopLocation) : null;
+    const away = location && shopLocation ? distanceKm(location, shopLocation) : null;
+    // Measured from where the buyer really is; from a typed area it only orders the results.
+    const distance = shared ? away : null;
     // Shops that shared an area outside the chosen radius are left out; shops without one still match by city.
     if (radiusKm != null && distance != null && distance > radiusKm) return null;
     // The seller's own choice (Store-Location): a shop that shows its items within 5 or 10 km is left out further away.
@@ -255,7 +265,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       newSeller: isNewSeller(seller.completed),
       // "Exact match" or "Close match" on the result.
       match: best.match,
-      relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
+      relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), awayKm: away ?? Infinity, business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
       boostedUntil: typeof listing.boostedUntil === 'string' ? listing.boostedUntil : null };
   }));
   return {
@@ -268,9 +278,9 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       // What the buyer asked for comes first: the exact item, then how well the title says it, then the nearest, then
       // the lowest price. Trust and history settle what is left.
       .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || b.relevance - a.relevance
-        || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || (a.salePrice ?? a.price ?? Infinity) - (b.salePrice ?? b.price ?? Infinity)
+        || a.awayKm - b.awayKm || (a.salePrice ?? a.price ?? Infinity) - (b.salePrice ?? b.price ?? Infinity)
         || Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || a.handle.localeCompare(b.handle)), now)
       .slice(0, 10)
-      .map(({ trust, relevance, boostedUntil, ...row }) => row),
+      .map(({ trust, relevance, boostedUntil, awayKm, ...row }) => row),
   };
 }
