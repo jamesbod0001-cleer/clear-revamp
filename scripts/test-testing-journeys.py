@@ -237,7 +237,7 @@ class Run:
             assert_true(shop['status']=='LIVE');state['shop']=shop
         self.check('A verified seller with a payout bank opens a shop with no completed deals',opens)
         def lists():
-            item=store('seller','upsertListing',{'title':title,'price':2500,'category':'physical_goods','stock':3,'deliveryMethods':['MEETUP']});self.ids.add(item['id']);self.save();state['item']=item
+            item=store('seller','upsertListing',{'title':title,'price':2500,'category':'physical_goods','stock':40,'deliveryMethods':['MEETUP']});self.ids.add(item['id']);self.save();state['item']=item
         self.check('The new seller lists an item',lists)
         self.check('A new seller cannot list an item above the new-seller cap',lambda:refused('NEW_SELLER_LIMIT',lambda:store('seller','upsertListing',{'title':'Generator '+word,'price':60000,'category':'physical_goods','stock':1})))
         def found(role):
