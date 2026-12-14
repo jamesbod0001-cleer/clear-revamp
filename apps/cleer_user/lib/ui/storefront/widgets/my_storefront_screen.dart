@@ -9,6 +9,8 @@ import 'package:cleer/ui/storefront/widgets/storefront_grow_tab.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 
 import 'package:cleer/ui/ava/widgets/ava_draft_sheet.dart';
+import 'package:cleer/ui/ava/widgets/ava_listing_coach_sheet.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -727,7 +729,23 @@ class ListingEditorSheet extends HookConsumerWidget {
         ),
         Gap(8),
       ],
-      AvaDraftButton(agent: 'SELLER', promptBuilder: () => '${title.text}\n${desc.text}', onUse: (draft) => desc.text = draft),
+      // Ava rewrites the description and asks what is still missing (size, colour, condition and the like).
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const Key('listing-ava-coach'),
+          icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+          label: Text(tr.avaCoachButton),
+          onPressed: () => guestGuard(context, ref, () async {
+            if (title.text.trim().length < 2) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.avaCoachNeedTitle)));
+              return;
+            }
+            final draft = await showAvaListingCoach(context, title: title.text.trim(), description: desc.text.trim(), category: category.value);
+            if (draft != null) desc.text = draft;
+          }),
+        ),
+      ),
       TextField(controller: desc, maxLines: 2, decoration: InputDecoration(labelText: tr.description)),
       Gap(8),
       Row(children: [

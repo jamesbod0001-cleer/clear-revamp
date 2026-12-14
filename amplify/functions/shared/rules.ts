@@ -131,6 +131,8 @@ export const RULES = {
   // else keeps the same reply targets as before; nobody waits longer than the complaint timelines allow.
   // A shop's name: its length, and how often it may change (owner, 14 Dec 2026). Mirror: CleerRules.shopName*.
   storefront: { nameMin: 3, nameMax: 40, nameChangeDays: 30 },
+  // Ava asks at most this many follow-up questions while helping with one listing description (owner, 14 Dec 2026).
+  ava: { listingQuestions: 5 },
   support: { maxMessagesPerDay: 50, priorityLevels: ['GOLD', 'PLATINUM'] as readonly string[] },
   // Complaint board, set by Nigerian practice (CBN: a tracking number at once, resolved within two weeks; fintechs reply
   // within a working day): the number by text and email straight away, a person replies within 1 working day, and it is
