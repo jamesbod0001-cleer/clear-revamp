@@ -69,18 +69,28 @@ void main() {
   testWidgets('the address used last time is offered with one tap, so it is not typed again', (tester) async {
     final repo = _Couriers([
       {'provider': 'Fez Delivery', 'serviceName': 'Next day', 'price': 2500, 'etaHours': 24, 'quoteToken': 'tok-fez'},
-    ], lastAddress: {'name': 'Ada Buyer', 'address': '5 Bode Thomas Street, Surulere, Lagos', 'state': 'Lagos', 'phone': '+2348098765432'});
+    ], lastAddress: {'name': 'Ada Buyer', 'address': '5 Bode Thomas Street, Surulere, near National Stadium, Lagos', 'state': 'Lagos', 'phone': '+2348098765432'});
     await _open(tester, repo)();
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'See delivery prices')).onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('useLastAddress')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('See delivery prices'));
-    await tester.pumpAndSettle();
+    // One tap is enough: the prices are asked for without pressing "See delivery prices".
     final (_, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect(action, 'prequote');
     expect((payload['dropoff'] as Map)['state'], 'Lagos');
-    expect((payload['dropoff'] as Map)['address'], contains('5 Bode Thomas Street'));
+    // The saved line goes back into its own boxes, and is sent again exactly as it was saved.
+    expect((payload['dropoff'] as Map)['address'], '5 Bode Thomas Street, Surulere, near National Stadium, Lagos');
+    expect(find.widgetWithText(TextField, '5 Bode Thomas Street, Surulere'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'near National Stadium'), findsOneWidget);
+    expect(find.text('Fez Delivery'), findsWidgets);
+  });
+
+  test('the state named in the last search area starts the State box', () {
+    expect(stateInArea({'label': 'Ikeja, Lagos', 'area': 'Ikeja'}), 'Lagos');
+    expect(stateInArea({'typed': 'wuse abuja'}), 'FCT Abuja');
+    expect(stateInArea({'typed': 'Ikeja'}), isNull);
+    expect(stateInArea(null), isNull);
   });
 
   testWidgets('the buyer sees courier prices and the whole payment before any deal is made', (tester) async {

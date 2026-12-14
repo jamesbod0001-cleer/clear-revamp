@@ -7012,7 +7012,7 @@
       }
     }
   },
-  "reviewEta": "about {days} days",
+  "reviewEta": "{days, plural, =1{about 1 day} other{about {days} days}}",
   "@reviewEta": {
     "placeholders": {
       "days": {

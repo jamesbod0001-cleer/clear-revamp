@@ -1,4 +1,5 @@
 import 'package:cleer/ui/delivery/widgets/parcel_sizes.dart';
+import 'package:cleer/ui/storefront/find/find_area_store.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_chip.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/legacy.dart';
@@ -66,6 +67,13 @@ class BuyDeliverySheet extends HookConsumerWidget {
         ? Future<Map<String, dynamic>?>.value(null)
         : ref.read(deliveryRepositoryProvider).action('mine', 'myDropoff').then((r) => (r.getOrNull()?['dropoff'] as Map?)?.cast<String, dynamic>()).catchError((_) => null)));
 
+    // The state the buyer last searched in on Find a product, to start the State box with. They can change it.
+    final searchState = useFuture(useMemoized(() => dropoff != null ? Future<String?>.value(null) : ref.read(findAreaStoreProvider).load().then((a) => stateInArea(a)).catchError((_) => null)));
+    useEffect(() {
+      if (searchState.data != null) WidgetsBinding.instance.addPostFrameCallback((_) => form.currentState?.suggestState(searchState.data!));
+      return null;
+    }, [searchState.data]);
+
     Future<void> seePrices() async {
       final place = dropoff ?? form.currentState?.place;
       if (place == null) {
@@ -120,10 +128,15 @@ class BuyDeliverySheet extends HookConsumerWidget {
               if (lastAddress.data != null)
                 Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                   key: const ValueKey('useLastAddress'),
-                  onPressed: busy.value ? null : () => form.currentState?.fill(lastAddress.data!),
+                  // One tap: the address goes in and its courier prices are asked for at once.
+                  onPressed: busy.value ? null : () {
+                    form.currentState?.fill(lastAddress.data!);
+                    if (form.currentState?.place != null) seePrices();
+                  },
                   icon: const Icon(Icons.history, size: 18),
                   label: Text(tr.useLastAddress),
                 )),
+              if (lastAddress.data != null) const Gap(10),
               DeliveryAddressForm(
               key: form,
               initialName: buyerName,
@@ -388,4 +401,15 @@ Future<void> confirmParcel(BuildContext context, WidgetRef ref, Agreement agreem
     return;
   }
   container.invalidate(agreementDetailsProvider(id));
+}
+
+/// The Nigerian state named in a saved search area ("Ikeja, Lagos" → Lagos), or null when it names none.
+String? stateInArea(Map<String, dynamic>? area) {
+  final text = [area?['label'], area?['area'], area?['typed']].whereType<String>().join(', ').toLowerCase();
+  if (text.isEmpty) return null;
+  if (RegExp(r'\babuja\b').hasMatch(text)) return 'FCT Abuja';
+  for (final s in nigerianStates) {
+    if (RegExp('\\b${RegExp.escape(s.toLowerCase())}\\b').hasMatch(text)) return s;
+  }
+  return null;
 }
