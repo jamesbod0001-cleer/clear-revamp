@@ -1107,6 +1107,8 @@ class _SellerCard extends StatelessWidget {
       if (deals is int && deals > 0) service ? tr.findJobs(deals) : tr.nearbyDeals(deals),
       if (seller['priceKind'] == 'QUOTE') tr.buy2QuoteAfterLook,
       if (rating is num) tr.findStars(rating.toStringAsFixed(1)),
+      // A shop still under the new-seller order cap: said plainly, next to its deal count.
+      if (seller['newSeller'] == true) tr.findNewSeller,
     ].join(' · ');
     final storeLocation = PublicStorefrontRoute(handle: handle).location;
     final listingId = seller['listingId'];

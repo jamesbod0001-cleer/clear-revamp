@@ -25,9 +25,11 @@ void main() {
     expect(dear.stateAfterTurnOn(hasProof: true), PayCodeState.review);
   });
 
-  test('new accounts: photo always, capped; electronics always checked', () {
+  test('new verified sellers: no photo or staff wait under the cap; electronics always checked', () {
     final g = guard(trust: 50, completed: 0, amount: 10000);
-    expect(g.needsPhoto, isTrue);
+    expect(g.needsPhoto, isFalse);
+    expect(g.needsReview, isFalse);
+    expect(guard(trust: 50, completed: 0, amount: 10000, title: 'iPhone 12').needsReview, isTrue);
     expect(g.maxPerBuyer, 50000);
     expect(guard(trust: 50, completed: 0, amount: 60000).blockers, [PayCodeBlocker.overLimit]);
     expect(guard(trust: 90, completed: 30, amount: 20000, title: 'iPhone 12').needsReview, isTrue);

@@ -10,7 +10,8 @@
     "payoutSendCostSmall": 10,
     "payoutSendCostMediumUpTo": 50000,
     "payoutSendCostMedium": 25,
-    "payoutSendCostLarge": 50
+    "payoutSendCostLarge": 50,
+    "newSellerOrderCap": 50000
   },
   "rates": {
     "gatewayFeeRate": 0.02,

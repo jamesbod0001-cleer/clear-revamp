@@ -4722,8 +4722,8 @@
   "storeReqBank": "Payout bank in your name",
   "storeReqBankDone": "Matched to your ID",
   "storeReqBankTodo": "Add one that matches your ID",
-  "storeUnlocksSoon": "Your storefront unlocks soon",
-  "storeUnlocksSoonBody": "Storefronts are for proven sellers, so buyers can trust every shop on Cleer.",
+  "storeUnlocksSoon": "Open your shop today",
+  "storeUnlocksSoonBody": "Verify your ID and add a payout bank in your own name. Then you can list your first product straight away.",
   "storeReqProgress": "{count} of {n}",
   "@storeReqProgress": {
     "placeholders": {
@@ -11972,7 +11972,7 @@
   "xtraBandBuilding": "Building",
   "xtraBandAtRisk": "At risk",
   "xtraBandExcellentMeaning": "Top of search. Higher limits. Buyers see a green seal.",
-  "xtraBandGoodMeaning": "Can open a shop, with higher limits on your pay codes. Keep finishing deals on time to reach Excellent.",
+  "xtraBandGoodMeaning": "Higher limits on your pay codes. Keep finishing deals on time to reach Excellent.",
   "xtraBandBuildingMeaning": "New, or recovering. Smaller deals while you build history.",
   "xtraBandAtRiskMeaning": "Recent lost disputes or cancellations. Cleer checks your pay codes first, and buyers see a warning before they pay you.",
   "xtraBandNewMeaning": "No history yet. No history is not bad history.",
@@ -14489,6 +14489,7 @@
   },
   "findAsTyped": "As typed",
   "findStars": "★ {rating}",
+  "findNewSeller": "New seller",
   "@findStars": {
     "placeholders": {
       "rating": {

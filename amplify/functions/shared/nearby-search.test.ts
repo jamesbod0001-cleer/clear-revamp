@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nearbySearch } from './nearby-search';
+import { nearbySearch as rawSearch } from './nearby-search';
+
+// Every seller in these searches has a payout bank unless a test says otherwise (noBank lists owners without one).
+const noBank = new Set<string>();
+const withBank = (client: any) => ({ models: {
+  PayoutDestination: { list: async ({ filter }: any) => ({ data: noBank.has(filter.userId.eq) ? [] : [{ userId: filter.userId.eq, accountNumber: '0123456789', bankCode: '058', createdAt: '2026-01-01T00:00:00.000Z' }] }) },
+  MainPayout: { get: async () => ({ data: null }) },
+  ...client.models } });
+const nearbySearch: typeof rawSearch = (client: any, ...rest: any[]) => (rawSearch as any)(withBank(client), ...rest);
 
 const client = { models: {
   Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [

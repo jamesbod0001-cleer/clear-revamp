@@ -21,6 +21,7 @@ void main() {
       'payoutSendCostMediumUpTo': CleerRules.payoutSendCostMediumUpTo,
       'payoutSendCostMedium': CleerRules.payoutSendCostMedium,
       'payoutSendCostLarge': CleerRules.payoutSendCostLarge,
+      'newSellerOrderCap': CleerRules.newSellerOrderCap,
     };
     final server = (fx['naira'] as Map<String, dynamic>).cast<String, num>();
     expect(app.keys.toSet(), server.keys.toSet());

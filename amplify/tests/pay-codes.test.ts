@@ -34,10 +34,20 @@ test('services, open amounts and older links keep opening straight away', async 
   assert.ok((await call('createAgreementFromLink', { linkId: 'old' })).id, 'a link made before pay codes is not closed');
 });
 
-test('a verified new seller sends a live photo, staff approve it, and buyers can pay; the order keeps where it came from', async () => {
+test('a new verified seller’s code under the cap opens at once; an often-copied item still waits for staff', async () => {
   db.seed('User', { ...db.table('User').get('seller'), kycTier: 'NIN' });
   const link = await call('createPaymentLink', { title: 'Wireless headphones', amount: 45000, category: 'physical_goods' }, 'seller');
-  assert.equal(link.guardState, 'PROOF', 'a new account always needs a live photo');
+  assert.equal(link.guardState, 'LIVE', 'no photo and no staff wait for a verified new seller under the cap');
+  const deal = await call('createAgreementFromLink', { linkId: link.id });
+  assert.equal(deal.status, 'AWAITING_FUNDING');
+  const phone = await call('createPaymentLink', { title: 'iPhone 11 case and phone', amount: 45000, category: 'physical_goods' }, 'seller');
+  assert.equal(phone.guardState, 'REVIEW', 'phones and other often-copied items are always looked at');
+});
+
+test('a costly item needs a live photo, staff approve it, and buyers can pay; the order keeps where it came from', async () => {
+  db.seed('User', { ...db.table('User').get('seller'), kycTier: 'NIN', completedCount: 6, trustScore: 70 });
+  const link = await call('createPaymentLink', { title: 'Wireless headphones', amount: 300000, category: 'physical_goods' }, 'seller');
+  assert.equal(link.guardState, 'PROOF', 'above the photo price a live photo is needed');
   const { code } = await call('payCodeChallenge', { linkId: link.id }, 'seller');
   assert.match(code, /^[A-Z2-9]{4}$/);
   await assert.rejects(call('submitPayCodeProof', { linkId: link.id, photo: 'storefronts/idt/listing/1.jpg' }, 'seller'), /INVALID_MEDIA_KEY/);
@@ -46,7 +56,7 @@ test('a verified new seller sends a live photo, staff approve it, and buyers can
   const queue = await payCodeQueue(db.client());
   assert.equal(queue.rows.length, 1);
   assert.equal(queue.rows[0].proofCode, code);
-  assert.equal(queue.rows[0].seller.band, 'NEW');
+  assert.equal(queue.rows[0].seller.band, 'GOOD');
   const told: string[] = [];
   await decidePayCode(db.client(), { id: 'staff', name: 'Staff' }, { linkId: link.id, decision: 'APPROVE' }, async (userId) => { told.push(userId); });
   assert.deepEqual(told, ['seller']);

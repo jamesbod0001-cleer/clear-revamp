@@ -4764,8 +4764,8 @@
   "storeReqBank": "Ụlọ akụ nnata ego dị n’aha gị",
   "storeReqBankDone": "Ọ dabara na ID gị",
   "storeReqBankTodo": "Tinye nke dabara na ID gị",
-  "storeUnlocksSoon": "Ụlọ ahịa gị ga-emeghe n’oge na-adịghị anya",
-  "storeUnlocksSoonBody": "Ụlọ ahịa dịịrị ndị na-ere e nwalere, ka ndị na-azụ nwee ike ịtụkwasị ụlọ ahịa ọ bụla dị na Cleer obi.",
+  "storeUnlocksSoon": "Mepee ụlọ ahịa gị taa",
+  "storeUnlocksSoonBody": "Gosi njirimara gị ma tinye ụlọ akụ nnata ego n’aha gị. Mgbe ahụ, ị nwere ike itinye ngwaahịa mbụ gị ozugbo.",
   "storeReqProgress": "{count} n’ime {n}",
   "@storeReqProgress": {
     "placeholders": {

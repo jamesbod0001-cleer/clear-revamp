@@ -20,7 +20,9 @@ function failStorefrontWrites(t: { after: (fn: () => void) => void }) {
 
 beforeEach(() => {
   db.tables.clear();
-  db.seed('User', { id: 'seller', firstName: 'Tunde', legalFirstName: 'Tunde', kycTier: 'NIN', completedCount: 5, trustScore: 70 });
+  // A seller on their first day: verified ID and a payout bank, no completed deals, no trust score yet.
+  db.seed('User', { id: 'seller', firstName: 'Tunde', legalFirstName: 'Tunde', kycTier: 'NIN' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'seller', accountName: 'Tunde Bello', createdAt: '2026-11-01T00:00:00.000Z' });
 });
 
 test('a shop made or edited with City left blank is saved without a city', async () => {
@@ -71,4 +73,37 @@ test('a seller chooses how far their items show and whether buyers can collect f
   await call('update', { hideSoldOut: true });
   assert.equal(db.rows('Storefront')[0].hideSoldOut, true);
   await assert.rejects(call('update', { hideSoldOut: 1 }), /INVALID_SETTING/);
+});
+
+test('a verified seller with a payout bank opens a shop on day one; without ID or a bank the shop stays closed', async () => {
+  const eligibility = (sub = 'seller') => handler({ identity: { sub }, fieldName: 'getStorefrontEligibility', arguments: {} }) as Promise<any>;
+  assert.deepEqual([(await eligibility()).eligible, (await eligibility()).missing], [true, []]);
+  assert.equal((await call('create', { name: 'Tunde Gadgets', handle: 'tunde-gadgets', city: 'Ikeja' })).status, 'LIVE');
+
+  db.seed('User', { id: 'nobank', firstName: 'Ada', kycTier: 'NIN' });
+  assert.deepEqual((await eligibility('nobank')).missing, ['Add a payout bank account in your own name']);
+  await assert.rejects(call('create', { name: 'Ada Shop', handle: 'ada-shop' }, 'nobank'), /NOT_ELIGIBLE\|Add a payout bank/);
+
+  db.seed('User', { id: 'noid', firstName: 'Bola' });
+  db.seed('PayoutDestination', { accountNumber: '1111111111', bankCode: '044', userId: 'noid', accountName: 'Bola A', createdAt: '2026-11-01T00:00:00.000Z' });
+  await assert.rejects(call('create', { name: 'Bola Shop', handle: 'bola-shop' }, 'noid'), /NOT_ELIGIBLE\|Verify your NIN/);
+
+  db.seed('User', { id: 'lost', firstName: 'Chi', kycTier: 'NIN', lostDisputes: 1 });
+  db.seed('PayoutDestination', { accountNumber: '2222222222', bankCode: '044', userId: 'lost', accountName: 'Chi O', createdAt: '2026-11-01T00:00:00.000Z' });
+  await assert.rejects(call('create', { name: 'Chi Shop', handle: 'chi-shop' }, 'lost'), /NOT_ELIGIBLE\|No lost disputes/);
+});
+
+test('a new seller’s item and order stay within the new-seller cap, which lifts after three completed deals', async () => {
+  await call('create', { name: 'Tunde Gadgets', handle: 'tunde-gadgets', city: 'Ikeja' });
+  await assert.rejects(call('upsertListing', { title: 'Standing fan', category: 'physical_goods', price: 60000 }), /NEW_SELLER_LIMIT\|While your shop is new, one item can cost at most ₦50,000/);
+  const fan = await call('upsertListing', { title: 'Desk fan', category: 'physical_goods', price: 30000, stock: 5 });
+  db.seed('User', { id: 'buyer', firstName: 'Ngozi', kycTier: 'NIN' });
+  await assert.rejects(call('buyListing', { listingId: fan.id, quantity: 2 }, 'buyer'), /NEW_SELLER_LIMIT\|This shop is new on Cleer/);
+  const one = await call('buyListing', { listingId: fan.id, quantity: 1 }, 'buyer');
+  assert.equal(db.table('Agreement').get(one.id)!.status, 'AWAITING_FUNDING');
+
+  db.seed('User', { ...db.table('User').get('seller'), completedCount: 3 });
+  assert.equal((await call('upsertListing', { title: 'Standing fan', category: 'physical_goods', price: 60000 })).price, 60000);
+  const two = await call('buyListing', { listingId: fan.id, quantity: 2 }, 'buyer');
+  assert.equal(db.table('Agreement').get(two.id)!.amount, 60000);
 });

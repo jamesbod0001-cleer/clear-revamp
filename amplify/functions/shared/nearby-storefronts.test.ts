@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { approximateNearbyLocation, searchNearbyStorefronts } from './nearby-storefronts';
+import { approximateNearbyLocation, searchNearbyStorefronts as rawSearch } from './nearby-storefronts';
+
+// Every seller in these searches has a payout bank unless a test says otherwise (noBank lists owners without one).
+const noBank = new Set<string>();
+const withBank = (client: any) => ({ models: {
+  PayoutDestination: { list: async ({ filter }: any) => ({ data: noBank.has(filter.userId.eq) ? [] : [{ userId: filter.userId.eq, accountNumber: '0123456789', bankCode: '058', createdAt: '2026-01-01T00:00:00.000Z' }] }) },
+  MainPayout: { get: async () => ({ data: null }) },
+  ...client.models } });
+const searchNearbyStorefronts: typeof rawSearch = (client: any, ...rest: any[]) => (rawSearch as any)(withBank(client), ...rest);
 
 test('Nearby returns ranked storefronts and strips private seller fields', async () => {
   const shops = ['personal', 'business', 'hidden', 'frozen', 'flagged', 'sold-out'].map(id =>
@@ -231,4 +239,22 @@ test('exact matches come before close ones, and each result says which it is', a
     ['halima-foods', '50kg bag of rice, long grain', 'exact'],
     ['musa-grains', 'Rice, 25kg × 2 bags', 'close'],
   ]);
+});
+
+test('a shop with no payout bank is not shown, and a seller with few completed deals is marked new', async () => {
+  const shops = ['paid', 'unpaid', 'seasoned'].map(id => ({ id, ownerId: id, name: id, handle: id, status: 'LIVE', city: 'Lagos' }));
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async ({ city }: { city: string }) => ({ data: city === 'Lagos' ? shops : [] }) },
+    User: { get: async ({ id }: { id: string }) => ({ data: { kycTier: 'NIN', accountStatus: 'ACTIVE', lostDisputes: 0, completedCount: id === 'seasoned' ? 3 : 0 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ id: 'l', active: true, title: 'Ankara fabric', price: 12000 }] }) },
+    Rating: { ratingsByRatee: async () => ({ data: [] }) },
+  } };
+  noBank.add('unpaid');
+  try {
+    const found = await searchNearbyStorefronts(client as any, { city: 'Lagos', product: 'ankara fabric' } as any);
+    const sellers = (found as any).sellers as any[];
+    assert.deepEqual(sellers.map(s => s.handle).sort(), ['paid', 'seasoned']);
+    assert.equal(sellers.find(s => s.handle === 'paid').newSeller, true);
+    assert.equal(sellers.find(s => s.handle === 'seasoned').newSeller, false);
+  } finally { noBank.clear(); }
 });

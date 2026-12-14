@@ -38,10 +38,14 @@ test('above the photo price a live photo and a person’s look are needed', () =
   assert.equal(payCodeGuard({ ...ok, trust: 82, completed: 12, amount: RULES.payCodes.photoAbove, title: 'Sofa set' }).needsPhoto, false);
 });
 
-test('new accounts always need a photo and a check, and are capped', () => {
+test('a new verified seller opens a code under the cap with no photo or staff wait; often-copied items are still checked', () => {
   const g = payCodeGuard({ ...ok, trust: 50, completed: 0, amount: 10_000, title: 'Ankara fabric' });
   assert.equal(g.band, 'NEW');
-  assert.equal(g.needsPhoto, true);
+  assert.equal(g.needsPhoto, false);
+  assert.equal(g.needsReview, false);
+  assert.equal(stateAfterTurnOn(g, false), 'LIVE');
+  assert.equal(payCodeGuard({ ...ok, trust: 50, completed: 0, amount: 40_000, title: 'iPhone 11' }).needsReview, true);
+  assert.deepEqual(payCodeGuard({ ...ok, idVerified: false, trust: 50, completed: 0, amount: 10_000, title: 'Ankara fabric' }).blockers, ['ID_NOT_VERIFIED']);
   assert.equal(g.maxPerBuyer, 50_000);
   assert.deepEqual(payCodeGuard({ ...ok, trust: 50, completed: 0, amount: 60_000, title: 'x' }).blockers, ['OVER_LIMIT']);
 });

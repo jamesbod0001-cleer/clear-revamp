@@ -15,7 +15,6 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
-import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer/ui/statements/statement_screens.dart' show naira;
 import 'package:cleer_api/cleer_api.dart';
@@ -500,8 +499,6 @@ class _Locked extends StatelessWidget {
   Widget build(BuildContext context) {
     final reqs = <(bool, String, String, VoidCallback?)>[
       (e.ninVerified, tr.storeReqId, tr.storeReqIdSub, () => VerifyIdentityRoute().push(context)),
-      (e.completedCount >= 5, tr.storeReqCompleted, tr.of5('${e.completedCount}'), () => CreateAgreementRoute(type: AgreementType.request).push(context)),
-      (e.trustScore >= 60, tr.storeReqTrust, tr.storeReqTrustSub(e.trustScore), null),
       (e.lostDisputes == 0, tr.storeReqDisputes, e.lostDisputes == 0 ? tr.cleanRecord : tr.storeReqDisputesLost(e.lostDisputes), null),
       (hasBank, tr.storeReqBank, hasBank ? tr.storeReqBankDone : tr.storeReqBankTodo, () => PayoutDestinationRoute().push(context)),
     ];
