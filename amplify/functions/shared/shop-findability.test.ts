@@ -12,7 +12,7 @@ test('a healthy shop can be found', () => {
 });
 
 test('each thing that hides a shop is named on its own', () => {
-  const issues = (s = store, o: any = owner, l = listings, bank = true) => shopFindability(s, o, l, bank).issues;
+  const issues = (s: any = store, o: any = owner, l: any[] = listings, bank = true) => shopFindability(s, o, l, bank).issues;
   assert.deepEqual(issues({ ...store, status: 'PAUSED' }), ['PAUSED']);
   assert.deepEqual(issues(store, { ...owner, kycTier: 'NONE' }), ['NOT_VERIFIED']);
   assert.deepEqual(issues(store, owner, listings, false), ['NO_BANK']);

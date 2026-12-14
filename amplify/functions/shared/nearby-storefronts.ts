@@ -288,7 +288,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
         const similar = similarMatch({ title: row.title ?? '', more, searchWords: row.searchWords }, words, names);
         return similar == null ? null : { listing: row, relevance: similar, match: 'similar' as const };
       })
-      .filter((result: any) => result !== null)
+      .flatMap((result: { listing: any; relevance: number; match: 'exact' | 'close' | 'similar' } | null) => result ? [result] : [])
       .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
     const listing = best?.listing;
     if (!listing && !(namedShop && open.length > 0)) return null;
@@ -351,7 +351,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     searchTerm: productKey,
     radiusKm,
     // Shops the search named, shown as shops: nearest first, at most three.
-    shops: found.flatMap(row => row !== null && 'shop' in row ? [row.shop] : [])
+    shops: found.flatMap(row => row !== null && 'shop' in row && row.shop ? [row.shop] : [])
       .sort((a, b) => a.awayKm - b.awayKm || b.completed - a.completed || a.handle.localeCompare(b.handle))
       .slice(0, 3).map(({ awayKm, ...shop }) => shop),
     // Boosted shops that already matched go first (labelled Sponsored), at most two; ranking rules still choose who matches.
