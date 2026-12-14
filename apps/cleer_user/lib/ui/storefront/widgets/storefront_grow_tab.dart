@@ -8,6 +8,7 @@ import 'package:cleer/ui/statements/statement_screens.dart' show naira;
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show StoreAct, ListingEditorSheet;
 import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/storefront/import/import_products_screen.dart';
+import 'package:cleer/ui/storefront/share/share_contacts_screen.dart';
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/business/tools/real_tools.dart' show WarmLeadsCard;
@@ -63,7 +64,19 @@ class StoreGrowTab extends HookConsumerWidget {
       const Gap(14),
       switch (sec.value) {
         _Grow.insights => _Insights(store: store, funnel: funnel, act: act, goTo: (s) => sec.value = s),
-        _Grow.share => _ShareKit(store: store, act: act),
+        _Grow.share => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // The people the seller already knows are the first buyers: one tap opens each one's WhatsApp chat.
+            KitOptionTile(
+              key: const Key('grow-share-contacts'),
+              icon: PhosphorIconsBold.addressBook,
+              title: tr.shareContactsTitle,
+              subtitle: tr.shareContactsTileSub,
+              selected: false,
+              onTap: () => openShareContacts(context, shopName: store.name, shopUrl: store.url),
+            ),
+            const Gap(16),
+            _ShareKit(store: store, act: act),
+          ]),
         _Grow.offers => _Offers(store: store, profile: profile, act: act),
         _Grow.stock => _Stock(store: store, act: act),
         _Grow.more => _More(store: store, act: act),
