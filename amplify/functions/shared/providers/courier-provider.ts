@@ -80,6 +80,8 @@ export interface CourierProvider {
   track(providerRef: string): Promise<CourierUpdate | null>;
   /** Optional: pass the buyer's one-time code to couriers that can accept it. Providers without it are treated as NOT_SUPPORTED. */
   submitHandoverCode?(providerRef: string, code: string): Promise<{ accepted: boolean }>;
+  /** Optional: load what parseWebhook needs (a secret read at run time). The webhook handler awaits it first. */
+  prepare?(): Promise<void>;
   /** Verify signature and normalise. Return [] if the payload is not for us. Throw on bad signature. */
   parseWebhook(headers: Record<string, string | undefined>, rawBody: string): CourierUpdate[];
 }
@@ -139,11 +141,17 @@ export abstract class HttpCourier implements CourierProvider {
 
 import { ShipbubbleCourier, shipbubbleKey } from './shipbubble';
 import { FezCourier } from './fez';
+import { DellymanCourier, DELLYMAN_TEST_URL, dellymanSecret } from './dellyman';
 
 const registry: Record<string, () => CourierProvider> = {
   mock: () => new MockCourier(),
   shipbubble: () => new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', shipbubbleKey()),
   fez: () => new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID ?? '', process.env.FEZ_PASSWORD ?? '', process.env.FEZ_SECRET_KEY ?? ''),
+  // The key is read from Secrets Manager when first used; without DELLYMAN_SECRET_ID every call fails and is logged.
+  dellyman: () => new DellymanCourier(process.env.DELLYMAN_BASE_URL || DELLYMAN_TEST_URL, () => {
+    const id = process.env.DELLYMAN_SECRET_ID;
+    return id ? dellymanSecret(id) : Promise.reject(Object.assign(new Error('DELLYMAN_SECRET_ID is not set'), { name: 'COURIER_ERROR' }));
+  }),
   // gig: () => new GigCourier(process.env.GIG_BASE_URL!, process.env.GIG_API_KEY!, process.env.GIG_WEBHOOK_SECRET!),
   // kwik: () => new KwikCourier(...), sendbox: () => new SendboxCourier(...), shipbubble: () => new ShipbubbleCourier(...),
 };

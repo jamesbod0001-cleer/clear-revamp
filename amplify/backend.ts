@@ -1,4 +1,5 @@
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
+import { dellymanBaseUrl } from './functions/shared/business-env';
 import { verificationTemplate } from './functions/shared/message-branding';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { AttributeType, BillingMode, TableEncryption } from 'aws-cdk-lib/aws-dynamodb';
@@ -101,6 +102,24 @@ if (process.env.GOOGLE_PLACES_SECRET_ID) {
       : Secret.fromSecretNameV2(lambda, 'GooglePlacesCredential', id);
     credential.grantRead(lambda);
     lambda.addEnvironment('GOOGLE_PLACES_SECRET_ID', id);
+  }
+}
+
+// Dellyman's API key and webhook secret sit in one Secrets Manager secret, read when a courier call is made. Only the
+// functions that price, book, follow or hear from the courier get it. Listed without DELLYMAN_SECRET_ID, Dellyman stays
+// off: every call fails with a logged reason and the other couriers still price the deal.
+if (process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'dellyman')) {
+  const id = process.env.DELLYMAN_SECRET_ID, url = dellymanBaseUrl();
+  if (!id) console.warn('COURIER_PROVIDERS lists dellyman but DELLYMAN_SECRET_ID is not set: Dellyman stays off.');
+  else for (const fn of [backend.deliveryAction, backend.evaluateDeadlines, backend.courierWebhook]) {
+    const lambda = fn.resources.lambda as LambdaFn;
+    const credential = id.startsWith('arn:')
+      ? Secret.fromSecretCompleteArn(lambda, 'DellymanCredential', id)
+      : Secret.fromSecretNameV2(lambda, 'DellymanCredential', id);
+    credential.grantRead(lambda);
+    lambda.addEnvironment('DELLYMAN_SECRET_ID', id);
+    // The code assumes the test address, so only production stores one.
+    if (url !== 'https://dev.dellyman.com/api/v3.0') lambda.addEnvironment('DELLYMAN_BASE_URL', url);
   }
 }
 
@@ -502,8 +521,8 @@ new Rule(stack, 'AutoReleaseHourly', { schedule: Schedule.rate(Duration.minutes(
 new Rule(stack, 'AutoBookCourierSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(
   new LambdaFunction(backend.deliveryAction.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'autoBookPaid' }) }));
 
-// Couriers Cleer polls for status (Fez sends no webhooks; Shipbubble's are backed up by polling).
-if (process.env.COURIER_PROVIDERS?.split(',').some(name => ['shipbubble', 'fez'].includes(name.trim()))) {
+// Couriers Cleer polls for status (Fez sends no webhooks; Shipbubble's and Dellyman's are backed up by polling).
+if (process.env.COURIER_PROVIDERS?.split(',').some(name => ['shipbubble', 'fez', 'dellyman'].includes(name.trim()))) {
   new Rule(stack, 'CourierTrackingSchedule', { schedule: Schedule.rate(Duration.minutes(15)) }).addTarget(
     new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'courierTracking' }) }));
 }
