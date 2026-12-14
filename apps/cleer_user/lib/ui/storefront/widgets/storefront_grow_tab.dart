@@ -5,7 +5,8 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/statements/statement_screens.dart' show naira;
-import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show StoreAct, ListingEditorSheet, StoreDetailsSheet;
+import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show StoreAct, ListingEditorSheet;
+import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/business/tools/real_tools.dart' show WarmLeadsCard;
@@ -98,7 +99,7 @@ class _Insights extends ConsumerWidget {
         (tr.growWinDescription(l.title), tr.growWinDescriptionWhy, tr.edit, () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(listing: l, shelves: storeShelves(store.listings), onSave: (p) => act('upsertListing', p, tr.saved)))),
       if (store.listings.any((l) => l.stock == 0 && l.preOrderDeliveryDate == null)) (tr.growWinRestock, tr.growWinRestockWhy, tr.growStock, () => goTo(_Grow.stock)),
       if ((store.whatsapp ?? '').isEmpty) (tr.growWinWhatsapp, tr.growWinWhatsappWhy, tr.growTurnOn, () => goTo(_Grow.share)),
-      if ((store.deliveryInfo ?? '').isEmpty || (store.returnsInfo ?? '').isEmpty) (tr.growWinAbout, tr.growWinAboutWhy, tr.storeTabAbout, () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: store, act: act))),
+      if ((store.deliveryInfo ?? '').isEmpty || (store.returnsInfo ?? '').isEmpty) (tr.growWinAbout, tr.growWinAboutWhy, tr.storeTabAbout, () => openEditShop(context, store, act)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       KitCard(

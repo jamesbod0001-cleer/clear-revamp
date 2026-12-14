@@ -129,6 +129,8 @@ export const RULES = {
   diaspora: { bankCheckAmount: 50 },
   // priorityLevels (a level perk): people at these levels are answered first in the staff support queue. Everyone
   // else keeps the same reply targets as before; nobody waits longer than the complaint timelines allow.
+  // A shop's name: its length, and how often it may change (owner, 14 Dec 2026). Mirror: CleerRules.shopName*.
+  storefront: { nameMin: 3, nameMax: 40, nameChangeDays: 30 },
   support: { maxMessagesPerDay: 50, priorityLevels: ['GOLD', 'PLATINUM'] as readonly string[] },
   // Complaint board, set by Nigerian practice (CBN: a tracking number at once, resolved within two weeks; fintechs reply
   // within a working day): the number by text and email straight away, a person replies within 1 working day, and it is

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/storefront/widgets/shop_avatar.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -64,7 +65,6 @@ class SellerCardScreen extends ConsumerWidget {
   Widget _body(BuildContext context, Storefront s, SellerProfile p, TextStyle Function(double, {FontWeight w, Color c, double? h}) t, void Function(String) toast) {
     final host = AppConfig.publicHost;
     final shown = '$host/s/${s.handle}';
-    final initials = s.name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
     final ig = (s.instagram ?? '').replaceAll('@', '').trim();
     String pct(double v) => '${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1)}%';
     String days(double v) => v < 1 ? 'Same day' : '${v.round()} day${v.round() == 1 ? '' : 's'}';
@@ -95,13 +95,7 @@ class SellerCardScreen extends ConsumerWidget {
           decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(24), boxShadow: const [BoxShadow(color: AppColors.primaryA20, blurRadius: 60, offset: Offset(0, 30), spreadRadius: -20)]),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.primaryBlueLight, shape: BoxShape.circle),
-                child: Text(initials.isEmpty ? '?' : initials, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.secondary)),
-              ),
+              ShopAvatar(name: s.name, logoKey: s.logoKey, size: 52, background: AppColors.primaryBlueLight),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

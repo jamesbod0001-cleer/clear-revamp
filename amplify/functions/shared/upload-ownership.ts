@@ -31,3 +31,19 @@ export async function assertListingMedia(client: any, userId: string, keys: unkn
     }
   }
 }
+
+/**
+ * A shop's picture: one image in the seller's own shop folder, which buyers (even signed out) can open. Null clears it.
+ * Only the fields a Photo holds are kept.
+ */
+export async function assertShopLogo(client: any, userId: string, logo: unknown): Promise<{ key: string; width?: number; height?: number; blurHash?: string } | null> {
+  if (logo == null) return null;
+  const key = (logo as any)?.key;
+  if (typeof logo !== 'object' || badKey(key)) fail('INVALID_MEDIA_KEY', 'Use a picture uploaded from your own account.');
+  const user = await client.models.User.get({ id: userId });
+  if (user.errors?.length || !user.data?.identityId) fail('NOT_FOUND');
+  const prefix = `storefronts/${user.data.identityId}/`;
+  if (!key.startsWith(prefix) || key.length <= prefix.length) fail('INVALID_MEDIA_KEY', 'Use a picture uploaded from your own account.');
+  const { width, height, blurHash } = logo as any;
+  return { key, ...(Number.isFinite(width) ? { width } : {}), ...(Number.isFinite(height) ? { height } : {}), ...(typeof blurHash === 'string' && blurHash.length <= 100 ? { blurHash } : {}) };
+}

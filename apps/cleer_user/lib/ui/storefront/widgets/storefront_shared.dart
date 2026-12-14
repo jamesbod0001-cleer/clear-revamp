@@ -1,3 +1,4 @@
+import 'package:cleer/ui/storefront/widgets/shop_avatar.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/format/naira.dart';
@@ -88,11 +89,7 @@ Future<SellerProfile> _sellerProfile(Ref ref, String handle, {bool card = false}
   }
 }
 
-String storeInitials(String name) {
-  final w = name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
-  if (w.isEmpty) return '·';
-  return (w.length == 1 ? w.first.substring(0, w.first.length.clamp(1, 2)) : w[0][0] + w[1][0]).toUpperCase();
-}
+String storeInitials(String name) => avatarInitials(name);
 
 /// The shop's level badge. It shows the level the server says the account holds, so a seller who has the deals but
 /// not the other conditions (no lost dispute, verified ID, registered business) is never shown a level they lack.
@@ -113,7 +110,10 @@ String levelName(SellerProfile p) {
 
 /// Navy shop header: initials, name, place, link and the trust badges.
 class StoreHeader extends StatelessWidget {
-  const StoreHeader({super.key, required this.store, required this.profile, this.trailing});
+  const StoreHeader({super.key, required this.store, required this.profile, this.trailing, this.onEditPicture});
+
+  /// The owner's shop: tapping the picture opens Edit shop.
+  final VoidCallback? onEditPicture;
   final Storefront store;
   final SellerProfile profile;
   final Widget? trailing;
@@ -132,13 +132,7 @@ class StoreHeader extends StatelessWidget {
       decoration: HeroCard.decoration(radius: 20),
       child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(16)),
-            child: Text(storeInitials(store.name), style: context.typo.titleMedium.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
-          ),
+          ShopAvatar(name: store.name, logoKey: store.logoKey, size: 52, radius: 16, background: AppColors.onHeroTile, foreground: AppColors.onHero, onEdit: onEditPicture),
           const Gap(12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

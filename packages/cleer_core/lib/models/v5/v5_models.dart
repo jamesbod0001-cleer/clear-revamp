@@ -373,7 +373,11 @@ class StoreListing {
 }
 
 class Storefront {
-  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt, this.courierReady = false, this.offerPickup = false, this.hideSoldOut = false});
+  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt, this.courierReady = false, this.offerPickup = false, this.hideSoldOut = false, this.logoKey, this.nameChangedAt});
+  /// The shop's picture or logo in storage; without one the shop shows its initials.
+  final String? logoKey;
+  /// When the name last changed. It may change once every [CleerRules.shopNameChangeDays] days.
+  final DateTime? nameChangedAt;
   /// The shop has saved where couriers collect from, so buyers can be shown courier prices before paying.
   final bool courierReady;
   /// Buyers may collect from the shop instead of delivery (Store-Location).
@@ -389,7 +393,7 @@ class Storefront {
   final List<StoreListing> listings;
   String get url => '${AppConfig.publicBaseUrl}/s/$handle';
   bool get isLive => status == 'LIVE';
-  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], courierReady: j['courierReady'] == true, offerPickup: j['offerPickup'] == true, hideSoldOut: j['hideSoldOut'] == true, ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']));
+  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], courierReady: j['courierReady'] == true, offerPickup: j['offerPickup'] == true, hideSoldOut: j['hideSoldOut'] == true, ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']), logoKey: j['logo'] is Map ? (j['logo'] as Map)['key'] as String? : null, nameChangedAt: DateTime.tryParse('${j['nameChangedAt'] ?? ''}'));
 }
 
 // ---------- Chat ----------
