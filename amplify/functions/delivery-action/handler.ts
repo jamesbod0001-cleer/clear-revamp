@@ -1425,6 +1425,8 @@ async function selectQuote(sub: string, agreementId: string, p: any) {
   if (agreement.paymentLinkId) contexts.push({ k: 'paymentLink', id: agreement.paymentLinkId });
   const { fields } = quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, { contexts, buyer: sub, seller: agreement.recipientId!, pickup: await pickupForAgreement(agreement), itemNgn: item });
   if (!await updateAgreementIf(client, { id: agreement.id, ...fields, lastUpdatedBy: sub } as any, { status: { eq: 'AWAITING_FUNDING' } })) fail('TOO_LATE', 'Delivery can only be chosen before you pay.');
+  // Kept (sealed) so the buyer's next checkout offers this address instead of asking again.
+  await client.models.User.update({ id: sub, savedDropoff: fields.deliveryDropoff } as any).catch(() => undefined);
   return { amount: fields.amount, deliveryFee: fields.deliveryFee, itemAmount: item };
 }
 

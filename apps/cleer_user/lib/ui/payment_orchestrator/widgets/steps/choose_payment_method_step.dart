@@ -97,8 +97,10 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       ),
     ];
 
+    // Nothing has been paid on this step, so the buyer can close it and go back to the deal. Only while a payment
+    // is being started is leaving held back.
     return PopScope(
-      canPop: false,
+      canPop: !state.isLoading,
       child: Stack(
         children: [
           Column(

@@ -490,6 +490,8 @@ export const handler = async (event: any) => {
       if (errors?.length || !a) console.warn('CHECKOUT_CREATE_FAILED', JSON.stringify((errors ?? []).map((e: any) => ({ type: e.errorType, message: String(e.message ?? '').slice(0, 300), path: e.path }))));
       if (errors?.length || !a) fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
       if (promo) await client.models.StorePromo.update({ storefrontId: promo.storefrontId, uses: (promo.uses ?? 0) + 1 });
+      // The address the buyer just committed to is kept (sealed) so the next checkout offers it instead of asking again.
+      if ((courier as any).deliveryDropoff) await client.models.User.update({ id: sub, savedDropoff: (courier as any).deliveryDropoff } as any).catch(() => undefined);
       // Only the id: the buyer reads the deal through AppSync, where field rules hide the seller's bank details.
       return JSON.stringify({ id: a.id });
     }

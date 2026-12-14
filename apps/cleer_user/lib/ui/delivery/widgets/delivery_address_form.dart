@@ -40,7 +40,9 @@ abstract interface class PlaceSource {
 }
 
 class DeliveryAddressFormState extends State<DeliveryAddressForm> implements PlaceSource {
-  late final _name = TextEditingController(text: widget.initialName), _phone = TextEditingController(text: widget.initialPhone);
+  late final _name = TextEditingController(text: widget.initialName), 
+      // Couriers only take Nigerian numbers: an account number from elsewhere is left out, not shown as an error.
+      _phone = TextEditingController(text: nigerianPhoneOk((widget.initialPhone ?? '').replaceAll(RegExp(r'[\s-]'), '')) ? widget.initialPhone : '');
   final _street = TextEditingController(), _landmark = TextEditingController(), _altPhone = TextEditingController();
   String? _state;
 

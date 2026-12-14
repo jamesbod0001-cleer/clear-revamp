@@ -62,7 +62,7 @@ void main() {
     await _address(tester);
     await tester.tap(find.text('See delivery prices'));
     await tester.pumpAndSettle();
-    final (id, action, payload) = repo.calls.single;
+    final (id, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([id, action, payload['shortCode']], ['-', 'prequote', 'GOOD-0001']);
     expect(payload.containsKey('listingId'), isFalse);
     // Item 8,000 + delivery 2,500, with the 2% fee on both.
@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Let the seller choose'), findsOneWidget);
     await tester.tap(find.text('See delivery prices'));
     await tester.pumpAndSettle();
-    final (_, action, payload) = repo.calls.single;
+    final (_, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([action, payload['recipientPhone'], payload['dropoff']], ['prequote', '+2348030000000', home]);
     expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
     await snap(tester, 'create-courier-buyer');

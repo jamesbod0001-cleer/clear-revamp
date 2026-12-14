@@ -1141,8 +1141,8 @@ class _SellerCard extends StatelessWidget {
     ].join(' · ');
     final storeLocation = PublicStorefrontRoute(handle: handle).location;
     final listingId = seller['listingId'];
-    // "Buy safely" opens the shop with this item's checkout already started (buy=1), so there is no second Buy tap.
-    final buyLocation = listingId is String ? Uri(path: storeLocation, queryParameters: {'listing': listingId, 'buy': '1'}).toString() : storeLocation;
+    // "Buy safely" opens the shop with this item's checkout already started (buy=<time tapped>), so there is no second Buy tap.
+    final buyLocation = listingId is String ? Uri(path: storeLocation, queryParameters: {'listing': listingId, 'buy': '${DateTime.now().millisecondsSinceEpoch}'}).toString() : storeLocation;
     final look = _itemLook(seller['product'] as String? ?? '');
     final cost = findCost(seller);
     final starts = DateTime.tryParse('${seller['startsAt'] ?? ''}')?.toLocal();
