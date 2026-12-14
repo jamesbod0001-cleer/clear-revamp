@@ -4,6 +4,7 @@ import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer_core/models/auth_identity/auth_identity.dart';
 import 'package:cleer/ui/common/voice_reply.dart';
 import 'package:cleer/ui/storefront/voice/ava_session.dart';
+import 'package:cleer/ui/storefront/find/find_area_store.dart';
 import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
 import 'package:cleer/ui/storefront/widgets/ng_places.dart';
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
@@ -225,6 +226,51 @@ void main() {
     expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
     expect(find.text('On Cleer · protected'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  group('opened with an item already filled in', () {
+    Future<_NearbyRepository> open(WidgetTester tester, {String? area, FindAreaStore? store}) async {
+      final repository = _NearbyRepository();
+      await pumpScreen(tester, NearbyStorefrontsScreen(initialQuery: 'Laptop', initialArea: area), size: const Size(390, 1400), overrides: [
+        growthRepositoryProvider.overrideWithValue(repository),
+        authUseCaseProvider.overrideWith(() => _NearbyAuth()),
+        findAreaStoreProvider.overrideWithValue(store ?? FindAreaStore.memory()),
+      ]);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+      return repository;
+    }
+
+    testWidgets('searches at once in the area last used on this device, and remembers a new one', (tester) async {
+      final store = FindAreaStore.memory();
+      await store.save(typed: 'Surulere');
+      final repository = await open(tester, store: store);
+      expect(repository.query?['product'], 'Laptop');
+      expect(repository.query?['city'], 'Surulere');
+      expect(find.text('Use my current location'), findsNothing);
+    });
+
+    testWidgets('a place picked from the list is remembered with its point', (tester) async {
+      final store = FindAreaStore.memory();
+      await store.save(label: 'Ikeja, Lagos', area: 'Ikeja', latitude: 6.6018, longitude: 3.3515);
+      final repository = await open(tester, store: store);
+      expect(repository.query, {'product': 'Laptop', 'kind': 'product', 'city': 'Ikeja', 'state': 'Lagos', 'latitude': 6.6018, 'longitude': 3.3515, 'radiusKm': 10});
+    });
+
+    testWidgets('searches in the area the link names', (tester) async {
+      final repository = await open(tester, area: 'Yaba');
+      expect(repository.query?['city'], 'Yaba');
+    });
+
+    testWidgets('with no area known it asks where, then searches and remembers the place picked', (tester) async {
+      final store = FindAreaStore.memory();
+      final repository = await open(tester, store: store);
+      expect(repository.query, isNull);
+      expect(find.text('Use my current location'), findsOneWidget);
+      await tester.tap(find.text('Ikeja'));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(repository.query?['city'], 'Ikeja');
+      expect((await store.load())?['area'], 'Ikeja');
+    });
   });
 
   testWidgets('a sample search with no area asks where to look, then searches around the place picked', (tester) async {
