@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode, practiceCourierOnLive } from '../shared/business-env';
 
 export const courierWebhook = defineFunction({
   name: 'courier-webhook',
@@ -18,6 +18,7 @@ export const courierWebhook = defineFunction({
     SHIPBUBBLE_SERVICE_CODES: process.env.SHIPBUBBLE_SERVICE_CODES || '',
     CLEER_SUPPORT_PHONE: process.env.CLEER_SUPPORT_PHONE || '',
     COURIER_PROVIDERS: process.env.COURIER_PROVIDERS || 'mock',
+    ...(practiceCourierOnLive() ? { PRACTICE_COURIER_ON_LIVE: 'true' } : {}),
     COURIER_MOCK_SECRET: secret('COURIER_MOCK_SECRET'),
   },
 });
