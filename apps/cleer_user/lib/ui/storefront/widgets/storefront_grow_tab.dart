@@ -7,6 +7,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/statements/statement_screens.dart' show naira;
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show StoreAct, ListingEditorSheet;
 import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
+import 'package:cleer/ui/storefront/import/import_products_screen.dart';
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/business/tools/real_tools.dart' show WarmLeadsCard;
@@ -691,25 +692,14 @@ class _More extends HookConsumerWidget {
           ),
         ),
       const Gap(16),
-      KitLabel(tr.comingSoon),
-      KitBanner(tone: KitTone.info, text: tr.growComingSoonIntro),
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: KitCard(
-          padding: const EdgeInsets.all(12),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const KitIconBox(PhosphorIconsFill.whatsappLogo, bg: AppColors.grayComponent, fg: AppColors.grey600, size: 36),
-            const Gap(10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.growCatalogue, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                Text(tr.growCatalogueHelp, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
-              ]),
-            ),
-            const Gap(8),
-            KitPill(tr.comingSoon, tone: KitTone.warn),
-          ]),
-        ),
+      // Bring products from WhatsApp, Instagram, Facebook, X or TikTok: screenshots or photos, checked before they go live.
+      KitOptionTile(
+        key: const Key('grow-import'),
+        icon: PhosphorIconsBold.downloadSimple,
+        title: tr.importTitle,
+        subtitle: tr.importTileSub,
+        selected: false,
+        onTap: () => openImportProducts(context),
       ),
     ]);
   }

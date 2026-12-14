@@ -202,6 +202,9 @@ abstract final class CleerRules {
   /// The most follow-up questions Ava asks about one listing description. Mirrors RULES.ava.listingQuestions.
   static const int avaListingQuestions = 5;
 
+  /// Import products: the most pictures chosen at one go. Mirrors RULES.import.maxPictures.
+  static const int importMaxPictures = 10;
+
   static const int newSellerOrderCap = 50000;
   /// A shop's own delivery fee on a listing, at most (RULES.orders.listingOwnDeliveryFeeMax), and how many days ahead.
   static const double listingOwnDeliveryFeeMax = 5000;

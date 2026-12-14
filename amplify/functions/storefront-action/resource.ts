@@ -5,7 +5,8 @@ export const storefrontAction = defineFunction({
   name: 'storefront-action',
   entry: './handler.ts',
   runtime: 24,
-  timeoutSeconds: 15,
+  // Reading a picture for Import products can take the model up to 10 seconds.
+  timeoutSeconds: 25,
   resourceGroupName: 'data',
   environment: {
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
