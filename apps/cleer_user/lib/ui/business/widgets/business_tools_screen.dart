@@ -21,6 +21,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
 import 'package:cleer/ui/service/service_tools.dart';
@@ -118,7 +119,8 @@ void _openRealTool(BuildContext context, String key) {
         'booking' => tr.bizHintBookingListing,
         _ => tr.bizHintStockListing,
       };
-      withStorefront(context, () => hint(text, () => StorefrontRoute().push(context)));
+      // Voice, pre-orders and bookings open the new-listing form already set up; stock is changed on each product.
+      withStorefront(context, () => key == 'stock' ? hint(text, () => StorefrontRoute().push(context)) : context.push('${StorefrontRoute().location}?add=$key'));
     case 'delivery':
       screen = const RealDeliveryPricesScreen();
     case 'track' || 'split' || 'job' || 'deliver':

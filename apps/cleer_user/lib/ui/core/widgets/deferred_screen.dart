@@ -1,4 +1,5 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 
 /// A screen whose code is a separate file on the web, fetched the first time the screen is opened.
@@ -29,10 +30,17 @@ class _DeferredScreenState extends State<DeferredScreen> {
             body: Center(
               child: snap.hasError
                   // The file could not be fetched (offline, or a new version went out): one tap tries again.
-                  ? IconButton(
-                      icon: const Icon(Icons.refresh),
-                      tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
-                      onPressed: () => setState(() => _loading = widget.load()),
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr.pageDidNotLoad, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, height: 1.4)),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: Text(tr.tryAgain),
+                          onPressed: () => setState(() => _loading = widget.load()),
+                        ),
+                      ]),
                     )
                   : const CircularProgressIndicator(color: AppColors.secondary),
             ),

@@ -377,15 +377,31 @@ void main() {
       expect(find.text('Storefront page'), findsOneWidget);
     });
 
-    testWidgets('with a storefront, Voice opens it with the real button name', (tester) async {
-      await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2200), overrides: [...real(store: _shopFixture)], extraRoutes: [
-        GoRoute(path: '/profile/storefront', builder: (_, _) => const Scaffold(body: Text('Storefront page'))),
-      ]);
-      await tester.ensureVisible(find.text('Voice note to listing'));
-      await tester.tap(find.text('Voice note to listing'));
+    testWidgets('with a storefront, Voice, Pre-orders and Bookings open the new-listing form for that tool', (tester) async {
+      for (final (tile, add) in [('Voice note to listing', 'voice'), ('Pre-orders', 'pre')]) {
+        await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2200), overrides: [...real(store: _shopFixture)], extraRoutes: [
+          GoRoute(path: '/profile/storefront', builder: (_, s) => Scaffold(body: Text('Storefront page ${s.uri.queryParameters['add']}'))),
+        ]);
+        await tester.ensureVisible(find.text(tile));
+        await tester.tap(find.text(tile));
+        await tester.pumpAndSettle();
+        expect(find.text('Storefront page $add'), findsOneWidget, reason: tile);
+      }
+    });
+
+    testWidgets('the storefront opened from the Pre-orders tile shows a new listing with pre-order already on', (tester) async {
+      int switchesOn() => tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).where((s) => s.value).length;
+      // Opened the ordinary way, the form starts with pre-order off.
+      await pumpScreen(tester, const MyStorefrontScreen(), size: const Size(390, 1800), overrides: [...real(store: _shopFixture)]);
       await tester.pumpAndSettle();
-      expect(find.text('Storefront page'), findsOneWidget);
-      expect(find.text('Tap Add listing, then Describe it out loud.'), findsOneWidget);
+      expect(find.text('New listing'), findsNothing);
+      await tester.tap(find.text('Add listing').last);
+      await tester.pumpAndSettle();
+      final plain = switchesOn();
+      await pumpScreen(tester, const MyStorefrontScreen(startAdd: 'pre'), size: const Size(390, 1800), overrides: [...real(store: _shopFixture)]);
+      await tester.pumpAndSettle();
+      expect(find.text('New listing'), findsOneWidget);
+      expect(switchesOn(), plain + 1);
     });
 
     testWidgets('Promote makes posts from the seller’s real sales and shares them', (tester) async {

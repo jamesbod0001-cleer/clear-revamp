@@ -44,7 +44,11 @@ typedef StoreAct = Future<bool> Function(String action, Map<String, dynamic> pay
 /// Route: StorefrontRoute (/profile/storefront). Gated: NIN + 5 completed + trust ≥ 60 + no lost disputes.
 /// Laid out like the prototype: shop header, stats, then Shop · Reviews · About · Grow.
 class MyStorefrontScreen extends HookConsumerWidget {
-  const MyStorefrontScreen({super.key});
+  const MyStorefrontScreen({super.key, this.startAdd});
+
+  /// Set when a Business tools tile opened this page ('voice', 'pre' or 'booking'): the new-listing form opens by
+  /// itself, already set up for that tool, so the seller is not left to find it.
+  final String? startAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,6 +57,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
     final tab = useState(_StoreTab.shop);
     final query = useState('');
     final shelf = useState<String?>(null);
+    final opened = useRef(false);
     Future<bool> act(String a, Map<String, dynamic> p, [String? ok]) async {
       final r = await ref.read(storefrontRepositoryProvider).action(a, p);
       return r.fold((_) {
@@ -69,6 +74,17 @@ class MyStorefrontScreen extends HookConsumerWidget {
         return false;
       });
     }
+
+    final shop = store.value;
+    useEffect(() {
+      if (shop == null || opened.value || !const {'voice', 'pre', 'booking'}.contains(startAdd)) return null;
+      opened.value = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        CustomBottomSheet.show(context: context, child: ListingEditorSheet(start: startAdd, shelves: storeShelves(shop.listings), onSave: (p) => act('upsertListing', p, tr.listingAdded)));
+      });
+      return null;
+    }, [shop == null]);
 
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
@@ -589,8 +605,10 @@ class _CreateStore extends HookWidget {
 }
 
 class ListingEditorSheet extends HookConsumerWidget {
-  const ListingEditorSheet({super.key, this.listing, required this.onSave, this.shelves = const []});
+  const ListingEditorSheet({super.key, this.listing, required this.onSave, this.shelves = const [], this.start});
   final StoreListing? listing;
+  /// For a new listing opened from a tool: 'pre' starts as a pre-order, 'booking' as a service with an appointment.
+  final String? start;
   /// Shelves already used in this shop, offered as one-tap choices.
   final List<String> shelves;
   final Future<bool> Function(Map<String, dynamic>) onSave;
@@ -603,11 +621,11 @@ class ListingEditorSheet extends HookConsumerWidget {
     final weightKg = useTextEditingController(text: listing?.weightKg?.toString());
     final collection = useTextEditingController(text: listing?.collection);
     final tag = useTextEditingController(text: listing?.tag);
-    final category = useState(listing?.category ?? 'physical_goods');
+    final category = useState(listing?.category ?? (start == 'booking' ? 'service_work' : 'physical_goods'));
     final deliveryDate = useState(DateTime.tryParse(listing?.preOrderDeliveryDate ?? ''));
-    final preOrder = useState(deliveryDate.value != null);
+    final preOrder = useState(deliveryDate.value != null || (listing == null && start == 'pre'));
     final bookingTime = useState(DateTime.tryParse(listing?.bookingStartsAt ?? ''));
-    final booking = useState(bookingTime.value != null);
+    final booking = useState(bookingTime.value != null || (listing == null && start == 'booking'));
     final bookingEnabled = booking.value && category.value == 'service_work';
     final methods = useState<Set<String>>({...?listing?.deliveryMethods, if (listing == null) ...['COURIER', 'MEETUP']});
     // Nearby and Nearby-Service: the shop's rider fee and day, and a service's call-out, parts and how it is priced.

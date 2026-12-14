@@ -1808,6 +1808,7 @@
   },
   "contactSupport": "Contact support",
   "tryAgain": "Try again",
+  "pageDidNotLoad": "This page did not load. Check your internet and try again.",
   "attemptLeftToday": "{p0} attempt{p1} left today",
   "@attemptLeftToday": {
     "placeholders": {
