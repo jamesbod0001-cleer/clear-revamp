@@ -193,7 +193,7 @@ class RealAutopilotScreen extends HookConsumerWidget {
 }
 
 /// Autopilot rules for a shop (Biz-Autopilot): orders at the listed price are always accepted, sold-out items can be
-/// hidden, and booking a courier on payment is not built yet. Shown only to a seller with a shop.
+/// hidden, and the courier the buyer paid for is booked as soon as the payment lands. Shown only to a seller with a shop.
 class _ShopRules extends HookConsumerWidget {
   const _ShopRules();
   @override
@@ -237,7 +237,7 @@ class _ShopRules extends HookConsumerWidget {
       const SizedBox(height: 8),
       PList(rows: [
         row(tr.sellAutoAccept, tr.sellAutoAcceptSub, Text(tr.sellAutoAlwaysOn, style: pt(12, w: w6, c: PC.green)), key: const Key('auto-accept')),
-        row(tr.sellAutoCourier, tr.sellAutoCourierSub, Text(tr.sellNotYet, style: pt(12, w: w6, c: PC.amber)), key: const Key('auto-courier')),
+        row(tr.sellAutoCourier, tr.sellAutoCourierSub, Text(tr.sellAutoAlwaysOn, style: pt(12, w: w6, c: PC.green)), key: const Key('auto-courier')),
         row(tr.sellAutoSoldOut, tr.sellAutoSoldOutSub, saving.value ? const PSpin() : PToggle(store.hideSoldOut), key: const Key('auto-sold-out'), onTap: saving.value ? null : toggle),
       ]),
     ]);

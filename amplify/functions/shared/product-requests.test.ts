@@ -163,6 +163,31 @@ test('a nearby shop sees the post and answers; the buyer sees the offer, but no 
   await assert.rejects(makeOffer(client, 'ola', { id: r.id, price: 400000 }), /NOT_FOUND/);
 });
 
+test('an offer with a parcel size from a shop couriers collect from makes a deal ready for a courier price', async () => {
+  const { db, client } = wantedSetup();
+  const place = JSON.stringify({ address: '1 Allen Avenue', city: 'Ikeja', state: 'Lagos', phone: '+2348030000001', name: 'Kemi' });
+  db.seed('Storefront', { ...db.table('Storefront').get('s1'), courierReady: true, pickupPlace: place });
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja' });
+  await makeOffer(client, 'kemi', { id: r.id, price: 430000, parcel: 'M' });
+  await makeOffer(client, 'ola', { id: r.id, price: 425000, parcel: 'M' });
+  const [req] = await openRequests(client, 'buyer') as any[];
+  const kemi = req.offers.find((o: any) => o.price === 430000), ola = req.offers.find((o: any) => o.price === 425000);
+  const taken: any = await acceptOffer(client, 'buyer', { id: r.id, offerId: kemi.id });
+  assert.equal(taken.courier, true);
+  const a: any = db.table('Agreement').get(taken.agreementId);
+  assert.equal(a.deliveryPickup, place);
+  assert.equal(JSON.parse(a.deliveryParcel).weightKg, 3.5);
+  assert.equal(a.amount, 430000, 'the courier price is added only when the buyer picks one');
+  // A shop couriers can't collect from: its parcel size is ignored and delivery is agreed in the deal as before.
+  const r2: any = await postWanted(client, 'buyer', { item: 'Samsung A15', area: 'Ikeja' });
+  await makeOffer(client, 'ola', { id: r2.id, price: 150000, parcel: 'S' });
+  const req2 = (await openRequests(client, 'buyer') as any[]).find(x => x.id === r2.id);
+  const plain: any = await acceptOffer(client, 'buyer', { id: r2.id, offerId: req2.offers[0].id });
+  assert.equal(plain.courier, false);
+  assert.equal((db.table('Agreement').get(plain.agreementId) as any)?.deliveryPickup ?? null, null);
+  assert.ok(ola);
+});
+
 test('taking an offer makes a deal at the shop’s price, accepted by the shop, for the buyer to pay', async () => {
   const { db, client } = wantedSetup();
   const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja' });

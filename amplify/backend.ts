@@ -498,6 +498,10 @@ new Rule(stack, 'EvaluateDeadlinesSchedule', { schedule: Schedule.expression('cr
 new Rule(stack, 'SuspensionExpiryHourly', { schedule: Schedule.rate(Duration.hours(1)) }).addTarget(new LambdaFunction(backend.adminAction.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'expireSuspensions' }) }));
 new Rule(stack, 'AutoReleaseHourly', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'autoRelease' }) }));
 
+// A paid order whose buyer already paid a courier price: that courier is booked for the seller (delivery-action autoBookPaid).
+new Rule(stack, 'AutoBookCourierSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(
+  new LambdaFunction(backend.deliveryAction.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'autoBookPaid' }) }));
+
 // Couriers Cleer polls for status (Fez sends no webhooks; Shipbubble's are backed up by polling).
 if (process.env.COURIER_PROVIDERS?.split(',').some(name => ['shipbubble', 'fez'].includes(name.trim()))) {
   new Rule(stack, 'CourierTrackingSchedule', { schedule: Schedule.rate(Duration.minutes(15)) }).addTarget(
