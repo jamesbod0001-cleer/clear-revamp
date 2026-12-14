@@ -39,6 +39,9 @@ import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/storefront/widgets/area_field.dart';
 import 'package:cleer/ui/storefront/import/import_products_screen.dart';
 import 'package:cleer/ui/storefront/share/share_contacts_screen.dart';
+import 'package:cleer/ui/storefront/widgets/setup_checklist.dart';
+import 'package:cleer/ui/common/page_note.dart';
+import 'package:cleer/domain/providers/page_notes_store.dart';
 import 'package:cleer/ui/storefront/widgets/findability_card.dart';
 import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
@@ -108,7 +111,8 @@ class MyStorefrontScreen extends HookConsumerWidget {
         // Card and Badge sit together at the top of the owner's shop, as in the prototype.
         if (store.value != null) IconButton(tooltip: tr.sellerCardTooltip, icon: PhosphorIcon(PhosphorIconsRegular.identificationCard), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerCardScreen()))),
         if (store.value != null) IconButton(tooltip: tr.badge, icon: PhosphorIcon(PhosphorIconsRegular.sealCheck), onPressed: () => SellerBadgeRoute().push(context)),
-        if (store.value != null) IconButton(key: const Key('shop-share'), tooltip: tr.shareContactsTitle, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => openShareContacts(context, shopName: store.value!.name, shopUrl: store.value!.url)),
+        if (store.value != null) IconButton(key: const Key('shop-share'), tooltip: tr.shareContactsTitle, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => openShareContacts(context, shopName: store.value!.name, shopUrl: store.value!.url, onShared: () => ref.read(shopSharedProvider.notifier).mark())),
+        if (store.value != null) const PageNoteHelpButton(id: 'shop'),
       ]),
       body: store.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
@@ -137,6 +141,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+                PageNote(id: 'shop', text: tr.noteShop, icon: PhosphorIconsFill.storefront),
                 StoreHeader(
                   store: s,
                   profile: profile,
@@ -158,6 +163,20 @@ class MyStorefrontScreen extends HookConsumerWidget {
                   ],
                   Expanded(child: _HeaderAction(icon: PhosphorIconsBold.eye, label: tr.preview, onTap: () => PublicStorefrontRoute(handle: s.handle).push(context))),
                 ]),
+                // What a new shop still has to do; gone once the picture, area, first product and first share are done.
+                if (setupStepsLeft(store: s, listingCount: s.listings.length, shared: ref.watch(shopSharedProvider)).isNotEmpty) ...[
+                  const Gap(10),
+                  SetupChecklist(
+                    store: s,
+                    listingCount: s.listings.length,
+                    shared: ref.watch(shopSharedProvider),
+                    onStep: (step) => switch (step) {
+                      SetupStep.picture || SetupStep.area => openEditShop(context, s, act),
+                      SetupStep.product => addListing(),
+                      SetupStep.share => openShareContacts(context, shopName: s.name, shopUrl: s.url, onShared: () => ref.read(shopSharedProvider.notifier).mark()),
+                    },
+                  ),
+                ],
                 // Can buyers find you? Says so, or names what hides the shop with a button for each.
                 if (ref.watch(shopFindabilityProvider).value case final issues?) ...[
                   const Gap(10),
@@ -176,7 +195,8 @@ class MyStorefrontScreen extends HookConsumerWidget {
                         case FindIssue.notVerified:
                           await VerifyIdentityRoute().push<void>(context);
                         case FindIssue.searchOff:
-                          await DataPrivacyRoute().push<void>(context);
+                          // "Show my shop in Find a product" is switched on the shop's location page.
+                          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreLocationScreen()));
                         case FindIssue.lostDispute:
                           break;
                       }

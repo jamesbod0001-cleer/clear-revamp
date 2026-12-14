@@ -7,6 +7,8 @@ import 'package:cleer/ui/business/tools/real_delivery_prices.dart';
 import 'package:cleer/ui/business/tools/real_deal_picker.dart';
 import 'package:cleer/ui/business/tools/real_promote.dart';
 import 'package:cleer/ui/business/tools/open_store_first.dart';
+import 'package:cleer/ui/common/page_note.dart';
+import 'package:cleer/ui/storefront/import/import_products_screen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_links/widgets/create_payment_link_sheet.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -78,7 +80,7 @@ void openBusinessTool(BuildContext context, String key) {
 
 /// Tools that run on real data for signed-in sellers, in the hub's order. USDT isn't built yet,
 /// so signed-in sellers don't see it.
-const realToolKeys = {'store', 'today', 'paid', 'customers', 'bring', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
+const realToolKeys = {'import', 'store', 'today', 'paid', 'customers', 'bring', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
 
 void _openRealTool(BuildContext context, String key) {
   // These tools live inside another page. The hint says where, and stays until it is read and closed
@@ -92,6 +94,9 @@ void _openRealTool(BuildContext context, String key) {
 
   Widget? screen;
   switch (key) {
+    case 'import':
+      // Products go into the shop, so a seller without one is told to open it first.
+      withStorefront(context, () => openImportProducts(context));
     case 'auto':
       screen = const RealAutopilotScreen();
     case 'today':
@@ -156,7 +161,17 @@ class BusinessToolsScreen extends ConsumerWidget {
     final hour = DateTime.now().hour;
     final part = hour < 12 ? 'morning' : (hour < 17 ? 'afternoon' : 'evening');
     final guest = ref.watch(guestModeProvider);
-    final keys = def.$2.split(' ').where((k) => guest || realToolKeys.contains(k)).toList();
+    final shown = {
+      ...def.$2.split(' ').where((k) => guest || realToolKeys.contains(k)),
+      // Bringing products in from other apps is for signed-in sellers of goods.
+      if (!guest && mode == BizMode.products) 'import',
+    };
+    final grouped = {for (final g in toolGroups) ...g.$2};
+    final groups = [
+      for (final (id, keys) in toolGroups) (id, [for (final k in keys) if (shown.contains(k)) k]),
+      // A tool no section names yet still shows, at the end.
+      ('', [for (final k in shown) if (!grouped.contains(k)) k]),
+    ].where((g) => g.$2.isNotEmpty).toList();
     final rules = [
       if (!guest)
         for (final rule in realRules()) ref.watch(realRuleProvider(rule.$1)),
@@ -190,6 +205,7 @@ class BusinessToolsScreen extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Assets.icons.cleerPrimaryLogo.svg(height: 22),
                     const Spacer(),
+                    const PageNoteHelpButton(id: 'tools'),
                     // Sample names are for preview only. A signed-in seller sees their own initials, or a plain icon.
                     if (guest || initials.isNotEmpty)
                       PAvatar(
@@ -216,7 +232,9 @@ class BusinessToolsScreen extends ConsumerWidget {
                   tr.businessToolsTitle,
                   style: pt(26, w: w6, c: PC.navy, ls: -.02),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                PageNote(id: 'tools', text: tr.noteTools, bottomGap: 4),
+                const SizedBox(height: 4),
                 if (!guest) const StaffShopsCard(),
                 PPills(
                   labels: [for (final m in BizMode.values) modeDefs[m]!.$1],
@@ -277,6 +295,21 @@ class BusinessToolsScreen extends ConsumerWidget {
                   ),
                 )),
                 const SizedBox(height: 16),
+                for (final (id, keys) in groups) ...[
+                  if (id.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      switch (id) { 'sell' => tr.toolsGroupSell, 'paid' => tr.toolsGroupPaid, 'customers' => tr.toolsGroupCustomers, 'delivery' => tr.toolsGroupDelivery, _ => tr.toolsGroupRecords },
+                      key: ValueKey('tools-group-$id'),
+                      style: pt(17, w: w6, c: PC.navy, ls: -.01),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      switch (id) { 'sell' => tr.toolsGroupSellSub, 'paid' => tr.toolsGroupPaidSub, 'customers' => tr.toolsGroupCustomersSub, 'delivery' => tr.toolsGroupDeliverySub, _ => tr.toolsGroupRecordsSub },
+                      style: pt(13, c: PC.slate, h: 1.35),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                 for (var i = 0; i < keys.length; i += 2)
                   Padding(
                     padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
@@ -295,6 +328,8 @@ class BusinessToolsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                ],
               ],
             ),
           ),
@@ -321,6 +356,7 @@ class _ToolCard extends StatelessWidget {
     final t = switch (toolKey) {
       'paid' => (tr.sellPaidTitle, tr.sellPaidHubSub, d.$3),
       'bring' => (tr.sellBringTitle, tr.sellBringHubSub, d.$3),
+      'import' => (tr.toolImportTitle, tr.toolImportSub, d.$3),
       _ => (d.$1, guest ? d.$2 : realToolSubtitles[toolKey] ?? d.$2, d.$3),
     };
     return Material(

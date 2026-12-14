@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/page_notes_store.dart';
 import 'package:cleer/ui/business/tools/tool_screens_a.dart';
 import 'package:cleer/ui/business/tools/tool_screens_b.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
@@ -23,7 +24,7 @@ Future<void> _tap(WidgetTester tester, String text) async {
 
 void main() {
   testWidgets('hub: grid follows the business type and holds the storefront', (tester) async {
-    await _open(tester, const BusinessToolsScreen(), size: const Size(390, 1900));
+    await _open(tester, const BusinessToolsScreen(), size: const Size(390, 2600));
     expect(find.text('Business tools'), findsOneWidget);
     expect(find.text('Autopilot is on'), findsOneWidget);
     expect(find.text('A gown sold, packed, delivered and paid while you slept'), findsOneWidget);
@@ -43,8 +44,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('every tool on any business type sits under one hub heading', () {
+    final grouped = [for (final g in toolGroups) ...g.$2];
+    expect(grouped.toSet().length, grouped.length, reason: 'a tool is listed under two headings');
+    for (final m in BizMode.values) {
+      for (final k in modeDefs[m]!.$2.split(' ')) {
+        expect(grouped, contains(k), reason: '$k has no heading');
+      }
+    }
+    for (final k in grouped) {
+      expect(toolDefs.keys, contains(k));
+    }
+  });
+
+  testWidgets('hub: Products shows the five headings in order with every tool under its own heading', (tester) async {
+    await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2600), overrides: [...guestOverrides, localFlagsProvider.overrideWithValue(LocalFlags(read: (_) async => null, write: (_, _) async {}))]);
+    await tester.pump();
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    final heads = [for (final id in ['sell', 'paid', 'customers', 'delivery', 'records']) top(find.byKey(ValueKey('tools-group-$id')))];
+    expect(heads, [...heads]..sort());
+    expect(find.text('Sell'), findsOneWidget);
+    expect(find.text('Get paid'), findsOneWidget);
+    expect(find.text('Records'), findsOneWidget);
+    final shown = modeDefs[BizMode.products]!.$2.split(' ');
+    for (final (i, (_, keys)) in toolGroups.indexed) {
+      for (final k in keys.where(shown.contains)) {
+        final y = top(find.text(toolDefs[k]!.$1));
+        expect(y, greaterThan(heads[i]), reason: k);
+        if (i + 1 < heads.length) expect(y, lessThan(heads[i + 1]), reason: k);
+      }
+    }
+    // Bringing products in needs a signed-in seller, so the preview does not offer it.
+    expect(find.text('Import products'), findsNothing);
+    expect(find.text('Everything for running your business, grouped by what you want to do.'), findsOneWidget);
+    await snap(tester, 'tools_hub_grouped');
+  });
+
   testWidgets('every hub card opens its screen', (tester) async {
-    await _open(tester, const BusinessToolsScreen(), size: const Size(390, 2400));
+    await _open(tester, const BusinessToolsScreen(), size: const Size(390, 2800));
     const titles = {
       'today': 'While you were away', 'customers': 'Your best week is coming', 'promote': 'Post now', 'supplier': 'Buying stock', 'pre': 'Pre-order',
       'voice': 'Now say what it is', 'warn': 'Orders waiting to ship', 'stock': 'Try it: a buyer pays for a gown', 'delivery': 'From Lekki to', 'track': 'Order #8F2K',

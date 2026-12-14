@@ -88,6 +88,8 @@ class RealAutopilotScreen extends HookConsumerWidget {
     final settingsKnown = settings.every((setting) => setting.hasValue && !setting.hasError);
     final yours = steps.where((s) => s.$4).length;
     return PScreen(
+      noteId: 'auto',
+      note: tr.noteAuto,
       title: tr.rtAutopilot,
       tag: on > 0 ? tr.rtOn : settingsKnown ? tr.rtOff : tr.rtChecking,
       tagGreen: on > 0,
@@ -259,6 +261,8 @@ class RealTodayScreen extends ConsumerWidget {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final held = waiting.fold<double>(0, (t, a) => t + a.amount);
     return PScreen(
+      noteId: 'today',
+      note: tr.noteToday,
       title: 'Today',
       trailing: '${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]}',
       children: [
@@ -437,7 +441,7 @@ class RealCustomersScreen extends ConsumerWidget {
             Text(k, style: pt(12, c: PC.slate)),
           ]),
         );
-    return PScreen(title: tr.rtCustomers, children: [
+    return PScreen(noteId: 'customers', note: tr.noteCustomers, title: tr.rtCustomers, children: [
       if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
       if (data.hasError && !data.isLoading) LoadFailedNote(error: data.error!, onRetry: () => ref.invalidate(_customersProvider)),
       if (data.hasValue && !data.hasError && c == null) PNote(tone: PTone.grey, body: tr.rtCustomersEmpty),

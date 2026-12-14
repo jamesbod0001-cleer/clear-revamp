@@ -1,4 +1,5 @@
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/common/page_note.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
@@ -92,11 +93,12 @@ class EditShopScreen extends HookConsumerWidget {
     Widget label(String text) => Padding(padding: const EdgeInsets.only(top: 20, bottom: 12), child: Text(text, style: context.typo.titleSmall));
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr.editShopTitle)),
+      appBar: AppBar(title: Text(tr.editShopTitle), actions: const [PageNoteHelpButton(id: 'edit-shop')]),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+            PageNote(id: 'edit-shop', text: tr.noteEditShop),
             KitCard(
               child: Row(children: [
                 ShopAvatar(name: name.text.isEmpty ? store.name : name.text, logoKey: logo.value, size: 72, onEdit: choosePicture, resolve: resolvePicture),

@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/page_notes_store.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
@@ -33,7 +34,11 @@ void main() {
       ...guestOverrides,
       myStorefrontProvider.overrideWith((ref) async => _store),
       sellerProfileProvider('tunde').overrideWith((ref) async => _profile),
+      localFlagsProvider.overrideWithValue(LocalFlags(read: (_) async => null, write: (_, _) async {})),
     ]);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('page-note-shop')), findsOneWidget);
+    expect(find.byKey(const Key('setup-checklist')), findsOneWidget);
     expect(find.text('Tunde’s Gadgets'), findsOneWidget);
     expect(find.text('Trust 92'), findsOneWidget);
     expect(find.text('Silver seller'), findsOneWidget);
