@@ -40,12 +40,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Route: PublicStorefrontRoute (/s/:handle) — public, like /a/:shortCode. "Buy safely" creates an escrow agreement.
 class PublicStorefrontScreen extends HookConsumerWidget {
-  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken});
+  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken, this.buyNow = false});
   final String handle;
   final bool fromBadge;
 
   /// From "Buy with escrow" in Find a product: that listing is shown first.
   final String? listingId;
+
+  /// From "Buy safely" on a Find result: checkout for [listingId] opens straight away, with no second tap here.
+  final bool buyNow;
 
   /// From a seller's own WhatsApp message (Bring-2): lets the seller see that this customer opened the shop.
   final String? bringToken;
@@ -223,6 +226,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                     for (final l in ordered)
                       _ListingCard(
                         key: ValueKey(l.id),
+                        buyNow: buyNow && l.id == listingId,
                         l: BundleView.of(l, s.listings) == null ? l : withBundleStock(l, BundleView.of(l, s.listings)!),
                         bundle: BundleView.of(l, s.listings),
                         ownerId: s.ownerId,
@@ -342,7 +346,9 @@ class _PromoEntry extends HookConsumerWidget {
 }
 
 class _ListingCard extends HookConsumerWidget {
-  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false});
+  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false, this.buyNow = false});
+  /// Opened from a Find result's "Buy safely": this card starts its checkout once, as if its button were tapped.
+  final bool buyNow;
   /// The shop has a pickup address, so courier prices can be shown before the buyer pays.
   final bool courierReady;
   final String ownerId;
@@ -468,6 +474,19 @@ class _ListingCard extends HookConsumerWidget {
         if (context.mounted) buying.value = false;
       }
     }
+    // A visitor who is not signed in creates an account or logs in, then comes back to this item.
+    void startBuy() {
+      final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+      accountGuard(context, ref, buy, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': l.id}).toString());
+    }
+    // Opened from a Find result: start this item's checkout once, when it can be bought as it stands.
+    useEffect(() {
+      if (!buyNow || l.quoteOnly || l.stock == 0 || batchClosed || appointmentClosed) return null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) startBuy();
+      });
+      return null;
+    }, const []);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -568,11 +587,7 @@ class _ListingCard extends HookConsumerWidget {
                           appointmentClosed ||
                           buying.value
                       ? null
-                      // A visitor who is not signed in creates an account or logs in, then comes back to this item.
-                      : () {
-                          final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
-                          accountGuard(context, ref, buy, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': l.id}).toString());
-                        },
+                      : startBuy,
                   child: Text(
                     l.quoteOnly
                         ? tr.buy2AskForQuote

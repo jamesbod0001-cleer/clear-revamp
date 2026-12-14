@@ -1112,7 +1112,8 @@ class _SellerCard extends StatelessWidget {
     ].join(' · ');
     final storeLocation = PublicStorefrontRoute(handle: handle).location;
     final listingId = seller['listingId'];
-    final buyLocation = listingId is String ? Uri(path: storeLocation, queryParameters: {'listing': listingId}).toString() : storeLocation;
+    // "Buy safely" opens the shop with this item's checkout already started (buy=1), so there is no second Buy tap.
+    final buyLocation = listingId is String ? Uri(path: storeLocation, queryParameters: {'listing': listingId, 'buy': '1'}).toString() : storeLocation;
     final look = _itemLook(seller['product'] as String? ?? '');
     final cost = findCost(seller);
     final starts = DateTime.tryParse('${seller['startsAt'] ?? ''}')?.toLocal();
@@ -1282,12 +1283,15 @@ class _BusinessCard extends HookConsumerWidget {
   final String area;
 
   static final _phone = RegExp(r'^\+234\d{10}$');
+  static final _landline = RegExp(r'^\+234\d{7,9}$');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final name = business['name'] as String;
     final phone = business['phone'];
     final validPhone = phone is String && _phone.hasMatch(phone) ? phone : null;
+    // A landline (fewer digits) cannot take WhatsApp or a Cleer invite, but it can still be called.
+    final callPhone = validPhone ?? (phone is String && _landline.hasMatch(phone) ? phone : null);
     final rating = business['rating'];
     final openNow = business['openNow'];
     final addr = [
@@ -1320,14 +1324,14 @@ class _BusinessCard extends HookConsumerWidget {
       ..showSnackBar(SnackBar(content: Text(m)));
 
     Future<void> call() async {
-      if (validPhone == null) return;
+      if (callPhone == null) return;
       try {
-        if (await launchUrl(Uri(scheme: 'tel', path: validPhone))) return;
+        if (await launchUrl(Uri(scheme: 'tel', path: callPhone))) return;
       } catch (_) {
         // Desktop browsers and some devices cannot place calls.
       }
-      await Clipboard.setData(ClipboardData(text: validPhone));
-      if (context.mounted) toast(tr.nearbyCallUnavailable(validPhone));
+      await Clipboard.setData(ClipboardData(text: callPhone));
+      if (context.mounted) toast(tr.nearbyCallUnavailable(callPhone));
     }
 
     Future<void> directions() async {
@@ -1442,7 +1446,7 @@ class _BusinessCard extends HookConsumerWidget {
             ),
           Container(height: 1, color: _hair),
           Row(children: [
-            if (validPhone != null) ...[
+            if (callPhone != null) ...[
               Expanded(flex: 8, child: _CardAction(icon: PhosphorIconsBold.phone, label: tr.findCall, fg: _blue, onTap: call)),
               Container(width: 1, height: 42, color: _hair),
             ],

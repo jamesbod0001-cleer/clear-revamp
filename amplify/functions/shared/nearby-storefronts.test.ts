@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { approximateNearbyLocation, searchNearbyStorefronts as rawSearch } from './nearby-storefronts';
+import { approximateNearbyLocation, listingMatch, searchNearbyStorefronts as rawSearch } from './nearby-storefronts';
 
 // Every seller in these searches has a payout bank unless a test says otherwise (noBank lists owners without one).
 const noBank = new Set<string>();
@@ -257,4 +257,71 @@ test('a shop with no payout bank is not shown, and a seller with few completed d
     assert.equal(sellers.find(s => s.handle === 'paid').newSeller, true);
     assert.equal(sellers.find(s => s.handle === 'seasoned').newSeller, false);
   } finally { noBank.clear(); }
+});
+
+const q = (text: string) => text.toLowerCase().replace(/([a-z])(\d)/g, '$1 $2').replace(/(\d)([a-z])/g, '$1 $2').split(/\s+/);
+
+test('a plural, another name for the thing, or one wrong letter still finds the item', () => {
+  assert.equal(listingMatch('Bone straight wig 22 inches', q('bone straight wigs 22 inches'))?.match, 'exact');
+  assert.equal(listingMatch('Samsung Galaxy A54 phone', q('samsung handset'))?.match, 'exact');
+  assert.equal(listingMatch('Samsung 43 inch television', q('samsumg tv'))?.match, 'exact');
+  assert.equal(listingMatch('Sumec Firman generator 3 kva', q('3kva gen'))?.match, 'exact');
+  // A word-for-word title still ranks above a looser one.
+  assert.ok(listingMatch('Ankara fabric', q('ankara fabric'))!.relevance > listingMatch('Ankara fabrics, 6 yards', q('ankara fabric'))!.relevance);
+});
+
+test('loosening never swaps one thing for another', () => {
+  assert.equal(listingMatch('Blue skirt', q('blue shirt')), null, 'a short word one letter off is another word');
+  assert.equal(listingMatch('iPhone 12', q('iphone 13')), null, 'a model number must be written');
+  assert.equal(listingMatch('iPhone 130 case', q('iphone 13')), null);
+  assert.equal(listingMatch('Hair dryer', q('wig')), null);
+  assert.equal(listingMatch('Leather belt', q('leather bag')), null);
+});
+
+test('what the title leaves out can come from the description, shelf or tag, but the thing is named in the title', () => {
+  assert.equal(listingMatch('Samsung Galaxy A54', q('samsung phone'), 'Clean UK used phone with charger')?.match, 'exact');
+  assert.equal(listingMatch('iPhone 13', q('uk used iphone 13'), 'UK used')?.match, 'exact');
+  assert.equal(listingMatch('Galaxy A54', q('iphone 13'), 'Better than an iPhone 13'), null, 'a description alone never makes a match');
+  assert.equal(listingMatch('iPhone 12', q('iphone 13'), 'Also have iPhone 13'), null, 'the model must be in the title');
+  assert.ok(listingMatch('Samsung Galaxy A54 phone', q('samsung phone'))!.relevance > listingMatch('Samsung Galaxy A54', q('samsung phone'), 'phone')!.relevance);
+});
+
+test('among exact matches the nearest comes first, then the lowest price; one list that fails does not stop the search', async () => {
+  const shops = [
+    { id: 'far', ownerId: 'far', name: 'far', handle: 'far', status: 'LIVE', city: 'Lagos', nearbyLatitude: 6.60, nearbyLongitude: 3.50 },
+    { id: 'near-dear', ownerId: 'near-dear', name: 'near-dear', handle: 'near-dear', status: 'LIVE', city: 'Lagos', nearbyLatitude: 6.60, nearbyLongitude: 3.36 },
+    { id: 'near-cheap', ownerId: 'near-cheap', name: 'near-cheap', handle: 'near-cheap', status: 'LIVE', city: 'Lagos', nearbyLatitude: 6.60, nearbyLongitude: 3.36 },
+  ];
+  const price: Record<string, number> = { far: 1000, 'near-dear': 9000, 'near-cheap': 7000 };
+  const client = { models: {
+    Storefront: {
+      storefrontsByGeoCell: async () => ({ data: null, errors: [{ message: 'throttled' }] }),
+      storefrontsByCity: async ({ city }: { city: string }) => ({ data: city === 'Lagos' ? shops : [] }),
+    },
+    // The far shop has the longest history: it no longer outranks a nearer exact match.
+    User: { get: async ({ id }: { id: string }) => ({ data: { kycTier: 'NIN', accountStatus: 'ACTIVE', lostDisputes: 0, trustScore: id === 'far' ? 95 : 50, completedCount: id === 'far' ? 80 : 4 } }) },
+    Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) => ({ data: [{ id: storefrontId, active: true, title: 'Desk fan', price: price[storefrontId] }] }) },
+    Rating: { ratingsByRatee: async () => ({ data: [] }) },
+  } };
+  const found: any = await searchNearbyStorefronts(client as any, { city: 'Lagos', product: 'desk fans', latitude: 6.60, longitude: 3.35 } as any);
+  assert.deepEqual(found.sellers.map((s: any) => s.handle), ['near-cheap', 'near-dear', 'far']);
+});
+
+test('a shop is found among many paused shops in the same city', async () => {
+  const paused = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, ownerId: `p${i}`, name: 'x', handle: `paused-${i}`, status: 'PAUSED', city: 'Lagos' }));
+  const live = { id: 'live', ownerId: 'live', name: 'live', handle: 'live-shop', status: 'LIVE', city: 'Lagos' };
+  const rows = [...paused, live];
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }),
+      storefrontsByCity: async ({ city }: { city: string }, { limit, nextToken }: { limit: number; nextToken?: string }) => {
+        if (city !== 'Lagos') return { data: [] };
+        const from = Number(nextToken ?? 0);
+        return { data: rows.slice(from, from + limit), nextToken: from + limit < rows.length ? String(from + limit) : null };
+      } },
+    User: { get: async () => ({ data: { kycTier: 'NIN', accountStatus: 'ACTIVE', lostDisputes: 0 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ id: 'l', active: true, title: 'Desk fan', price: 5000 }] }) },
+    Rating: { ratingsByRatee: async () => ({ data: [] }) },
+  } };
+  const found: any = await searchNearbyStorefronts(client as any, { city: 'Lagos', product: 'desk fan' } as any);
+  assert.deepEqual(found.sellers.map((s: any) => s.handle), ['live-shop']);
 });

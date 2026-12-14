@@ -36,7 +36,7 @@ export function wantedWords(query: string[]) {
  *          model is a different thing: a request for iPhone 13 never brings up iPhone 12.
  * Null when it is something else.
  */
-export function listingMatch(title: string, query: string[]): { relevance: number; match: 'exact' | 'close' } | null {
+export function listingMatch(title: string, query: string[], more = ''): { relevance: number; match: 'exact' | 'close' } | null {
   const words = productWords(title);
   const wanted = wantedWords(query);
   if (wanted.all.every(word => words.includes(word))) {
@@ -44,9 +44,55 @@ export function listingMatch(title: string, query: string[]): { relevance: numbe
     const phrase = query.join(' ');
     return { relevance: text === phrase ? 3 : (` ${text} `).includes(` ${phrase} `) ? 2 : 1, match: 'exact' };
   }
-  const sameThing = wanted.text.length > 0 && [...wanted.text, ...wanted.models].every(word => words.includes(word));
+  // The same words said another way: a plural, another name for the thing, or one wrong letter in a long word
+  // ("wigs" for wig, "handset" for phone, "samsumg"). Numbers are never loosened: a model or a size must be written.
+  const inTitle = (word: string) => says(words, word);
+  if (wanted.all.every(inTitle)) return { relevance: 0.9, match: 'exact' };
+  // What the title leaves out may be in the seller's description, shelf or tag ("UK used", "Phones"). The thing
+  // itself must still be named in the title: at least one wanted word, and every model number.
+  const rest = productWords(more);
+  const anywhere = (word: string) => inTitle(word) || says(rest, word);
+  if (rest.length > 0 && wanted.text.some(inTitle) && wanted.models.every(inTitle) && wanted.all.every(anywhere)) return { relevance: 0.7, match: 'exact' };
+  const sameThing = wanted.text.length > 0 && [...wanted.text, ...wanted.models].every(inTitle);
   if (sameThing && wanted.sizes.length > 0 && words.some(isNumber)) return { relevance: 0.5, match: 'close' };
   return null;
+}
+
+/** Names buyers and sellers use for the same thing. Each group is one thing; the first word stands for the group. */
+const SAME_THING = [
+  ['phone', 'handset', 'mobile', 'smartphone', 'cellphone'], ['laptop', 'notebook'], ['tv', 'television'],
+  ['fridge', 'refrigerator'], ['generator', 'gen'], ['ac', 'aircon', 'airconditioner'], ['sneaker', 'trainer', 'canvas'],
+  ['earphone', 'earpiece', 'earbud'], ['headphone', 'headset'], ['charger', 'adapter', 'adaptor'], 
+  ['bag', 'handbag'], ['trouser', 'pant'], ['slipper', 'slide', 'sandal'], ['cooker', 'stove'],
+  ['perfume', 'fragrance'], ['sofa', 'couch'], ['tyre', 'tire'], ['tablet', 'tab'],
+];
+const GROUP = new Map(SAME_THING.flatMap(group => group.map(word => [word, group[0]] as const)));
+/** One word as it is compared: singular, and the group's own name when it has one. Numbers are left as they are. */
+export function plainWord(word: string): string {
+  if (isNumber(word)) return word;
+  let base = word;
+  if (base.length > 4 && base.endsWith('ies')) base = `${base.slice(0, -3)}y`;
+  else if (base.length > 4 && /(?:s|x|z|ch|sh)es$/.test(base)) base = base.slice(0, -2);
+  else if (base.length > 3 && base.endsWith('s') && !base.endsWith('ss') && !base.endsWith('us')) base = base.slice(0, -1);
+  return GROUP.get(base) ?? base;
+}
+/** One letter wrong, missing or extra, in words long enough that this is a slip and not another word (shirt/skirt). */
+function oneLetterOff(a: string, b: string): boolean {
+  if (a.length < 7 || b.length < 7 || Math.abs(a.length - b.length) > 1 || isNumber(a) || isNumber(b) || a[0] !== b[0]) return false;
+  let i = 0, j = 0, slips = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++slips > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return slips + (a.length - i) + (b.length - j) <= 1;
+}
+/** Whether these words say `word`, allowing a plural, another name for it, or a one-letter slip. */
+function says(words: string[], word: string): boolean {
+  if (words.includes(word)) return true;
+  if (isNumber(word)) return false;
+  const plain = plainWord(word);
+  return words.some(other => !isNumber(other) && (plainWord(other) === plain || oneLetterOff(other, word)));
 }
 
 export function approximateNearbyLocation(latitude: unknown, longitude: unknown) {
@@ -83,10 +129,10 @@ export function distanceKm(from: { latitude: number; longitude: number }, to: ty
   return 12742 * Math.asin(Math.sqrt(Math.min(1, arc)));
 }
 
-async function readSearchPages(query: (nextToken?: string) => Promise<{ data: any[]; errors?: unknown[]; nextToken?: string | null }>) {
+async function readSearchPages(query: (nextToken?: string) => Promise<{ data: any[]; errors?: unknown[]; nextToken?: string | null }>, maxPages = 2) {
   const rows: any[] = [];
   let nextToken: string | undefined;
-  for (let page = 0; page < 2; page++) {
+  for (let page = 0; page < maxPages; page++) {
     const result = await query(nextToken);
     if (result.errors?.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
     rows.push(...result.data);
@@ -130,15 +176,20 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   const now = Date.now();
   // A radius only means something once the buyer shares a location.
   const radiusKm = location ? nearbyRadius(input?.radiusKm) : null;
-  const pages = await Promise.all([
+  // Paused and draft shops share these lists with live ones, so enough is read that they cannot crowd live shops out.
+  const lookups = await Promise.allSettled([
     ...(cityKey ? [...new Set([...cityVariants(city), ...cityVariants(state)])].map(value =>
       readSearchPages(nextToken =>
-        client.models.Storefront.storefrontsByCity({ city: value }, { limit: 10, nextToken }))) : []),
+        client.models.Storefront.storefrontsByCity({ city: value }, { limit: 50, nextToken }), 4)) : []),
     // Shops that shared their area, in the map cells around the buyer.
     ...(location ? geoCellsAround(location.latitude, location.longitude, radiusKm).map(cell =>
       readSearchPages(nextToken =>
-        client.models.Storefront.storefrontsByGeoCell({ geoCell: cell }, { limit: 20, nextToken }))) : []),
+        client.models.Storefront.storefrontsByGeoCell({ geoCell: cell }, { limit: 50, nextToken }), 4)) : []),
   ]);
+  // One list that could not be read leaves out its shops; the search still answers with the rest. Only when none
+  // could be read is the buyer told to try again.
+  const pages = lookups.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+  if (!pages.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
   const shops = new Map<string, any>();
   for (const row of pages.flat()) {
     if (row.status === 'LIVE' && /^[a-z0-9-]{3,24}$/.test(row.handle)) shops.set(row.id, row);
@@ -155,10 +206,10 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     const seller = publicSeller(owner);
     if (!seller?.verified || owner.privacyStorefrontSearch === false || (owner.lostDisputes ?? 0) > 0) return null;
     const listings = await readSearchPages(nextToken =>
-      client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 40, nextToken }));
+      client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 100, nextToken }), 3);
     const best = listings
       .filter((row: any) => row.active === true && (row.stock == null || row.stock > 0) && listingMatchesKind(row.category, kind))
-      .map((row: any) => ({ listing: row, found: listingMatch(row.title ?? '', words) }))
+      .map((row: any) => ({ listing: row, found: listingMatch(row.title ?? '', words, [row.description, row.collection, row.tag].filter(value => typeof value === 'string').join(' ')) }))
       .filter((result: { found: ReturnType<typeof listingMatch> }) => result.found !== null)
       .map((result: any) => ({ listing: result.listing, relevance: result.found.relevance as number, match: result.found.match as 'exact' | 'close' }))
       .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
@@ -214,7 +265,11 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     radiusKm,
     // Boosted shops that already matched go first (labelled Sponsored), at most two; ranking rules still choose who matches.
     sellers: withSponsored(matches.filter(row => row !== null)
-      .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || b.relevance - a.relevance || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.handle.localeCompare(b.handle)), now)
+      // What the buyer asked for comes first: the exact item, then how well the title says it, then the nearest, then
+      // the lowest price. Trust and history settle what is left.
+      .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || b.relevance - a.relevance
+        || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || (a.salePrice ?? a.price ?? Infinity) - (b.salePrice ?? b.price ?? Infinity)
+        || Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || a.handle.localeCompare(b.handle)), now)
       .slice(0, 10)
       .map(({ trust, relevance, boostedUntil, ...row }) => row),
   };
