@@ -33,6 +33,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
 import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
+import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList, sellerQuestionsProvider;
@@ -132,6 +133,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
                 StoreHeader(
                   store: s,
                   profile: profile,
+                  onEditPicture: () => openEditShop(context, s, act),
                   trailing: KitPill(s.isLive ? tr.live : s.status == 'SUSPENDED' ? tr.suspended : tr.paused, tone: s.isLive ? KitTone.good : KitTone.warn),
                 ),
                 const Gap(10),
@@ -218,7 +220,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
                       StoreAboutTab(
                         store: s,
                         profile: profile,
-                        onEdit: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: act)),
+                        onEdit: () => openEditShop(context, s, act),
                         // Storefront board: the seller's tools, each with what it is for.
                         footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           for (final (key, icon, title, sub, open) in <(String, IconData, String, String, VoidCallback)>[

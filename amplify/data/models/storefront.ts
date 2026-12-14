@@ -8,6 +8,7 @@ export const Storefront = a.model({
   ownerId: a.id().required(),
   handle: a.string().required(),      // cleerpayments.com/s/<handle>
   name: a.string().required(),
+  nameChangedAt: a.datetime(),         // the name changes at most once every 30 days (shared/shop-details.ts)
   bio: a.string(),
   logo: a.ref('Photo'),
   city: a.string(),

@@ -18,7 +18,7 @@ const _chatFields =
 const _disputeFields =
     'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim splitPercentToSeller decidedAt awaitingReturn returnPayer returnBookRequestedAt returnState returnInfo';
 const _storeFields =
-    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut';
+    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut logo { key } nameChangedAt';
 const _listingFields =
     'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg ownDeliveryFee ownDeliveryDays callOutFee partsIncluded priceKind';
 

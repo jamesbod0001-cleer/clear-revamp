@@ -21,7 +21,8 @@ import { withinRateLimit } from '../shared/rate-limit';
 import { askQuestion, answerQuestion, hideQuestion, sellerQuestions } from '../shared/listing-questions';
 import { upsertBundle, assertBundleAvailable } from '../shared/storefront-bundles';
 import { bundlePartsOf } from '../shared/storefront-stock';
-import { assertListingMedia } from '../shared/upload-ownership';
+import { assertListingMedia, assertShopLogo } from '../shared/upload-ownership';
+import { cleanShopName, instagramHandle, nameChange } from '../shared/shop-details';
 import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
@@ -153,7 +154,7 @@ export const handler = async (event: any) => {
       const { data: taken } = await client.models.Storefront.storefrontByHandle({ handle });
       if (taken.length) fail('HANDLE_TAKEN');
       const city = cityOf(p.city);
-      const created = await client.models.Storefront.create({ ownerId: sub, handle, name: p.name ?? `${user.legalFirstName}'s store`, bio: p.bio, ...(city ? { city } : {}), whatsapp: p.whatsapp, instagram: p.instagram, status: 'LIVE', isRegisteredBusiness: user.kycTier === 'BUSINESS', createdAt: now });
+      const created = await client.models.Storefront.create({ ownerId: sub, handle, name: p.name == null || p.name === '' ? `${user.legalFirstName}'s store` : cleanShopName(p.name), bio: p.bio, ...(city ? { city } : {}), whatsapp: p.whatsapp, instagram: instagramHandle(p.instagram), status: 'LIVE', isRegisteredBusiness: user.kycTier === 'BUSINESS', createdAt: now });
       if (created.errors?.length || !created.data) fail('SAVE_FAILED', 'We could not create your storefront. Please try again.');
       return JSON.stringify(created.data);
     }
@@ -169,6 +170,13 @@ export const handler = async (event: any) => {
         if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
       }
       if (Object.hasOwn(patch, 'city')) patch.city = cityOf(patch.city);
+      // Edit shop: the name is tidied and changes at most once every 30 days; the picture must be the seller's own upload.
+      if (Object.hasOwn(patch, 'name')) {
+        patch.name = cleanShopName(patch.name);
+        if (nameChange(store, patch.name, now).changed) patch.nameChangedAt = now; else delete patch.name;
+      }
+      if (Object.hasOwn(patch, 'logo')) patch.logo = await assertShopLogo(client, sub, patch.logo);
+      if (Object.hasOwn(patch, 'instagram')) patch.instagram = instagramHandle(patch.instagram);
       if (Object.hasOwn(patch, 'whatsapp')) {
         // Buyers open a WhatsApp chat with this number, so it must be a real international number or nothing.
         const digits = String(patch.whatsapp ?? '').replace(/\D/g, '').replace(/^0/, '234');

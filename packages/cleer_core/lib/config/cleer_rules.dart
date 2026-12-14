@@ -193,6 +193,12 @@ abstract final class CleerRules {
   /// A new shop: until the seller completes [newSellerDeals] deals, one order's items cost at most
   /// [newSellerOrderCap] naira. Mirrors RULES.orders.newSellerDeals / newSellerOrderCapNgn.
   static const int newSellerDeals = 3;
+
+  /// A shop's name: its length, and how many days pass between changes. Mirrors RULES.storefront.
+  static const int shopNameMin = 3;
+  static const int shopNameMax = 40;
+  static const int shopNameChangeDays = 30;
+
   static const int newSellerOrderCap = 50000;
   /// A shop's own delivery fee on a listing, at most (RULES.orders.listingOwnDeliveryFeeMax), and how many days ahead.
   static const double listingOwnDeliveryFeeMax = 5000;

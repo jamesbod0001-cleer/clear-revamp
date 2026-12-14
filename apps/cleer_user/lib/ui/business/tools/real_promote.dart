@@ -1,3 +1,4 @@
+import 'package:cleer/ui/storefront/widgets/shop_avatar.dart';
 import 'dart:convert';
 
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -99,7 +100,7 @@ class RealPromoteScreen extends HookConsumerWidget {
             decoration: HeroCard.decoration(radius: 22),
             child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                PAvatar(storeInitials(store.name), bg: PC.heroTile, fg: AppColors.onHero, size: 34),
+                ShopAvatar(name: store.name, logoKey: store.logoKey, size: 34, background: PC.heroTile, foreground: AppColors.onHero),
                 const SizedBox(width: 8),
                 Expanded(child: Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(14, w: w6, c: AppColors.onHero))),
                 if (profile.verified)

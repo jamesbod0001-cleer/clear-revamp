@@ -107,3 +107,24 @@ test('a new seller’s item and order stay within the new-seller cap, which lift
   const two = await call('buyListing', { listingId: fan.id, quantity: 2 }, 'buyer');
   assert.equal(db.table('Agreement').get(two.id)!.amount, 60000);
 });
+
+test('Edit shop: the name is tidied and changes once in 30 days; the picture must be the seller’s own', async () => {
+  db.seed('User', { id: 'seller', firstName: 'Tunde', legalFirstName: 'Tunde', kycTier: 'NIN', identityId: 'eu-west-1:seller' });
+  await call('create', { name: 'Tunde Gadgets', handle: 'tunde-gadgets', city: 'Ikeja' });
+  // Saving the page with the name as it was is not a name change.
+  await call('update', { name: 'Tunde Gadgets', bio: 'Phones and laptops' });
+  assert.equal(db.rows('Storefront')[0].nameChangedAt, undefined);
+  const renamed = await call('update', { name: '  Tunde  Phones 0803 123 4567 ', instagram: 'https://instagram.com/tunde.phones/' });
+  assert.equal(renamed.name, 'Tunde Phones');
+  assert.equal(renamed.instagram, 'tunde.phones');
+  assert.ok(db.rows('Storefront')[0].nameChangedAt);
+  await assert.rejects(call('update', { name: 'Tunde Laptops' }), /NAME_CHANGE_WAIT\|You can change your shop name again on/);
+  await assert.rejects(call('update', { name: 'ab' }), /INVALID_NAME/);
+  // Other details still save while the name waits.
+  assert.equal((await call('update', { name: 'Tunde Phones', hours: 'Mon to Sat' })).hours, 'Mon to Sat');
+
+  const withLogo = await call('update', { logo: { key: 'storefronts/eu-west-1:seller/logo/1.jpg' } });
+  assert.deepEqual(withLogo.logo, { key: 'storefronts/eu-west-1:seller/logo/1.jpg' });
+  await assert.rejects(call('update', { logo: { key: 'storefronts/eu-west-1:someone-else/logo/1.jpg' } }), /INVALID_MEDIA_KEY/);
+  assert.equal((await call('update', { logo: null })).logo, null);
+});

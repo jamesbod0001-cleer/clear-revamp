@@ -16341,5 +16341,43 @@
   "bdaTitleAbroad": "Add your address abroad",
   "bdaBodyAbroad": "This parcel is going abroad. Add the country and address it should reach. The seller then adds the DHL, UPS or FedEx price, and you'll see the total before paying. The seller sees your full address only after you pay.",
   "abroadSellerWaitTitle": "Going abroad: waiting for the buyer's address",
-  "abroadSellerWaitBody": "The buyer adds the country and address first. You then add the DHL, UPS or FedEx shipping price, and the buyer sees the total before paying. Nothing for you to do yet."
+  "abroadSellerWaitBody": "The buyer adds the country and address first. You then add the DHL, UPS or FedEx shipping price, and the buyer sees the total before paying. Nothing for you to do yet.",
+  "editShopTitle": "Edit shop",
+  "editShopAboutSection": "About your shop",
+  "editShopReachSection": "How buyers reach you",
+  "editShopDeliverySection": "Delivery and returns",
+  "editShopArea": "City or area",
+  "editShopAreaHelp": "Buyers near this area see your shop in Find a product.",
+  "shopPictureTitle": "Shop picture",
+  "shopPictureHelp": "A clear logo or photo helps buyers recognise your shop.",
+  "shopPictureAdd": "Add a picture",
+  "shopPictureChange": "Change picture",
+  "shopPictureRemove": "Remove",
+  "shopPictureFailed": "We could not add that picture. Please try again.",
+  "shopInstagram": "Instagram name",
+  "shopInstagramHint": "kemihair",
+  "shopNameHelp": "Buyers know you by this name. You can change it once every {days} days.",
+  "@shopNameHelp": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "shopNameWait": "You can change the name again on {date}.",
+  "@shopNameWait": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "shopLinkFixed": "Your shop link stays the same: {link}",
+  "@shopLinkFixed": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  }
 }

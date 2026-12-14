@@ -1,4 +1,5 @@
 // Seller tools, shop and link fixes (Dec 2026 walk-through): each test follows what a person taps.
+import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -538,8 +539,8 @@ void main() {
       await tester.ensureVisible(about);
       await tester.tap(about);
       await tester.pumpAndSettle();
-      expect(find.byType(StoreDetailsSheet), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
+      expect(find.byType(EditShopScreen), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.widgetWithText(KitChip, 'Offers'));
