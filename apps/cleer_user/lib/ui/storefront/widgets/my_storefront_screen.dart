@@ -38,6 +38,7 @@ import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
 import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/storefront/widgets/area_field.dart';
 import 'package:cleer/ui/storefront/import/import_products_screen.dart';
+import 'package:cleer/ui/storefront/share/share_contacts_screen.dart';
 import 'package:cleer/ui/storefront/widgets/findability_card.dart';
 import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
@@ -107,7 +108,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
         // Card and Badge sit together at the top of the owner's shop, as in the prototype.
         if (store.value != null) IconButton(tooltip: tr.sellerCardTooltip, icon: PhosphorIcon(PhosphorIconsRegular.identificationCard), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerCardScreen()))),
         if (store.value != null) IconButton(tooltip: tr.badge, icon: PhosphorIcon(PhosphorIconsRegular.sealCheck), onPressed: () => SellerBadgeRoute().push(context)),
-        if (store.value != null) IconButton(tooltip: tr.share, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => shareText(context, tr.shopWithMeSafelyOnCleer('${store.value!.url}'))),
+        if (store.value != null) IconButton(key: const Key('shop-share'), tooltip: tr.shareContactsTitle, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => openShareContacts(context, shopName: store.value!.name, shopUrl: store.value!.url)),
       ]),
       body: store.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),

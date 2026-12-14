@@ -16511,5 +16511,56 @@
         "type": "int"
       }
     }
-  }
+  },
+  "shareContactsTitle": "Share with contacts",
+  "shareContactsTileSub": "Send your shop link to people you already know on WhatsApp.",
+  "shareContactsHeading": "Tell the people who already buy from you",
+  "shareContactsSub": "Send each person the link to {name}. WhatsApp opens with the message typed for you.",
+  "@shareContactsSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareContactsMessage": "Your message",
+  "shareContactsWho": "Who should get it?",
+  "shareContactsPrivate": "Numbers stay on your phone. Cleer does not keep them.",
+  "shareContactsPick": "Pick from contacts",
+  "shareContactsPaste": "Type or paste phone numbers",
+  "shareContactsPasteOr": "Or type or paste phone numbers",
+  "shareContactsAdd": "Add numbers",
+  "shareContactsPeople": "{count, plural, =1{1 person} other{{count} people}}",
+  "@shareContactsPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareContactsSent": "{sent} of {total} sent",
+  "@shareContactsSent": {
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shareContactsSend": "Send",
+  "shareContactsOpened": "Sent",
+  "shareContactsOther": "Share another way",
+  "shareContactsNoNumbers": "We could not find a phone number in that. Check and try again.",
+  "shareContactsNoNumber": "{name} has no phone number saved.",
+  "@shareContactsNoNumber": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareContactsAlready": "Already on your list.",
+  "shareContactsPickFailed": "Could not open your contacts. Type the number instead."
 }
