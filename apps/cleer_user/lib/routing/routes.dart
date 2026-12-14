@@ -764,7 +764,7 @@ class WantedNearYouRoute extends GoRouteData with $WantedNearYouRoute {
 
 class StorefrontRoute extends GoRouteData with $StorefrontRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) => const MyStorefrontScreen();
+  Widget build(BuildContext context, GoRouterState state) => MyStorefrontScreen(startAdd: state.uri.queryParameters['add']);
 }
 
 class ActivityDetailRoute extends GoRouteData with $ActivityDetailRoute {

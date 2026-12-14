@@ -11,7 +11,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 
 const openStoreFirstTitle = 'Open your storefront first';
 const openStoreFirstBody =
-    'Products, pre-orders, stock, bookings and staff all live in your storefront. See what you need to open it, then come back here.';
+    'Products, pre-orders, stock, bookings and staff all live in your storefront. With a verified ID and a payout bank you can open it today.';
 
 /// Says a tool needs a storefront, with the way to open one. Used inside a tool screen.
 class OpenStoreFirstNote extends StatelessWidget {

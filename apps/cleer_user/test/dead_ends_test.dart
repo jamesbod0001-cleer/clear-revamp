@@ -79,7 +79,7 @@ void main() {
   testWidgets('a Business tools hint is in the app language and opens the page it points to', (tester) async {
     await pumpScreen(
       tester,
-      Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () => openBusinessTool(context, 'voice'), child: const Text('open')))),
+      Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () => openBusinessTool(context, 'stock'), child: const Text('open')))),
       // A seller with a storefront: the tool lives there, so the hint names its real button.
       overrides: [myStorefrontProvider.overrideWith((ref) async => const Storefront(id: 's', ownerId: 'u', handle: 'ada', name: 'Ada', status: 'LIVE'))],
       extraRoutes: [GoRoute(path: StorefrontRoute().location, builder: (_, _) => const Scaffold(body: Text('Shop')))],
@@ -87,7 +87,7 @@ void main() {
     await tester.tap(find.text('open'));
     await settle(tester);
     expect(find.text('Shop'), findsOneWidget);
-    expect(find.text(tr.bizHintVoiceListing), findsOneWidget);
+    expect(find.text(tr.bizHintStockListing), findsOneWidget);
   });
 
   testWidgets('Close account opens the exit survey, and choosing support is recorded', (tester) async {
