@@ -5,11 +5,14 @@ import { createActivityRecord } from './activity.utils';
 import { cityVariants, clean as cleanPlace, distanceKm } from './nearby-storefronts';
 import { publicSeller, sellerMayAcceptOrders } from './public-seller';
 import { preAccepted, sellerPayoutDestination } from './seller-checkout';
+import { RULES } from './rules';
+import { askItem, type ShopAskStore } from './shop-ask';
 
 /**
  * "Your requests" on Find a product: which shops (found on Google) a buyer asked about an item, from the buyer's
- * own WhatsApp or phone. Cleer never contacts a shop: it cannot see replies, so the buyer records them with a tap,
- * and the deadline job nudges the buyer when a shop is slow.
+ * own WhatsApp or phone, or had Cleer ask for them (shared/shop-ask.ts). When the buyer asks, Cleer cannot see the
+ * reply, so the buyer records it with a tap; when Cleer asks, the shop's reply is recorded here. The deadline job
+ * nudges the buyer when a shop is slow.
  */
 
 export type ShopState = 'ASKED' | 'HAS_IT' | 'NO' | 'NO_REPLY';
@@ -17,6 +20,8 @@ export type RequestShop = {
   key: string; name: string; phone: string | null; mapUrl: string | null;
   askedAt: string; state: ShopState; remindedAt?: string | null;
   agreementId?: string | null; dealAt?: string | null; dealNudgedAt?: string | null;
+  // Cleer asked this shop on WhatsApp for the buyer: when, what it answered, and whether the message could not go.
+  cleerAskedAt?: string | null; reply?: string | null; repliedAt?: string | null; cleerFailed?: boolean;
 };
 
 export const REQUEST_RULES = {
@@ -52,7 +57,8 @@ export function requestView(row: any) {
     id: row.id, item: row.item, area: row.area ?? null, status: row.status, openedAt: row.openedAt,
     closedReason: row.closedReason ?? null,
     shops: shopsOf(row).map(s => ({ key: s.key, name: s.name, phone: s.phone, mapUrl: s.mapUrl, askedAt: s.askedAt,
-      state: s.state, remindedAt: s.remindedAt ?? null, agreementId: s.agreementId ?? null })),
+      state: s.state, remindedAt: s.remindedAt ?? null, agreementId: s.agreementId ?? null,
+      cleerAskedAt: s.cleerAskedAt ?? null, reply: s.reply ?? null, repliedAt: s.repliedAt ?? null, cleerFailed: s.cleerFailed === true })),
     // "Wanted": posted to Cleer sellers near the buyer, and the offers they sent back.
     wanted: row.wanted === true, budget: row.budget ?? null, postedAt: row.postedAt ?? null, sellersTold: row.sellersTold ?? 0,
     // Find-Ask / Find-Quotes: a product or a service job, and the structured details the buyer gave.
@@ -195,7 +201,7 @@ export async function openRequests(client: any, sub: string) {
 }
 
 /** The buyer asked a shop (or reminded one). Adds the shop to the open request for this item, or starts one. */
-export async function recordAsk(client: any, sub: string, p: any, now = new Date()) {
+export async function recordAsk(client: any, sub: string, p: any, now = new Date(), cleer = false) {
   const item = clean(p?.item, 100);
   if (item.length < 2) fail('INVALID_ITEM', 'Say what you are looking for.');
   const area = clean(p?.area, 60) || null;
@@ -208,7 +214,7 @@ export async function recordAsk(client: any, sub: string, p: any, now = new Date
   const same = mine.find(r => itemKey(r.item) === itemKey(item));
   if (!same) {
     if (mine.length >= REQUEST_RULES.maxOpen) fail('TOO_MANY_REQUESTS', 'You have too many open requests. Close one you no longer need.');
-    const shop: RequestShop = { key, name, phone, mapUrl: googleMap(p?.shop?.mapUrl), askedAt: at, state: 'ASKED' };
+    const shop: RequestShop = { key, name, phone, mapUrl: googleMap(p?.shop?.mapUrl), askedAt: at, state: 'ASKED', ...(cleer ? { cleerAskedAt: at } : {}) };
     const row = { id: randomUUID(), ownerId: sub, item, area, shops: JSON.stringify([shop]), status: 'OPEN', openedAt: at, version: 0 };
     const r = await client.models.ProductRequest.create(row);
     if (r.errors?.length || !r.data) fail('REQUEST_UNAVAILABLE', 'We couldn’t save this request. Please try again.');
@@ -221,9 +227,10 @@ export async function recordAsk(client: any, sub: string, p: any, now = new Date
       // Asking again is a reminder: the time asked stays, so "no reply" still counts from the first message.
       found.remindedAt = at;
       if (found.state === 'NO_REPLY') found.state = 'ASKED';
+      if (cleer) { found.cleerAskedAt = at; found.cleerFailed = false; }
     } else {
       if (shops.length >= REQUEST_RULES.maxShops) fail('TOO_MANY_SHOPS', 'You have asked enough shops for this item.');
-      shops.push({ key, name, phone, mapUrl: googleMap(p?.shop?.mapUrl), askedAt: at, state: 'ASKED' });
+      shops.push({ key, name, phone, mapUrl: googleMap(p?.shop?.mapUrl), askedAt: at, state: 'ASKED', ...(cleer ? { cleerAskedAt: at } : {}) });
     }
     return { shops: JSON.stringify(shops), ...(area && !row.area ? { area } : {}) };
   });
@@ -552,4 +559,77 @@ export async function declineOffer(client: any, sub: string, p: any) {
     o.state = 'DECLINED';
     return { offers: JSON.stringify(offers) };
   });
+}
+
+/**
+ * Cleer asks a shop for the buyer. The shop and its number come from a Google search Cleer made (never from the
+ * app), the buyer's words are cleaned, and every limit is checked before anything is recorded or sent. [send] hands
+ * the question to the WhatsApp assistant, which sends the approved template.
+ */
+export async function askShopForBuyer(client: any, sub: string, p: any, deps: {
+  store: Pick<ShopAskStore, 'template' | 'shop' | 'stopped'>;
+  limit(name: string, subject: string, max: number, windowSec: number): Promise<boolean>;
+  send(ask: { number: string; shopName: string; item: string; area: string | null; requestId: string; ownerId: string; shopKey: string }): Promise<void>;
+}, now = new Date()) {
+  if (!(await deps.store.template())) fail('NOT_AVAILABLE', 'Cleer can’t ask shops for you yet. Ask on WhatsApp yourself.');
+  const item = askItem(cleanUserText(p?.item, 100));
+  if (item.length < 2) fail('INVALID_ITEM', 'Say what you are looking for.');
+  const area = cleanUserText(p?.area, 60) || null;
+  const shop = await deps.store.shop(p?.placeId);
+  if (!shop) fail('SHOP_UNKNOWN', 'Search again, then ask this shop.');
+  if (await deps.store.stopped(shop.phone)) fail('SHOP_OPTED_OUT', 'This shop has asked Cleer not to message it. Call them or ask on WhatsApp yourself.');
+  const key = shopKey(shop.name, shop.phone);
+  const mine = await openRequests(client, sub);
+  const before = mine.find(r => itemKey(r.item) === itemKey(item))?.shops.find(s => s.key === key);
+  if (before?.cleerAskedAt && !before.cleerFailed && Date.parse(before.cleerAskedAt) > now.getTime() - RULES.shopAsk.sameShopHours * 3_600_000) {
+    fail('ALREADY_ASKED', 'Cleer has already asked this shop for you. We’ll tell you when they reply.');
+  }
+  if (!(await deps.limit('shopAskBuyer', sub, RULES.shopAsk.perBuyerDay, 86_400))) fail('TOO_MANY', 'Cleer has asked enough shops for you today. Ask on WhatsApp yourself, or try again tomorrow.');
+  if (!(await deps.limit('shopAskShop', shop.phone, RULES.shopAsk.perShopDay, 86_400))) fail('SHOP_BUSY', 'This shop has had enough questions from Cleer today. Call them or ask on WhatsApp yourself.');
+  if (!(await deps.limit('shopAskAll', 'all', RULES.shopAsk.allDay, 86_400))) fail('NOT_AVAILABLE', 'Cleer can’t ask more shops today. Ask on WhatsApp yourself.');
+  const view = await recordAsk(client, sub, { item, area, shop: { name: shop.name, phone: shop.phone, mapUrl: p?.mapUrl } }, now, true);
+  try {
+    await deps.send({ number: shop.phone, shopName: shop.name, item, area, requestId: view!.id, ownerId: sub, shopKey: key });
+  } catch {
+    return await markShopAsk(client, { requestId: view!.id, ownerId: sub, shopKey: key }, { failed: true }) ?? view;
+  }
+  return view;
+}
+
+/**
+ * What came of a question Cleer sent: the shop's answer, its words when they were not a plain yes or no, or that the
+ * message could not be sent. Only the request the question was recorded on is touched, and only that shop's row.
+ * Returns null when the request is gone or closed, so a late reply changes nothing.
+ */
+export async function markShopAsk(client: any, ask: { requestId: string; ownerId: string; shopKey: string },
+  result: { verdict?: 'HAS_IT' | 'NO'; reply?: string; failed?: boolean }, now = new Date()) {
+  let item = '', name = '', done = false;
+  const view = await change(client, ask.ownerId, ask.requestId, row => {
+    done = false;
+    if (row.status !== 'OPEN') return null;
+    const shops = shopsOf(row);
+    const shop = shops.find(s => s.key === ask.shopKey);
+    if (!shop || !shop.cleerAskedAt) return null;
+    item = row.item; name = shop.name; done = true;
+    if (result.failed) shop.cleerFailed = true;
+    else {
+      // A deal already set up with this shop keeps its "has it"; a reply never undoes what the buyer did.
+      if (result.verdict && !shop.agreementId) shop.state = result.verdict;
+      shop.reply = result.reply ? cleanUserText(result.reply, RULES.shopAsk.replyMax) || null : null;
+      shop.repliedAt = now.toISOString();
+    }
+    return { shops: JSON.stringify(shops) };
+  }, async id => {
+    const row = await getRow(client, String(id));
+    return row && row.ownerId === ask.ownerId ? row : { status: 'GONE' };
+  }).catch(() => null);
+  if (!done || !view) return null;
+  if (!result.failed) {
+    const heading = result.verdict === 'HAS_IT' ? `${name} has it` : result.verdict === 'NO' ? `${name} doesn’t have it` : `${name} replied`;
+    const text = result.verdict === 'HAS_IT' ? `${name} says they have ${item}. Set up payment through Cleer, and your money is held safely until you get it.`
+      : result.verdict === 'NO' ? `${name} says they don’t have ${item}. Ask another shop.`
+      : `${name} answered about ${item}. See what they said.`;
+    await createActivityRecord(client, ask.ownerId, 'AGREEMENT', heading, text, 'find:requests').catch(() => undefined);
+  }
+  return view;
 }

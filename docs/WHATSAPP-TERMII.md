@@ -97,6 +97,22 @@ Submitted 2026-12-10 on the CleerPayments device as `cleer_deal_invite` (Utility
 
 {{1}} seller, {{2}} item, {{3}} deal link. Once Meta approves it, deploy testing with `WHATSAPP_DEAL_INVITE_TEMPLATE=<that ID>` and `WHATSAPP_VOICE_DEALS_ENABLED=true`. Until then invites go by text (testing sets `OTP_DELIVERY=aws`).
 
+## The shop question template (shared/shop-ask.ts; not submitted yet, owner to approve the wording)
+Cleer asks a shop found on Google, for a buyer, whether it has an item. Name: `cleer_shop_ask`, English, no buttons, no link.
+
+> Hello {{1}}. A customer near {{2}} is looking for: {{3}}
+>
+> Do you have it? Reply YES or NO.
+>
+> This is Cleer, a payment service in Nigeria that helps buyers find shops. Reply STOP and we won't message you again.
+
+Samples: {{1}} = `Kemi Phones`, {{2}} = `Ikeja`, {{3}} = `iPhone 13 Pro 128GB`.
+
+- The shop has not asked to hear from Cleer, so Meta is likely to class this as **Marketing**, not Utility, and may ask how the number was obtained (a public Google Maps business listing).
+- Nothing is sent until the template's Termii id is saved for the environment: `scripts/shop-ask-switch.py on <id>` (testing only; `off` and `status` too). No deploy is needed.
+- Limits are in `RULES.shopAsk`: 10 questions a buyer a day, 3 a shop a day from everyone, 300 in all; a shop with a question unanswered is not sent another; STOP is kept for good (`scripts/shop-ask-switch.py unstop <number>` undoes one).
+- The shop's reply reaches the buyer under "Your requests". A plain YES or NO is read without AI; anything else by the small model (search share of the AI money), and if still unclear the shop is asked once more, then its words are passed on.
+
 ## The card templates (to submit once approved by James; not submitted yet)
 Both are Utility, English, with an IMAGE header. Termii sends them with `POST /api/send/template/media` and `media: {url, caption}` (from Termii's template docs; confirm the path with Termii when submitting). The picture is the deal's own card, so it shows that deal's amount.
 

@@ -39,7 +39,10 @@ class _NearbyAuth extends AuthUseCase {
 }
 
 class _NearbyRepository extends Fake implements GrowthRepository {
-  _NearbyRepository({this.empty = false, this.external = false, this.requests = const [], this.found, this.similar = false});
+  _NearbyRepository({this.empty = false, this.external = false, this.requests = const [], this.found, this.similar = false, this.cleerAsks = false});
+
+  /// Cleer can ask shops for the buyer here (the server says so on a signed-in search).
+  final bool cleerAsks;
 
   /// The search also returns an item that is only similar, and a shop the search named.
   final bool similar;
@@ -80,7 +83,8 @@ class _NearbyRepository extends Fake implements GrowthRepository {
       return Success({'found': found ?? const {}, 'checked': payload['shops']});
     }
     actionCalled = action;
-    return publicLookup('nearbyStorefronts', payload);
+    final r = await publicLookup('nearbyStorefronts', payload);
+    return cleerAsks ? Success({...r.getOrThrow() as Map, 'cleerAsks': true}) : r;
   }
 
   @override
@@ -98,6 +102,7 @@ class _NearbyRepository extends Fake implements GrowthRepository {
         'businesses': [
           {
             if (found != null) ...{'id': 'ChIJoutsideshop1', 'online': true},
+            if (cleerAsks) 'id': 'ChIJoutsideshop1',
             'name': 'Outside phone shop',
             'address': 'Lagos, Nigeria',
             'mapUrl': 'https://www.google.com/maps/dir/?api=1',
@@ -479,6 +484,44 @@ void main() {
     final uri = Uri.parse(location);
     expect(uri.path, '/agreements/create_agreement/send');
     expect(uri.queryParameters, {'item': 'iPhone 13 Pro', 'to': '+2348021234567', 'req': 'req1', 'shop': '+2348021234567'});
+  });
+
+  testWidgets('where Cleer can ask for the buyer, one tap sends the shop by its place id only, never a phone number', (tester) async {
+    final repository = _NearbyRepository(external: true, cleerAsks: true);
+    await _open(tester, repository, signedIn: true);
+    await _search(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-ask-for-me')));
+    await tester.tap(find.byKey(const ValueKey('shop-ask-for-me')));
+    await tester.pumpAndSettle();
+    final ask = repository.requestCalls.where((c) => c.$1 == 'productRequestAskForMe').single.$2;
+    expect(ask['item'], 'iPhone 13');
+    expect(ask['placeId'], 'ChIJoutsideshop1');
+    expect(ask.containsKey('phone'), isFalse);
+    expect(ask.containsKey('shop'), isFalse);
+    expect(find.byKey(const ValueKey('shop-cleer-asked')), findsOneWidget);
+    expect(find.text('Ask on WhatsApp'), findsOneWidget, reason: 'the buyer can still ask from their own WhatsApp');
+  });
+
+  testWidgets('where Cleer cannot ask, there is no such button', (tester) async {
+    await _open(tester, _NearbyRepository(external: true), signedIn: true);
+    await _search(tester);
+    expect(find.byKey(const ValueKey('shop-ask-for-me')), findsNothing);
+  });
+
+  testWidgets('Your requests shows what a shop wrote back to Cleer, and when Cleer could not reach it', (tester) async {
+    final at = DateTime.now().subtract(const Duration(minutes: 5)).toIso8601String();
+    await _open(tester, _NearbyRepository(requests: [
+      {'id': 'req1', 'item': 'iPhone 13', 'status': 'OPEN', 'shops': [
+        {'key': '+2348021234567', 'name': 'Outside phone shop', 'phone': '+2348021234567', 'askedAt': at, 'state': 'HAS_IT', 'cleerAskedAt': at, 'reply': 'Yes, 128GB is 650k'},
+        {'key': '+2348021234568', 'name': 'Waiting shop', 'phone': '+2348021234568', 'askedAt': at, 'state': 'ASKED', 'cleerAskedAt': at},
+        {'key': '+2348021234569', 'name': 'Unreached shop', 'phone': '+2348021234569', 'askedAt': at, 'state': 'ASKED', 'cleerAskedAt': at, 'cleerFailed': true},
+      ]},
+    ]), signedIn: true);
+    await tester.pumpAndSettle();
+    expect(find.text('They said: “Yes, 128GB is 650k”'), findsOneWidget);
+    expect(find.text('Cleer asked this shop on WhatsApp for you. We’ll tell you when they reply.'), findsOneWidget);
+    expect(find.text('Cleer couldn’t reach this shop on WhatsApp. Call them, or ask on WhatsApp yourself.'), findsOneWidget);
+    expect(find.text('Set up payment'), findsOneWidget);
   });
 
   testWidgets('Your requests shows who was asked and records what each answered', (tester) async {

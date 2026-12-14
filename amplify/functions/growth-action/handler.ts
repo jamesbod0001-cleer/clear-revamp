@@ -11,7 +11,9 @@ import { hearSpeech, previewSpeech } from '../shared/speech';
 import { AVA_VOICE, avaVoice, sayable } from '../shared/ava-voice';
 import { shopProducts } from '../shared/shop-product-lookup';
 import { nearbySearch } from '../shared/nearby-search';
-import { productRequestAction } from '../shared/product-requests';
+import { askShopForBuyer, productRequestAction } from '../shared/product-requests';
+import { ShopAskStore } from '../shared/shop-ask';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { buyAgain, reorderInfo } from '../shared/reorder';
 import { sellerMayAcceptOrders } from '../shared/public-seller';
 import { alreadyRatedDeal, canRateCompletedDeal, completedDealRatingDeadline, completedDealRatingView, dealRatingId, findDealRating, ratingEditable, ratingTags, ratingTagsFor } from '../shared/completed-deal-followup';
@@ -141,8 +143,24 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     case 'nearbySearch':
       // Each search can cost a paid places lookup and many table reads: the same hourly allowance as a signed-out visitor.
       if (!(await withinRateLimit('nearbySearch', sub, 120, 3600))) fail('TOO_MANY', 'Too many searches. Try again in a little while.');
-      return out(await nearbySearch(client, p, true));
-    // Find a product: the shops a buyer asked from their own WhatsApp, and what each answered.
+      {
+        const found: any = await nearbySearch(client, p, true);
+        // Cleer can ask a shop for the buyer only when that is switched on here and Google gave the shop's mobile number.
+        const asks = new ShopAskStore();
+        const cleerAsks = !!(await asks.template());
+        if (cleerAsks) await asks.rememberShops(found.businesses);
+        return out({ ...found, cleerAsks });
+      }
+    case 'productRequestAskForMe':
+      return out(await askShopForBuyer(client, sub, p, {
+        store: new ShopAskStore(), limit: withinRateLimit,
+        send: async ask => {
+          const fn = process.env.WHATSAPP_ASSISTANT_FUNCTION;
+          if (!fn) throw new Error('NOT_READY');
+          await new LambdaClient({}).send(new InvokeCommand({ FunctionName: fn, InvocationType: 'Event', Payload: Buffer.from(JSON.stringify({ kind: 'shopAsk', ...ask })) }));
+        },
+      }));
+    // Find a product: the shops a buyer asked (from their own WhatsApp, or by Cleer for them), and what each answered.
     case 'productRequests':
     case 'productRequestShop':
     case 'productRequestClose':

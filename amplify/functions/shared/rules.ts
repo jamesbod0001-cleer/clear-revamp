@@ -157,6 +157,12 @@ export const RULES = {
     cards: { welcome: 'wa-welcome.png' },
     botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffWaitMs: 2 * H,
     textTimeoutMs: 8_000, mediaTimeoutMs: 20_000 },
+  // Cleer asks a shop on WhatsApp for a buyer (shared/shop-ask.ts; owner, 14 Dec 2026). The shop never asked to hear
+  // from Cleer, so: perBuyerDay questions a buyer may have sent, perShopDay questions one shop gets from everyone,
+  // allDay in total. sameShopHours: the same buyer cannot have the same shop asked again sooner. askHours: how long a
+  // reply is waited for. maxWaiting: unanswered questions kept per shop. phoneDays: how long a number from a Google
+  // search may be used. replyMax: how much of a reply the buyer is shown.
+  shopAsk: { perBuyerDay: 10, perShopDay: 3, allDay: 300, sameShopHours: 24, askHours: 48, maxWaiting: 5, phoneDays: 7, replyMax: 200 },
   // Shop team (Biz-Staff, Staff-Invite; shared/store-staff.ts). maxStaff: people on a shop's team besides the owner.
   // ordersDays: how far back staff see the shop's orders. chatPerHour: buyer-chat messages one team member may send
   // in an hour. Staff never see payouts or bank details, and never release or refund money (owner decision, 9 Dec 2026).

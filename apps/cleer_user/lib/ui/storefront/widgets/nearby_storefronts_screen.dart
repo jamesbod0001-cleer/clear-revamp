@@ -119,6 +119,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     final searchedArea = useState('');
     // What the server understood the buyer wants, in their words: shown back and put in their messages to shops.
     final understood = useState('');
+    // Whether Cleer can ask a shop on WhatsApp for the buyer (switched on per environment; signed-in searches only).
+    final cleerAsks = useState(false);
     final note = useState<String?>(null);
 
     void toast(String m) => ScaffoldMessenger.of(context)
@@ -266,6 +268,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         namedShops.value = [for (final r in payload['shops'] as List? ?? const []) if (r is Map && r['handle'] is String && r['name'] is String) Map<String, dynamic>.from(r)];
         understood.value = (payload['understood'] as String?)?.trim().isNotEmpty == true ? (payload['understood'] as String).trim() : q;
         businesses.value = [for (final r in payload['businesses'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
+        cleerAsks.value = payload['cleerAsks'] == true;
         externalUnavailable.value = const {'disabled', 'unavailable'}.contains(payload['externalStatus']);
         // Ava looks on the shops' own sites for the exact product while the results show. Signed-in buyers only.
         final online = [for (final b in businesses.value) if (b['online'] == true && b['id'] is String) b['id'] as String].take(5).toList();
@@ -853,6 +856,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                         area: _withoutNear(searchedArea.value),
                         found: foundAt.value[b['id']],
                         checking: checking.value.contains(b['id']),
+                        cleerAsks: cleerAsks.value,
                       ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1361,8 +1365,11 @@ String _shortAddress(String address) {
 }
 
 class _BusinessCard extends HookConsumerWidget {
-  const _BusinessCard({required this.business, required this.item, required this.area, this.found, this.checking = false});
+  const _BusinessCard({required this.business, required this.item, required this.area, this.found, this.checking = false, this.cleerAsks = false});
   final Map<String, dynamic> business;
+
+  /// Cleer can ask this shop on WhatsApp for the buyer (needs a mobile number from Google).
+  final bool cleerAsks;
 
   /// The exact product Ava found on this shop's own site or page, and whether she is still looking.
   final Map<String, dynamic>? found;
@@ -1438,8 +1445,22 @@ class _BusinessCard extends HookConsumerWidget {
       if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) toast(tr.nearbyMapUnavailable);
     }
 
-    /// The first message is the buyer's own normal question, from their own WhatsApp: no link and no sign-up pitch.
-    /// Cleer never messages a shop. The ask is recorded so the buyer is reminded if the shop is slow.
+    // Cleer asks for the buyer: one WhatsApp question from Cleer's number, and the reply comes back to "Your requests".
+    final placeId = business['id'];
+    final canAskForMe = cleerAsks && validPhone != null && _mobile.hasMatch(validPhone) && placeId is String;
+    final asking = useState(false);
+    final cleerAsked = askedShop?.cleerAsking == true || asking.value;
+    Future<void> askForMe() async {
+      if (cleerAsked || placeId is! String) return;
+      asking.value = true;
+      final refused = await askShopForMe(ref, item: exact ?? item, area: area.isEmpty ? null : area, placeId: placeId, mapUrl: business['mapUrl'] as String?);
+      if (!context.mounted) return;
+      if (refused != null) asking.value = false;
+      toast(refused ?? tr.findCleerAskingToast(name));
+    }
+
+    /// The buyer's own normal question, from their own WhatsApp: no link and no sign-up pitch. The ask is recorded so
+    /// the buyer is reminded if the shop is slow.
     Future<void> ask() async {
       await openWhatsAppTo(context, validPhone, question);
       askedHere.value = true;
@@ -1558,6 +1579,12 @@ class _BusinessCard extends HookConsumerWidget {
                       : _CardAction(icon: PhosphorIconsFill.whatsappLogo, label: tr.findAskOnWhatsApp, fg: _navy, bg: _mint, onTap: ask),
             ),
           ]),
+          if (canAskForMe) ...[
+            Container(height: 1, color: _hair),
+            cleerAsked
+                ? _CardAction(key: const ValueKey('shop-cleer-asked'), icon: PhosphorIconsBold.check, label: tr.findCleerAsked, fg: AppColors.success, bg: AppColors.successLight, onTap: () {})
+                : _CardAction(key: const ValueKey('shop-ask-for-me'), icon: PhosphorIconsBold.chatCircleText, label: tr.findAskForMe, fg: _navy, bg: _mint, onTap: askForMe),
+          ],
           if (validPhone != null && _mobile.hasMatch(validPhone)) ...[
             Container(height: 1, color: _hair),
             // WhatsApp shows a shop's catalogue only inside WhatsApp, so this opens it there.
