@@ -3,7 +3,7 @@ import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
 import { syncShipbubbleTracking, syncTrackedShipments } from '../shared/courier-status';
 import { bookPaidReturns } from '../shared/return-shipping';
-import { practiceCourierOff, practiceTrack } from '../shared/providers/courier-provider';
+import { courierByName, practiceCourierOff, practiceTrack } from '../shared/providers/courier-provider';
 import { FezCourier } from '../shared/providers/fez';
 import { ShipbubbleCourier, shipbubbleKey } from '../shared/providers/shipbubble';
 import { Amplify } from 'aws-amplify';
@@ -53,6 +53,9 @@ export const handler = async (event: any) => {
       const fez = new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID, process.env.FEZ_PASSWORD);
       await syncTrackedShipments(client, 'fez', fez).catch(e => failures.push(e));
     }
+    // Dellyman's webhooks are untested, so polling carries its statuses either way.
+    if (process.env.DELLYMAN_SECRET_ID && (process.env.COURIER_PROVIDERS ?? '').split(',').map(x => x.trim()).includes('dellyman'))
+      await (async () => syncTrackedShipments(client, 'dellyman', courierByName('dellyman')))().catch(e => failures.push(e));
     // The practice courier (testing only) steps through its stages by itself; it never counts as courier proof.
     if ((process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(x => x.trim()).includes('mock') && !practiceCourierOff())
       await syncTrackedShipments(client, 'mock', { track: async (ref: string) => practiceTrack(ref) }, 100, 'COURIER_PRACTICE').catch(e => failures.push(e));

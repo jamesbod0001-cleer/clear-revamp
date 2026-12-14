@@ -35,6 +35,8 @@ export const deliveryAction = defineFunction({
     ...only('DELIVERY_FEE_MARKUP_NGN', process.env.DELIVERY_FEE_MARKUP_NGN, '0'),
     ...only('COURIER_UNKNOWN_CAP_NGN', process.env.COURIER_UNKNOWN_CAP_NGN),
     ...only('SHIPBUBBLE_LIABILITY_CAP_NGN', process.env.SHIPBUBBLE_LIABILITY_CAP_NGN),
+    // Dellyman's key and address are added in backend.ts (a Secrets Manager secret needs a grant there).
+    ...only('DELLYMAN_LIABILITY_CAP_NGN', process.env.DELLYMAN_LIABILITY_CAP_NGN),
     ...only('FEZ_BASE_URL', process.env.FEZ_BASE_URL, 'https://apisandbox.fezdelivery.co/v1'),
     // Fez secrets are only required once Fez is switched on, so a deploy without them still succeeds.
     ...((process.env.COURIER_PROVIDERS ?? '').split(',').map(s => s.trim()).includes('fez')

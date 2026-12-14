@@ -49,6 +49,20 @@ export function courierKeyMode(source: NodeJS.ProcessEnv = process.env): 'live' 
 }
 
 /**
+ * Dellyman's address for this deploy, checked at build time. Its test and live keys look alike, so the address is what
+ * keeps them apart: only production may use the live one, and production may not use the test one (it would book
+ * deliveries no rider comes for). Unset, a deploy uses the address that fits it. The secret also names its own
+ * environment, which the adapter checks against this address when it runs.
+ */
+export function dellymanBaseUrl(source: NodeJS.ProcessEnv = process.env): string {
+    const test = 'https://dev.dellyman.com/api/v3.0', live = 'https://dellyman.com/api/v3.0';
+    const expected = courierKeyMode(source) === 'live' ? live : test;
+    const given = (source.DELLYMAN_BASE_URL ?? '').trim().replace(/\/+$/, '');
+    if (given && given !== expected) throw new Error(`DELLYMAN_BASE_URL must be ${expected} for this deploy`);
+    return expected;
+}
+
+/**
  * The practice courier (made-up prices, delivers by itself) while real payments are on. Allowed only on the `testing`
  * branch and only when the deploy asks for it (owner, 14 Dec 2026: keep it until the real couriers are set up).
  * Production can never have it, whatever its settings say. Build-time only: written into the courier functions'

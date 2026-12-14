@@ -19,7 +19,11 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
   if (!providerName) return { statusCode: 400, body: 'provider required' };
   const raw = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : (event.body ?? '');
   let updates;
-  try { updates = courierByName(providerName).parseWebhook(event.headers as any, raw); }
+  try {
+    const courier = courierByName(providerName);
+    await courier.prepare?.(); // Dellyman's webhook secret is read from Secrets Manager
+    updates = courier.parseWebhook(event.headers as any, raw);
+  }
   catch (e: any) { logger.warn('rejected webhook', { providerName, e: e.message }); return { statusCode: 401, body: 'bad signature' }; }
 
   for (const u of updates) {

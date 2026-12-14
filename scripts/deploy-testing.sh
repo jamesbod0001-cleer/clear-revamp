@@ -100,6 +100,20 @@ check_provider_config() {
       fi
     done
   fi
+  if [[ ",${COURIER_PROVIDERS:-mock}," =~ ,[[:space:]]*dellyman[[:space:]]*, ]]; then
+    # Testing never holds Dellyman's live key, whatever the payment mode: only the test address, and a secret that says "test".
+    export DELLYMAN_BASE_URL="${DELLYMAN_BASE_URL:-https://dev.dellyman.com/api/v3.0}"
+    if [[ "${DELLYMAN_BASE_URL%/}" != https://dev.dellyman.com/api/v3.0 ]]; then
+      echo "Testing uses Dellyman's test address only (https://dev.dellyman.com/api/v3.0)." >&2
+      failed=1
+    fi
+    if [[ -z "${DELLYMAN_SECRET_ID:-}" ]] ||
+      [[ "$(aws secretsmanager get-secret-value "${AWS_ARGS[@]}" --secret-id "$DELLYMAN_SECRET_ID" --query SecretString --output text 2>/dev/null |
+        node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.apiKey&&j.environment==="test"?"ok":"bad")}catch{console.log("bad")}})')" != ok ]]; then
+      echo "Dellyman needs DELLYMAN_SECRET_ID (e.g. cleer/testing/dellyman): a readable secret with apiKey and environment \"test\"." >&2
+      failed=1
+    fi
+  fi
   return "$failed"
 }
 

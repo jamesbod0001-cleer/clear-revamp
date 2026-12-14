@@ -16,7 +16,7 @@ export type Role = 'SELLER' | 'BUYER' | 'STAFF';
 export type Status = 'CREATED' | 'BOOKED' | 'PICKED_UP' | 'IN_TRANSIT' | 'AT_PARK' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CONFIRMED' | 'ISSUE' | 'FAILED' | 'CANCELLED' | 'RETURNING' | 'RETURNED';
 
 /** Couriers Cleer books and that report delivery themselves. The practice courier ('mock') is never one of them. */
-const BOOKED_COURIERS = new Set(['fez', 'shipbubble']);
+const BOOKED_COURIERS = new Set(['fez', 'shipbubble', 'dellyman']);
 /**
  * Couriers confirmed to give the full price back to Cleer's courier account when a booking is cancelled before pickup.
  * Only these can be cancelled in the app; for the rest the seller reports a problem and staff close the booking with
@@ -295,7 +295,7 @@ export function allowedActions(i: Omit<GateInput, 'action'>): string[] {
   return [...names].filter(action => !refusalFor({ ...i, action })).sort();
 }
 
-const COURIER_NAMES: Record<string, string> = { fez: 'Fez Delivery', shipbubble: 'Shipbubble', mock: 'Practice courier' };
+const COURIER_NAMES: Record<string, string> = { fez: 'Fez Delivery', shipbubble: 'Shipbubble', dellyman: 'Dellyman', mock: 'Practice courier' };
 /** The courier's name for people: never an internal id like "fez" or "mock". A seller-typed carrier is shown as typed. */
 export function courierName(s: any): string | null {
   if (!s || s.method !== 'COURIER') return null;
