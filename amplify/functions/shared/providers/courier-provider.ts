@@ -152,15 +152,17 @@ const registry: Record<string, () => CourierProvider> = {
  * Couriers to ask for prices. One that can't start safely (a Shipbubble key for the wrong environment) is left out and
  * logged, so the other couriers still price the deal.
  */
+/** The practice courier is off wherever real payments are on, unless this testing deploy asked to keep it (business-env.ts). */
+export const practiceCourierOff = (env: NodeJS.ProcessEnv = process.env) => env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' && env.PRACTICE_COURIER_ON_LIVE !== 'true';
 export function enabledCouriers(): CourierProvider[] {
   const names = (process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(s => s.trim()).filter(Boolean);
-  return names.filter(n => Object.hasOwn(registry, n) && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).flatMap(n => {
+  return names.filter(n => Object.hasOwn(registry, n) && !(n === 'mock' && practiceCourierOff())).flatMap(n => {
     try { return [registry[n]()]; } catch (e) { console.error(JSON.stringify({ level: 'ERROR', message: 'courier left out', courier: n, reason: (e as Error).message })); return []; }
   });
 }
 export const courierByName = (n: string) => {
   if (!Object.hasOwn(registry, n)) throw new Error(`Unknown courier ${n}`);
-  if (n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock courier is not allowed in prod');
+  if (n === 'mock' && practiceCourierOff()) throw new Error('Mock courier is not allowed in prod');
   return registry[n]();
 };
 

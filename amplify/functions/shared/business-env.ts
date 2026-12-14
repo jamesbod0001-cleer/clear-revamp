@@ -47,3 +47,13 @@ export function idRequiredFromDayOne(source: NodeJS.ProcessEnv = process.env): '
 export function courierKeyMode(source: NodeJS.ProcessEnv = process.env): 'live' | 'sandbox' {
     return resolveBusinessEnv(source) === 'prod' && source.AWS_BRANCH !== 'testing' ? 'live' : 'sandbox';
 }
+
+/**
+ * The practice courier (made-up prices, delivers by itself) while real payments are on. Allowed only on the `testing`
+ * branch and only when the deploy asks for it (owner, 14 Dec 2026: keep it until the real couriers are set up).
+ * Production can never have it, whatever its settings say. Build-time only: written into the courier functions'
+ * environment under the same name, so the next deploy's settings capture carries it forward.
+ */
+export function practiceCourierOnLive(source: NodeJS.ProcessEnv = process.env): 'true' | undefined {
+    return source.AWS_BRANCH === 'testing' && source.PRACTICE_COURIER_ON_LIVE === 'true' ? 'true' : undefined;
+}
