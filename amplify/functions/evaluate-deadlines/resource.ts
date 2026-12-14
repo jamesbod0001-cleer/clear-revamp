@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode, practiceCourierOnLive } from '../shared/business-env';
 
 export const evaluateDeadlines = defineFunction({
     name: 'evaluate-deadlines',
@@ -13,6 +13,7 @@ export const evaluateDeadlines = defineFunction({
         // Opens the buyer's sealed address to book a return the seller has paid for (shared/return-shipping.ts).
         HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
         COURIER_PROVIDERS: process.env.COURIER_PROVIDERS || 'mock',
+        ...(practiceCourierOnLive() ? { PRACTICE_COURIER_ON_LIVE: 'true' } : {}),
         ...(process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'shipbubble') ? {
             SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
             SHIPBUBBLE_KEY_MODE: courierKeyMode(),

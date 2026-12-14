@@ -16,6 +16,14 @@ export function modelRates(model:string) {
  if(model.includes('claude-sonnet-4-6'))return{input:6,output:30};
  throw new Error('AI_MODEL_UNPRICED');
 }
+/**
+ * The day's AI money is shared out so one busy feature can't switch off another (owner, 14 Dec 2026): support and
+ * disputes get half, search three tenths, listing help two tenths. Each call must fit both its own share and the
+ * day's total. A kind not named here counts as support, the most protected share.
+ */
+export const AI_POOL_SHARES={SUPPORT:0.5,SEARCH:0.3,LISTING:0.2} as const;
+export type AiPool=keyof typeof AI_POOL_SHARES;
+export const aiPoolOf=(kind:string):AiPool=>kind==='NEARBY'?'SEARCH':kind==='LISTING'?'LISTING':'SUPPORT';
 export async function meteredInference(request:any,invoke:(request:any)=>Promise<any>,kind:string,store:any=db,table=process.env.AI_BUDGET_TABLE,now=new Date()) {
  if(!table) {
   if(process.env.AWS_LAMBDA_FUNCTION_NAME)throw new Error('AI_BUDGET_UNAVAILABLE');
@@ -29,12 +37,14 @@ export async function meteredInference(request:any,invoke:(request:any)=>Promise
  // UTF-8 byte count plus overhead safely bounds text tokens; image/document input is not supported here.
  if(/"type"\s*:\s*"(?:image|document)"/.test(JSON.stringify(request)))throw new Error('AI_INPUT_LIMIT');
  const reserve=Math.ceil((bytes+4096)*rates.input+request.max_tokens*rates.output),limit=Math.floor(daily*1000000);
- if(reserve>limit)throw new Error('AI_GLOBAL_LIMIT|Ava’s daily allowance is used. Please contact support or try tomorrow.');
- const day=now.toISOString().slice(0,10),budgetId='DAY#'+day,id='CALL#'+randomUUID(),expiresAt=Math.floor(now.getTime()/1000)+90*86400;
+ const pool=aiPoolOf(kind),poolLimit=Math.floor(limit*AI_POOL_SHARES[pool]);
+ if(reserve>poolLimit)throw new Error('AI_GLOBAL_LIMIT|Ava’s daily allowance is used. Please contact support or try tomorrow.');
+ const day=now.toISOString().slice(0,10),budgetId='DAY#'+day,poolId=budgetId+'#'+pool,id='CALL#'+randomUUID(),expiresAt=Math.floor(now.getTime()/1000)+90*86400;
  try {
   await store.send(new TransactWriteCommand({TransactItems:[
    {Update:{TableName:table,Key:{id:budgetId},UpdateExpression:'SET expiresAt = :ttl, ceilingMicroUsd = :limit ADD reservedMicroUsd :amount, calls :one',ConditionExpression:'attribute_not_exists(reservedMicroUsd) OR reservedMicroUsd <= :available',ExpressionAttributeValues:{':ttl':expiresAt,':limit':limit,':amount':reserve,':available':limit-reserve,':one':1}}},
-   {Put:{TableName:table,Item:{id,budgetId,kind,model:request.model,reservedMicroUsd:reserve,status:'RESERVED',createdAt:now.toISOString(),expiresAt},ConditionExpression:'attribute_not_exists(id)'}},
+   {Update:{TableName:table,Key:{id:poolId},UpdateExpression:'SET expiresAt = :ttl, ceilingMicroUsd = :limit ADD reservedMicroUsd :amount, calls :one',ConditionExpression:'attribute_not_exists(reservedMicroUsd) OR reservedMicroUsd <= :available',ExpressionAttributeValues:{':ttl':expiresAt,':limit':poolLimit,':amount':reserve,':available':poolLimit-reserve,':one':1}}},
+   {Put:{TableName:table,Item:{id,budgetId,kind,pool,model:request.model,reservedMicroUsd:reserve,status:'RESERVED',createdAt:now.toISOString(),expiresAt},ConditionExpression:'attribute_not_exists(id)'}},
   ]}));
  }catch(e:any){if(e.name==='TransactionCanceledException')throw new Error('AI_GLOBAL_LIMIT|Ava’s daily allowance is used. Please contact support or try tomorrow.');throw new Error('AI_BUDGET_UNAVAILABLE');}
  let response:any;
@@ -51,6 +61,7 @@ export async function meteredInference(request:any,invoke:(request:any)=>Promise
  try {
   await store.send(new TransactWriteCommand({TransactItems:[
    {Update:{TableName:table,Key:{id:budgetId},UpdateExpression:'ADD reservedMicroUsd :delta, inputTokens :input, outputTokens :output',ExpressionAttributeValues:{':delta':delta,':input':valid?input:0,':output':valid?output:0}}},
+   {Update:{TableName:table,Key:{id:poolId},UpdateExpression:'ADD reservedMicroUsd :delta, inputTokens :input, outputTokens :output',ExpressionAttributeValues:{':delta':delta,':input':valid?input:0,':output':valid?output:0}}},
    {Update:{TableName:table,Key:{id},UpdateExpression:'SET #status = :status, inputTokens = :input, outputTokens = :output, estimatedMicroUsd = :cost',ConditionExpression:'#status = :reserved',ExpressionAttributeNames:{'#status':'status'},ExpressionAttributeValues:{':status':valid?'METERED':'MISSING_USAGE',':reserved':'RESERVED',':input':valid?input:0,':output':valid?output:0,':cost':charged}}},
   ]}));
  }catch { console.error('AI_USAGE_SETTLEMENT_FAILED',{callId:id,model:request.model,inputTokens:valid?input:null,outputTokens:valid?output:null}); }

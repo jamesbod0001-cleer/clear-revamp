@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode, practiceCourierOnLive } from '../shared/business-env';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -27,6 +27,7 @@ export const deliveryAction = defineFunction({
     ...only('SHIPBUBBLE_SERVICE_CODES', process.env.SHIPBUBBLE_SERVICE_CODES),
     ...only('CLEER_SUPPORT_PHONE', process.env.CLEER_SUPPORT_PHONE),
     COURIER_PROVIDERS: process.env.COURIER_PROVIDERS || 'mock',
+    ...(practiceCourierOnLive() ? { PRACTICE_COURIER_ON_LIVE: 'true' } : {}),
     // The receiver of a parcel sent abroad gets a link to this site, and an email when they gave one.
     ...only('PUBLIC_WEB_BASE', process.env.PUBLIC_WEB_BASE),
     ...only('NOTIFICATION_FROM_EMAIL', process.env.NOTIFICATION_FROM_EMAIL),

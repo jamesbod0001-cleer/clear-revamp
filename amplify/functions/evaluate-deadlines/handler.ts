@@ -3,7 +3,7 @@ import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
 import { syncShipbubbleTracking, syncTrackedShipments } from '../shared/courier-status';
 import { bookPaidReturns } from '../shared/return-shipping';
-import { courierByName, practiceTrack } from '../shared/providers/courier-provider';
+import { courierByName, practiceCourierOff, practiceTrack } from '../shared/providers/courier-provider';
 import { FezCourier } from '../shared/providers/fez';
 import { ShipbubbleCourier, shipbubbleKey } from '../shared/providers/shipbubble';
 import { Amplify } from 'aws-amplify';
@@ -57,7 +57,7 @@ export const handler = async (event: any) => {
     if (process.env.DELLYMAN_SECRET_ID && (process.env.COURIER_PROVIDERS ?? '').split(',').map(x => x.trim()).includes('dellyman'))
       await (async () => syncTrackedShipments(client, 'dellyman', courierByName('dellyman')))().catch(e => failures.push(e));
     // The practice courier (testing only) steps through its stages by itself; it never counts as courier proof.
-    if ((process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(x => x.trim()).includes('mock') && process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod')
+    if ((process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(x => x.trim()).includes('mock') && !practiceCourierOff())
       await syncTrackedShipments(client, 'mock', { track: async (ref: string) => practiceTrack(ref) }, 100, 'COURIER_PRACTICE').catch(e => failures.push(e));
     // Returns the seller has paid for are booked here, within a quarter of an hour (return-shipping.ts).
     if (process.env.HANDOVER_CODE_KEY) await bookPaidReturns(client, process.env.HANDOVER_CODE_KEY).catch(e => failures.push(e));
