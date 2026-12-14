@@ -22,9 +22,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 
-/// "Your requests" on Find a product: which shops from Google the buyer asked about an item, from their own WhatsApp
-/// or phone, and what each answered. Cleer never messages a shop and cannot see the replies, so the buyer records
-/// them with a tap; the server nudges the buyer when a shop is slow (2 hours) or a deal is not accepted (24 hours).
+/// "Your requests" on Find a product: which shops from Google the buyer asked about an item, and what each answered.
+/// Asked from the buyer's own WhatsApp or phone, Cleer cannot see the reply, so the buyer records it with a tap. Asked
+/// by Cleer for the buyer (where that is switched on), the shop's reply is recorded by the server and shown here.
+/// The server nudges the buyer when a shop is slow (2 hours) or a deal is not accepted (24 hours).
 
 enum ShopAnswer { asked, hasIt, no, noReply }
 
@@ -49,7 +50,10 @@ class AskedShop {
         mapUrl = j['mapUrl'] as String?,
         askedAt = DateTime.tryParse(j['askedAt']?.toString() ?? '') ?? DateTime.now(),
         answer = _answer(j['state']),
-        agreementId = j['agreementId'] as String?;
+        agreementId = j['agreementId'] as String?,
+        cleerAskedAt = DateTime.tryParse(j['cleerAskedAt']?.toString() ?? ''),
+        reply = j['reply'] is String && (j['reply'] as String).trim().isNotEmpty ? (j['reply'] as String).trim() : null,
+        cleerFailed = j['cleerFailed'] == true;
   final String key;
   final String name;
   final String? phone;
@@ -57,6 +61,13 @@ class AskedShop {
   final DateTime askedAt;
   final ShopAnswer answer;
   final String? agreementId;
+
+  /// Cleer asked this shop on WhatsApp for the buyer: when, what the shop wrote back when it was not a plain yes or
+  /// no, and whether the message could not be sent.
+  final DateTime? cleerAskedAt;
+  final String? reply;
+  final bool cleerFailed;
+  bool get cleerAsking => cleerAskedAt != null && !cleerFailed;
 }
 
 /// A verified Cleer shop's answer to the buyer's Wanted post.
@@ -390,6 +401,16 @@ class _ShopRow extends ConsumerWidget {
               }),
             ],
           ]),
+        if (s.reply != null) ...[
+          const SizedBox(height: 6),
+          Text(tr.findShopSaid(s.reply!), key: const ValueKey('shop-reply'), style: _t(12, c: _ink, h: 1.4)),
+        ] else if (s.cleerFailed) ...[
+          const SizedBox(height: 6),
+          Text(tr.findCleerCouldNotAsk, style: _t(11, c: AppColors.amberText, h: 1.4)),
+        ] else if (s.cleerAsking && waiting) ...[
+          const SizedBox(height: 6),
+          Text(tr.findCleerAskedWaiting, style: _t(11, c: _grey, h: 1.4)),
+        ],
         if (slow && s.agreementId == null) ...[
           const SizedBox(height: 6),
           Text(tr.noReplyForAWhileCall, style: _t(11, c: _grey, h: 1.4)),
@@ -599,5 +620,17 @@ class _WantedSheet extends HookConsumerWidget {
         ]),
       ),
     );
+  }
+}
+
+/// Cleer asks the shop on WhatsApp for the buyer (server: productRequestAskForMe). The shop is named by its Google
+/// place id only: the server sends to the number Google gave it, never one from the app. Returns a refusal to show.
+Future<String?> askShopForMe(WidgetRef ref, {required String item, String? area, required String placeId, String? mapUrl}) async {
+  try {
+    await runGrowth(ref.read(growthRepositoryProvider), 'productRequestAskForMe', {'item': item, 'area': ?area, 'placeId': placeId, 'mapUrl': ?mapUrl});
+    ref.invalidate(productRequestsProvider);
+    return null;
+  } catch (e) {
+    return failureText(e);
   }
 }

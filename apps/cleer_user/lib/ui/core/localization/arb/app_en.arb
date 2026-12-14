@@ -7012,6 +7012,26 @@
       }
     }
   },
+  "findAskForMe": "Let Cleer ask for me",
+  "findCleerAsked": "Cleer asked · we’ll tell you the reply",
+  "findCleerAskingToast": "Cleer is asking {shop} on WhatsApp. We’ll tell you when they reply.",
+  "@findCleerAskingToast": {
+    "placeholders": {
+      "shop": {
+        "type": "String"
+      }
+    }
+  },
+  "findCleerAskedWaiting": "Cleer asked this shop on WhatsApp for you. We’ll tell you when they reply.",
+  "findCleerCouldNotAsk": "Cleer couldn’t reach this shop on WhatsApp. Call them, or ask on WhatsApp yourself.",
+  "findShopSaid": "They said: “{reply}”",
+  "@findShopSaid": {
+    "placeholders": {
+      "reply": {
+        "type": "String"
+      }
+    }
+  },
   "reviewEta": "{days, plural, =1{about 1 day} other{about {days} days}}",
   "@reviewEta": {
     "placeholders": {

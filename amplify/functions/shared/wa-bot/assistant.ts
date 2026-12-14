@@ -13,6 +13,7 @@ import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-
 import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
 import { cardFile, type CardSpec } from '../wa-card';
+import { plainAnswer, SHOP_REPLIES, shopReplyTurn, shopStopTurn, type PendingAsk, type ShopAskDeps } from '../shop-ask';
 
 const WA = RULES.whatsapp;
 
@@ -66,6 +67,11 @@ export interface AssistantDeps {
   voice?: VoiceDeps;
   /** Sends a deal made in chat to the other person (shared/deal-invite.ts). Without it, the seller shares the link. */
   invite?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
+  /**
+   * Cleer asks shops for buyers (shared/shop-ask.ts): a shop that was sent a question answers here, and its answer
+   * goes to the buyer. Without it, such a number is treated like any other.
+   */
+  shop?: Pick<ShopAskDeps, 'store' | 'mark' | 'read'>;
   now?: () => number;
 }
 
@@ -73,6 +79,8 @@ export const ASSISTANT_ACTOR = 'system:whatsapp-assistant';
 const LEAVE_STAFF_WORDS = /^menu[.! ]*$/i;
 /** In-chat sign-up, for numbers with no Cleer account when WHATSAPP_SIGNUP_ENABLED is on. */
 const JOIN_WORDS = /^(join|sign ?up|register|create (an |my )?account)[.! ]*$/i;
+/** A shop that was asked a question and has no Cleer account only leaves that conversation by asking for the menu. */
+const ASK_FOR_MENU = /^(menu|start|home|send funds)[.! ]*$/i;
 const AGENT_WORDS = /^(agent|human|person|talk to (a )?(person|human|agent)|help me)[.! ]*$/i;
 const STOP_WORDS = /^(stop|unlink|disconnect|unsubscribe)[.! ]*$/i;
 const CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)\b/i;
@@ -146,18 +154,27 @@ export class WhatsAppAssistant {
     let handoff = false;
     let linkedNow: string | undefined;
 
+    // Questions Cleer sent this number for buyers and that it has not answered yet (none for nearly everyone).
+    const asks: PendingAsk[] = this.d.shop && !m.choiceId && !session ? await this.d.shop.store.pending(m.number).catch(() => []) : [];
+
     const payCode = !m.choiceId && this.d.payCode && !session ? normalizePayCode(text) : '';
     if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
       out.push({ text: await this.payCodeReply(m.number, payCode) });
     } else if (STOP_WORDS.test(text) || m.choiceId === 'wa_unlink_yes') {
       if (link) await this.d.store.unlinkNumber(m.number);
-      out.push({ text: link ? DISCONNECTED : 'This WhatsApp number isn’t connected to a Cleer account. Send *hi* to connect it.' });
+      // A number with no Cleer account that says STOP is never sent a buyer's question again.
+      const shopStop = !!this.d.shop && STOP_WORDS.test(text) && (!link || asks.length > 0);
+      if (shopStop) await shopStopTurn(m.number, this.d.shop!);
+      out.push({ text: link ? DISCONNECTED : shopStop ? SHOP_REPLIES.stopped : 'This WhatsApp number isn’t connected to a Cleer account. Send *hi* to connect it.' });
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
       handoff = true;
       out.push({ text: '*A Cleer team member will reply here*\nTell us what you need help with, and include the deal code if you have one.' });
     } else if (this.d.rider && await this.riderTurn(m.number, text, m.choiceId, session, !!link)) {
       const r = await riderChat(m.number, text, m.choiceId, session, this.d.rider);
       out.push(...r.out); session = r.session; handoff = r.handoff;
+    } else if (asks.length && !JOIN_WORDS.test(text) && (plainAnswer(text) !== null || (link ? !isGreeting(text) : !ASK_FOR_MENU.test(text)))) {
+      // A shop answering a buyer's question: read here, never met with the "connect your account" card.
+      for (const line of await shopReplyTurn(m.number, text, asks, this.d.shop!)) out.push({ text: line });
     } else if (!link && this.d.signup && (JOIN_WORDS.test(text) || m.choiceId?.startsWith('wa_s_') || (session?.step?.startsWith('s_') && !isMenuWord(text)))) {
       const r = await this.signup(m, text, session);
       out.push(...r.out); session = r.session; linkedNow = r.userId;

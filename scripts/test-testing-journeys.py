@@ -284,6 +284,14 @@ class Run:
             mine=self.gql('buyer',dq,{'id':'mine','a':'myDropoff','p':'{}'},'deliveryAction')
             assert_true('Bode Thomas' in json.dumps(mine.get('dropoff') or {}))
         self.check('Checkout with a courier: the order is made with the delivery price on it, total is item plus delivery',courier_checkout)
+        def cleer_asks_off():
+            # Cleer asking a shop on WhatsApp for a buyer sends a real message, so it is only checked while switched off:
+            # the search says it is off, and a request to ask is refused with nothing recorded. Never run while it is on.
+            r=search('buyer',title)
+            if r.get('cleerAsks'):self.report['cleerAsks']='on: not exercised';return
+            refused('NOT_AVAILABLE',lambda:self.growth('buyer','productRequestAskForMe',{'item':title,'area':'Ikeja','placeId':'ChIJ-qa-not-a-real-place'}))
+            assert_true(not self.growth('buyer','productRequests',{}).get('requests'))
+        self.check('While Cleer asking shops is off, a request to ask is refused and nothing is recorded',cleer_asks_off)
         def hidden():
             aws('dynamodb','delete-item',body={'TableName':self.tables['PayoutDestination'],'Key':{'accountNumber':{'S':acct},'bankCode':{'S':'044'}}})
             r=search('public',title);assert_true(not any(x.get('listingId')==state['item']['id'] for x in r.get('sellers',[])))
