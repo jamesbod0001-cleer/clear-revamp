@@ -13077,7 +13077,7 @@
       }
     }
   },
-  "buy2OnlyInStock": "We only show sellers who have this exact item in stock.",
+  "buy2OnlyInStock": "Sellers who have this exact item in stock come first. Similar items are shown below them.",
   "buy2OnlyProviders": "We only show verified providers who do this job in your area.",
   "buy2OtherMatches": "Other exact and close matches",
   "buy2OtherProviders": "Other providers",

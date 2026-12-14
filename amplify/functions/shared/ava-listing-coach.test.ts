@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keepsToFacts, listingCoachTurn } from './ava-listing-coach';
+import { keepsToFacts, listingCoachTurn, withoutSalesTalk } from './ava-listing-coach';
 
 const reply = (draft: string, question: string | null = null, chips: string[] = []) => async () => JSON.stringify({ draft, question, chips });
 
@@ -27,6 +27,17 @@ test('a draft that adds a number or a name the seller never gave is thrown away'
   assert.equal(keepsToFacts('A clean iPhone 13 from Samsung.', 'iPhone 13 clean'), false);
   assert.equal(keepsToFacts('Clean UK used iPhone 13. Comes with a charger.', 'iPhone 13 UK used clean . charger'), true);
   assert.equal(keepsToFacts('It is 22 inches long.', 'wig 22 inches'), true);
+});
+
+test('sales talk the seller never used is taken out of the draft', async () => {
+  const r = await listingCoachTurn({ title: 'Closure wig', description: 'nice wig', answers: [{ question: 'What colour is it?', answer: 'Black' }] },
+    reply('This is a nice black closure wig. Perfect for a natural look and easy styling. Get yours today!'));
+  assert.equal(r.draft, 'This is a nice black closure wig.');
+  assert.equal(withoutSalesTalk('Soft wig. Great quality piece for anyone.', 'soft wig'), 'Soft wig.');
+  assert.equal(withoutSalesTalk('Soft wig. Perfect for weddings.', 'soft wig, perfect for weddings'), 'Soft wig. Perfect for weddings.', 'the seller said it, so it stays');
+  // Nothing but sales talk: the description the seller already had stands.
+  const empty = await listingCoachTurn({ title: 'Closure wig', description: 'nice wig' }, reply('Get yours today! Perfect for you.'));
+  assert.equal(empty.draft, 'nice wig');
 });
 
 test('a skipped question is not asked again, and its topic is kept from the facts', async () => {

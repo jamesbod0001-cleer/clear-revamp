@@ -29,8 +29,10 @@ async function askHaiku(facts: Parameters<Infer>[0]) {
     max_tokens: 400,
     system: 'You are Ava, helping a Nigerian seller write the description of one listing in their online shop. '
       + 'Return only JSON {"draft":string,"question":string|null,"chips":string[]}. '
-      + 'draft: a clear, friendly description of two to four short sentences in plain English, under 450 characters, using ONLY the facts given '
+      + 'draft: a clear, plain description of one to four short sentences in plain English, under 450 characters, using ONLY the facts given '
       + '(title, description, answers). Never add a size, colour, condition, material, brand, number, warranty or delivery promise that is not in the facts. '
+      + 'State facts only. No praise, sales talk or calls to action ("perfect for", "great quality", "get yours today"), and no uses or benefits '
+      + 'the seller did not give. When the facts are few, the draft is one short sentence; never pad it. '
       + 'No phone numbers, links or prices. '
       + 'question: if questionsLeft is above 0 and something a buyer needs before paying is still missing, ask ONE short question about the most '
       + 'important missing thing, under 90 characters. For a product think of size, colour, condition (new or used), material, what is in the box, '
@@ -45,6 +47,20 @@ async function askHaiku(facts: Parameters<Infer>[0]) {
 }
 
 const tokens = (value: string) => value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+const SALES_TALK = /\b(perfect for|great for|ideal for|get yours|order (yours )?(now|today)|buy now|shop now|don[’']?t miss|hurry|while stocks? lasts?|must[- ]have|(high|great|top|best|premium|superior)[- ]quality|look no further|instantly|stunning|amazing|gorgeous|elevate|upgrade your|treat yourself|you (will|['’]ll) love)\b/i;
+
+/**
+ * The draft without sales talk the seller never used. A sentence that praises or pushes ("Perfect for a natural
+ * look.", "Get yours today!") is dropped unless the seller's own words say the same thing.
+ */
+export function withoutSalesTalk(draft: string, facts: string): string {
+  const said = facts.toLowerCase();
+  return draft.split(/(?<=[.!?])\s+|\n+/).filter(sentence => {
+    const hit = sentence.match(SALES_TALK);
+    return !hit || said.includes(hit[0].toLowerCase());
+  }).join(' ').trim();
+}
 
 /**
  * Whether a draft says only what the seller gave. Every word with a digit ("128gb", "22") must be in the facts, and
@@ -96,7 +112,7 @@ export async function listingCoachTurn(input: CoachInput, infer: Infer | null = 
     return stop;
   }
   const facts = [title, description, ...given.map(a => a.answer)].join(' . ');
-  const proposed = safe(text(raw?.draft, COACH.draftMax), COACH.draftMax);
+  const proposed = withoutSalesTalk(safe(text(raw?.draft, COACH.draftMax), COACH.draftMax), facts);
   const draft = proposed.length >= 10 && keepsToFacts(proposed, facts) ? proposed : standing;
   const ask = questionsLeft > 0 ? safe(text(raw?.question, COACH.questionMax), COACH.questionMax) : '';
   const repeated = answers.some(a => a.question.toLowerCase() === ask.toLowerCase());

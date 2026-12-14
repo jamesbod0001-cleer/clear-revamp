@@ -140,7 +140,7 @@ void main() {
     // deal says so in its strip; on the rows below only a close match is marked.
     expect(find.descendant(of: find.byKey(const ValueKey('find-best-deal')), matching: find.text('Exact match')), findsOneWidget);
     expect(find.text('Exact match'), findsOneWidget);
-    expect(find.text('We only show sellers who have this exact item in stock.'), findsOneWidget);
+    expect(find.text('Sellers who have this exact item in stock come first. Similar items are shown below them.'), findsOneWidget);
     final total = 82000 + 2500 + PaymentBreakdown.of(item: 82000, delivery: 2500).buyerFee;
     expect(find.text('Delivery · rider, today'), findsOneWidget);
     expect(find.text('Delivers today'), findsWidgets);
