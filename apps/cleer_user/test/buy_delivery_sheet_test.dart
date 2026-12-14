@@ -9,12 +9,15 @@ import 'package:result_dart/result_dart.dart';
 import 'screenshots/harness.dart';
 
 class _Couriers implements DeliveryRepository {
-  _Couriers(this.quotes);
+  _Couriers(this.quotes, {this.lastAddress});
+  /// What the server holds as this buyer's last delivery address.
+  final Map<String, dynamic>? lastAddress;
   final List<Map<String, dynamic>> quotes;
   final calls = <(String, String, Map<String, dynamic>)>[];
   @override
   Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String agreementId, String action, [Map<String, dynamic> payload = const {}]) async {
     calls.add((agreementId, action, payload));
+    if (action == 'myDropoff') return Success({'dropoff': lastAddress});
     return Success({'quotes': quotes});
   }
 
@@ -63,6 +66,23 @@ Future<void> _fillAddress(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the address used last time is offered with one tap, so it is not typed again', (tester) async {
+    final repo = _Couriers([
+      {'provider': 'Fez Delivery', 'serviceName': 'Next day', 'price': 2500, 'etaHours': 24, 'quoteToken': 'tok-fez'},
+    ], lastAddress: {'name': 'Ada Buyer', 'address': '5 Bode Thomas Street, Surulere, Lagos', 'state': 'Lagos', 'phone': '+2348098765432'});
+    await _open(tester, repo)();
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'See delivery prices')).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('useLastAddress')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See delivery prices'));
+    await tester.pumpAndSettle();
+    final (_, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
+    expect(action, 'prequote');
+    expect((payload['dropoff'] as Map)['state'], 'Lagos');
+    expect((payload['dropoff'] as Map)['address'], contains('5 Bode Thomas Street'));
+  });
+
   testWidgets('the buyer sees courier prices and the whole payment before any deal is made', (tester) async {
     final repo = _Couriers([
       {'provider': 'Fez Delivery', 'serviceName': 'Next day', 'price': 2500, 'etaHours': 24, 'quoteToken': 'tok-fez'},
@@ -76,7 +96,7 @@ void main() {
     await _fillAddress(tester);
     await tester.tap(find.text('See delivery prices'));
     await tester.pumpAndSettle();
-    final (id, action, payload) = repo.calls.single;
+    final (id, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([id, action, payload['listingId'], payload['quantity']], ['-', 'prequote', 'l1', 2]);
     expect(payload['dropoff'], {'name': 'Ada Buyer', 'address': '5 Bode Thomas Street, Surulere, near National Stadium, Lagos', 'state': 'Lagos', 'phone': '08098765432'});
 

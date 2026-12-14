@@ -315,7 +315,9 @@ class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
           handle: handle,
           fromBadge: state.uri.queryParameters['from'] == 'badge',
           listingId: state.uri.queryParameters['listing'],
-          buyNow: state.uri.queryParameters['buy'] == '1',
+          // The Buy link from Find carries when it was tapped: checkout starts by itself only just after, so coming
+          // back to this page later (browser Back from the deal) does not start a second order.
+          buyNow: buyLinkFresh(state.uri.queryParameters['buy']),
           bringToken: state.uri.queryParameters['b'],
         ),
       );
@@ -772,4 +774,12 @@ class ActivityDetailRoute extends GoRouteData with $ActivityDetailRoute {
   const ActivityDetailRoute({required this.id});
   final String id;
   @override Widget build(BuildContext context, GoRouterState state) => ActivityDetailsScreen(id: id);
+}
+
+/// Whether a `buy=<time tapped, ms>` link was tapped in the last 20 seconds on this device.
+bool buyLinkFresh(String? tapped, [DateTime? now]) {
+  final at = int.tryParse(tapped ?? '');
+  if (at == null) return false;
+  final age = (now ?? DateTime.now()).millisecondsSinceEpoch - at;
+  return age >= 0 && age <= 20000;
 }

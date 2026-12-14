@@ -280,6 +280,9 @@ class Run:
             a=aws('dynamodb','get-item','--table-name',self.tables['Agreement'],'--key',json.dumps({'id':{'S':deal['id']}}))['Item']
             self.report['courierCheckout']={'provider':q['provider'],'price':q['price']}
             assert_true(a['status']['S']=='AWAITING_FUNDING' and a['deliveryFeeState']['S']=='QUOTED' and float(a['deliveryFee']['N'])==q['price'] and float(a['amount']['N'])==3000+q['price'])
+            # The address just used is offered at the buyer's next checkout.
+            mine=self.gql('buyer',dq,{'id':'mine','a':'myDropoff','p':'{}'},'deliveryAction')
+            assert_true('Bode Thomas' in json.dumps(mine.get('dropoff') or {}))
         self.check('Checkout with a courier: the order is made with the delivery price on it, total is item plus delivery',courier_checkout)
         def hidden():
             aws('dynamodb','delete-item',body={'TableName':self.tables['PayoutDestination'],'Key':{'accountNumber':{'S':acct},'bankCode':{'S':'044'}}})

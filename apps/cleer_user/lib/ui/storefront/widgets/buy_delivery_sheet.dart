@@ -61,6 +61,10 @@ class BuyDeliverySheet extends HookConsumerWidget {
     final ready = useState(dropoff != null);
     final size = useState('S');
     final parcel = parcelSizes.firstWhere((s) => s.$1 == size.value);
+    // The address this buyer last had something delivered to, offered with one tap.
+    final lastAddress = useFuture(useMemoized(() => dropoff != null
+        ? Future<Map<String, dynamic>?>.value(null)
+        : ref.read(deliveryRepositoryProvider).action('mine', 'myDropoff').then((r) => (r.getOrNull()?['dropoff'] as Map?)?.cast<String, dynamic>()).catchError((_) => null)));
 
     Future<void> seePrices() async {
       final place = dropoff ?? form.currentState?.place;
@@ -112,7 +116,15 @@ class BuyDeliverySheet extends HookConsumerWidget {
             if (dropoff != null) Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(tr.sdcDeliveringTo([dropoff!['address'], dropoff!['state']].where((x) => x != null && '$x'.isNotEmpty).join(', ')), style: context.typo.titleSmall),
-            ) else DeliveryAddressForm(
+            ) else ...[
+              if (lastAddress.data != null)
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                  key: const ValueKey('useLastAddress'),
+                  onPressed: busy.value ? null : () => form.currentState?.fill(lastAddress.data!),
+                  icon: const Icon(Icons.history, size: 18),
+                  label: Text(tr.useLastAddress),
+                )),
+              DeliveryAddressForm(
               key: form,
               initialName: buyerName,
               initialPhone: buyerPhone,
@@ -126,6 +138,7 @@ class BuyDeliverySheet extends HookConsumerWidget {
                 }
               },
             ),
+            ],
             if (recipientPhone != null) ...[
               // The buyer does not have the item, so they pick the closest size; the seller confirms it on accepting.
               KitLabel(tr.parcelSizeTitle),

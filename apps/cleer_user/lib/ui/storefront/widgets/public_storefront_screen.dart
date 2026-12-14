@@ -406,6 +406,8 @@ class _ListingCard extends HookConsumerWidget {
                   deliveryDate: dateLabel,
                   appointment: bookingLabel,
                   unitPrice: payPrice,
+                  deliveryNext: (courierReady && l.weightKg != null && l.category == 'physical_goods' && bookingLabel == null && l.deliveryMethods.contains('COURIER')) ||
+                      (bookingLabel == null && dateLabel == null && shopRider(l) != null),
                 ),
               )
             : 1;
@@ -740,8 +742,11 @@ class _QuantityDialog extends HookWidget {
     this.deliveryDate,
     this.appointment,
     required this.unitPrice,
+    this.deliveryNext = false,
   });
 
+  /// A delivery step follows this one, so the button says Continue, not Continue to Payment.
+  final bool deliveryNext;
   final StoreListing listing;
   final String? deliveryDate, appointment;
   final double unitPrice;
@@ -812,7 +817,7 @@ class _QuantityDialog extends HookWidget {
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
           onPressed: () => Navigator.pop(context, quantity.value),
-          child: Text(tr.continueToPayment),
+          child: Text(deliveryNext ? tr.continueText : tr.continueToPayment),
         ),
       ],
     );

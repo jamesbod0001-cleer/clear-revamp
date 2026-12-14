@@ -50,7 +50,7 @@ void main() {
     await _address(tester);
     await tester.tap(find.text('See delivery prices'));
     await tester.pumpAndSettle();
-    final (id, action, payload) = repo.calls.single;
+    final (id, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([id, action, payload['recipientPhone'], payload['itemNgn'], payload['weightKg']], ['-', 'prequote', '+2348030000000', 8000.0, 3.5]);
     expect(payload['dimensions'], {'length': 35.0, 'width': 25.0, 'height': 20.0});
     expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
@@ -73,7 +73,7 @@ void main() {
     await _address(tester);
     await tester.tap(find.text('See delivery prices'));
     await tester.pumpAndSettle();
-    final (id, action, payload) = repo.calls.single;
+    final (id, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([id, action, payload['linkId']], ['-', 'prequote', 'link1']);
   });
 
