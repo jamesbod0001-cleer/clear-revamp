@@ -24,6 +24,8 @@ import { bundlePartsOf } from '../shared/storefront-stock';
 import { assertListingMedia, assertShopLogo } from '../shared/upload-ownership';
 import { cleanShopName, instagramHandle, nameChange } from '../shared/shop-details';
 import { areaAfterCityChange, shopArea } from '../shared/shop-area';
+import { labelListing, labelPending, labelsOutdated, LABELS } from '../shared/listing-labels';
+import { shopFindability } from '../shared/shop-findability';
 import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
@@ -203,6 +205,15 @@ export const handler = async (event: any) => {
       if (updated.errors?.length || !updated.data) fail('SAVE_FAILED', 'We could not save your storefront. Please try again.');
       return JSON.stringify(updated.data);
     }
+    // "Can buyers find you?": what, if anything, keeps this shop out of Find a product. Opening the shop also
+    // labels a few of its items that have no hidden search words yet (older items, or saved while AI was used up).
+    case 'findability': {
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      const { data: items } = await client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 300 });
+      const hasBank = !!(await sellerPayoutDestination(client, sub).catch(() => null));
+      await labelPending(client, store.id).catch(() => null);
+      return JSON.stringify(shopFindability(store, user, items ?? [], hasBank));
+    }
     // Store-Location: the owner's own settings for where buyers find the shop. The shared area itself stays private.
     case 'shopLocation':
       if (!store || store.ownerId !== sub) fail('NOT_FOUND');
@@ -273,7 +284,12 @@ export const handler = async (event: any) => {
       await assertListingMedia(client, sub, Array.isArray(p.photos) ? p.photos.map((x: any) => x?.key).filter((k: unknown) => !kept.has(k)) : p.photos);
       const video = Object.hasOwn(p, 'videoKey') ? { videoKey: await checkListingVideo(client, sub, p.videoKey) } : {};
       const methods: string[] = p.deliveryMethods ?? ['COURIER', 'MEETUP'];
-      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: methods,
+      // Hidden search words, made again only when what they come from changes. Without them (allowance used, model
+      // silent, too many saves today) the item still saves and is labelled later.
+      const labelFrom = { title: p.title, description: p.description, category: p.category ?? 'physical_goods' };
+      const relabel = labelsOutdated(listing, labelFrom)
+        ? { searchWords: await withinRateLimit('listingLabels', owner, LABELS.perDay, 86_400).catch(() => false) ? await labelListing(labelFrom) : null } : {};
+      const fields = { ...relabel, title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: methods,
         ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video, ...parcelFields(p),
         ...listingTerms(p, p.category ?? 'physical_goods', methods, listing ?? {}) };
       if (listing) {

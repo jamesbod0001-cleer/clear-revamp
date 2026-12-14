@@ -16379,5 +16379,30 @@
         "type": "String"
       }
     }
+  },
+  "findSimilarHeading": "Similar items near you",
+  "findSimilarSub": "Not the exact words you typed, but the same kind of thing.",
+  "findShopsNamed": "Shops with this name",
+  "findableYes": "Buyers near you can find your shop in Find a product.",
+  "findableNoTitle": "Buyers can't find your shop yet",
+  "findableNoSub": "Fix these and your shop shows when buyers near you search.",
+  "findablePaused": "Your shop is paused.",
+  "findableNotVerified": "Your ID is not verified.",
+  "findableNoBank": "You have no payout bank account.",
+  "findableLostDispute": "A dispute went against you. Contact support to review it.",
+  "findableSearchOff": "You switched off showing your shop in search.",
+  "findableNoArea": "Your shop has no city or area.",
+  "findableNoProduct": "No product is in stock and showing.",
+  "findableFixVerify": "Verify ID",
+  "findableFixBank": "Add bank",
+  "findableFixSearch": "Open privacy",
+  "findableFixArea": "Add area",
+  "findShopItems": "{count, plural, =1{1 item} other{{count} items}}",
+  "@findShopItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -34,6 +34,8 @@ import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
 import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
 import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
+import 'package:cleer/ui/storefront/widgets/area_field.dart';
+import 'package:cleer/ui/storefront/widgets/findability_card.dart';
 import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList, sellerQuestionsProvider;
@@ -64,6 +66,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
       return r.fold((_) {
         if (context.mounted) {
           ref.invalidate(myStorefrontProvider);
+          ref.invalidate(shopFindabilityProvider);
           if (ok != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
         }
         return true;
@@ -151,6 +154,32 @@ class MyStorefrontScreen extends HookConsumerWidget {
                   ],
                   Expanded(child: _HeaderAction(icon: PhosphorIconsBold.eye, label: tr.preview, onTap: () => PublicStorefrontRoute(handle: s.handle).push(context))),
                 ]),
+                // Can buyers find you? Says so, or names what hides the shop with a button for each.
+                if (ref.watch(shopFindabilityProvider).value case final issues?) ...[
+                  const Gap(10),
+                  FindabilityCard(
+                    issues: issues,
+                    onFix: (issue) async {
+                      switch (issue) {
+                        case FindIssue.paused:
+                          await act('setStatus', {'status': 'LIVE'}, tr.liveAgain);
+                        case FindIssue.noArea:
+                          await openEditShop(context, s, act);
+                        case FindIssue.noProduct:
+                          addListing();
+                        case FindIssue.noBank:
+                          await PayoutDestinationRoute().push<void>(context);
+                        case FindIssue.notVerified:
+                          await VerifyIdentityRoute().push<void>(context);
+                        case FindIssue.searchOff:
+                          await DataPrivacyRoute().push<void>(context);
+                        case FindIssue.lostDispute:
+                          break;
+                      }
+                      ref.invalidate(shopFindabilityProvider);
+                    },
+                  ),
+                ],
                 if (!s.isLive) ...[
                   const Gap(10),
                   KitBanner(tone: KitTone.warn, text: s.status == 'SUSPENDED' ? tr.storeSuspendedWhy : tr.storePausedWhy),
@@ -588,7 +617,7 @@ class _CreateStore extends HookWidget {
     final city = useTextEditingController();
     final bio = useTextEditingController();
     final busy = useState(false);
-    useListenable(name); useListenable(handle);
+    useListenable(name); useListenable(handle); useListenable(city);
     final valid = RegExp(r'^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$').hasMatch(handle.text);
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(tr.youReEligible, style: context.typo.headlineSmall),
@@ -597,11 +626,23 @@ class _CreateStore extends HookWidget {
       const Gap(8),
       TextField(controller: handle, inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9-]')), LengthLimitingTextInputFormatter(24)], decoration: InputDecoration(labelText: tr.link, prefixText: '${AppConfig.publicHost}/s/', errorText: handle.text.isNotEmpty && !valid ? tr.t324LowercaseLettersNumbersOr : null)),
       const Gap(8),
-      TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.city)),
+      // The area puts the shop in Find a product from the first day, so it is asked for here.
+      AreaField(key: const Key('create-area'), controller: city, label: tr.editShopArea, helper: tr.editShopAreaHelp),
       const Gap(8),
       TextField(controller: bio, maxLines: 3, decoration: InputDecoration(labelText: tr.aboutYourStore)),
       const Gap(16),
-      FilledButton(onPressed: name.text.trim().isNotEmpty && valid && !busy.value ? () async { busy.value = true; await onCreate({'name': name.text.trim(), 'handle': handle.text, 'city': city.text.trim(), 'bio': bio.text.trim()}); busy.value = false; } : null, child: Text(tr.createStorefront)),
+      FilledButton(
+        key: const Key('create-shop'),
+        onPressed: name.text.trim().isNotEmpty && valid && city.text.trim().isNotEmpty && !busy.value
+            ? () async {
+                busy.value = true;
+                final point = pointOfArea(city.text);
+                await onCreate({'name': name.text.trim(), 'handle': handle.text, 'city': city.text.trim(), 'bio': bio.text.trim(), if (point != null) ...{'latitude': point.latitude, 'longitude': point.longitude}});
+                busy.value = false;
+              }
+            : null,
+        child: Text(tr.createStorefront),
+      ),
     ]);
   }
 }

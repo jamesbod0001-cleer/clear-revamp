@@ -39,7 +39,10 @@ class _NearbyAuth extends AuthUseCase {
 }
 
 class _NearbyRepository extends Fake implements GrowthRepository {
-  _NearbyRepository({this.empty = false, this.external = false, this.requests = const [], this.found});
+  _NearbyRepository({this.empty = false, this.external = false, this.requests = const [], this.found, this.similar = false});
+
+  /// The search also returns an item that is only similar, and a shop the search named.
+  final bool similar;
 
   /// What Ava's shop check answers. When set, the outside shop is one she can check online.
   final Map<String, dynamic>? found;
@@ -108,6 +111,7 @@ class _NearbyRepository extends Fake implements GrowthRepository {
         'externalStatus': 'ready',
       });
     }
+    if (similar) return const Success(_withSimilar);
     if (empty) {
       return const Success({
         'searchTerm': 'iphone 13',
@@ -142,6 +146,21 @@ class _NearbyRepository extends Fake implements GrowthRepository {
   }
 }
 
+/// A search with one exact item, one that is only similar, and a shop found by its name.
+const _withSimilar = {
+  'searchTerm': 'wig',
+  'radiusKm': null,
+  'sellers': [
+    {'handle': 'kemi-beauty', 'name': 'Kemi Beauty', 'product': 'Curly wig', 'listingId': 'l1', 'city': 'Ikeja', 'completed': 4, 'price': 30000, 'match': 'exact'},
+    {'handle': 'tola-hair', 'name': 'Tola Hair', 'product': 'Bone straight 22 inches', 'listingId': 'l2', 'city': 'Ikeja', 'completed': 9, 'price': 45000, 'match': 'similar'},
+  ],
+  'shops': [
+    {'handle': 'wig-palace', 'name': 'Zainab’s Wig Palace', 'city': 'Ikeja', 'logo': null, 'items': 6, 'distanceKm': null, 'completed': 3, 'newSeller': false},
+  ],
+  'businesses': [],
+  'externalStatus': 'ready',
+};
+
 /// Types a product and searches. With no phone location (as in tests and many browsers), the screen asks for an area.
 /// 'Alaba Market' is not in the place list, so it is used as typed; a listed place is picked from the list.
 Future<void> _search(WidgetTester tester, {String area = 'Alaba Market'}) async {
@@ -167,6 +186,25 @@ Future<void> _open(WidgetTester tester, _NearbyRepository repository, {bool sign
 
 void main() {
   avaTests();
+  testWidgets('items that are only similar go under their own heading, and a shop the search named shows as a shop', (tester) async {
+    await _open(tester, _NearbyRepository(similar: true));
+    await tester.pumpAndSettle();
+    await _search(tester);
+    expect(find.text('1 in Alaba Market'), findsOneWidget, reason: 'only the item that was named is counted');
+    final exact = tester.getTopLeft(find.text('Curly wig')).dy;
+    final heading = tester.getTopLeft(find.byKey(const ValueKey('find-similar-heading'))).dy;
+    final similar = tester.getTopLeft(find.text('Bone straight 22 inches')).dy;
+    final shops = tester.getTopLeft(find.byKey(const ValueKey('find-shops-heading'))).dy;
+    expect(find.text('Similar items near you'), findsOneWidget);
+    expect(exact < heading && heading < similar && similar < shops, isTrue, reason: 'named item, then similar, then shops');
+    expect(find.text('Shops with this name'), findsOneWidget);
+    expect(find.text('Zainab’s Wig Palace'), findsOneWidget);
+    expect(find.text('Ikeja · 6 items · 3 deals'), findsOneWidget);
+    expect(find.text('ZW'), findsOneWidget, reason: 'initials when the shop has no picture');
+    await snap(tester, 'find_similar');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Find a product shows a protected Cleer result first', (tester) async {
     final repository = _NearbyRepository();
     await _open(tester, repository);
