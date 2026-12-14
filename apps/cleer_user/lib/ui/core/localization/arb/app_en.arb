@@ -16404,5 +16404,29 @@
         "type": "int"
       }
     }
+  },
+  "avaCoachButton": "Improve with Ava",
+  "avaCoachNeedTitle": "Add the name of the item first.",
+  "avaCoachTitle": "Ava is helping with your description",
+  "avaCoachSub": "She asks a few short questions so buyers know what they get.",
+  "avaCoachWriting": "Ava is writing…",
+  "avaCoachUnavailable": "Ava can't help right now. You can type the description yourself.",
+  "avaCoachDraftLabel": "YOUR DESCRIPTION SO FAR",
+  "avaCoachNoDraft": "Answer a question and Ava will start writing.",
+  "avaCoachTypeAnswer": "Or type your answer",
+  "avaCoachSkip": "Skip this question",
+  "avaCoachDone": "That covers what buyers need to know.",
+  "avaCoachUse": "Use this description",
+  "avaCoachNeverInvents": "Ava only uses what you told her. Check it before you save.",
+  "avaCoachCount": "Question {n} of up to {max}",
+  "@avaCoachCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -26,6 +26,7 @@ import { cleanShopName, instagramHandle, nameChange } from '../shared/shop-detai
 import { areaAfterCityChange, shopArea } from '../shared/shop-area';
 import { labelListing, labelPending, labelsOutdated, LABELS } from '../shared/listing-labels';
 import { shopFindability } from '../shared/shop-findability';
+import { COACH, listingCoachTurn } from '../shared/ava-listing-coach';
 import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
@@ -124,6 +125,10 @@ export const handler = async (event: any) => {
       if (p.audio && String(text).length < 3) return JSON.stringify({ heard: '', title: null, price: null, stock: null, tag: null, description: null, category: null });
       return JSON.stringify({ heard: text, ...(await draftListingFromVoice(sub, { text })) });
     }
+    // Ava rewrites a listing description and asks what is still missing, one question a turn.
+    case 'avaListingTurn':
+      if (!(await withinRateLimit('listingCoach', sub, COACH.perDay, 86_400))) fail('TOO_MANY', 'You’ve used Ava a lot today. Type the description yourself, or try tomorrow.');
+      return JSON.stringify(await listingCoachTurn(p));
     case 'boostInfo': return JSON.stringify(await boostInfo(client, sub));
     case 'boostListing': return JSON.stringify(await boostListing(client, sub, store, p.listingId));
     case 'warmLeads': return JSON.stringify(await warmLeads(client, sub));

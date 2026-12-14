@@ -199,6 +199,9 @@ abstract final class CleerRules {
   static const int shopNameMax = 40;
   static const int shopNameChangeDays = 30;
 
+  /// The most follow-up questions Ava asks about one listing description. Mirrors RULES.ava.listingQuestions.
+  static const int avaListingQuestions = 5;
+
   static const int newSellerOrderCap = 50000;
   /// A shop's own delivery fee on a listing, at most (RULES.orders.listingOwnDeliveryFeeMax), and how many days ahead.
   static const double listingOwnDeliveryFeeMax = 5000;
