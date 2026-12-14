@@ -59,6 +59,8 @@ type Ctx = { sub: string; role: Role; agreement: any; shipment: any | null; p: a
  * Returns { shipment, events?, quotes?, handoverCode? } as JSON.
  */
 export const handler: Schema['deliveryAction']['functionHandler'] = async (event) => {
+  // The schedule (EventBridge), never a customer: an app call always carries the caller and its arguments.
+  if ((event as any)?.mode === 'autoBookPaid' && !(event as any).identity && !(event as any).arguments) return JSON.stringify(await autoBookPaid()) as any;
   const { sub } = caller(event);
   const { agreementId, action } = event.arguments;
   const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
@@ -141,6 +143,63 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
   logger.info('delivery action', { action, agreementId, sub });
   return JSON.stringify(out);
 };
+
+/** A deal is booked by itself only this long after it was paid: an older one is the seller's to arrange. */
+const AUTO_BOOK_WINDOW_MS = 24 * 3_600_000;
+/** Whether a courier price on a deal is one Cleer can book (a courier company's), not the shop's own rider or a seller-arranged carrier. */
+const bookableQuote = (provider: unknown) => typeof provider === 'string' && provider !== 'own_rider' && !provider.startsWith('manual:');
+
+/**
+ * The buyer paid for the item and for a courier: Cleer books that courier, so the seller only packs (owner, 14 Dec 2026).
+ * Run by the schedule every few minutes. Each paid deal is tried once, as the seller, through the same two steps the
+ * seller's own taps take (paidCourierOptions, then bookCourier), so every rule there applies: the buyer's delivery money
+ * must cover the price, nothing is booked on credit, and an unclear answer from the courier goes to staff.
+ * The same service the buyer chose is booked when their money still covers it; otherwise the cheapest one it covers.
+ * When none is covered, or the booking is refused, the seller is told to arrange it themselves, as before.
+ */
+export async function autoBookPaid(nowMs = Date.now()) {
+  const paid = await listAll<any>(nextToken => client.models.Agreement.agreementsByStatus({ status: 'FUNDED' }, { filter: { deliveryFeeState: { eq: 'QUOTED' } }, limit: 500, nextToken }));
+  const out = { seen: 0, booked: 0, left: 0 };
+  for (const a of paid) {
+    if (a.status !== 'FUNDED' || a.deliveryFeeState !== 'QUOTED' || a.activeShipmentId || a.deliveryBookingState || !a.recipientId) continue;
+    const fundedAt = Date.parse(a.fundedAt ?? '');
+    if (!(nowMs - fundedAt >= 0 && nowMs - fundedAt <= AUTO_BOOK_WINDOW_MS)) continue;
+    let provider: unknown;
+    try { provider = (typeof a.deliveryQuote === 'string' ? JSON.parse(a.deliveryQuote) : a.deliveryQuote)?.provider; } catch { provider = null; }
+    if (!bookableQuote(provider)) continue;
+    out.seen++;
+    // One try per deal: the notice is made first, and only the run that made it goes on.
+    const claimed = await createActivityRecord(client, a.recipientId, 'DELIVERY', 'Booking the courier for you',
+      'The buyer paid for courier delivery. Cleer is booking the courier now, so you only need to pack the order.', a.id, undefined, a.description, `auto-courier-${a.id}`).catch(() => null);
+    if (!claimed) continue;
+    const asSeller = async (action: string, payload: Record<string, unknown> = {}) =>
+      JSON.parse(await (handler as any)({ identity: { sub: a.recipientId }, arguments: { agreementId: a.id, action, payload: JSON.stringify(payload) } }) as string);
+    try {
+      const options = await asSeller('paidCourierOptions');
+      const covered = (options.quotes as any[]).filter(q => q.withinPaid && q.quoteToken);
+      const pick = covered.find(q => q.paidService) ?? covered.sort((x, y) => x.totalNgn - y.totalNgn)[0];
+      if (!pick) {
+        out.left++;
+        await tell(a.recipientId, 'Book the courier for this order', 'Today’s courier prices are above what the buyer paid for delivery, so Cleer did not book one. Open the order to pay the difference, or send it another way.', a);
+        continue;
+      }
+      const { shipment } = await asSeller('bookCourier', { quoteToken: pick.quoteToken });
+      out.booked++;
+      await tell(a.recipientId, 'Courier booked: pack the order', `${courierName(shipment) ?? 'The courier'} will collect it from your pickup address. Pack it and open the order for the handover code. To send it another way, cancel this delivery first.`, a);
+    } catch (error) {
+      out.left++;
+      const code = String((error as Error)?.message ?? '').split('|')[0];
+      logger.warn('automatic courier booking not made', { agreementId: a.id, code });
+      // A booking the courier may have taken is with staff already (BOOKING_PENDING): the seller must not book again.
+      await tell(a.recipientId, code === 'BOOKING_PENDING' ? 'Courier booking is being checked' : 'Book the courier for this order',
+        code === 'BOOKING_PENDING' ? 'Cleer asked the courier to collect this order and is confirming the booking. Do not book again; you will be told when it is confirmed.'
+          : code === 'COURIER_NOT_SET_UP' || code === 'PICKUP_NEEDS_UPDATE' ? 'Cleer could not book the courier because your pickup address needs attention. Update it in your shop settings, then book the courier from the order.'
+          : 'Cleer could not book the courier automatically. Open the order to book it, or send it another way.', a);
+    }
+  }
+  logger.info('automatic courier booking sweep', out);
+  return out;
+}
 
 /** The caller's Shipping role on the shop this order came from, and that shop's id (null when it is not a shop order). */
 /** The team member sending a shop order: from a shop listing, or from a payment link of the shop's owner. */

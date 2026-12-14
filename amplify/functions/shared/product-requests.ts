@@ -84,6 +84,15 @@ export type Offer = {
   state: 'OPEN' | 'ACCEPTED' | 'DECLINED' | 'ENDED'; agreementId?: string | null; sellerVerified?: boolean; sellerCompleted?: number;
   /** The shop's trust score, where it is and how it hands over, when the offer was made; for a job, when they can come. */
   sellerTrust?: number | null; shopCity?: string | null; pickup?: boolean; courier?: boolean; when?: string | null;
+  /** The parcel size the shop said it will pack (S, M or L), so the buyer can pick a courier and pay for it with the item. */
+  parcel?: string | null;
+};
+
+/** Parcel sizes a shop can pick on an offer; the same three the app shows everywhere (weight in kg, size in cm). */
+export const OFFER_PARCELS: Record<string, { weightKg: number; dims: { length: number; width: number; height: number } }> = {
+  S: { weightKg: 1, dims: { length: 20, width: 15, height: 10 } },
+  M: { weightKg: 3.5, dims: { length: 35, width: 25, height: 20 } },
+  L: { weightKg: 8, dims: { length: 50, width: 40, height: 30 } },
 };
 
 /**
@@ -468,7 +477,8 @@ export async function makeOffer(client: any, sub: string, p: any, now = new Date
     const mine = offers.find(o => o.sellerId === sub);
     if (mine && mine.state !== 'OPEN') fail('OFFER_CLOSED', 'The buyer already answered your offer.');
     const facts = { sellerTrust: Number.isFinite(seller.trust) ? seller.trust : null, shopCity: shop.city ?? null,
-      pickup: shop.offerPickup === true, courier: shop.courierReady === true, when: row.kind === 'SERVICE' ? when : null };
+      pickup: shop.offerPickup === true, courier: shop.courierReady === true, when: row.kind === 'SERVICE' ? when : null,
+      parcel: row.kind !== 'SERVICE' && shop.courierReady === true && typeof p?.parcel === 'string' && OFFER_PARCELS[p.parcel] ? p.parcel as string : null };
     if (mine) Object.assign(mine, { price, note, at: now.toISOString(), ...facts });
     else {
       if (offers.length >= WANTED_RULES.maxOffers) fail('TOO_MANY_OFFERS', 'This buyer has enough offers already.');
@@ -500,13 +510,24 @@ export async function acceptOffer(client: any, sub: string, p: any, now = new Da
   if (!dest) fail('SELLER_NO_PAYOUT', 'This shop can’t take payments right now.');
   const code = randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
   const at = now.toISOString();
+  // Goods from a shop couriers collect from, with the parcel size the shop gave: the deal carries the pickup address and
+  // parcel, so the buyer picks a courier and pays for it with the item, and the courier is booked when the payment lands.
+  const parcel = row.kind === 'SERVICE' || !picked.parcel ? null : OFFER_PARCELS[picked.parcel];
+  let courier: Record<string, unknown> = {};
+  if (parcel) {
+    const { data: shops } = await client.models.Storefront.storefrontByOwner({ ownerId: picked.sellerId });
+    const shop = (shops ?? []).find((s: any) => s.ownerId === picked!.sellerId && s.status === 'LIVE');
+    if (shop?.courierReady === true && shop.pickupPlace) {
+      courier = { deliveryPickup: shop.pickupPlace, deliveryParcel: JSON.stringify(parcel), deliveryParcelConfirmed: true };
+    }
+  }
   // The shop's offer is its acceptance, so the buyer pays next, as with a listing in their shop.
   const { data: a, errors } = await client.models.Agreement.create({
     shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: picked.price, currency: 'NGN', disbursementType: 'ONE_TIME',
     category: row.kind === 'SERVICE' ? 'service_work' : 'physical_goods', description: picked.note ? `${item} · ${picked.note}`.slice(0, 300) : item,
     participants: [sub, picked.sellerId], initiatorId: sub, initiatorRole: 'SENDER', senderId: sub, recipientId: picked.sellerId,
     recipientAccountNumber: dest.accountNumber, recipientBankCode: dest.bankCode,
-    status: 'AWAITING_FUNDING', ...preAccepted(now.getTime()), lastUpdatedBy: sub, createdAt: at,
+    status: 'AWAITING_FUNDING', ...preAccepted(now.getTime()), ...courier, lastUpdatedBy: sub, createdAt: at,
   } as any);
   if (errors?.length || !a) fail('CHECKOUT_UNAVAILABLE', 'We could not make this deal. Try again.');
   const offerId = picked.id, price = picked.price, sellerId = picked.sellerId;
@@ -519,7 +540,7 @@ export async function acceptOffer(client: any, sub: string, p: any, now = new Da
   await createActivityRecord(client, sellerId, 'AGREEMENT', `Your offer was taken: ${item}`,
     `The buyer took your offer of ${money(price)}. They pay through Cleer next; you deliver once it is paid, and Cleer pays you when they receive it.`,
     a.id, money(price), item).catch(() => null);
-  return { agreementId: a.id };
+  return { agreementId: a.id, courier: 'deliveryPickup' in courier };
 }
 
 /** The buyer says no thanks to an offer. The shop is not told why. */

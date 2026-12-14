@@ -170,6 +170,24 @@ class BuyDeliverySheet extends HookConsumerWidget {
   }
 }
 
+/// Straight after a deal is made from a shop's offer: the buyer gives their address, sees courier prices with the
+/// cheapest already picked, and the price goes on the deal before they pay. Backing out leaves the deal without delivery.
+Future<void> addCourierToNewDeal(BuildContext context, WidgetRef ref, String agreementId, double itemTotal) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final me = ref.read(userProfileProvider).value;
+  final choice = await CustomBottomSheet.show<BuyDeliveryChoice>(
+    context: context,
+    child: BuyDeliverySheet(agreementId: agreementId, itemTotal: itemTotal, buyerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), buyerPhone: me?.phoneNumber),
+  );
+  final token = choice?.quote?.quoteToken;
+  if (token == null) return;
+  final r = await container.read(deliveryRepositoryProvider).action(agreementId, 'selectQuote', {'quoteToken': token});
+  final failure = r.exceptionOrNull();
+  if (failure != null) messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
+  container.invalidate(agreementDetailsProvider(agreementId));
+}
+
 /// On a shop deal that is not paid yet: add courier delivery (if it was not added, or adding it failed), or take it off.
 /// Returns true when the deal changed.
 Future<bool> changeCourierDelivery(BuildContext context, WidgetRef ref, Agreement agreement) async {

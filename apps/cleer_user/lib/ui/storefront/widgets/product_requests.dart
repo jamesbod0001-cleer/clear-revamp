@@ -6,6 +6,7 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_buy2.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/storefront/find/find_ask_screen.dart';
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
@@ -470,7 +471,10 @@ class _OfferRow extends HookConsumerWidget {
       try {
         final r = Map<String, dynamic>.from(await runGrowth(ref.read(growthRepositoryProvider), 'wantedAcceptOffer', {'id': request.id, 'offerId': o.id}) as Map);
         ref.invalidate(productRequestsProvider);
-        if (context.mounted) AgreementDetailsRoute(id: r['agreementId'] as String).push(context);
+        final id = r['agreementId'] as String;
+        // The shop gave a parcel size: the buyer picks a courier now, so the price is on the deal before they pay.
+        if (r['courier'] == true && context.mounted) await addCourierToNewDeal(context, ref, id, o.price.toDouble());
+        if (context.mounted) AgreementDetailsRoute(id: id).push(context);
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
       } finally {

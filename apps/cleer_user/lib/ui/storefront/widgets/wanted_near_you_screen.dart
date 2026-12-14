@@ -10,6 +10,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_chip.dart';
+import 'package:cleer/ui/delivery/widgets/parcel_sizes.dart';
 
 /// For a seller: what buyers in their shop's city posted on Find a product ("Wanted"), and their own offers.
 /// A seller answers with a price; if the buyer takes it, a deal is made for the buyer to pay into escrow.
@@ -216,6 +218,8 @@ class _OfferSheet extends HookConsumerWidget {
     // A job asks when the provider can come; it shows beside the price on the customer's quotes.
     final job = post['kind'] == 'SERVICE';
     final when = useTextEditingController(text: mine?['when'] as String? ?? '');
+    // Goods: the parcel size lets the buyer pay for a courier with the item. Left unpicked, delivery is agreed in the deal.
+    final parcel = useState<String?>(mine?['parcel'] as String?);
     useListenable(price);
     final busy = useState(false);
     final error = useState<String?>(null);
@@ -226,7 +230,7 @@ class _OfferSheet extends HookConsumerWidget {
       busy.value = true;
       error.value = null;
       try {
-        await runGrowth(ref.read(growthRepositoryProvider), 'wantedOffer', {'id': post['id'], 'price': value, 'note': note.text.trim(), if (job) 'when': when.text.trim()});
+        await runGrowth(ref.read(growthRepositoryProvider), 'wantedOffer', {'id': post['id'], 'price': value, 'note': note.text.trim(), if (job) 'when': when.text.trim(), if (!job && parcel.value != null) 'parcel': parcel.value});
         if (context.mounted) Navigator.of(context).pop(true);
       } catch (e) {
         error.value = failureText(e);
@@ -259,6 +263,17 @@ class _OfferSheet extends HookConsumerWidget {
               maxLength: 40,
               decoration: InputDecoration(labelText: tr.buy2QuoteWhenLabel, hintText: tr.buy2QuoteWhenHint),
             ),
+          ],
+          if (!job) ...[
+            const SizedBox(height: 12),
+            Text(tr.parcelSizeTitle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in parcelSizes)
+                DlvChip(key: ValueKey('wanted-offer-parcel-${s.$1}'), label: parcelSizeLabel(s.$1), selected: parcel.value == s.$1, onTap: busy.value ? null : () => parcel.value = parcel.value == s.$1 ? null : s.$1),
+            ]),
+            const SizedBox(height: 6),
+            Text(tr.wantedOfferParcelHelp, style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
           ],
           const SizedBox(height: 10),
           TextField(
