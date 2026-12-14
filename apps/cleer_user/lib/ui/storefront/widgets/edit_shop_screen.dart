@@ -110,7 +110,7 @@ class EditShopScreen extends HookConsumerWidget {
                       TextButton.icon(
                         key: const Key('shop-picture-choose'),
                         onPressed: uploading.value ? null : choosePicture,
-                        icon: uploading.value ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : PhosphorIcon(PhosphorIconsBold.camera, size: 16),
+                        icon: uploading.value ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandDeep)) : PhosphorIcon(PhosphorIconsBold.camera, size: 16),
                         label: Text(logo.value == null ? tr.shopPictureAdd : tr.shopPictureChange),
                       ),
                       if (logo.value != null) TextButton(key: const Key('shop-picture-remove'), onPressed: () => logo.value = null, child: Text(tr.shopPictureRemove)),
