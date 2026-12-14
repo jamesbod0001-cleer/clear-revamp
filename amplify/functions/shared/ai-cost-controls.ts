@@ -23,7 +23,13 @@ export function modelRates(model:string) {
  */
 export const AI_POOL_SHARES={SUPPORT:0.5,SEARCH:0.3,LISTING:0.2} as const;
 export type AiPool=keyof typeof AI_POOL_SHARES;
-export const aiPoolOf=(kind:string):AiPool=>kind==='NEARBY'?'SEARCH':kind==='LISTING'?'LISTING':'SUPPORT';
+export const aiPoolOf=(kind:string):AiPool=>kind==='NEARBY'?'SEARCH':kind==='LISTING'||kind==='LISTING_IMAGE'?'LISTING':'SUPPORT';
+/**
+ * A picture costs tokens by its size, not its bytes: at most about 1,600 for the largest a model reads. Reserved
+ * above that, and settled to what the model reports. Only the import of products from pictures (LISTING_IMAGE) may
+ * send one, one picture a call, of at most IMAGE_MAX_BASE64 characters.
+ */
+export const IMAGE_RESERVE_TOKENS=2000,IMAGE_MAX_BASE64=2_000_000;
 export async function meteredInference(request:any,invoke:(request:any)=>Promise<any>,kind:string,store:any=db,table=process.env.AI_BUDGET_TABLE,now=new Date()) {
  if(!table) {
   if(process.env.AWS_LAMBDA_FUNCTION_NAME)throw new Error('AI_BUDGET_UNAVAILABLE');
@@ -32,11 +38,16 @@ export async function meteredInference(request:any,invoke:(request:any)=>Promise
  }
  const daily=Number(process.env.AI_DAILY_BUDGET_USD??5);
  if(!Number.isFinite(daily)||daily<=0||daily>1000)throw new Error('AI_BUDGET_UNAVAILABLE');
- const rates=modelRates(request.model),bytes=Buffer.byteLength(JSON.stringify(request),'utf8');
+ // A picture's data is left out of the byte count (it is priced by IMAGE_RESERVE_TOKENS) and bounded on its own.
+ let pictures=0,pictureChars=0;
+ const text=JSON.stringify(request,(_key,value)=>value&&typeof value==='object'&&value.type==='image'
+  ?(pictures++,pictureChars=Math.max(pictureChars,String(value.source?.data??'').length),{type:'image'}):value);
+ const rates=modelRates(request.model),bytes=Buffer.byteLength(text,'utf8');
  if(bytes>200000||!Number.isInteger(request.max_tokens)||request.max_tokens<1||request.max_tokens>2000)throw new Error('AI_INPUT_LIMIT');
- // UTF-8 byte count plus overhead safely bounds text tokens; image/document input is not supported here.
- if(/"type"\s*:\s*"(?:image|document)"/.test(JSON.stringify(request)))throw new Error('AI_INPUT_LIMIT');
- const reserve=Math.ceil((bytes+4096)*rates.input+request.max_tokens*rates.output),limit=Math.floor(daily*1000000);
+ // UTF-8 byte count plus overhead safely bounds text tokens. Documents are never sent; a picture only by LISTING_IMAGE.
+ if(/"type"\s*:\s*"document"/.test(text))throw new Error('AI_INPUT_LIMIT');
+ if(pictures>0&&(kind!=='LISTING_IMAGE'||pictures>1||pictureChars<1||pictureChars>IMAGE_MAX_BASE64))throw new Error('AI_INPUT_LIMIT');
+ const reserve=Math.ceil((bytes+4096+pictures*IMAGE_RESERVE_TOKENS)*rates.input+request.max_tokens*rates.output),limit=Math.floor(daily*1000000);
  const pool=aiPoolOf(kind),poolLimit=Math.floor(limit*AI_POOL_SHARES[pool]);
  if(reserve>poolLimit)throw new Error('AI_GLOBAL_LIMIT|Ava’s daily allowance is used. Please contact support or try tomorrow.');
  const day=now.toISOString().slice(0,10),budgetId='DAY#'+day,poolId=budgetId+'#'+pool,id='CALL#'+randomUUID(),expiresAt=Math.floor(now.getTime()/1000)+90*86400;

@@ -557,8 +557,9 @@ void main() {
       expect(find.text('Is it real wax print?'), findsOneWidget);
       expect(find.text('Boost on Cleer search'), findsOneWidget);
       expect(find.text('Product videos'), findsOneWidget);
-      expect(find.text('WhatsApp catalogue'), findsOneWidget);
-      expect(find.text('COMING SOON'), findsNWidgets(2), reason: 'the section label and the WhatsApp catalogue only');
+      // Import products works now, so nothing in Grow says "coming soon".
+      expect(find.byKey(const Key('grow-import')), findsOneWidget);
+      expect(find.text('COMING SOON'), findsNothing);
     });
 
     testWidgets('buyers that fail to load show an error with Try again, not dashes', (tester) async {

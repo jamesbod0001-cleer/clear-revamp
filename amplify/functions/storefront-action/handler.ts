@@ -27,6 +27,7 @@ import { areaAfterCityChange, shopArea } from '../shared/shop-area';
 import { labelListing, labelPending, labelsOutdated, LABELS } from '../shared/listing-labels';
 import { shopFindability } from '../shared/shop-findability';
 import { COACH, listingCoachTurn } from '../shared/ava-listing-coach';
+import { importFromLink, importFromPictures } from '../shared/listing-import';
 import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
@@ -129,6 +130,9 @@ export const handler = async (event: any) => {
     case 'avaListingTurn':
       if (!(await withinRateLimit('listingCoach', sub, COACH.perDay, 86_400))) fail('TOO_MANY', 'You’ve used Ava a lot today. Type the description yourself, or try tomorrow.');
       return JSON.stringify(await listingCoachTurn(p));
+    // Import products: drafts from the seller's own pictures, or from a public page. Nothing is saved here.
+    case 'importFromPictures': if (!store) fail('NOT_FOUND'); return JSON.stringify(await importFromPictures(client, sub, p));
+    case 'importFromLink': if (!store) fail('NOT_FOUND'); return JSON.stringify(await importFromLink(sub, p));
     case 'boostInfo': return JSON.stringify(await boostInfo(client, sub));
     case 'boostListing': return JSON.stringify(await boostListing(client, sub, store, p.listingId));
     case 'warmLeads': return JSON.stringify(await warmLeads(client, sub));

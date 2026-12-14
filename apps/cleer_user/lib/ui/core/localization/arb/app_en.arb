@@ -16428,5 +16428,88 @@
         "type": "int"
       }
     }
+  },
+  "importTitle": "Import products",
+  "importTileSub": "Bring products from WhatsApp, Instagram, Facebook, X or TikTok.",
+  "importHeading": "Bring your products from other apps",
+  "importSub": "Choose screenshots of your posts or your product photos. Ava drafts a product from each one for you to check.",
+  "importPicturesTitle": "Screenshots or photos",
+  "importPick": "Choose screenshots or photos",
+  "importLinkTitle": "Or paste a page link",
+  "importLinkSub": "Your website or public page. This may not work for every page.",
+  "importLinkHint": "yourshop.com",
+  "importReadLink": "Read page",
+  "importLinkEmpty": "We couldn't read products from that page. Use screenshots or photos instead.",
+  "importCheckSub": "Nothing is added until you tap the button below. Change anything that is wrong.",
+  "importDraftName": "Product name",
+  "importDraftPrice": "Price",
+  "importAddPrice": "Add a price",
+  "importPublishNone": "Add a price to continue",
+  "importPicturesSub": "Up to {max} at a time. Works for any app.",
+  "@importPicturesSub": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "importReading": "Reading picture {n} of {m}…",
+  "@importReading": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "importSkipped": "{count, plural, =1{1 picture had no product in it and was left out.} other{{count} pictures had no product in them and were left out.}}",
+  "@importSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importAvaBusy": "{count, plural, =1{Ava couldn't read 1 picture just now. Try it again later, or add it by hand.} other{Ava couldn't read {count} pictures just now. Try them again later, or add them by hand.}}",
+  "@importAvaBusy": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importCheckTitle": "{count, plural, =1{Check 1 product} other{Check {count} products}}",
+  "@importCheckTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importPublish": "{count, plural, =1{Add 1 product to my shop} other{Add {count} products to my shop}}",
+  "@importPublish": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importNeedPrice": "{count, plural, =1{1 product needs a price before it can be added.} other{{count} products need a price before they can be added.}}",
+  "@importNeedPrice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importAdded": "{count, plural, =1{1 product added} other{{count} products added}}",
+  "@importAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

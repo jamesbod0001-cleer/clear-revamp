@@ -37,6 +37,7 @@ import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
 import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
 import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/storefront/widgets/area_field.dart';
+import 'package:cleer/ui/storefront/import/import_products_screen.dart';
 import 'package:cleer/ui/storefront/widgets/findability_card.dart';
 import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
@@ -223,6 +224,13 @@ class MyStorefrontScreen extends HookConsumerWidget {
                         ),
                         const Gap(8),
                       ],
+                      if (s.listings.isNotEmpty) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(key: const Key('shop-import'), onPressed: () => openImportProducts(context), icon: PhosphorIcon(PhosphorIconsBold.downloadSimple, size: 16), label: Text(tr.importTitle)),
+                        ),
+                        const Gap(4),
+                      ],
                       if (s.listings.length > 3) ...[
                         StoreShopFilters(listings: s.listings, query: query.value, shelf: shelf.value, onQuery: (v) => query.value = v, onShelf: (v) => shelf.value = v),
                         const Gap(12),
@@ -236,6 +244,9 @@ class MyStorefrontScreen extends HookConsumerWidget {
                             Text(tr.addYourFirstProductOrService, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800)),
                             const Gap(12),
                             KitPrimaryButton(label: tr.addListing, icon: PhosphorIconsBold.plus, navy: true, onPressed: addListing),
+                            const Gap(8),
+                            // Already selling on WhatsApp, Instagram or elsewhere: bring those products in from pictures.
+                            OutlinedButton.icon(key: const Key('shop-import-first'), onPressed: () => openImportProducts(context), icon: PhosphorIcon(PhosphorIconsBold.downloadSimple, size: 16), label: Text(tr.importTitle)),
                           ]),
                         )
                       else if (shown.isEmpty)
