@@ -26,6 +26,7 @@ import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
 import { draftListingFromVoice } from '../shared/voice-listing';
+import { shopEligibility, shopOrderCap, newSellerListingMessage, newSellerOrderMessage } from '../shared/shop-rules';
 import { transcribeSpeech } from '../shared/speech';
 import { STAFF_STORE_ACTIONS, STAFF_ROLE_REFUSAL, activeStaff, formerStaff, shopForStaff, staffList, staffInvite, staffRemove, staffSetRole, staffLeave, myStaffShops, staffRespond, staffOrders, staffAcceptOrder, staffChat, staffChatSend, type StaffRole } from '../shared/store-staff';
 
@@ -33,7 +34,6 @@ const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env)
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
-export const STORE_RULES = { minCompleted: 5, minTrust: 60, maxLostDisputes: 0 };
 /** The distances a seller may choose for where their items show in Find. */
 export const SHOP_REACH_KM = [5, 10];
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/;
@@ -45,18 +45,12 @@ const DAY_MS = 86_400_000;
 const dropIsLive = (listing: { priceDropEndsAt?: string | null }, now: string) => !!listing.priceDropEndsAt && listing.priceDropEndsAt > now;
 const RESERVED = new Set(['admin', 'cleer', 'support', 'help', 'api', 'app', 'www', 'pay', 'store', 'login']);
 
-async function eligibility(sub: string) {
+/** Who may open a shop (shared/shop-rules.ts). The payout bank is looked up only where it decides something. */
+async function eligibility(sub: string, checkBank = false) {
   const { data: u } = await client.models.User.get({ id: sub });
   if (!u) fail('USER_NOT_FOUND');
-  const ninVerified = u.kycTier === 'NIN' || u.kycTier === 'BUSINESS';
-  const completedCount = u.completedCount ?? 0, trustScore = u.trustScore ?? 0, lostDisputes = u.lostDisputes ?? 0;
-  const missing: string[] = [];
-  if (!ninVerified) missing.push('Verify your NIN');
-  if (completedCount < STORE_RULES.minCompleted) missing.push(`Complete ${STORE_RULES.minCompleted - completedCount} more transaction${STORE_RULES.minCompleted - completedCount === 1 ? '' : 's'}`);
-  if (trustScore < STORE_RULES.minTrust) missing.push(`Reach a trust score of ${STORE_RULES.minTrust} (now ${trustScore})`);
-  if (lostDisputes > STORE_RULES.maxLostDisputes) missing.push('No lost disputes');
-  if (u.accountStatus === 'FROZEN') missing.push('Account is restricted');
-  return { user: u, r: { eligible: missing.length === 0, ninVerified, completedCount, trustScore, lostDisputes, missing } };
+  const hasBank = checkBank ? !!(await sellerPayoutDestination(client, sub)) : null;
+  return { user: u, r: shopEligibility(u, hasBank) };
 }
 
 // City is an index key, and the table refuses an empty text for one: a blank city is stored as no city.
@@ -76,8 +70,11 @@ const promoPrice = (unitPrice: number, percent: number) => Math.max(100, Math.ro
 /** getStorefrontEligibility (query) + storefrontAction(action, payload) (mutation). */
 export const handler = async (event: any) => {
   const { sub } = caller(event);
-  const { user, r } = await eligibility(sub);
-  if (event.fieldName === 'getStorefrontEligibility') return r;
+  const asked = event.fieldName === 'getStorefrontEligibility';
+  // Opening a shop, or putting it back live, also needs a payout bank; other actions skip that lookup.
+  const opening = !asked && (event.arguments.action === 'create' || event.arguments.action === 'setStatus');
+  const { user, r } = await eligibility(sub, asked || opening);
+  if (asked) return r;
 
   const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
   let { data: [store] } = await client.models.Storefront.storefrontByOwner({ ownerId: sub });
@@ -220,6 +217,9 @@ export const handler = async (event: any) => {
     case 'upsertListing': {
       if (!store) fail('NOT_FOUND');
       if (!p.title || !Number.isFinite(p.price) || p.price < RULES.orders.listingMinPrice) fail('INVALID_LISTING', `Add a title and a price of at least ₦${RULES.orders.listingMinPrice}.`);
+      // A new seller's item fits inside the order cap, so a buyer is never shown something they cannot buy.
+      const listingCap = shopOrderCap(owner === sub ? user.completedCount : (await client.models.User.get({ id: owner })).data?.completedCount);
+      if (listingCap != null && p.price > listingCap) fail('NEW_SELLER_LIMIT', newSellerListingMessage());
       const listing = p.id ? await mustOwnListing(p.id) : null;
       if (listing && bundlePartsOf(listing)) fail('USE_BUNDLE_EDITOR', 'Edit this bundle from Bundles.');
       const date = Object.hasOwn(p, 'preOrderDeliveryDate') ? p.preOrderDeliveryDate : listing?.preOrderDeliveryDate;
@@ -466,6 +466,8 @@ export const handler = async (event: any) => {
       // A service's call-out fee is paid with the job and held with it, like the price (shared/listing-terms.ts).
       const extras = checkoutExtras(l, p);
       const itemNgn = Math.round((payPrice * quantity + extras.callOut) * 100) / 100;
+      const orderCap = shopOrderCap(seller.data?.completedCount);
+      if (orderCap != null && itemNgn > orderCap) fail('NEW_SELLER_LIMIT', newSellerOrderMessage());
       // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
       const courier = p.quoteToken == null ? {} : quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, {
         contexts: [{ k: 'listing', id: l.id, n: quantity }], buyer: sub, seller: l.ownerId, pickup: storedPlace((s as any).pickupPlace), itemNgn,

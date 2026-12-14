@@ -327,8 +327,6 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
   Widget _lockedOwner([List<(String, String, bool)>? realReqs]) {
     final sampleReqs = <(String, String, bool)>[
       ('ID & selfie verified', 'NIN or BVN · one real, accountable person behind the shop', true),
-      ('5+ completed transactions', '$completed of 5 done', completed >= 5),
-      ('Trust score 60 or higher', 'Yours: $trust', trust >= 60),
       ('No lost disputes in 90 days', 'Clean record', true),
       ('Payout bank in your name', isNew ? 'Add one that matches your ID' : 'Matched to your ID', !isNew),
     ];

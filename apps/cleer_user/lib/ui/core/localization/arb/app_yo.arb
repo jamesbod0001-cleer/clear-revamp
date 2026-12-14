@@ -4734,8 +4734,8 @@
   "storeReqBank": "Báǹkì ìgbowó ní orúkọ rẹ",
   "storeReqBankDone": "Ó bá ID rẹ mu",
   "storeReqBankTodo": "Fi èyí tó bá ID rẹ mu kún un",
-  "storeUnlocksSoon": "Ṣọ́ọ̀bù rẹ máa ṣí láìpẹ́",
-  "storeUnlocksSoonBody": "Àwọn olùtà tó ti fi ara wọn hàn ni ṣọ́ọ̀bù wà fún, kí àwọn olùrà lè fọkàn tán gbogbo ṣọ́ọ̀bù lórí Cleer.",
+  "storeUnlocksSoon": "Ṣí ṣọ́ọ̀bù rẹ lónìí",
+  "storeUnlocksSoonBody": "Jẹ́rìí ìdánimọ̀ rẹ kí o sì fi báǹkì ìgbowó ní orúkọ rẹ kún un. Lẹ́yìn náà, o lè fi ọjà àkọ́kọ́ rẹ síbẹ̀ lẹ́sẹ̀kẹsẹ̀.",
   "storeReqProgress": "{count} nínú {n}",
   "@storeReqProgress": {
     "placeholders": {

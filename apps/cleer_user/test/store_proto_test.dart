@@ -37,12 +37,13 @@ void main() {
     await snap(tester, 'store_buyer');
   });
 
-  testWidgets('new seller sees the five requirements; paused seller sees why', (tester) async {
+  testWidgets('new seller sees the three requirements, with no wait for completed deals; paused seller sees why', (tester) async {
     await pumpScreen(tester, const StoreProtoScreen(), size: const Size(390, 1600), overrides: guestOverrides);
     await _tap(tester, 'New seller');
-    expect(find.text('Your storefront unlocks soon'), findsOneWidget);
-    expect(find.text('2 of 5 done'), findsOneWidget);
-    expect(find.text('2 of 5'), findsOneWidget);
+    expect(find.text('Open your shop today'), findsOneWidget);
+    expect(find.text('5+ completed transactions'), findsNothing);
+    expect(find.text('Trust score 60 or higher'), findsNothing);
+    expect(find.text('2 of 3'), findsOneWidget);
     await snap(tester, 'store_locked');
     await _tap(tester, 'Paused');
     expect(find.textContaining('Storefront paused.'), findsOneWidget);

@@ -215,6 +215,59 @@ class Run:
                 raise
             raise AssertionError('Seller bought their own listing')
         self.check('Seller cannot buy their own listing',own)
+    def find_tests(self):
+        # Find a product, end to end: a seller on their first day (verified ID and a payout bank, no completed deals)
+        # opens a shop, lists an item, a signed-out buyer finds it by name, and a signed-in buyer buys it.
+        seller=self.users['seller']['id'];acct='08'+str(int(self.tag[-8:],16)%10**8).zfill(8);word='qa'+self.tag[-10:];title='Lantern '+word
+        aws('dynamodb','update-item',body={'TableName':self.tables['User'],'Key':{'id':{'S':seller}},'UpdateExpression':'SET kycTier = :t','ExpressionAttributeValues':{':t':{'S':'NIN'}}})
+        now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='milliseconds')
+        aws('dynamodb','put-item',body={'TableName':self.tables['PayoutDestination'],'Item':{k:av(v) for k,v in {'accountNumber':acct,'bankCode':'044','currency':'NGN','userId':seller,'bankName':'CONTROLLED QA bank','accountName':'QA seller','createdAt':now,'updatedAt':now,'__typename':'PayoutDestination'}.items()}})
+        self.extra=getattr(self,'extra',[])+[(self.tables['PayoutDestination'],{'accountNumber':{'S':acct},'bankCode':{'S':'044'}})]
+        store=lambda role,action,payload:self.gql(role,'mutation($a:String!,$p:AWSJSON){storefrontAction(action:$a,payload:$p)}',{'a':action,'p':json.dumps(payload)},'storefrontAction')
+        search=lambda role,product:self.gql('public','query($k:String!,$p:AWSJSON){publicLookup(kind:$k,params:$p)}',{'k':'nearbyStorefronts','p':json.dumps({'product':product,'kind':'product','city':'Ikeja','state':'Lagos'})},'publicLookup') if role=='public' else self.growth(role,'nearbySearch',{'product':product,'kind':'product','city':'Ikeja','state':'Lagos'})
+        state={}
+        def refused(code,fn):
+            try:fn()
+            except RuntimeError as e:
+                if code in str(e):return
+                raise AssertionError('expected '+code+', got '+str(e))
+            raise AssertionError('expected '+code+', but it was allowed')
+        def opens():
+            shop=store('seller','create',{'name':'CONTROLLED QA shop','handle':'qa-'+self.tag[-12:],'city':'Ikeja'});self.ids.add(shop['id']);self.save()
+            assert_true(shop['status']=='LIVE');state['shop']=shop
+        self.check('A verified seller with a payout bank opens a shop with no completed deals',opens)
+        def lists():
+            item=store('seller','upsertListing',{'title':title,'price':2500,'category':'physical_goods','stock':3,'deliveryMethods':['MEETUP']});self.ids.add(item['id']);self.save();state['item']=item
+        self.check('The new seller lists an item',lists)
+        self.check('A new seller cannot list an item above the new-seller cap',lambda:refused('NEW_SELLER_LIMIT',lambda:store('seller','upsertListing',{'title':'Generator '+word,'price':60000,'category':'physical_goods','stock':1})))
+        def found(role):
+            def run():
+                r=search(role,title);hits=[x for x in r.get('sellers',[]) if x.get('listingId')==state['item']['id']]
+                self.report.setdefault('findResults',{})[role]={'sellers':len(r.get('sellers',[])),'outsideShops':len(r.get('businesses',[])),'outsideStatus':r.get('externalStatus')}
+                assert_true(len(hits)==1 and hits[0]['price']==2500 and hits[0]['match']=='exact' and hits[0].get('newSeller') is True)
+            return run
+        self.check('A signed-out buyer finds the exact item with its price',found('public'))
+        self.check('A signed-in buyer finds the exact item with its price',found('buyer'))
+        def absent():
+            r=search('public','Lantern zz'+word[::-1]);assert_true(not any(x.get('listingId')==state['item']['id'] for x in r.get('sellers',[])))
+        self.check('A search for something else does not return the item',absent)
+        def buys():
+            deal=store('buyer','buyListing',{'listingId':state['item']['id'],'quantity':1,'expectedUnitPrice':2500});self.ids.add(deal['id']);self.save()
+            row=aws('dynamodb','get-item','--table-name',self.tables['Agreement'],'--key',json.dumps({'id':{'S':deal['id']}}))['Item']
+            assert_true(row['status']['S']=='AWAITING_FUNDING' and 'acceptedAt' in row)
+        self.check('The buyer buys it: a deal already accepted, awaiting payment',buys)
+        self.check('A new seller\'s order cannot go above the new-seller cap',lambda:refused('NEW_SELLER_LIMIT',lambda:store('buyer','buyListing',{'listingId':state['item']['id'],'quantity':30,'expectedUnitPrice':2500})))
+        def courier():
+            pickup={'name':'QA shop','address':'12 Allen Avenue, Ikeja, Lagos','state':'Lagos','phone':'+2348012345678'}
+            dropoff={'name':'QA buyer','address':'5 Bode Thomas Street, Surulere, Lagos','state':'Lagos','phone':'+2348098765432'}
+            r=self.gql('seller','mutation($id:ID!,$a:String!,$p:AWSJSON){deliveryAction(agreementId:$id,action:$a,payload:$p)}',{'id':'none','a':'priceCheck','p':json.dumps({'pickup':pickup,'dropoff':dropoff,'weightKg':1.5,'itemNgn':2500})},'deliveryAction')
+            self.report['courierPrices']={'quotes':[{'provider':q['provider'],'price':q['price'],'etaHours':q.get('etaHours')} for q in r['quotes']],'unavailable':r.get('unavailable'),'hidden':r.get('hidden')}
+            if not r['quotes']:raise AssertionError('no courier returned a price for Ikeja to Surulere; unavailable='+str(r.get('unavailable')))
+        self.check('Courier prices come back for a Lagos route before any order',courier)
+        def hidden():
+            aws('dynamodb','delete-item',body={'TableName':self.tables['PayoutDestination'],'Key':{'accountNumber':{'S':acct},'bankCode':{'S':'044'}}})
+            r=search('public',title);assert_true(not any(x.get('listingId')==state['item']['id'] for x in r.get('sellers',[])))
+        self.check('A shop with no payout bank is not shown in search',hidden)
     def delivery_fee_tests(self):
         # A buyer sees a courier price before paying, picks it, and the deal then holds item plus delivery.
         seller=self.users['seller']['id'];sid=self.tag+'_store';lid=self.tag+'_listing';acct='08'+str(int(self.tag[-8:],16)%10**8).zfill(8)
@@ -730,11 +783,11 @@ def require_visible(value):
 def assert_true(value):
     if not value:raise AssertionError('Condition not met')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--execute',action='store_true');p.add_argument('--focus',choices=['core','delivery','rider-payments','shop','delivery-fee','courier-sandbox','identity','support','payout-name','files'],default='core');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--execute',action='store_true');p.add_argument('--focus',choices=['core','delivery','rider-payments','shop','find','delivery-fee','courier-sandbox','identity','support','payout-name','files'],default='core');args=p.parse_args()
     if not args.execute:p.error('Specify --execute to authorize isolated testing resources.')
     run=Run()
     if args.focus=='payout-name':run.staff_roles={'staff':'FINANCE_OPS','staff2':'SUPER_ADMIN'}
-    try:run.setup();run.files_tests() if args.focus=='files' else run.payout_name_tests() if args.focus=='payout-name' else run.support_tests() if args.focus=='support' else run.identity_tests() if args.focus=='identity' else run.delivery_fee_tests() if args.focus=='delivery-fee' else run.courier_sandbox_tests() if args.focus=='courier-sandbox' else run.shop_tests() if args.focus=='shop' else run.rider_payment_tests() if args.focus=='rider-payments' else run.delivery_tests() if args.focus=='delivery' else run.tests()
+    try:run.setup();run.find_tests() if args.focus=='find' else run.files_tests() if args.focus=='files' else run.payout_name_tests() if args.focus=='payout-name' else run.support_tests() if args.focus=='support' else run.identity_tests() if args.focus=='identity' else run.delivery_fee_tests() if args.focus=='delivery-fee' else run.courier_sandbox_tests() if args.focus=='courier-sandbox' else run.shop_tests() if args.focus=='shop' else run.rider_payment_tests() if args.focus=='rider-payments' else run.delivery_tests() if args.focus=='delivery' else run.tests()
     except Exception as error:run.report['setupError']=str(error)[:450];run.write_report();print('Testing interrupted: '+str(error)[:300],flush=True)
     finally:run.cleanup()
     print('Evidence: '+str(ROOT/(run.tag+'-results.json')))

@@ -78,6 +78,9 @@ export const RULES = {
   // Made-to-order deposits and jobs in stages (shared/order-terms.ts). Mirror: CleerRules deposit*/event*/tailor*.
   orders: {
     listingMinPrice: 100,
+    // A shop is open to any seller with a verified ID and a payout bank (shared/shop-rules.ts). Until they have
+    // completed this many deals, one order's items may cost at most this much. Mirror: CleerRules.newSeller*.
+    newSellerDeals: 3, newSellerOrderCapNgn: 50_000,
     // A shop's own delivery on a listing (Nearby: "Delivery · rider, today ₦2,500"): at most this much, the same cap
     // delivery-action puts on a seller's own rider when no courier price is known. Delivered within this many days.
     listingOwnDeliveryFeeMax: 5_000, listingOwnDeliveryDaysMax: 7,
@@ -109,7 +112,9 @@ export const RULES = {
     // By trust score. maxPerBuyer: null = the account limit; 0 = no pay codes.
     bands: [
       { band: 'AT_RISK', minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true },
-      { band: 'NEW', minTrust: 0, maxTrust: 100, maxPerBuyer: 50_000, photoAlways: true, reviewAlways: true },
+      // A new seller is already ID-verified with a bank in their own name and capped per buyer, so their code opens
+      // without a photo or a staff look (owner, 14 Dec 2026). Often-copied items still get a person's check.
+      { band: 'NEW', minTrust: 0, maxTrust: 100, maxPerBuyer: 50_000, photoAlways: false, reviewAlways: false },
       { band: 'BUILDING', minTrust: 40, maxTrust: 59, maxPerBuyer: 150_000, photoAlways: false, reviewAlways: true },
       { band: 'GOOD', minTrust: 60, maxTrust: 79, maxPerBuyer: 500_000, photoAlways: false, reviewAlways: false },
       { band: 'EXCELLENT', minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false },

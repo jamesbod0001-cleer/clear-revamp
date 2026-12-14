@@ -16,6 +16,7 @@ export const mirror = () => ({
     payoutSendCostSmallUpTo: R.payouts.sendCost.tiers[0].upTo, payoutSendCostSmall: R.payouts.sendCost.tiers[0].cost,
     payoutSendCostMediumUpTo: R.payouts.sendCost.tiers[1].upTo, payoutSendCostMedium: R.payouts.sendCost.tiers[1].cost,
     payoutSendCostLarge: R.payouts.sendCost.above,
+    newSellerOrderCap: R.orders.newSellerOrderCapNgn,
   },
   rates: {
     gatewayFeeRate: R.fees.gatewayRate, internationalCardRate: R.fees.internationalCardRate, cleerServiceFeeRate: R.fees.cleerServiceRate,

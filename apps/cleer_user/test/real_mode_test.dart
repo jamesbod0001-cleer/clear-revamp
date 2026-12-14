@@ -163,8 +163,9 @@ void main() {
       userPayoutDestinationsProvider.overrideWith(_NoBanks.new),
     ]);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('2 of 5 done'), findsOneWidget);
-    expect(find.text('Yours: 55'), findsOneWidget);
+    // A shop needs a verified ID and a payout bank only: no count of completed deals, no trust score.
+    expect(find.text('5+ completed transactions'), findsNothing);
+    expect(find.text('Trust score 60 or higher'), findsNothing);
     expect(find.text('Add one that matches your ID'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

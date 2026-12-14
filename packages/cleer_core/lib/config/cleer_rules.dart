@@ -190,6 +190,10 @@ abstract final class CleerRules {
   // shared/order-terms.ts). The usual deposit for each kind of order is in [OrderKind]; the seller can change it.
   /// The lowest price a shop listing (a service on a price list included) can have, in naira. Mirrors RULES.orders.listingMinPrice.
   static const double listingMinPrice = 100;
+  /// A new shop: until the seller completes [newSellerDeals] deals, one order's items cost at most
+  /// [newSellerOrderCap] naira. Mirrors RULES.orders.newSellerDeals / newSellerOrderCapNgn.
+  static const int newSellerDeals = 3;
+  static const int newSellerOrderCap = 50000;
   /// A shop's own delivery fee on a listing, at most (RULES.orders.listingOwnDeliveryFeeMax), and how many days ahead.
   static const double listingOwnDeliveryFeeMax = 5000;
   static const int listingOwnDeliveryDaysMax = 7;
@@ -271,7 +275,7 @@ abstract final class CleerRules {
   static const int payCodeReviewClosesHour = 20;
   static const List<PayCodeBandRule> payCodeBands = [
     PayCodeBandRule(PayCodeBand.atRisk, minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true),
-    PayCodeBandRule(PayCodeBand.newAccount, minTrust: 0, maxTrust: 100, maxPerBuyer: 50000, photoAlways: true, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.newAccount, minTrust: 0, maxTrust: 100, maxPerBuyer: 50000, photoAlways: false, reviewAlways: false),
     PayCodeBandRule(PayCodeBand.building, minTrust: 40, maxTrust: 59, maxPerBuyer: 150000, photoAlways: false, reviewAlways: true),
     PayCodeBandRule(PayCodeBand.good, minTrust: 60, maxTrust: 79, maxPerBuyer: 500000, photoAlways: false, reviewAlways: false),
     PayCodeBandRule(PayCodeBand.excellent, minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false),

@@ -150,8 +150,6 @@ extension _RealStore on StoreProtoState {
       _plainTop('My storefront'),
       _lockedOwner([
         ('ID & selfie verified', 'NIN or BVN · one real, accountable person behind the shop', e.ninVerified),
-        ('5+ completed transactions', '${e.completedCount.clamp(0, 5)} of 5 done', e.completedCount >= 5),
-        ('Trust score 60 or higher', 'Yours: ${e.trustScore}', e.trustScore >= 60),
         ('No lost disputes in 90 days', e.lostDisputes == 0 ? 'Clean record' : 'Disputes lost: ${e.lostDisputes}', e.lostDisputes == 0),
         ('Payout bank in your name', hasBank ? 'Matched to your ID' : 'Add one that matches your ID', hasBank),
       ]),

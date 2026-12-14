@@ -1,4 +1,6 @@
 import { withSponsored } from './listing-boost';
+import { sellerPayoutDestination } from './seller-checkout';
+import { isNewSeller } from './shop-rules';
 import { fail } from './auth.utils';
 import { publicSeller } from './public-seller';
 
@@ -162,6 +164,10 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
     const listing = best?.listing;
     if (!listing) return null;
+    // A shop with no payout bank cannot take an order (buyListing refuses it), so it is not shown as somewhere to buy.
+    // Looked up only for shops that have the item. If it can't be read, the shop is left out rather than failing the search.
+    const payout = await sellerPayoutDestination(client, shop.ownerId).catch(() => null);
+    if (!payout) return null;
     const price = Number.isFinite(listing.price) && listing.price > 0 ? listing.price : null;
     // Star rating from completed deals, shown on the result card.
     // The rating is decoration on the card: a failed lookup must not hide a seller who has the item.
@@ -194,6 +200,8 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       startsAt: typeof listing.bookingStartsAt === 'string' && Date.parse(listing.bookingStartsAt) > now ? listing.bookingStartsAt : null,
       stock: Number.isInteger(listing.stock) && listing.stock > 0 ? listing.stock : null,
       rating,
+      // A shop still under the new-seller order cap (shared/shop-rules.ts), so the card can say so.
+      newSeller: isNewSeller(seller.completed),
       // "Exact match" or "Close match" on the result.
       match: best.match,
       relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
