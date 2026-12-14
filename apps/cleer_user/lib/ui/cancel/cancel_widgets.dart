@@ -130,6 +130,13 @@ class AgreementCancelSection extends ConsumerWidget {
           link: agreement.hasDeliveryAddress && !agreement.shopOrder ? (tr.bdaChange, () { setBuyerDeliveryAddress(context, ref, agreement); }) : null)
         else _Card(tone: _Tone.good, icon: Icons.check_circle, title: tr.sellerAcceptedPayToLockIt,
           body: [?deliverySummaryLine(agreement), o.payBy == null ? tr.heldUntilYouConfirmDelivery : tr.payByToKeepDeal(_when(o.payBy))].join('\n'),
+          // The amount at the top of the page has no payment fee in it: the sum is shown so the button's figure adds up.
+          rows: agreement.breakdown.buyerFee > 0 ? [
+            (tr.item, _naira(agreement.breakdown.item)),
+            if (agreement.breakdown.delivery > 0) (tr.delivery, _naira(agreement.breakdown.delivery)),
+            (tr.paymentFee, _naira(agreement.breakdown.buyerFee)),
+            (tr.youPay, _naira(agreement.breakdown.buyerTotal)),
+          ] : const [],
           primary: (tr.pay('${_naira(agreement.breakdown.buyerTotal)}'), () => openPayIntoEscrow(context, agreement)),
           // The buyer's own address: changing it sends delivery back to the seller to price again before paying.
           // Otherwise (shops, links, older deals) a courier price can be added before paying; once the seller has

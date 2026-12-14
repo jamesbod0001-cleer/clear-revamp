@@ -23,8 +23,10 @@ String landmarkPhrase(String landmark) =>
     RegExp(r'^(near|opposite|beside|behind|by|off|after|before|close to|inside|at)\b', caseSensitive: false).hasMatch(landmark.trim()) ? landmark.trim() : 'near ${landmark.trim()}';
 
 class DeliveryAddressForm extends StatefulWidget {
-  const DeliveryAddressForm({super.key, this.nameLabel, this.initialName, this.initialPhone, this.onChanged, this.enabled = true, this.askSecondPhone = false});
+  const DeliveryAddressForm({super.key, this.nameLabel, this.initialName, this.initialPhone, this.initialState, this.onChanged, this.enabled = true, this.askSecondPhone = false});
   final String? nameLabel, initialName, initialPhone;
+  /// A state to start with (the buyer can change it), such as the one they last searched in.
+  final String? initialState;
   final VoidCallback? onChanged;
   final bool enabled;
   /// Ask for a second number the courier can try when the first is off (common here).
@@ -44,7 +46,7 @@ class DeliveryAddressFormState extends State<DeliveryAddressForm> implements Pla
       // Couriers only take Nigerian numbers: an account number from elsewhere is left out, not shown as an error.
       _phone = TextEditingController(text: nigerianPhoneOk((widget.initialPhone ?? '').replaceAll(RegExp(r'[\s-]'), '')) ? widget.initialPhone : '');
   final _street = TextEditingController(), _landmark = TextEditingController(), _altPhone = TextEditingController();
-  String? _state;
+  late String? _state = nigerianStates.contains(widget.initialState) ? widget.initialState : null;
 
   /// The address in the shape the server takes, or null until there is a street, a state and a phone number.
   @override
@@ -69,13 +71,24 @@ class DeliveryAddressFormState extends State<DeliveryAddressForm> implements Pla
     widget.onChanged?.call();
   }
 
-  /// Fills the form from an address saved before ("Use my last address"). The whole address goes in the street box.
+  /// Starts the State box with a likely state when the buyer has not chosen one. They can change it.
+  void suggestState(String state) {
+    if (_state != null || !nigerianStates.contains(state)) return;
+    _state = state;
+    _changed();
+  }
+
+  /// Fills the form from an address saved before ("Use my last address"). A saved address is one line, "street,
+  /// landmark, state": the state goes back to its own box, and so does the landmark when the line has one.
   void fill(Map<String, dynamic> p) {
     _name.text = '${p['name'] ?? _name.text}';
-    _street.text = '${p['address'] ?? ''}';
-    _landmark.text = '';
     final st = '${p['state'] ?? ''}';
     _state = nigerianStates.contains(st) ? st : (st == 'FCT' ? 'FCT Abuja' : _state);
+    final parts = '${p['address'] ?? ''}'.split(', ').where((x) => x.trim().isNotEmpty).toList();
+    if (parts.length > 1 && (parts.last == st || parts.last == _state)) parts.removeLast();
+    final hasLandmark = parts.length > 1 && landmarkPhrase(parts.last) == parts.last.trim();
+    _landmark.text = hasLandmark ? parts.removeLast().trim() : '';
+    _street.text = parts.join(', ');
     if (p['phone'] != null) _phone.text = '${p['phone']}'.replaceFirst('+234', '0');
     if (p['altPhone'] != null) _altPhone.text = '${p['altPhone']}'.replaceFirst('+234', '0');
     _changed();
