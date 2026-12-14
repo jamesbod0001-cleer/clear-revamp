@@ -1,3 +1,4 @@
+import 'package:cleer/ui/storefront/widgets/shop_avatar.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/policies/find_request.dart';
@@ -99,6 +100,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     // The next search comes from Ava, so she says what was found.
     final avaNext = useRef(false);
     final sellers = useState<List<Map<String, dynamic>>>(const []);
+    // Shops the search named, shown as shops ("Zainab Hair" finds Zainab's Hair Palace).
+    final namedShops = useState<List<Map<String, dynamic>>>(const []);
     final sortBy = useState(FindSort.best);
     // Product or Service (Nearby / Nearby-Service), and what Find-Edit-Service adds for a job.
     final kind = useState(FindKind.product);
@@ -260,6 +263,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
             : (signedIn ? await runGrowth(repository, 'nearbySearch', query) : await runPublic(repository, 'nearbyStorefronts', query)) as Map;
         if (!context.mounted || run != searchRun.value) return;
         sellers.value = [for (final r in payload['sellers'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
+        namedShops.value = [for (final r in payload['shops'] as List? ?? const []) if (r is Map && r['handle'] is String && r['name'] is String) Map<String, dynamic>.from(r)];
         understood.value = (payload['understood'] as String?)?.trim().isNotEmpty == true ? (payload['understood'] as String).trim() : q;
         businesses.value = [for (final r in payload['businesses'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
         externalUnavailable.value = const {'disabled', 'unavailable'}.contains(payload['externalStatus']);
@@ -431,6 +435,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       details.value = const {};
       understood.value = '';
       sellers.value = const [];
+      namedShops.value = const [];
       businesses.value = const [];
       product.clear();
       stage.value = _Stage.idle;
@@ -480,7 +485,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     final budget = avaBudget(details.value['budget']);
     num? priceOf(Map<String, dynamic> s) => (s['salePrice'] ?? s['price']) as num?;
     final overBudget = budget == null ? 0 : sellers.value.where((s) => priceOf(s) != null && priceOf(s)! > budget).length;
-    final cleer = budget == null || showOverBudget.value ? sellers.value : [for (final s in sellers.value) if (priceOf(s) == null || priceOf(s)! <= budget) s];
+    final inBudget = budget == null || showOverBudget.value ? sellers.value : [for (final s in sellers.value) if (priceOf(s) == null || priceOf(s)! <= budget) s];
+    // What the buyer named comes first; the same kind of thing under another name goes below, under its own heading.
+    final cleer = [for (final s in inBudget) if (s['match'] != 'similar') s];
+    final similar = [for (final s in inBudget) if (s['match'] == 'similar') s];
     // The item as shops are asked for it: what was understood plus the details ("wig (18 inches, black)").
     final asked = avaItemText(understood.value, details.value);
     final done = stage.value == _Stage.done;
@@ -771,7 +779,22 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                       ),
                     ],
                   ],
-                  if (cleer.isEmpty)
+                  if (similar.isNotEmpty) ...[
+                    if (cleer.isNotEmpty) const SizedBox(height: 6),
+                    Text(tr.findSimilarHeading, key: const ValueKey('find-similar-heading'), style: _t(15, w: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(tr.findSimilarSub, style: _t(12, c: _grey)),
+                    const SizedBox(height: 12),
+                    for (final s in similar)
+                      _SellerCard(key: ValueKey('find-similar-${s['listingId'] ?? s['handle']}'), seller: s, service: service, overBudget: current().overBudget(findCost(s)?.total ?? 0), onAskQuote: askSellers),
+                  ],
+                  if (namedShops.value.isNotEmpty) ...[
+                    if (cleer.isNotEmpty || similar.isNotEmpty) const SizedBox(height: 6),
+                    Text(tr.findShopsNamed, key: const ValueKey('find-shops-heading'), style: _t(15, w: FontWeight.w600)),
+                    const SizedBox(height: 12),
+                    for (final shop in namedShops.value) _NamedShopCard(key: ValueKey('find-shop-${shop['handle']}'), shop: shop),
+                  ],
+                  if (cleer.isEmpty && similar.isEmpty && namedShops.value.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: CustomPaint(
@@ -1253,6 +1276,52 @@ class _SellerCard extends StatelessWidget {
               child: Text(tr.buy2HeldUntilConfirm, textAlign: TextAlign.center, style: _t(11, c: _grey)),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+/// A shop the search named: its picture, name, where it is and how many items it has, opening the shop.
+class _NamedShopCard extends StatelessWidget {
+  const _NamedShopCard({super.key, required this.shop});
+  final Map<String, dynamic> shop;
+
+  @override
+  Widget build(BuildContext context) {
+    final distance = shop['distanceKm'];
+    final items = shop['items'];
+    final deals = shop['completed'];
+    final meta = [
+      if (distance is num) distance < 1 ? tr.findUnderOneKm : tr.findAboutKm(distance.round()) else if ((shop['city'] as String? ?? '').isNotEmpty) shop['city'] as String,
+      if (items is int && items > 0) tr.findShopItems(items),
+      if (deals is int && deals > 0) tr.nearbyDeals(deals),
+      if (shop['newSeller'] == true) tr.findNewSeller,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _Card(
+        child: InkWell(
+          onTap: () => context.push(PublicStorefrontRoute(handle: shop['handle'] as String).location),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              ShopAvatar(name: shop['name'] as String, logoKey: shop['logo'] as String?, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(child: Text(shop['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, w: FontWeight.w600))),
+                    const SizedBox(width: 4),
+                    const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: AppColors.green700),
+                  ]),
+                  if (meta.isNotEmpty) ...[const SizedBox(height: 2), Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(12, c: _grey))],
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(tr.nearbyViewStore, style: _t(13, w: FontWeight.w600, c: _blue)),
+            ]),
+          ),
+        ),
       ),
     );
   }

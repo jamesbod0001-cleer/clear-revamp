@@ -2,6 +2,7 @@ import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
+import 'package:cleer/ui/storefront/widgets/area_field.dart';
 import 'package:cleer/ui/storefront/widgets/shop_avatar.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -135,7 +136,7 @@ class EditShopScreen extends HookConsumerWidget {
             ),
             const Gap(8),
             TextField(key: const Key('shop-bio'), controller: bio, maxLines: 3, maxLength: 500, decoration: InputDecoration(labelText: tr.aboutYourStore)),
-            TextField(key: const Key('shop-city'), controller: city, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.editShopArea, helperText: tr.editShopAreaHelp)),
+            AreaField(key: const Key('shop-city'), controller: city, label: tr.editShopArea, helper: tr.editShopAreaHelp),
             const Gap(8),
             TextField(key: const Key('shop-hours'), controller: hours, maxLength: 140, decoration: InputDecoration(labelText: tr.storeHours, hintText: tr.storeHoursHint, counterText: '')),
             label(tr.editShopReachSection),

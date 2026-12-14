@@ -3,6 +3,7 @@ import { sellerPayoutDestination } from './seller-checkout';
 import { isNewSeller } from './shop-rules';
 import { fail } from './auth.utils';
 import { publicSeller } from './public-seller';
+import { placeIn } from './shop-area';
 
 export const clean = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -95,6 +96,54 @@ function says(words: string[], word: string): boolean {
   return words.some(other => !isNumber(other) && (plainWord(other) === plain || oneLetterOff(other, word)));
 }
 
+/** Words that join a request together and say nothing about the thing. */
+const FILLER = new Set(['a', 'an', 'the', 'for', 'and', 'with', 'of', 'in', 'to', 'my', 'some', 'any', 'new', 'good', 'original', 'quality']);
+
+/**
+ * "Similar items near you": a listing that does not name what the buyer typed, but is the same kind of thing.
+ *   0.4: the listing's hidden search words (shared/listing-labels.ts), title or details name the thing asked for
+ *        ("wig" for a listing titled "Bone straight 22 inches").
+ *   0.3: the listing names another name for it that the search AI gave ("human hair" for wig).
+ * The thing asked for is the last word of the request ("phone charger" is a charger, "leather bag" a bag).
+ * A model number is never loosened: a request for iPhone 13 never brings up an iPhone 12, even as similar.
+ * Null when it is something else. Never called for a listing that already matched.
+ */
+export function similarMatch(listing: { title: string; more?: string; searchWords?: string | null }, query: string[], names: string[] = []): number | null {
+  const title = productWords(listing.title);
+  const wanted = wantedWords(query);
+  if (!wanted.models.every(word => title.includes(word))) return null;
+  const labels = productWords(listing.searchWords ?? '');
+  const all = [...title, ...productWords(listing.more ?? ''), ...labels];
+  const text = wanted.text.filter(word => !FILLER.has(word));
+  const thing = text.at(-1);
+  if (thing && says(all, thing)) return 0.4;
+  // The whole request, said as one of the listing's own names ("canvas shoes" for a listing labelled "canvas shoes").
+  if (text.length > 1 && text.every(word => says(all, word))) return 0.4;
+  const named = [...title, ...labels];
+  for (const name of names) {
+    const words = productWords(name).filter(word => !FILLER.has(word));
+    if (words.length && words.every(word => says(named, word))) return 0.3;
+  }
+  return null;
+}
+
+/**
+ * Whether a search names this shop ("Zainab Hair" for "Zainab's Hair Palace"): every word of the search is in the
+ * shop's name, allowing a plural or one wrong letter in a long word. The search needs a word of three letters or more.
+ */
+export function shopNameMatch(name: string, query: string[]): boolean {
+  const words = productWords(name.replace(/[’']s\b/gi, '')).filter(Boolean);
+  const asked = query.filter(word => !FILLER.has(word));
+  return asked.length > 0 && asked.some(word => word.length >= 3) && asked.every(word => says(words, word));
+}
+
+/** Shop links a search could be naming: "zainab hair" may be zainab-hair or zainabhair. */
+export const handlesFor = (query: string[]) => {
+  const words = query.filter(word => /^[a-z0-9]+$/.test(word));
+  return words.length && words.length === query.length
+    ? [...new Set([words.join('-'), words.join('')])].filter(handle => /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/.test(handle)) : [];
+};
+
 export function approximateNearbyLocation(latitude: unknown, longitude: unknown) {
   if (typeof latitude !== 'number' || typeof longitude !== 'number' ||
       !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
@@ -156,10 +205,13 @@ const titled = (key: string) => key.replace(/\b\p{L}/gu, letter => letter.toUppe
 /** Every way a seller may have typed a place the buyer named: as typed, "Ikeja", "ikeja" and "IKEJA". */
 export const cityVariants = (raw: string) => {
   const key = clean(raw);
-  return key ? [raw, titled(key), key, key.toUpperCase()] : [];
+  if (!key) return [];
+  // "Lekki Phase 1, Lagos" is also looked up as "Lekki Phase 1" and as "Lagos", so a comma never hides a shop.
+  const parts = raw.includes(',') ? raw.split(',').map(part => part.trim()).filter(part => clean(part)) : [];
+  return [...new Set([raw, ...parts].flatMap(text => { const k = clean(text); return [text, titled(k), k, k.toUpperCase()]; }))];
 };
 
-export async function searchNearbyStorefronts(client: any, input: NearbySearchInput) {
+export async function searchNearbyStorefronts(client: any, input: NearbySearchInput, extra: { names?: string[] } = {}) {
   const city = typeof input?.city === 'string' ? input.city.trim() : '';
   const product = typeof input?.product === 'string' ? input.product.trim() : '';
   // The state or city the buyer's area sits in ("Lagos" for Ikeja), so a shop that only says "Lagos" is still found.
@@ -167,15 +219,19 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   if (city.length > 60 || product.length > 100) fail('INVALID_SEARCH', 'Enter a shorter city or product name.');
   const cityKey = clean(city);
   const productKey = clean(product).replace(/^(?:i (?:dey|de|day|they) find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
-  const location = approximateNearbyLocation(input?.latitude, input?.longitude);
+  const shared = approximateNearbyLocation(input?.latitude, input?.longitude);
+  // A buyer who only typed an area is placed at its centre, so shops around it are found even when the shop wrote
+  // its area another way. That centre finds and orders shops; distances are only shown from a shared location.
+  const named = shared ? null : placeIn(city);
+  const location = shared ?? (named ? approximateNearbyLocation(named.latitude, named.longitude) : null);
   const kind = findKind(input?.kind);
   // A shared location is enough on its own; without one, the buyer names a city or area.
   if (!productKey) fail('INVALID_SEARCH', 'Say or type what you’re looking for.');
-  if (!cityKey && !location) fail('INVALID_SEARCH', 'Turn on location or enter your city or area.');
+  if (!cityKey && !shared) fail('INVALID_SEARCH', 'Turn on location or enter your city or area.');
   const words = productWords(productKey);
   const now = Date.now();
   // A radius only means something once the buyer shares a location.
-  const radiusKm = location ? nearbyRadius(input?.radiusKm) : null;
+  const radiusKm = shared ? nearbyRadius(input?.radiusKm) : null;
   // Paused and draft shops share these lists with live ones, so enough is read that they cannot crowd live shops out.
   const lookups = await Promise.allSettled([
     ...(cityKey ? [...new Set([...cityVariants(city), ...cityVariants(state)])].map(value =>
@@ -194,31 +250,58 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   for (const row of pages.flat()) {
     if (row.status === 'LIVE' && /^[a-z0-9-]{3,24}$/.test(row.handle)) shops.set(row.id, row);
   }
-  const matches = await Promise.all([...shops.values()].map(async shop => {
+  // A search may be a shop's own name. A shop whose link says the same words is found wherever it is.
+  const byLink = new Set<string>();
+  await Promise.all(handlesFor(words).map(async handle => {
+    try {
+      const { data } = await client.models.Storefront.storefrontByHandle({ handle });
+      for (const row of data ?? []) if (row.status === 'LIVE') { if (!shops.has(row.id)) byLink.add(row.id); shops.set(row.id, row); }
+    } catch { /* the shop is simply not found by its link */ }
+  }));
+  const names = extra.names ?? [];
+  const found = await Promise.all([...shops.values()].map(async shop => {
     const shopLocation = approximateNearbyLocation(shop.nearbyLatitude, shop.nearbyLongitude);
-    const distance = location && shopLocation ? distanceKm(location, shopLocation) : null;
+    const away = location && shopLocation ? distanceKm(location, shopLocation) : null;
+    // Measured from where the buyer really is; from a typed area it only orders the results.
+    const distance = shared ? away : null;
+    const namedShop = typeof shop.name === 'string' && shopNameMatch(shop.name, words);
+    // A shop found only by its link is shown as the shop itself; its items are not offered as near the buyer.
+    const outOfArea = byLink.has(shop.id);
     // Shops that shared an area outside the chosen radius are left out; shops without one still match by city.
-    if (radiusKm != null && distance != null && distance > radiusKm) return null;
+    if (!outOfArea && radiusKm != null && distance != null && distance > radiusKm) return null;
     // The seller's own choice (Store-Location): a shop that shows its items within 5 or 10 km is left out further away.
-    if (Number.isFinite(shop.reachKm) && shop.reachKm > 0 && distance != null && distance > shop.reachKm) return null;
+    if (!outOfArea && Number.isFinite(shop.reachKm) && shop.reachKm > 0 && distance != null && distance > shop.reachKm) return null;
     const { data: owner, errors } = await client.models.User.get({ id: shop.ownerId });
     if (errors?.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
     const seller = publicSeller(owner);
     if (!seller?.verified || owner.privacyStorefrontSearch === false || (owner.lostDisputes ?? 0) > 0) return null;
     const listings = await readSearchPages(nextToken =>
       client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 100, nextToken }), 3);
-    const best = listings
-      .filter((row: any) => row.active === true && (row.stock == null || row.stock > 0) && listingMatchesKind(row.category, kind))
-      .map((row: any) => ({ listing: row, found: listingMatch(row.title ?? '', words, [row.description, row.collection, row.tag].filter(value => typeof value === 'string').join(' ')) }))
-      .filter((result: { found: ReturnType<typeof listingMatch> }) => result.found !== null)
-      .map((result: any) => ({ listing: result.listing, relevance: result.found.relevance as number, match: result.found.match as 'exact' | 'close' }))
+    const open = listings.filter((row: any) => row.active === true && (row.stock == null || row.stock > 0));
+    const best = outOfArea ? undefined : open
+      .filter((row: any) => listingMatchesKind(row.category, kind))
+      .map((row: any) => {
+        const more = [row.description, row.collection, row.tag].filter(value => typeof value === 'string').join(' ');
+        const said = listingMatch(row.title ?? '', words, more);
+        if (said) return { listing: row, relevance: said.relevance, match: said.match as 'exact' | 'close' | 'similar' };
+        // Not named in the listing: the same kind of thing, by its hidden search words or another name for it.
+        const similar = similarMatch({ title: row.title ?? '', more, searchWords: row.searchWords }, words, names);
+        return similar == null ? null : { listing: row, relevance: similar, match: 'similar' as const };
+      })
+      .flatMap((result: { listing: any; relevance: number; match: 'exact' | 'close' | 'similar' } | null) => result ? [result] : [])
       .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
     const listing = best?.listing;
-    if (!listing) return null;
+    if (!listing && !(namedShop && open.length > 0)) return null;
     // A shop with no payout bank cannot take an order (buyListing refuses it), so it is not shown as somewhere to buy.
     // Looked up only for shops that have the item. If it can't be read, the shop is left out rather than failing the search.
     const payout = await sellerPayoutDestination(client, shop.ownerId).catch(() => null);
     if (!payout) return null;
+    const logo = typeof shop.logo?.key === 'string' ? shop.logo.key : null;
+    // The search named this shop and none of its items: it is shown as the shop itself.
+    if (!listing) {
+      return { shop: { handle: shop.handle, name: shop.name, city: shop.city ?? null, logo, items: open.length,
+        distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, newSeller: isNewSeller(seller.completed), awayKm: away ?? Infinity } };
+    }
     const price = Number.isFinite(listing.price) && listing.price > 0 ? listing.price : null;
     // Star rating from completed deals, shown on the result card.
     // The rating is decoration on the card: a failed lookup must not hide a seller who has the item.
@@ -232,7 +315,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     const saleActive = price != null && saleEnds > now &&
       Number.isFinite(listing.priceDropAmount) && listing.priceDropAmount >= 100 &&
       listing.priceDropAmount < price;
-    return { handle: shop.handle, name: shop.name, city: shop.city, product: listing.title,
+    return { handle: shop.handle, name: shop.name, city: shop.city, logo, product: listing.title,
       listingId: typeof listing.id === 'string' ? listing.id : null,
       price, salePrice: saleActive ? listing.priceDropAmount : null,
       saleEndsAt: saleActive ? listing.priceDropEndsAt : null,
@@ -253,24 +336,32 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       rating,
       // A shop still under the new-seller order cap (shared/shop-rules.ts), so the card can say so.
       newSeller: isNewSeller(seller.completed),
-      // "Exact match" or "Close match" on the result.
-      match: best.match,
-      relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
+      // "Exact match" or "Close match" on the result; "similar" rows go under "Similar items near you".
+      match: best!.match,
+      relevance: best!.relevance, distanceKm: distance == null ? null : Math.round(distance), awayKm: away ?? Infinity, business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
       boostedUntil: typeof listing.boostedUntil === 'string' ? listing.boostedUntil : null };
   }));
+  const matches = found.filter((row): row is Exclude<typeof row, null | { shop: any }> => row !== null && !('shop' in row));
+  // What the buyer asked for by name, then the same kind of thing: an item that is only similar never goes above one
+  // that was named, however near it is.
+  const tier = (match: string) => match === 'exact' ? 2 : match === 'close' ? 1 : 0;
   return {
     city,
     product,
     searchTerm: productKey,
     radiusKm,
+    // Shops the search named, shown as shops: nearest first, at most three.
+    shops: found.flatMap(row => row !== null && 'shop' in row && row.shop ? [row.shop] : [])
+      .sort((a, b) => a.awayKm - b.awayKm || b.completed - a.completed || a.handle.localeCompare(b.handle))
+      .slice(0, 3).map(({ awayKm, ...shop }) => shop),
     // Boosted shops that already matched go first (labelled Sponsored), at most two; ranking rules still choose who matches.
-    sellers: withSponsored(matches.filter(row => row !== null)
+    sellers: withSponsored(matches
       // What the buyer asked for comes first: the exact item, then how well the title says it, then the nearest, then
       // the lowest price. Trust and history settle what is left.
-      .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || b.relevance - a.relevance
-        || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || (a.salePrice ?? a.price ?? Infinity) - (b.salePrice ?? b.price ?? Infinity)
+      .sort((a, b) => tier(b.match) - tier(a.match) || b.relevance - a.relevance
+        || a.awayKm - b.awayKm || (a.salePrice ?? a.price ?? Infinity) - (b.salePrice ?? b.price ?? Infinity)
         || Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || a.handle.localeCompare(b.handle)), now)
       .slice(0, 10)
-      .map(({ trust, relevance, boostedUntil, ...row }) => row),
+      .map(({ trust, relevance, boostedUntil, awayKm, ...row }) => row),
   };
 }

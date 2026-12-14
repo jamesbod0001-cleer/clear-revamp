@@ -67,6 +67,7 @@ export const Listing = a.model({
   category: a.string().required(),    // physical_goods | service_work
   collection: a.string(),             // seller's own shelf, e.g. Phones, Laptops
   tag: a.string(),                    // short label on the card, e.g. UK used
+  searchWords: a.string(),            // hidden: other names buyers search by (shared/listing-labels.ts)
   photos: a.ref('Photo').array(),
   boostedUntil: a.datetime(),          // paid boost: shown first in Find a product, labelled Sponsored
   videoKey: a.string(),                 // short product video in the seller's storefronts/ folder (≤ 30 MB)
