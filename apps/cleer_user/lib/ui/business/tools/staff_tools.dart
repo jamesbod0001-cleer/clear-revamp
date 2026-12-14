@@ -223,6 +223,8 @@ class RealStaffScreen extends HookConsumerWidget {
         );
 
     return PScreen(
+      noteId: 'team',
+      note: tr.noteTeam,
       title: tr.teamTitle,
       footer: noShop || failed != null && m == null
           ? null

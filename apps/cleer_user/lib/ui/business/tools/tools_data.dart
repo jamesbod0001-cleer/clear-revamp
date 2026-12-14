@@ -760,7 +760,21 @@ final promoData = <BizMode, PromoData>{
 };
 
 /// Hub: tool key, name, sub, icon.
+/// The hub's sections, in order, with the tools under each. A tool shows only when the business type has it.
+const toolGroups = <(String, List<String>)>[
+  ('sell', ['store', 'import', 'voice', 'pre', 'booking', 'stock', 'promote']),
+  ('paid', ['today', 'paid', 'split', 'plans', 'quote', 'supplier', 'crypto']),
+  ('customers', ['customers', 'bring', 'warn']),
+  ('delivery', ['delivery', 'track', 'deliver', 'job']),
+  ('records', ['books', 'statement', 'staff']),
+];
+
 const toolDefs = <String, (String, String, IconData)>{
+  'import': (
+    'Import products',
+    'From WhatsApp, Instagram and more',
+    PhosphorIconsBold.downloadSimple,
+  ),
   'store': (
     'My storefront',
     'Your shop, products and reviews',

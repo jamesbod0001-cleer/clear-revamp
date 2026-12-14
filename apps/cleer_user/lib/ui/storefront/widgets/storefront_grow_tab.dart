@@ -9,6 +9,8 @@ import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show Stor
 import 'package:cleer/ui/storefront/widgets/edit_shop_screen.dart';
 import 'package:cleer/ui/storefront/import/import_products_screen.dart';
 import 'package:cleer/ui/storefront/share/share_contacts_screen.dart';
+import 'package:cleer/ui/common/page_note.dart';
+import 'package:cleer/domain/providers/page_notes_store.dart';
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/business/tools/real_tools.dart' show WarmLeadsCard;
@@ -46,6 +48,7 @@ class StoreGrowTab extends HookConsumerWidget {
     final sec = useState(_Grow.insights);
     final soldOut = store.listings.where((l) => l.stock == 0 && l.preOrderDeliveryDate == null && l.category == 'physical_goods').length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PageNote(id: 'grow', text: tr.noteGrow, icon: PhosphorIconsFill.rocketLaunch),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
@@ -72,7 +75,7 @@ class StoreGrowTab extends HookConsumerWidget {
               title: tr.shareContactsTitle,
               subtitle: tr.shareContactsTileSub,
               selected: false,
-              onTap: () => openShareContacts(context, shopName: store.name, shopUrl: store.url),
+              onTap: () => openShareContacts(context, shopName: store.name, shopUrl: store.url, onShared: () => ref.read(shopSharedProvider.notifier).mark()),
             ),
             const Gap(16),
             _ShareKit(store: store, act: act),

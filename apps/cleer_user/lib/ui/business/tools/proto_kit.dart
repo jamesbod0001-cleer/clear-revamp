@@ -2,6 +2,7 @@
 // "Cleer Seller Tools" prototype so each screen can be compared against it side by side.
 import 'dart:math' as math;
 
+import 'package:cleer/ui/common/page_note.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
@@ -114,7 +115,12 @@ class PScreen extends StatelessWidget {
     required this.children,
     this.footer,
     this.gap = 14,
+    this.noteId,
+    this.note,
   });
+
+  /// A one-sentence note on what the page is for, shown first and closable (see [PageNote]).
+  final String? noteId, note;
   final String title;
   final String? tag, trailing;
   final bool tagGreen;
@@ -176,6 +182,7 @@ class PScreen extends StatelessWidget {
                     ],
                     if (trailing != null)
                       Text(trailing!, style: pt(13, c: PC.slate)),
+                    if (noteId != null) PageNoteHelpButton(id: noteId!),
                   ],
                 ),
               ),
@@ -184,7 +191,10 @@ class PScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(18),
                   itemCount: children.length,
                   separatorBuilder: (_, _) => SizedBox(height: gap),
-                  itemBuilder: (_, i) => children[i],
+                  // The note sits above the first item and takes its own space with it when closed.
+                  itemBuilder: (_, i) => i == 0 && noteId != null && note != null
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [PageNote(id: noteId!, text: note!, bottomGap: gap), children[0]])
+                      : children[i],
                 ),
               ),
               if (footer != null)
