@@ -248,6 +248,9 @@ class Run:
             return run
         self.check('A signed-out buyer finds the exact item with its price',found('public'))
         self.check('A signed-in buyer finds the exact item with its price',found('buyer'))
+        def plural():
+            r=search('public','lanterns '+word);assert_true(any(x.get('listingId')==state['item']['id'] and x['match']=='exact' for x in r.get('sellers',[])))
+        self.check('A plural of the item name still finds it',plural)
         def absent():
             r=search('public','Lantern zz'+word[::-1]);assert_true(not any(x.get('listingId')==state['item']['id'] for x in r.get('sellers',[])))
         self.check('A search for something else does not return the item',absent)

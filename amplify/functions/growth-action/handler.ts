@@ -139,6 +139,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       return out({ text, unsure, ...(await parseSpokenSearch(sub, { text })) });
     }
     case 'nearbySearch':
+      // Each search can cost a paid places lookup and many table reads: the same hourly allowance as a signed-out visitor.
+      if (!(await withinRateLimit('nearbySearch', sub, 120, 3600))) fail('TOO_MANY', 'Too many searches. Try again in a little while.');
       return out(await nearbySearch(client, p, true));
     // Find a product: the shops a buyer asked from their own WhatsApp, and what each answered.
     case 'productRequests':
