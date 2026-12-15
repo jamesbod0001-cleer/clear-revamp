@@ -31,6 +31,7 @@ import 'package:hooks_riverpod/legacy.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/common/with_cleer_label.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart';
@@ -153,7 +154,8 @@ class PublicStorefrontScreen extends HookConsumerWidget {
             ...s.listings.where((l) => l.id == listingId),
             ...s.listings.where((l) => l.id != listingId),
           ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q)) && !(hideSoldOut && l.stock == 0)).toList();
-          final seller = storeFirstName(s);
+          // The shop's name: buyers came to this shop, and may not know the owner's own name.
+          final seller = s.name;
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -574,13 +576,12 @@ class _ListingCard extends HookConsumerWidget {
               const Gap(6),
               Text(naira(unitPrice), style: const TextStyle(decoration: TextDecoration.lineThrough)),
             ],
-            Row(
-              children: [
-                Expanded(
-                  child: Text(l.quoteOnly ? tr.buy2FromEstimate(naira(payPrice)) : naira(payPrice), style: context.typo.titleLarge),
-                ),
-                const Gap(8),
-                FilledButton(
+            Builder(
+              builder: (context) {
+                // "Buy safely with Cleer" is too long to sit beside a big price, so that button takes its own full line.
+                final safe = !l.quoteOnly && !appointmentClosed && bookingLabel == null && !batchClosed && l.stock != 0 && dateLabel == null;
+                final price = Text(l.quoteOnly ? tr.buy2FromEstimate(naira(payPrice)) : naira(payPrice), style: context.typo.titleLarge);
+                final button = FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   // Priced after a look: nothing is bought at an estimate. The buyer asks the provider on the listing.
                   onPressed: l.quoteOnly
@@ -591,23 +592,24 @@ class _ListingCard extends HookConsumerWidget {
                           buying.value
                       ? null
                       : startBuy,
-                  child: Text(
-                    l.quoteOnly
-                        ? tr.buy2AskForQuote
-                        : appointmentClosed
-                        ? tr.businessBookingClosed
-                        : bookingLabel != null
-                        ? tr.businessBookThisTime
-                        : batchClosed
-                        ? tr.businessPreOrderClosed
-                        : l.stock == 0
-                        ? tr.soldOut
-                        : dateLabel != null
-                        ? tr.businessPreOrder
-                        : tr.buySafely,
-                  ),
-                ),
-              ],
+                  child: l.quoteOnly
+                      ? Text(tr.buy2AskForQuote)
+                      : appointmentClosed
+                      ? Text(tr.businessBookingClosed)
+                      : bookingLabel != null
+                      ? Text(tr.businessBookThisTime)
+                      : batchClosed
+                      ? Text(tr.businessPreOrderClosed)
+                      : l.stock == 0
+                      ? Text(tr.soldOut)
+                      : dateLabel != null
+                      ? Text(tr.businessPreOrder)
+                      : WithCleerLabel(tr.buySafely),
+                );
+                return safe
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [price, const Gap(8), button])
+                    : Row(children: [Expanded(child: price), const Gap(8), button]);
+              },
             ),
           ],
         ),

@@ -23,7 +23,7 @@ void main() {
   });
 
   /// The page with a made-up gallery and server. [pictures] maps each chosen key to what reading it gives.
-  Future<List<Map<String, dynamic>>> open(WidgetTester tester, {Map<String, ImportRead>? pictures, List<ImportDraft> page = const [], String? Function(ImportDraft)? refuse}) async {
+  Future<List<Map<String, dynamic>>> open(WidgetTester tester, {Map<String, ImportRead>? pictures, List<ImportDraft> page = const [], String? Function(ImportDraft)? refuse, int? dealsDone}) async {
     final published = <Map<String, dynamic>>[];
     final read = pictures ?? {
       'k1': (drafts: [ImportDraft(title: 'Curly wig', price: 30000, photoKey: 'k1')], notProducts: 0, unreadable: 0, unavailable: 0),
@@ -38,6 +38,7 @@ void main() {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => ImportProductsScreen(
                       service: ImportService(
+                        dealsDone: dealsDone,
                         pick: (max) async => read.keys.take(max).toList(),
                         readPicture: (key) async => read[key]!,
                         readLink: (url) async => page,
@@ -92,6 +93,32 @@ void main() {
     expect(published.map((p) => [p['title'], p['price']]), [['Curly wig', 30000], ['Bone straight 22 inches', 45000]]);
     expect(find.byType(ImportProductsScreen), findsNothing, reason: 'back to the shop once everything is added');
     expect(find.text('2 products added'), findsOneWidget);
+  });
+
+  testWidgets('a new shop is told a price is above its limit on the draft, before anything is sent', (tester) async {
+    final published = await open(tester, dealsDone: 0, pictures: {
+      'k1': (drafts: [ImportDraft(title: 'Frontal wig', price: 85000, photoKey: 'k1')], notProducts: 0, unreadable: 0, unavailable: 0),
+      'k2': (drafts: [ImportDraft(title: 'Wig cap', price: 2000, photoKey: 'k2')], notProducts: 0, unreadable: 0, unavailable: 0),
+    });
+    await tester.tap(find.byKey(const Key('import-pick')));
+    await settle(tester);
+    expect(find.byKey(const Key('draft-over-cap')), findsOneWidget);
+    expect(find.textContaining('one item can cost at most ₦50,000'), findsOneWidget);
+    expect(find.text('1 product is above the new-shop price limit'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('import-publish')));
+    await settle(tester);
+    expect(published.map((p) => p['title']), ['Wig cap'], reason: 'the one above the limit is never sent');
+    // Lowering the price clears the warning.
+    await tester.enterText(find.byKey(const Key('draft-price')), '45000');
+    await settle(tester);
+    expect(find.byKey(const Key('draft-over-cap')), findsNothing);
+  });
+
+  testWidgets('a shop with 3 completed deals has no price limit', (tester) async {
+    await open(tester, dealsDone: 3, pictures: {'k1': (drafts: [ImportDraft(title: 'Frontal wig', price: 85000, photoKey: 'k1')], notProducts: 0, unreadable: 0, unavailable: 0)});
+    await tester.tap(find.byKey(const Key('import-pick')));
+    await settle(tester);
+    expect(find.byKey(const Key('draft-over-cap')), findsNothing);
   });
 
   testWidgets('a draft can be removed, and one the shop refuses stays with the reason', (tester) async {

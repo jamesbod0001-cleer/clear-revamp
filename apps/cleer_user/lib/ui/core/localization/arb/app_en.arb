@@ -120,7 +120,7 @@
     }
   },
   "nearbyViewStore": "View store",
-  "nearbyBuyEscrow": "Buy safely",
+  "nearbyBuyEscrow": "Buy safely with Cleer",
   "nearbyNoCleerRadius": "No Cleer seller has this within {kilometres} km yet. We checked shops near you instead.",
   "@nearbyNoCleerRadius": {
     "placeholders": {
@@ -1683,7 +1683,7 @@
   "spouse": "Spouse",
   "sibling": "Sibling",
   "parent": "Parent",
-  "buySafely": "Buy safely",
+  "buySafely": "Buy safely with Cleer",
   "soldOut": "Sold out",
   "noListingsYet": "No listings yet.",
   "yourMoneyIsHeldByCleer": "Pay through the Cleer checkout and check your order in the app. Never pay the seller directly.",
@@ -4040,6 +4040,8 @@
   },
   "businessRestockOpenShop": "Open shop",
   "businessDraftPromotion": "Draft a promo",
+  "businessPromotionShopPrompt": "Write a short post about my shop in simple Nigerian English, using my finished sales on Cleer. Say buyers’ money is held safely until they get their order. Include the shop link. I’ll review it before I share it.",
+  "businessPromotionReviewPrompt": "Write a short shop post in simple Nigerian English around this buyer’s review. Include the shop link. I’ll review it before I share it.",
   "businessPromotionPrompt": "Write a short shop post for this item in simple Nigerian English. Include the shop link. I’ll review it before I share it.",
   "addOverseasTracking": "Add overseas tracking",
   "overseasTrackingHelp": "Book the courier yourself, then enter the tracking number from the receipt. Check the number before you save it.",
@@ -5788,6 +5790,10 @@
   "qaAskHelp": "Answers are public. Keep phone numbers, links and handles out: deals agreed outside Cleer are not protected.",
   "qaSend": "Send",
   "qaSent": "Question sent. We’ll tell you when the seller answers.",
+  "qaYouAsked": "You asked: {question}",
+  "@qaYouAsked": {"placeholders": {"question": {"type": "String"}}},
+  "qaTypeQuestion": "Type your question first.",
+  "qaTypeAnswer": "Type your answer first.",
   "qaToAnswer": "Waiting for your answer",
   "qaAnswerHint": "Your answer (shown to everyone)",
   "qaAnswer": "Answer",
@@ -12907,7 +12913,7 @@
   "buySeeFirstStep2Body": "That releases the money.",
   "buySeeFirstStep3Title": "Not happy? Keep your code",
   "buySeeFirstStep3Body": "The rider takes it back and you get your money.",
-  "buyPaySafely": "Pay safely",
+  "buyPaySafely": "Pay safely with Cleer",
   "buyMeetInstead": "Meet in person instead",
   "buyForeignTitle": "Pay with a card from outside Nigeria",
   "buyForeignItem": "Item",
@@ -13034,7 +13040,7 @@
   "buy2AskSent": "Sent to verified Cleer sellers near you. They reply with a price. You choose one and pay through Cleer.",
   "buy2AskTitle": "Find · ask sellers for a price",
   "buy2BestDealForYou": "Best deal for you",
-  "buy2BookSafely": "Book safely",
+  "buy2BookSafely": "Book safely with Cleer",
   "buy2BudgetAny": "No budget set",
   "buy2BudgetHint": "Leave empty for any price",
   "buy2BudgetLabel": "Budget (up to)",
@@ -13046,7 +13052,7 @@
       }
     }
   },
-  "buy2BuySafely": "Buy safely",
+  "buy2BuySafely": "Buy safely with Cleer",
   "buy2CantSee": "Can’t see the right one?",
   "buy2CantSeeBody": "Ask Cleer sellers near {area} for this exact item. They reply with a price and you pick the best offer.",
   "@buy2CantSeeBody": {
@@ -14870,7 +14876,7 @@
       }
     }
   },
-  "storePaySafely": "Pay {name} safely",
+  "storePaySafely": "Pay {name} safely with Cleer",
   "@storePaySafely": {
     "placeholders": {
       "name": {
@@ -16480,6 +16486,10 @@
   "importDraftName": "Product name",
   "importDraftPrice": "Price",
   "importAddPrice": "Add a price",
+  "importOverNewShop": "While your shop is new, one item can cost at most {cap}. Lower the price, or add it after {deals} completed deals.",
+  "@importOverNewShop": {"placeholders": {"cap": {"type": "String"}, "deals": {"type": "int"}}},
+  "importOverNewShopCount": "{count, plural, =1{1 product is above the new-shop price limit} other{{count} products are above the new-shop price limit}}",
+  "@importOverNewShopCount": {"placeholders": {"count": {"type": "int"}}},
   "importPublishNone": "Add a price to continue",
   "importPicturesSub": "Up to {max} at a time. Works for any app.",
   "@importPicturesSub": {

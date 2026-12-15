@@ -169,7 +169,7 @@ void main() {
   group('a signed-out visitor on a shop page', () {
     testWidgets('Buy safely asks them to sign up and brings them back to the same item', (tester) async {
       final shop = await _openShopSignedOut(tester);
-      await tester.tap(find.text('Buy safely').first);
+      await tester.tap(find.text('Buy safely with Cleer').first);
       await tester.pumpAndSettle();
       expect(find.text('Create a free account to continue'), findsOneWidget);
       expect(find.textContaining('Could not check your account limit'), findsNothing);
@@ -183,7 +183,7 @@ void main() {
 
     testWidgets('Log in from the same sheet also comes back to the item', (tester) async {
       await _openShopSignedOut(tester);
-      await tester.tap(find.text('Buy safely').first);
+      await tester.tap(find.text('Buy safely with Cleer').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log in'));
       await tester.pumpAndSettle();

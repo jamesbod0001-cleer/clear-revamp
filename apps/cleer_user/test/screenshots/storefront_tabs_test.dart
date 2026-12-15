@@ -89,7 +89,8 @@ void main() {
     ]);
     expect(find.textContaining('only gets paid after you confirm delivery'), findsOneWidget);
     expect(find.text('Order on WhatsApp'), findsOneWidget);
-    expect(find.text('Buy safely'), findsWidgets);
+    expect(find.text('Buy safely with Cleer'), findsWidgets);
+    expect(find.byKey(const ValueKey('with-cleer-logo')), findsWidgets);
     await snap(tester, 'store_buyer');
     expect(tester.takeException(), isNull);
   });

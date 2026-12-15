@@ -137,7 +137,8 @@ class StaffShopsCard extends ConsumerWidget {
 String staffRoleLine(String role) => role == 'SHIPPING' ? tr.teamPackerRole : tr.teamManagerRole;
 
 String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  // Words only: "Tolu Adebayo (you)" is TA, not T(.
+  final parts = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty && RegExp(r'^[^\W\d_]', unicode: true).hasMatch(w)).toList();
   if (parts.isEmpty) return '?';
   return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
 }

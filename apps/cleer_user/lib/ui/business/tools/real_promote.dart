@@ -135,7 +135,7 @@ class RealPromoteScreen extends HookConsumerWidget {
               context: context,
               isScrollControlled: true,
               useSafeArea: true,
-              builder: (_) => AvaDraftSheet(agent: 'SELLER', initialPrompt: tr.businessPromotionPrompt, facts: jsonEncode(post.facts)),
+              builder: (_) => AvaDraftSheet(agent: 'SELLER', initialPrompt: post.facts.containsKey('title') ? tr.businessPromotionPrompt : post.facts.containsKey('review') ? tr.businessPromotionReviewPrompt : tr.businessPromotionShopPrompt, facts: jsonEncode(post.facts)),
             ),
           ),
         ],
