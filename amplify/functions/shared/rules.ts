@@ -156,7 +156,9 @@ export const RULES = {
   whatsapp: { brand: 'Cleer', footer: 'Cleer · Payment held safely until delivery',
     cards: { welcome: 'wa-welcome.png' },
     botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffWaitMs: 2 * H,
-    textTimeoutMs: 8_000, mediaTimeoutMs: 20_000 },
+    textTimeoutMs: 8_000, mediaTimeoutMs: 20_000,
+    // Find a product by typing in chat (shared/wa-bot/find-flow.ts): items shown in one reply, searches a number may run an hour.
+    find: { shown: 3, perHour: 20 } },
   // Cleer asks a shop on WhatsApp for a buyer (shared/shop-ask.ts; owner, 14 Dec 2026). The shop never asked to hear
   // from Cleer, so: perBuyerDay questions a buyer may have sent, perShopDay questions one shop gets from everyone,
   // allDay in total. sameShopHours: the same buyer cannot have the same shop asked again sooner. askHours: how long a

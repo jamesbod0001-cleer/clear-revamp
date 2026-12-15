@@ -495,7 +495,7 @@ test('11 more options · every row leads to its screen; Disconnect asks first, K
   const more = last(await tap(TUNDE_WA, 'wa_more', 'More'));
   assert.equal(more.kind, 'list'); assert.equal(more.button, 'See options');
   assert.match(more.text, /^\*More options\*\nChoose what you need\./);
-  assert.deepEqual(titles(more), ['Pay for a deal', 'Confirm delivery', 'Report a problem', 'Receipts', 'Talk to the Cleer team', 'Disconnect WhatsApp']);
+  assert.deepEqual(titles(more), ['Pay for a deal', 'Confirm delivery', 'Report a problem', 'Receipts', 'Find a product', 'Talk to the Cleer team', 'Disconnect WhatsApp']);
   // Pay for a deal → only the deal waiting for his payment → the pay link.
   const pay = last(await tap(TUNDE_WA, 'wa_pick:pay'));
   assert.deepEqual(ids(pay), ['wa_act:pay:deal-buy-000008']);
@@ -534,7 +534,7 @@ test('garbled text, out-of-range numbers, someone else’s deal and stale button
   assert.deepEqual(ids(last(await say(TUNDE_WA, '😀'))), MAIN);
   for (const garbled of ['asdf qwerty', '9', 'qq', 'x'.repeat(2000)]) {
     const out = await say(TUNDE_WA, garbled);
-    assert.equal(out[0].text, 'Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.', garbled.slice(0, 10));
+    assert.equal(out[0].text, 'Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.\n\nTo find something to buy, reply *FIND* and what you want, for example _FIND iPhone 13 in Ikeja_.', garbled.slice(0, 10));
     assert.deepEqual(ids(out[1]), MAIN);
   }
   // Another person's deal, by button or by code: never shown, never acted on.

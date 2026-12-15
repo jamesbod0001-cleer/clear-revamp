@@ -9,12 +9,28 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Help & support → chat with AVA (AI) with one-tap handoff to a human admin.
 /// Route: replace HelpSupportRoute's screen with this (keep FAQs as a link in the app bar if needed).
+/// Ava's product search sends `find:<item>:<area>` (both URL-encoded): where Find a product opens with them filled in.
+/// Null for anything else, so only this one shape can open a search.
+String? avaFindLocation(String action) {
+  if (!action.startsWith('find:')) return null;
+  final parts = action.substring(5).split(':');
+  if (parts.length != 2) return null;
+  try {
+    final item = Uri.decodeComponent(parts[0]).trim(), area = Uri.decodeComponent(parts[1]).trim();
+    if (item.isEmpty || item.length > 100 || area.length > 60) return null;
+    return Uri(path: const NearbyStorefrontsRoute().location, queryParameters: {'q': item, if (area.isNotEmpty) 'area': area}).toString();
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Opens the screen AVA suggested. Only names on this list can open anything.
 void _openAvaAction(BuildContext context, String action) => switch (action) {
       'agreements' => AgreementsRoute().go(context),
@@ -25,7 +41,7 @@ void _openAvaAction(BuildContext context, String action) => switch (action) {
       'statements' => StatementsRoute().push(context),
       'verify_link' => VerifyLinkRoute().push(context),
       'policies' => TermsAndPoliciesRoute().push(context),
-      _ => null,
+      _ => switch (avaFindLocation(action)) { final to? => context.push(to), _ => null },
     };
 
 String? _avaActionLabel(String action) => switch (action) {
@@ -37,7 +53,7 @@ String? _avaActionLabel(String action) => switch (action) {
       'statements' => tr.avaOpenStatements,
       'verify_link' => tr.avaOpenVerifyLink,
       'policies' => tr.avaOpenPolicies,
-      _ => null,
+      _ => avaFindLocation(action) == null ? null : tr.avaOpenFind,
     };
 
 class SupportChatScreen extends HookConsumerWidget {

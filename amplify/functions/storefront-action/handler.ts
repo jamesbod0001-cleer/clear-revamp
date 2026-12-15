@@ -19,6 +19,7 @@ import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { withinRateLimit } from '../shared/rate-limit';
 import { askQuestion, answerQuestion, hideQuestion, sellerQuestions } from '../shared/listing-questions';
+import { suggestAnswer } from '../shared/answer-suggest';
 import { upsertBundle, assertBundleAvailable } from '../shared/storefront-bundles';
 import { bundlePartsOf } from '../shared/storefront-stock';
 import { assertListingMedia, assertShopLogo } from '../shared/upload-ownership';
@@ -141,6 +142,8 @@ export const handler = async (event: any) => {
     case 'askQuestion': return JSON.stringify(await askQuestion(client, sub, p, now));
     case 'answerQuestion': return JSON.stringify(await answerQuestion(client, owner, p, now));
     case 'hideQuestion': return JSON.stringify(await hideQuestion(client, owner, p));
+    // Ava drafts an answer from the listing's own facts; the seller posts it themselves (answerQuestion).
+    case 'suggestAnswer': return JSON.stringify(await suggestAnswer(client, owner, p));
     case 'myListingQuestions': return JSON.stringify({ questions: await sellerQuestions(client, owner) });
     case 'restockWatchStatus':
     case 'startRestockWatch':

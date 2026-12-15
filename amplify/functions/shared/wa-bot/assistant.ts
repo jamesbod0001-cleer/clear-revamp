@@ -13,6 +13,7 @@ import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-
 import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
 import { cardFile, type CardSpec } from '../wa-card';
+import { FIND_HINT, findRequest, findTurn, WA_FIND, type FindDeps } from './find-flow';
 import { plainAnswer, SHOP_REPLIES, shopReplyTurn, shopStopTurn, type PendingAsk, type ShopAskDeps } from '../shop-ask';
 
 const WA = RULES.whatsapp;
@@ -72,6 +73,8 @@ export interface AssistantDeps {
    * goes to the buyer. Without it, such a number is treated like any other.
    */
   shop?: Pick<ShopAskDeps, 'store' | 'mark' | 'read'>;
+  /** Find a product by typing in chat (./find-flow.ts). Without it, typed requests get the usual "didn’t understand". */
+  find?: FindDeps;
   now?: () => number;
 }
 
@@ -402,6 +405,7 @@ export class WhatsAppAssistant {
     return { kind: 'list', body: '*More options*\nChoose what you need.', button: 'See options', footer: FOOTER, sections: [{ title: WA.brand, options: [
       { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely into Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
       { id: 'wa_pick:problem', title: 'Report a problem', description: 'We pause the payment and help' }, { id: 'wa_pick:receipt', title: 'Receipts', description: 'Get a receipt for a deal' },
+      ...(this.d.find ? [{ id: 'wa_find', title: 'Find a product', description: 'Search shops on Cleer' }] : []),
       { id: 'wa_agent', title: 'Talk to the Cleer team', description: 'A person replies here' }, { id: 'wa_unlink', title: 'Disconnect WhatsApp', description: 'Stop using Cleer on this number' } ] }] };
   }
 
@@ -438,6 +442,21 @@ export class WhatsAppAssistant {
       next = r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null;
       if (r.created) { next = null; this.addLine(out, await this.invited(userId, r.created, session?.draft?.description ?? '')); }
       return { out, session: next as WaSession | null, handoff };
+    }
+
+    // Find a product: the menu option, a typed request ("find iPhone 13 in Ikeja"), or an answer to its questions.
+    const asked = !choice ? findRequest(text) : null;
+    const inFind = !choice && (session?.step === 'f_item' || session?.step === 'f_area');
+    if (this.d.find && (choice === 'wa_find' || asked !== null || inFind)) {
+      // A whole new request typed while being asked for the area starts again from that request.
+      const fresh = choice === 'wa_find' || asked !== null;
+      const searching = !!asked || inFind;
+      if (searching && !(await this.d.limit('waFind', m.number, WA_FIND.perHour, 3600))) {
+        out.push({ text: 'You’ve searched a lot in the last hour. Please try again a little later, or reply *MENU*.' });
+        return { out, session: null, handoff };
+      }
+      const r = await findTurn(userId, choice === 'wa_find' ? '' : asked ?? text, fresh ? null : session, this.d.find, p => this.link(p));
+      return { out: r.out, session: r.session, handoff };
     }
 
     const [kind, arg, id] = (choice ?? '').split(':');
@@ -543,7 +562,7 @@ export class WhatsAppAssistant {
           out.push(deal ? await this.problem(userId, deal) : { text: '*We’re on it*\nA Cleer team member will reply here. Please tell us the deal code and what happened.' });
           break;
         }
-        out.push({ text: 'Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.' });
+        out.push({ text: `Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.${this.d.find ? `\n\n${FIND_HINT}` : ''}` });
         show(this.menu(''));
     }
     return { out, session: next as WaSession | null, handoff };

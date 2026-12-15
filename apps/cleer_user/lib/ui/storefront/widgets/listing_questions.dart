@@ -161,6 +161,26 @@ class _AnswerBox extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = useTextEditingController();
     final busy = useState(false);
+    // Ava's draft from this listing's own facts. It only fills the box: the seller reads it and posts it themselves.
+    final drafted = useState(false);
+    Future<void> suggest() async {
+      busy.value = true;
+      final r = await ref.read(storefrontRepositoryProvider).action('suggestAnswer', {'id': q.id, 'asStoreId': ?asStoreId});
+      if (!context.mounted) return;
+      busy.value = false;
+      final draft = r.fold((data) => data['answer'], (e) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+        return false;
+      });
+      if (draft == false) return;
+      if (draft is String && draft.trim().isNotEmpty) {
+        text.text = draft.trim();
+        drafted.value = true;
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.qaNoSuggestion)));
+      }
+    }
+
     Future<void> go(String action, Map<String, dynamic> p, String ok) async {
       busy.value = true;
       final done = await _storeAction(context, ref, action, {...p, 'asStoreId': ?asStoreId}, ok);
@@ -180,7 +200,17 @@ class _AnswerBox extends HookConsumerWidget {
         Text(q.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.grey1000)),
         const Gap(8),
         TextField(controller: text, maxLength: 500, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr.qaAnswerHint, counterText: '', isDense: true)),
-        const Gap(8),
+        if (drafted.value) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr.qaSuggested, style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.grey600))),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('qa-suggest'),
+            style: TextButton.styleFrom(minimumSize: const Size(0, 40), padding: EdgeInsets.zero),
+            onPressed: busy.value ? null : suggest,
+            icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+            label: Text(tr.qaSuggest),
+          ),
+        ),
         Row(children: [
           TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: busy.value ? null : () => go('hideQuestion', {'id': q.id}, tr.qaHidden), child: Text(tr.qaHide)),
           const Spacer(),

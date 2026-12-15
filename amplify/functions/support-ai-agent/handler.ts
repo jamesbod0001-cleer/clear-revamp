@@ -16,6 +16,7 @@ import { handoverContext, statusAfterAva, supportResponder } from '../shared/sup
 import { knowledgeFallback, retrieveSections } from '../shared/support-knowledge';
 import { blockedInputResponse, evaluateUserMessage, redactSensitiveText, sanitizeSourceContext, scrubAssistantReply, GUARDRAIL_OUTPUT_BLOCKED } from '../shared/support-guardrails';
 import { dealsFor } from '../shared/wa-bot/deals';
+import { avaProductSearch } from '../shared/ava-product-search';
 
 const logger = new Logger({ serviceName: 'support-ai-agent' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -117,6 +118,11 @@ export const handler = async (event: any) => {
       if (!allowed.includes(String(input?.screen))) return 'That screen is not available.';
       actions.push(String(input.screen));
       return 'A button for that screen will show under your reply.';
+    }
+    if (name === 'search_products') {
+      const found = await avaProductSearch(client, userId, input);
+      if (found.action) actions.push(found.action);
+      return found.text;
     }
     if (name === 'get_my_account') {
       const { data: me } = await client.models.User.get({ id: userId });
