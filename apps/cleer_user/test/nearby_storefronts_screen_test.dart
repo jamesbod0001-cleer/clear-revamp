@@ -228,7 +228,7 @@ void main() {
     expect(find.textContaining('175,000'), findsWidgets);
     expect(find.text('2 left'), findsOneWidget);
     expect(find.text('View store'), findsOneWidget);
-    expect(find.text('Buy safely'), findsOneWidget);
+    expect(find.text('Buy safely with Cleer'), findsOneWidget);
     expect(find.byKey(const ValueKey('find-external-title')), findsNothing);
     expect(find.text('How Find works'), findsNothing);
     expect(tester.takeException(), isNull);

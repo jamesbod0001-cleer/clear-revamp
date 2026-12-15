@@ -120,7 +120,7 @@
     }
   },
   "nearbyViewStore": "View store",
-  "nearbyBuyEscrow": "Buy safely",
+  "nearbyBuyEscrow": "Buy safely with Cleer",
   "nearbyNoCleerRadius": "No Cleer seller has this within {kilometres} km yet. We checked shops near you instead.",
   "@nearbyNoCleerRadius": {
     "placeholders": {
@@ -1683,7 +1683,7 @@
   "spouse": "Spouse",
   "sibling": "Sibling",
   "parent": "Parent",
-  "buySafely": "Buy safely",
+  "buySafely": "Buy safely with Cleer",
   "soldOut": "Sold out",
   "noListingsYet": "No listings yet.",
   "yourMoneyIsHeldByCleer": "Pay through the Cleer checkout and check your order in the app. Never pay the seller directly.",
@@ -12907,7 +12907,7 @@
   "buySeeFirstStep2Body": "That releases the money.",
   "buySeeFirstStep3Title": "Not happy? Keep your code",
   "buySeeFirstStep3Body": "The rider takes it back and you get your money.",
-  "buyPaySafely": "Pay safely",
+  "buyPaySafely": "Pay safely with Cleer",
   "buyMeetInstead": "Meet in person instead",
   "buyForeignTitle": "Pay with a card from outside Nigeria",
   "buyForeignItem": "Item",
@@ -13034,7 +13034,7 @@
   "buy2AskSent": "Sent to verified Cleer sellers near you. They reply with a price. You choose one and pay through Cleer.",
   "buy2AskTitle": "Find · ask sellers for a price",
   "buy2BestDealForYou": "Best deal for you",
-  "buy2BookSafely": "Book safely",
+  "buy2BookSafely": "Book safely with Cleer",
   "buy2BudgetAny": "No budget set",
   "buy2BudgetHint": "Leave empty for any price",
   "buy2BudgetLabel": "Budget (up to)",
@@ -13046,7 +13046,7 @@
       }
     }
   },
-  "buy2BuySafely": "Buy safely",
+  "buy2BuySafely": "Buy safely with Cleer",
   "buy2CantSee": "Can’t see the right one?",
   "buy2CantSeeBody": "Ask Cleer sellers near {area} for this exact item. They reply with a price and you pick the best offer.",
   "@buy2CantSeeBody": {

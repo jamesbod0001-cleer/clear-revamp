@@ -8,6 +8,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
+import 'package:cleer/ui/common/with_cleer_label.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -198,13 +199,18 @@ class _ReplyRow extends HookConsumerWidget {
             Text(tr.buy2ReplyNote(o.note!), style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
           ],
           const Gap(10),
-          FilledButton.icon(
+          FilledButton(
             key: Key('find-reply-take-${o.id}'),
             onPressed: busy.value
                 ? null
                 : () => taken ? AgreementDetailsRoute(id: o.agreementId!).push(context) : guestGuard(context, ref, take),
-            icon: const PhosphorIcon(PhosphorIconsBold.lockSimple, size: 15),
-            label: Text(taken ? tr.openTheDealAndPay : service ? tr.buy2BookSafely : tr.buy2BuySafely),
+            child: taken
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    const PhosphorIcon(PhosphorIconsBold.lockSimple, size: 15),
+                    const Gap(8),
+                    Flexible(child: Text(tr.openTheDealAndPay)),
+                  ])
+                : WithCleerLabel(service ? tr.buy2BookSafely : tr.buy2BuySafely),
           ),
         ]),
       ),

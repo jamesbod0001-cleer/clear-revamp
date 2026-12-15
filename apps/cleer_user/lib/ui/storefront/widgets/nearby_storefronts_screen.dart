@@ -1,4 +1,5 @@
 import 'package:cleer/ui/storefront/widgets/shop_avatar.dart';
+import 'package:cleer/ui/common/with_cleer_label.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/policies/find_request.dart';
@@ -1271,7 +1272,7 @@ class _SellerCard extends StatelessWidget {
               child: estimate
                   // Priced after a look: nothing is bought at an estimate, so the provider is asked for a quote.
                   ? _CardAction(key: const ValueKey('find-ask-quote'), icon: PhosphorIconsBold.chatCircleText, label: tr.buy2AskForQuote, fg: _navy, bg: _mint, onTap: onAskQuote ?? () => context.push(storeLocation))
-                  : _CardAction(icon: PhosphorIconsBold.lockSimple, label: service ? tr.buy2BookSafely : tr.buy2BuySafely, fg: AppColors.success, bg: AppColors.successLight, onTap: () => context.push(buyLocation)),
+                  : _CardAction(icon: PhosphorIconsBold.lockSimple, cleer: true, label: service ? tr.buy2BookSafely : tr.buy2BuySafely, fg: AppColors.success, bg: AppColors.successLight, onTap: () => context.push(buyLocation)),
             ),
           ]),
           if (top)
@@ -1332,8 +1333,11 @@ class _NamedShopCard extends StatelessWidget {
 }
 
 class _CardAction extends StatelessWidget {
-  const _CardAction({super.key, required this.icon, required this.label, required this.fg, required this.onTap, this.bg});
+  const _CardAction({super.key, required this.icon, required this.label, required this.fg, required this.onTap, this.bg, this.cleer = false});
   final IconData icon;
+
+  /// The Cleer logo stands in for the icon: "Buy safely with Cleer".
+  final bool cleer;
   final String label;
   final Color fg;
   final Color? bg;
@@ -1347,7 +1351,9 @@ class _CardAction extends StatelessWidget {
             opacity: onTap == null ? .4 : 1,
             child: SizedBox(
               height: 42,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              child: cleer
+                  ? Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: WithCleerLabel(label, color: fg, style: _t(13, w: FontWeight.w600, c: fg))))
+                  : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 PhosphorIcon(icon, size: 14, color: fg),
                 const SizedBox(width: 5),
                 Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, w: FontWeight.w600, c: fg))),

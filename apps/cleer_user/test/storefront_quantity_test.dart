@@ -121,7 +121,7 @@ void main() {
       ],
     );
 
-    await tester.tap(find.text('Buy safely'));
+    await tester.tap(find.text('Buy safely with Cleer'));
     await tester.pumpAndSettle();
     expect(find.text('How many do you want?'), findsOneWidget);
 
@@ -164,7 +164,7 @@ void main() {
       ],
     );
     expect(find.text('₦2,250.00'), findsOneWidget);
-    await tester.tap(find.text('Buy safely'));
+    await tester.tap(find.text('Buy safely with Cleer'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithIcon(IconButton, Icons.add));
     await tester.pumpAndSettle();
