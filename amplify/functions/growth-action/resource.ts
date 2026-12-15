@@ -33,7 +33,8 @@ export const growthAction = defineFunction({
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
     // Ava's voice (ava-voice.ts): Azure Speech. Set the secret to "none" to keep the phone's voice.
     AZURE_SPEECH_KEY: secret('AZURE_SPEECH_KEY'),
-    AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION ?? '',
-    AVA_VOICE_NAME: process.env.AVA_VOICE_NAME ?? '',
+    // Set only when given: this function sits at Lambda's 4 KB settings limit, and an empty name still takes room.
+    ...(process.env.AZURE_SPEECH_REGION ? { AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION } : {}),
+    ...(process.env.AVA_VOICE_NAME ? { AVA_VOICE_NAME: process.env.AVA_VOICE_NAME } : {}),
   },
 });
