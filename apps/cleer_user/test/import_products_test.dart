@@ -114,6 +114,17 @@ void main() {
     expect(find.byKey(const Key('draft-over-cap')), findsNothing);
   });
 
+  testWidgets('when every draft is above the limit the button says to lower the price, not to add one', (tester) async {
+    await open(tester, dealsDone: 0, pictures: {'k1': (drafts: [ImportDraft(title: 'Frontal wig', price: 85000, photoKey: 'k1')], notProducts: 0, unreadable: 0, unavailable: 0)});
+    await tester.tap(find.byKey(const Key('import-pick')));
+    await settle(tester);
+    expect(find.text('Lower the price to continue'), findsOneWidget);
+    expect(find.text('Add a price to continue'), findsNothing);
+    await tester.enterText(find.byKey(const Key('draft-price')), '45000');
+    await settle(tester);
+    expect(find.text('Lower the price to continue'), findsNothing);
+  });
+
   testWidgets('a shop with 3 completed deals has no price limit', (tester) async {
     await open(tester, dealsDone: 3, pictures: {'k1': (drafts: [ImportDraft(title: 'Frontal wig', price: 85000, photoKey: 'k1')], notProducts: 0, unreadable: 0, unavailable: 0)});
     await tester.tap(find.byKey(const Key('import-pick')));
