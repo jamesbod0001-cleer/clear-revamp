@@ -834,3 +834,84 @@ test('with cards, "Payment released" comes on its card, with the menu to reply t
   await h.say('1');
   assert.match(h.sent.at(-1).text, /^\*Your deals\*/);
 });
+
+// Find a product by typing in chat (wa-bot/find-flow.ts).
+const findDeps = (sellers: any[] = [{ name: 'Kemi Phones', handle: 'kemi-phones', city: 'Ikeja', product: 'iPhone 13 128GB', listingId: 'listing-0001', price: 450000, salePrice: null, match: 'exact', delivery: ['COURIER', 'MEETUP'], pickup: true }]) => {
+  const searches: any[] = [];
+  return { searches, find: { search: async (_u: string, product: string, city: string) => { searches.push([product, city]); return { sellers, outside: 0 }; } } };
+};
+
+test('a typed request finds the item and answers with its price, shop and a Cleer link to buy it', async () => {
+  const f = findDeps();
+  const h = harness({ find: f.find });
+  await h.say('I dey find iPhone 13 for Ikeja');
+  assert.deepEqual(f.searches, [['iPhone 13', 'Ikeja']]);
+  assert.equal(h.sent.length, 1);
+  assert.match(h.sent[0].text, /iPhone 13 128GB\* · ₦450,000/);
+  assert.match(h.sent[0].text, /Kemi Phones, Ikeja · courier, meet up, pick up/);
+  assert.match(h.sent[0].text, /Buy safely: https:\/\/testing\.cleerpayments\.com\/s\/kemi-phones\?listing=listing-0001\n/);
+  assert.equal(h.acts.length, 0, 'finding never acts on a deal');
+  assert.equal(await h.store.session(NUMBER), null);
+});
+
+test('with no place said, the place is asked for and the answer runs the search', async () => {
+  const f = findDeps();
+  const h = harness({ find: f.find });
+  await h.say('find bone straight wig');
+  assert.match(h.sent[0].text, /Where should I look for “bone straight wig”/);
+  assert.equal(f.searches.length, 0);
+  await h.say('around Lekki');
+  assert.deepEqual(f.searches, [['bone straight wig', 'Lekki']]);
+  assert.match(h.sent[1].text, /Found on Cleer/);
+});
+
+test('"Find a product" from More asks what to look for; MENU leaves it', async () => {
+  const f = findDeps();
+  const h = harness({ find: f.find });
+  await h.say('', 'wa_more');
+  assert.match(h.sent[0].text, /Find a product/);
+  await h.say('', 'wa_find');
+  assert.match(h.sent[1].text, /What are you looking for, and where\?/);
+  await h.say('menu');
+  assert.match(h.sent[2].text, /what would you like to do/i);
+  assert.equal(f.searches.length, 0);
+  await h.say('', 'wa_find');
+  await h.say('ankara fabric in Wuse');
+  assert.deepEqual(f.searches, [['ankara fabric', 'Wuse']]);
+});
+
+test('nothing found says so and links to the full search; shop-only results are not offered as items', async () => {
+  const f = findDeps([{ shop: { handle: 'kemi-phones', name: 'Kemi Phones' } }]);
+  const h = harness({ find: f.find });
+  await h.say('find ps5 in Ikeja');
+  assert.match(h.sent[0].text, /Nothing on Cleer yet for “ps5” near Ikeja/);
+  assert.match(h.sent[0].text, /https:\/\/testing\.cleerpayments\.com\/nearby\?q=ps5&area=Ikeja/);
+  assert.doesNotMatch(h.sent[0].text, /Buy safely/);
+});
+
+test('a request for help is not taken as shopping, and other words still get the menu with the FIND hint', async () => {
+  const f = findDeps();
+  const h = harness({ find: f.find });
+  await h.say('I need help with my deal');
+  assert.match(h.sent[0].text, /didn’t understand/);
+  assert.match(h.sent[0].text, /reply \*FIND\*/);
+  assert.equal(f.searches.length, 0);
+});
+
+test('searches from one number are limited, and a failed search says to try again', async () => {
+  const f = findDeps();
+  const limited = harness({ find: f.find, limit: async name => name !== 'waFind' });
+  await limited.say('find iPhone 13 in Ikeja');
+  assert.match(limited.sent[0].text, /searched a lot/);
+  assert.equal(f.searches.length, 0);
+  const broken = harness({ find: { search: async () => { throw new Error('SEARCH_UNAVAILABLE|We could not search right now. Try again.'); } } });
+  await broken.say('find iPhone 13 in Ikeja');
+  assert.match(broken.sent[0].text, /could not search right now/);
+});
+
+test('without the find feature a typed request is answered as before', async () => {
+  const h = harness();
+  await h.say('find iPhone 13 in Ikeja');
+  assert.match(h.sent[0].text, /didn’t understand/);
+  assert.doesNotMatch(h.sent[0].text, /FIND/);
+});

@@ -22,7 +22,7 @@ export function staffRoleOf(v: unknown): StaffRole | null {
 }
 
 export const STAFF_STORE_ACTIONS: Record<StaffRole, ReadonlySet<string>> = {
-  LISTINGS: new Set(['draftListingFromVoice', 'avaListingTurn', 'importFromPictures', 'importFromLink', 'upsertListing', 'deleteListing', 'upsertBundle', 'startPriceDrop', 'endPriceDrop', 'myListingQuestions', 'answerQuestion', 'hideQuestion', 'staffShop',
+  LISTINGS: new Set(['draftListingFromVoice', 'avaListingTurn', 'importFromPictures', 'importFromLink', 'upsertListing', 'deleteListing', 'upsertBundle', 'startPriceDrop', 'endPriceDrop', 'myListingQuestions', 'answerQuestion', 'suggestAnswer', 'hideQuestion', 'staffShop',
     'staffOrders', 'staffAcceptOrder', 'staffChat', 'staffChatSend']),
   SHIPPING: new Set(['staffOrders', 'staffShop']),
 };

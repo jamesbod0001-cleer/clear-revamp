@@ -1,3 +1,5 @@
+import { nearbySearch } from '../shared/nearby-search';
+import { parseSpokenSearch } from '../shared/voice-search';
 import { firstNameOf } from '../shared/activity-names';
 import type { Handler } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
@@ -275,6 +277,14 @@ function assistantFor() {
     cardKey: cardKey(),
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
     shop: shopAsk,
+    // Find a product by typing: the same catalogue search as the app, for a signed-in (linked) customer.
+    find: {
+      parse: (userId, text) => parseSpokenSearch(userId, { text }),
+      search: async (_userId, product, city) => {
+        const found: any = await nearbySearch(client, { product, city }, true);
+        return { sellers: found.sellers ?? [], outside: (found.businesses ?? []).length };
+      },
+    },
     // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).
     payCode: async code => {
       const { data } = await client.models.PaymentLink.paymentLinkByPayCode({ payCode: code });
