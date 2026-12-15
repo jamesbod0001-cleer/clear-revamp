@@ -16486,6 +16486,7 @@
   "importDraftName": "Product name",
   "importDraftPrice": "Price",
   "importAddPrice": "Add a price",
+  "importPublishOverLimit": "Lower the price to continue",
   "importOverNewShop": "While your shop is new, one item can cost at most {cap}. Lower the price, or add it after {deals} completed deals.",
   "@importOverNewShop": {"placeholders": {"cap": {"type": "String"}, "deals": {"type": "int"}}},
   "importOverNewShopCount": "{count, plural, =1{1 product is above the new-shop price limit} other{{count} products are above the new-shop price limit}}",

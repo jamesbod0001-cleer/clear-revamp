@@ -1,4 +1,5 @@
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/support/widgets/ava_button.dart' show pushOverAppActions;
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show ProofThumbs, heldInMemory, webSafeMaxWidth, webSafeQuality;
@@ -281,7 +282,7 @@ class ImportProductsScreen extends HookConsumerWidget {
                   ),
                 ),
               const Gap(6),
-              KitPrimaryButton(key: const Key('import-publish'), label: ready == 0 ? tr.importPublishNone : tr.importPublish(ready), busy: busy.value && progress.value == null, onPressed: busy.value || ready == 0 ? null : publish),
+              KitPrimaryButton(key: const Key('import-publish'), label: ready > 0 ? tr.importPublish(ready) : tooDear == drafts.value.length ? tr.importPublishOverLimit : tr.importPublishNone, busy: busy.value && progress.value == null, onPressed: busy.value || ready == 0 ? null : publish),
               if (tooDear > 0) ...[
                 const Gap(6),
                 Text(tr.importOverNewShopCount(tooDear), key: const Key('import-over-count'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
@@ -368,5 +369,6 @@ class _DraftCard extends HookWidget {
 }
 
 /// Opens Import products as its own page.
+/// The floating Ava button is hidden while it is open: it sat on the page's own Add button.
 Future<void> openImportProducts(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ImportProductsScreen()));
+    pushOverAppActions(Navigator.of(context), MaterialPageRoute<void>(builder: (_) => const ImportProductsScreen()));
