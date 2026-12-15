@@ -16647,5 +16647,30 @@
   "setupPicture": "Add a shop picture",
   "setupArea": "Add your area",
   "setupProduct": "Add your first product",
-  "setupShare": "Share with your contacts"
+  "setupShare": "Share with your contacts",
+  "avaCallButton": "Talk",
+  "avaCallTooltip": "Talk to Ava",
+  "avaCallTitle": "Talking to Ava",
+  "avaCallConnecting": "Connecting…",
+  "avaCallListening": "Ava is listening",
+  "avaCallHearing": "Ava hears you",
+  "avaCallChecking": "Ava is checking…",
+  "avaCallSpeaking": "Ava is speaking",
+  "avaCallEnd": "End call",
+  "avaCallClose": "Close",
+  "avaCallAgain": "Call again",
+  "avaCallHint": "Speak normally. You can talk over Ava to stop her.",
+  "avaCallAi": "Ava is an AI assistant. She can look things up for you but can’t move money.",
+  "avaCallYou": "You",
+  "avaCallMicBlocked": "Allow the microphone for this site in your browser, then call again.",
+  "avaCallNoMic": "No microphone was found on this device. You can type to Ava instead.",
+  "avaCallDropped": "The call dropped. Call again, or type to Ava.",
+  "avaCallTimeUp": "Calls end after {minutes, plural, =1{1 minute} other{{minutes} minutes}}. Call again, or type to Ava.",
+  "@avaCallTimeUp": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -4,6 +4,8 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/support/call/ava_call_engine.dart';
+import 'package:cleer/ui/support/call/ava_call_sheet.dart';
 import 'package:cleer/ui/support/view_model/support_chat_view_model.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -94,13 +96,28 @@ class SupportChatScreen extends HookConsumerWidget {
                 size: 18, color: AppColors.brandDeep),
           ),
           const Gap(10),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.isHuman ? tr.cleerSupport14e57('${s.agentName}') : tr.avaCleerAi, style: context.typo.titleSmall),
-            Text(s.isHuman ? tr.onlineHumanAgent : tr.aiAssistantRepliesInstantly,
-                style: context.typo.bodySmall.copyWith(color: context.color.green700)),
-          ]),
+          // Flexible: with the call button beside Human, a long line shortens instead of running under the buttons.
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.isHuman ? tr.cleerSupport14e57('${s.agentName}') : tr.avaCleerAi, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.titleSmall),
+              Text(s.isHuman ? tr.onlineHumanAgent : tr.aiAssistantRepliesInstantly,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: context.color.green700)),
+            ]),
+          ),
         ]),
         actions: [
+          // A live voice call with Ava, where this device and the server both offer it.
+          if (!s.isHuman && ref.watch(avaCallOfferedProvider).value == true)
+            IconButton(
+              key: const Key('ava-call-button'),
+              tooltip: tr.avaCallTooltip,
+              onPressed: () async {
+                final action = await showAvaCall(context);
+                final to = action == null ? null : avaFindLocation(action);
+                if (to != null && context.mounted) context.push(to);
+              },
+              icon: PhosphorIcon(PhosphorIconsBold.phoneCall, size: 20, color: AppColors.brandDeep),
+            ),
           if (!s.isHuman)
             Padding(
               padding: const EdgeInsets.only(right: 12),
