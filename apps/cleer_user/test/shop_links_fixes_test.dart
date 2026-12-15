@@ -548,14 +548,24 @@ void main() {
       await settle(tester);
       expect(find.byKey(const ValueKey('grow-make-bundle')), findsOneWidget);
 
-      await tester.ensureVisible(find.widgetWithText(KitChip, 'More'));
-      await tester.tap(find.widgetWithText(KitChip, 'More'));
-      await settle(tester);
-      await snap(tester, 'my_store_grow_more');
+      // Each tool has its own named section; nothing is tucked under "More".
+      expect(find.widgetWithText(KitChip, 'More'), findsNothing);
+      Future<void> chip(String name) async {
+        await tester.ensureVisible(find.byKey(ValueKey('grow-chip-$name')));
+        await tester.tap(find.byKey(ValueKey('grow-chip-$name')));
+        await settle(tester);
+      }
+
+      await chip('leads');
+      await snap(tester, 'my_store_grow_leads');
       expect(find.text('Warm leads · last 14 days'), findsOneWidget);
+      expect(find.textContaining('One reminder a week'), findsOneWidget);
+      await chip('boost');
+      expect(find.text('Boost on Cleer search'), findsOneWidget);
+      await chip('listings');
+      await snap(tester, 'my_store_grow_listings');
       expect(find.text('Questions on your listings'), findsOneWidget);
       expect(find.text('Is it real wax print?'), findsOneWidget);
-      expect(find.text('Boost on Cleer search'), findsOneWidget);
       expect(find.text('Product videos'), findsOneWidget);
       // Import products works now, so nothing in Grow says "coming soon".
       expect(find.byKey(const Key('grow-import')), findsOneWidget);
