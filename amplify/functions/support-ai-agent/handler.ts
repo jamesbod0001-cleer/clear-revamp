@@ -9,21 +9,19 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/support-ai-agent';
 import { Logger } from '@aws-lambda-powertools/logger';
-import { describeLimit } from '../shared/limits';
 import { RULES } from '../shared/rules';
 import { runAva } from '../shared/support-llm';
 import { handoverContext, statusAfterAva, supportResponder } from '../shared/support-routing';
 import { knowledgeFallback, retrieveSections } from '../shared/support-knowledge';
 import { blockedInputResponse, evaluateUserMessage, redactSensitiveText, sanitizeSourceContext, scrubAssistantReply, GUARDRAIL_OUTPUT_BLOCKED } from '../shared/support-guardrails';
-import { dealsFor } from '../shared/wa-bot/deals';
-import { avaProductSearch } from '../shared/ava-product-search';
+import { avaLookup } from '../shared/ava-lookups';
+import { avaCall } from '../shared/ava-call';
 
 const logger = new Logger({ serviceName: 'support-ai-agent' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
-const CLOSED = ['RELEASED', 'CANCELLED', 'REJECTED'];
 const SAFE_REPLY = 'Let me connect you with our team. They’ll reply in this chat.';
 const UNAVAILABLE_REPLY = 'Ava is unavailable right now. I’ve passed your message to our team, who will reply here. You can also try again in a moment.';
 
@@ -33,6 +31,8 @@ export const handler = async (event: any) => {
   // Amplify passes the operation as event.fieldName. Reading event.info.fieldName (always empty) sent every
   // draft request down the chat path, which failed with "Use up to 2,000 characters".
   if ((event.fieldName ?? event.info?.fieldName) === 'askAvaAgent') {
+    // Talking to Ava out loud (shared/ava-call.ts) rides on this operation, so the schema stays as it is.
+    if (typeof event.arguments.agent === 'string' && event.arguments.agent.startsWith('call.')) return avaCall(client, authenticatedUser, event.arguments.agent, event.arguments.prompt);
     const request = validateAvaPrompt(event.arguments.agent, event.arguments.prompt);
     await claimAvaRequest(client, `customer:${authenticatedUser}`);
     return runAvaAgent(request.agent, request.prompt, { policy: { paymentGatewayFeeRate_chargedByProviderNotCleer: RULES.fees.gatewayRate, cleerServiceFeeRate: RULES.fees.cleerServiceRate, standardInspectionHours: RULES.inspection.standardMs / 3600000, milestoneDealsOnly_releaseIfBuyerSilentHours: RULES.inspection.milestoneSilenceMs / 3600000, note: 'One-time deals release when the buyer confirms or when the inspection window after proof of delivery ends with no problem reported. The buyer-silence rule applies only to milestone deals. The app determines applicable inspection and release rules; a draft cannot override them.' } });
@@ -119,37 +119,12 @@ export const handler = async (event: any) => {
       actions.push(String(input.screen));
       return 'A button for that screen will show under your reply.';
     }
-    if (name === 'search_products') {
-      const found = await avaProductSearch(client, userId, input);
+    const found = await avaLookup(client, userId, name, input);
+    if (found) {
+      if (found.failed) logger.error('SUPPORT_AI_AGREEMENTS_FAILED', { threadId, error: String((found.failed as Error)?.message ?? found.failed) });
       if (found.action) actions.push(found.action);
+      if (found.released) releaseConfirmed = true;
       return found.text;
-    }
-    if (name === 'get_my_account') {
-      const { data: me } = await client.models.User.get({ id: userId });
-      if (!me) return 'Account not found.';
-      const limit = describeLimit(me);
-      return JSON.stringify({ tier: limit.tier, remainingLimit: limit.remaining, level: me.level ?? null, accountStatus: me.accountStatus ?? 'ACTIVE' });
-    }
-    const summary = (a: any) => ({ code: a.shortCode, role: a.senderId === userId ? 'buyer' : 'seller', amount: a.amount, status: a.status, description: a.description });
-    if (name === 'list_my_agreements') {
-      let rows: any[];
-      try { rows = await dealsFor(client, userId, 1000); }
-      catch (error) {
-        logger.error('SUPPORT_AI_AGREEMENTS_FAILED', { threadId, error: String((error as Error)?.message ?? error) });
-        return 'The agreements could not be loaded right now. Do not say the user has none. Say you could not check and offer to bring in a team member.';
-      }
-      const open = rows.filter(a => !CLOSED.includes(a.status ?? ''));
-      return redactSensitiveText(JSON.stringify({ agreements: open.slice(0, 15).map(summary), partial: open.length > 15 }));
-    }
-    if (name === 'get_agreement') {
-      const code = String(input?.code ?? '').trim();
-      if (!/^[A-Za-z0-9-]{1,32}$/.test(code)) return 'No agreement of yours has that code.';
-      const found = await client.models.Agreement.listAgreementByShortCode({ shortCode: code }, { limit: 2 });
-      if (found.errors?.length) fail('AI_UNAVAILABLE');
-      const a = found.data.find(x => (x.senderId === userId || x.recipientId === userId) && (x.participants ?? []).includes(userId));
-      if (!a) return 'No agreement of yours has that code.';
-      if (a.status === 'RELEASED') releaseConfirmed = true;
-      return redactSensitiveText(JSON.stringify({ ...summary(a), deliveryMethod: a.deliveryMethod, delivery: a.physicalDeliveryContext?.status, releaseEligibleAt: a.releaseEligibleAt, autoReleasePaused: !!a.autoReleaseBlocked, payoutHold: !!a.payoutHold, cancelRequest: a.cancelRequestStatus, payBy: a.payBy, acceptBy: a.acceptBy }));
     }
     return 'Unknown tool.';
   };

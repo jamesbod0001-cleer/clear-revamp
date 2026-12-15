@@ -93,6 +93,18 @@ if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
   }
 }
 
+// Talk to Ava (shared/ava-call.ts): the Azure sign-in for the voice agent sits in one Secrets Manager secret, read only
+// by Ava's own function. Unset: calls are off and the app does not offer them.
+if (process.env.AZURE_VOICE_AGENT_SECRET_ID) {
+  const id = process.env.AZURE_VOICE_AGENT_SECRET_ID;
+  const lambda = backend.supportAiAgent.resources.lambda as LambdaFn;
+  const credential = id.startsWith('arn:')
+    ? Secret.fromSecretCompleteArn(lambda, 'AzureVoiceAgentCredential', id)
+    : Secret.fromSecretNameV2(lambda, 'AzureVoiceAgentCredential', id);
+  credential.grantRead(lambda);
+  lambda.addEnvironment('AZURE_VOICE_AGENT_SECRET_ID', id);
+}
+
 if (process.env.GOOGLE_PLACES_SECRET_ID) {
   const id = process.env.GOOGLE_PLACES_SECRET_ID;
   for (const fn of [backend.publicLookup, backend.growthAction]) {
