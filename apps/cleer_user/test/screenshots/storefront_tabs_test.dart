@@ -70,7 +70,7 @@ void main() {
     await settle(tester);
     expect(find.text('Your sales funnel'), findsOneWidget);
     await snap(tester, 'store_grow_insights');
-    for (final (chip, expected, shot) in [('Share', 'Share card', 'share'), ('Offers', 'Price drop', 'offers'), ('Stock', 'Sold out · buyers can ask to be told when it’s back', 'stock'), ('More', 'Warm leads · last 14 days', 'more')]) {
+    for (final (chip, expected, shot) in [('Share', 'Share card', 'share'), ('Offers', 'Price drop', 'offers'), ('Stock', 'Sold out · buyers can ask to be told when it’s back', 'stock'), ('Warm leads', 'Warm leads · last 14 days', 'leads'), ('Listings', 'Product videos', 'listings'), ('Boost', 'Boost on Cleer search', 'boost')]) {
       await tester.ensureVisible(find.widgetWithText(KitChip, chip).first);
       await tester.pump();
       await tester.tap(find.widgetWithText(KitChip, chip).first);
