@@ -34,7 +34,7 @@ export async function avaProductSearch(client: any, userId: string, input: any,
   }));
   const action = findAction(product, city);
   if (!items.length) {
-    return { action, text: JSON.stringify({ items: [], note: 'No shop on Cleer near there lists it. Say so plainly. The button under your reply opens Find a product, which also shows shops outside Cleer they can ask.' }) };
+    return { action, text: JSON.stringify({ items: [], note: 'No shop on Cleer near there lists it. Say so plainly. The button under your reply opens Find a product, which also shows shops outside Cleer they can ask Do not add another button.' }) };
   }
-  return { action, text: JSON.stringify({ items, note: 'Name up to three of these with price and shop. Use only what is here. Courier prices are shown at checkout once the address is in. The button under your reply opens the results, where they tap Buy safely.' }) };
+  return { action, text: JSON.stringify({ items, note: 'Name up to three of these with price and shop. Use only what is here. Courier prices are shown at checkout once the address is in. The button under your reply opens the results, where they tap Buy safely Do not add another button.' }) };
 }

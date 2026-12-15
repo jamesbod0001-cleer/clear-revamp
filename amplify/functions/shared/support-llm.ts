@@ -36,7 +36,11 @@ const getClient = () => (client ??= new AnthropicBedrock({ awsRegion: process.en
 export type AvaToolRunner = (name: string, input: any) => Promise<string>;
 
 /** Runs the conversation until AVA answers. Tool results and model blocks are appended, never edited. */
-export async function runAva(messages: any[], runTool: AvaToolRunner, maxTurns = 4, modelId = chooseAiModel('SUPPORT', JSON.stringify(messages.at(-1)))): Promise<{ text: string; refused: boolean }> {
+type Create = (request: any) => Promise<any>;
+const askModel: Create = request => meteredInference(request, r => getClient().messages.create(r), 'SUPPORT');
+
+export async function runAva(messages: any[], runTool: AvaToolRunner, maxTurns = 4, modelId = chooseAiModel('SUPPORT', JSON.stringify(messages.at(-1))),
+  create: Create = askModel): Promise<{ text: string; refused: boolean }> {
   let text = '';
   for (let turn = 0; turn < maxTurns; turn++) {
     // On the last turn Ava must answer in words. Previously a fourth lookup ended the loop with no reply,
@@ -44,13 +48,15 @@ export async function runAva(messages: any[], runTool: AvaToolRunner, maxTurns =
     if (turn === maxTurns - 1 && messages.at(-1)?.role === 'user' && Array.isArray(messages.at(-1).content)) {
       messages.at(-1).content.push({ type: 'text', text: 'Answer the customer now in plain words using what you have. Do not call more tools.' });
     }
-    const response: any = await meteredInference({
+    const response: any = await create({
       model: modelId, max_tokens: 2000, system: AVA_SYSTEM + SUPPORT_SECURITY_PROMPT_ADDENDUM, tools: AVA_TOOLS, messages,
-    } as any, request => getClient().messages.create(request), 'SUPPORT');
+    });
     if (response.stop_reason === 'refusal') return { text: '', refused: true };
     messages.push({ role: 'assistant', content: response.content });
     const blocks: any[] = response.content ?? [];
-    text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join(' ').trim();
+    // Ava often writes her answer in the same turn as a last tool call (a button), then closes with an empty turn.
+    // That answer stands: keeping only the closing turn's words lost it and handed a simple question to the team.
+    text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join(' ').trim() || text;
     const uses = blocks.filter((b) => b.type === 'tool_use');
     if (!uses.length) break;
     const results = await Promise.all(uses.map(async (use) => {
