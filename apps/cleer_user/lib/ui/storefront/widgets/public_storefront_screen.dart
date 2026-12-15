@@ -154,7 +154,8 @@ class PublicStorefrontScreen extends HookConsumerWidget {
             ...s.listings.where((l) => l.id == listingId),
             ...s.listings.where((l) => l.id != listingId),
           ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q)) && !(hideSoldOut && l.stock == 0)).toList();
-          final seller = storeFirstName(s);
+          // The shop's name: buyers came to this shop, and may not know the owner's own name.
+          final seller = s.name;
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),

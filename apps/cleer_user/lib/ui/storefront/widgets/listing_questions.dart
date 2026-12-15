@@ -30,16 +30,11 @@ final sellerQuestionsProvider = FutureProvider.autoDispose.family<List<SellerQue
   ];
 });
 
-Future<bool> _storeAction(BuildContext context, WidgetRef ref, String action, Map<String, dynamic> payload, String ok) async {
+/// Null when it worked, otherwise why not. The caller shows it inside the sheet: a snackbar would sit behind the
+/// sheet where nobody sees it, and the button would look dead.
+Future<String?> _storeAction(WidgetRef ref, String action, Map<String, dynamic> payload) async {
   final r = await ref.read(storefrontRepositoryProvider).action(action, payload);
-  if (!context.mounted) return false;
-  return r.fold((_) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
-    return true;
-  }, (e) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
-    return false;
-  });
+  return r.fold((_) => null, failureText);
 }
 
 /// Bottom sheet from a listing card: public answers, then an ask box for buyers or an answer box for the owner.
@@ -53,6 +48,8 @@ class ListingQuestionsSheet extends HookConsumerWidget {
     final answered = ref.watch(publicQuestionsProvider(listingId));
     final text = useTextEditingController();
     final sending = useState(false);
+    final asked = useState<String?>(null); // the question just sent
+    final problem = useState<String?>(null);
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
@@ -74,6 +71,11 @@ class ListingQuestionsSheet extends HookConsumerWidget {
             ),
           ),
           if (!isOwner) ...[
+            if (asked.value != null) ...[
+              const Gap(8),
+              KitBanner(key: const Key('qa-sent'), tone: KitTone.good, title: tr.qaSent, text: tr.qaYouAsked(asked.value!)),
+            ],
+            if (problem.value != null) ...[const Gap(8), KitBanner(key: const Key('qa-problem'), tone: KitTone.warn, text: problem.value!)],
             const Gap(12),
             TextField(
               controller: text,
@@ -95,11 +97,21 @@ class ListingQuestionsSheet extends HookConsumerWidget {
                       // Signed out: create an account or log in, then come back to this item.
                       final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
                       accountGuard(context, ref, () async {
-                        if (text.text.trim().length < 4) return;
+                        final question = text.text.trim();
+                        if (question.length < 4) {
+                          problem.value = tr.qaTypeQuestion;
+                          return;
+                        }
                         sending.value = true;
-                        final ok = await _storeAction(context, ref, 'askQuestion', {'listingId': listingId, 'question': text.text.trim()}, tr.qaSent);
+                        problem.value = null;
+                        final error = await _storeAction(ref, 'askQuestion', {'listingId': listingId, 'question': question});
+                        if (!context.mounted) return;
                         sending.value = false;
-                        if (ok) text.clear();
+                        problem.value = error;
+                        if (error == null) {
+                          asked.value = question;
+                          text.clear();
+                        }
                       }, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': listingId}).toString());
                     },
             ),
@@ -163,13 +175,15 @@ class _AnswerBox extends HookConsumerWidget {
     final busy = useState(false);
     // Ava's draft from this listing's own facts. It only fills the box: the seller reads it and posts it themselves.
     final drafted = useState(false);
+    final problem = useState<String?>(null);
     Future<void> suggest() async {
       busy.value = true;
+      problem.value = null;
       final r = await ref.read(storefrontRepositoryProvider).action('suggestAnswer', {'id': q.id, 'asStoreId': ?asStoreId});
       if (!context.mounted) return;
       busy.value = false;
       final draft = r.fold((data) => data['answer'], (e) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+        problem.value = failureText(e);
         return false;
       });
       if (draft == false) return;
@@ -177,15 +191,20 @@ class _AnswerBox extends HookConsumerWidget {
         text.text = draft.trim();
         drafted.value = true;
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.qaNoSuggestion)));
+        problem.value = tr.qaNoSuggestion;
       }
     }
 
     Future<void> go(String action, Map<String, dynamic> p, String ok) async {
       busy.value = true;
-      final done = await _storeAction(context, ref, action, {...p, 'asStoreId': ?asStoreId}, ok);
+      problem.value = null;
+      final error = await _storeAction(ref, action, {...p, 'asStoreId': ?asStoreId});
+      if (!context.mounted) return;
       busy.value = false;
-      if (done) {
+      problem.value = error;
+      if (error == null) {
+        // The box goes once the list reloads; the words also show under the sheet for when it is closed.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
         ref.invalidate(sellerQuestionsProvider(asStoreId));
         ref.invalidate(publicQuestionsProvider(q.listingId));
       }
@@ -200,6 +219,7 @@ class _AnswerBox extends HookConsumerWidget {
         Text(q.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.grey1000)),
         const Gap(8),
         TextField(controller: text, maxLength: 500, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr.qaAnswerHint, counterText: '', isDense: true)),
+        if (problem.value != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(problem.value!, key: const Key('qa-answer-problem'), style: const TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.amberStrong))),
         if (drafted.value) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr.qaSuggested, style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.grey600))),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -216,7 +236,15 @@ class _AnswerBox extends HookConsumerWidget {
           const Spacer(),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(96, 40)),
-            onPressed: busy.value ? null : () { if (text.text.trim().length >= 2) go('answerQuestion', {'id': q.id, 'answer': text.text.trim()}, tr.qaAnswered); },
+            onPressed: busy.value
+                ? null
+                : () {
+                    if (text.text.trim().length < 2) {
+                      problem.value = tr.qaTypeAnswer;
+                      return;
+                    }
+                    go('answerQuestion', {'id': q.id, 'answer': text.text.trim()}, tr.qaAnswered);
+                  },
             child: Text(tr.qaAnswer),
           ),
         ]),

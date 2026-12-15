@@ -53,7 +53,10 @@ typedef ImportRead = ({List<ImportDraft> drafts, int notProducts, int unreadable
 
 /// The outside work of Import products, so the page can be shown without a phone or a server.
 class ImportService {
-  const ImportService({required this.pick, required this.readPicture, required this.readLink, required this.publish, this.thumb});
+  const ImportService({required this.pick, required this.readPicture, required this.readLink, required this.publish, this.thumb, this.dealsDone});
+
+  /// How many deals the seller has completed, when it is handed in. Left out, the seller's own record is read.
+  final int? dealsDone;
 
   /// Lets the seller choose up to [max] pictures and uploads them; gives their storage keys, or null if they back out.
   final Future<List<String>?> Function(int max) pick;
@@ -171,12 +174,18 @@ class ImportProductsScreen extends HookConsumerWidget {
       }
     }
 
+    // A new shop's price limit, known up front so the seller is told on the draft and not by a refusal after tapping Add.
+    // Unknown (still loading, or a helper in someone else's shop): no limit is shown and the server still decides.
+    final deals = service == null ? ref.watch(storefrontEligibilityProvider).value?.completedCount : service!.dealsDone;
+    final int? cap = deals != null && deals < CleerRules.newSellerDeals ? CleerRules.newSellerOrderCap : null;
+    bool over(ImportDraft d) => cap != null && (d.price ?? 0) > cap;
+
     Future<void> publish() async {
       busy.value = true;
       final left = <ImportDraft>[];
       var done = 0;
       for (final d in drafts.value) {
-        if (!d.ready) {
+        if (!d.ready || over(d)) {
           left.add(d);
           continue;
         }
@@ -196,7 +205,8 @@ class ImportProductsScreen extends HookConsumerWidget {
       if (left.isEmpty && done > 0) Navigator.of(context).maybePop();
     }
 
-    final ready = drafts.value.where((d) => d.ready).length;
+    final tooDear = drafts.value.where((d) => d.ready && over(d)).length;
+    final ready = drafts.value.where((d) => d.ready && !over(d)).length;
 
     return Scaffold(
       appBar: AppBar(title: Text(tr.importTitle)),
@@ -262,6 +272,7 @@ class ImportProductsScreen extends HookConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _DraftCard(
                     thumb: svc.thumb,
+                    cap: cap,
                     key: ObjectKey(d),
                     draft: d,
                     enabled: !busy.value,
@@ -271,9 +282,13 @@ class ImportProductsScreen extends HookConsumerWidget {
                 ),
               const Gap(6),
               KitPrimaryButton(key: const Key('import-publish'), label: ready == 0 ? tr.importPublishNone : tr.importPublish(ready), busy: busy.value && progress.value == null, onPressed: busy.value || ready == 0 ? null : publish),
-              if (ready < drafts.value.length) ...[
+              if (tooDear > 0) ...[
                 const Gap(6),
-                Text(tr.importNeedPrice(drafts.value.length - ready), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                Text(tr.importOverNewShopCount(tooDear), key: const Key('import-over-count'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+              ],
+              if (ready + tooDear < drafts.value.length) ...[
+                const Gap(6),
+                Text(tr.importNeedPrice(drafts.value.length - ready - tooDear), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
               ],
             ] else if (added.value > 0) ...[
               const Gap(16),
@@ -287,8 +302,11 @@ class ImportProductsScreen extends HookConsumerWidget {
 }
 
 class _DraftCard extends HookWidget {
-  const _DraftCard({super.key, required this.draft, required this.enabled, required this.onChanged, required this.onRemove, this.thumb});
+  const _DraftCard({super.key, required this.draft, required this.enabled, required this.onChanged, required this.onRemove, this.thumb, this.cap});
   final Widget Function(String key)? thumb;
+
+  /// The most one item can cost while the shop is new. Null when there is no limit.
+  final int? cap;
   final ImportDraft draft;
   final bool enabled;
   final VoidCallback onChanged, onRemove;
@@ -299,7 +317,7 @@ class _DraftCard extends HookWidget {
     final price = useTextEditingController(text: draft.price?.toString() ?? '');
     final desc = useTextEditingController(text: draft.description);
     return KitCard(
-      borderColor: draft.ready ? null : AppColors.amberText.withValues(alpha: 0.4),
+      borderColor: draft.ready && !(cap != null && (draft.price ?? 0) > cap!) ? null : AppColors.amberText.withValues(alpha: 0.4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (draft.photoKey != null) ...[SizedBox(width: 64, child: thumb?.call(draft.photoKey!) ?? ProofThumbs(keys: [draft.photoKey!], opens: false)), const Gap(10)],
@@ -342,7 +360,8 @@ class _DraftCard extends HookWidget {
           decoration: InputDecoration(labelText: tr.description, counterText: ''),
           onChanged: (v) => draft.description = v,
         ),
-        if (draft.error != null) ...[const Gap(8), KitBanner(tone: KitTone.warn, text: draft.error!)],
+        if (cap != null && (draft.price ?? 0) > cap!) ...[const Gap(8), KitBanner(key: const Key('draft-over-cap'), tone: KitTone.warn, text: tr.importOverNewShop(naira(cap!), CleerRules.newSellerDeals))]
+        else if (draft.error != null) ...[const Gap(8), KitBanner(tone: KitTone.warn, text: draft.error!)],
       ]),
     );
   }

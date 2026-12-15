@@ -71,8 +71,8 @@ void main() {
 
     await tester.tap(find.textContaining('Reviews ·'));
     await tester.pumpAndSettle();
-    expect(find.text('Reviews come only from people who paid Bimbo through Cleer.'), findsOneWidget);
-    expect(find.text('Pay Bimbo safely'), findsOneWidget);
+    expect(find.text('Reviews come only from people who paid Bimbo’s Bakes through Cleer.'), findsOneWidget);
+    expect(find.text('Pay Bimbo’s Bakes safely with Cleer'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('store-report-page')));
     await tester.tap(find.byKey(const Key('store-report-page')));

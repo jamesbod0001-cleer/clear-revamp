@@ -5788,6 +5788,10 @@
   "qaAskHelp": "Answers are public. Keep phone numbers, links and handles out: deals agreed outside Cleer are not protected.",
   "qaSend": "Send",
   "qaSent": "Question sent. We’ll tell you when the seller answers.",
+  "qaYouAsked": "You asked: {question}",
+  "@qaYouAsked": {"placeholders": {"question": {"type": "String"}}},
+  "qaTypeQuestion": "Type your question first.",
+  "qaTypeAnswer": "Type your answer first.",
   "qaToAnswer": "Waiting for your answer",
   "qaAnswerHint": "Your answer (shown to everyone)",
   "qaAnswer": "Answer",
@@ -14870,7 +14874,7 @@
       }
     }
   },
-  "storePaySafely": "Pay {name} safely",
+  "storePaySafely": "Pay {name} safely with Cleer",
   "@storePaySafely": {
     "placeholders": {
       "name": {
@@ -16480,6 +16484,10 @@
   "importDraftName": "Product name",
   "importDraftPrice": "Price",
   "importAddPrice": "Add a price",
+  "importOverNewShop": "While your shop is new, one item can cost at most {cap}. Lower the price, or add it after {deals} completed deals.",
+  "@importOverNewShop": {"placeholders": {"cap": {"type": "String"}, "deals": {"type": "int"}}},
+  "importOverNewShopCount": "{count, plural, =1{1 product is above the new-shop price limit} other{{count} products are above the new-shop price limit}}",
+  "@importOverNewShopCount": {"placeholders": {"count": {"type": "int"}}},
   "importPublishNone": "Add a price to continue",
   "importPicturesSub": "Up to {max} at a time. Works for any app.",
   "@importPicturesSub": {

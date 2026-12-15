@@ -79,8 +79,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('qa-suggest')));
     await tester.pumpAndSettle();
     expect(find.text('Your listing doesn’t say. Answer this one in your own words.'), findsOneWidget);
+    expect(find.byKey(const Key('qa-answer-problem')), findsOneWidget, reason: 'said inside the sheet, not in a snackbar behind it');
     expect(find.text('Ava’s draft, from your listing. Check it, then tap Answer.'), findsNothing);
     expect(shop.calls.length, 1);
+  });
+
+  testWidgets('Answer with an empty box says so in the sheet and posts nothing', (tester) async {
+    final shop = _Shop(null);
+    await pumpScreen(tester, Scaffold(body: ListingQuestionsSheet(listingId: 'l1', title: 'iPhone 13', ownerId: SampleData.guestUser.id)),
+        overrides: [...overrides, storefrontRepositoryProvider.overrideWithValue(shop)]);
+    await tester.tap(find.text('Answer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Type your answer first.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing, reason: 'a snackbar sits behind the sheet, unseen');
+    expect(shop.calls, isEmpty);
   });
 
   test('only Ava’s product search opens Find a product, with the item and area filled in', () {
