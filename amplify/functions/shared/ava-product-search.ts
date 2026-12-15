@@ -34,7 +34,13 @@ export async function avaProductSearch(client: any, userId: string, input: any,
   }));
   const action = findAction(product, city);
   if (!items.length) {
-    return { action, text: JSON.stringify({ items: [], note: 'No shop on Cleer near there lists it. Say so plainly. The button under your reply opens Find a product, which also shows shops outside Cleer they can ask Do not add another button.' }) };
+    return { action, text: JSON.stringify({ items: [], note: 'No shop on Cleer near there lists it. Say so plainly. The button under your reply opens Find a product, which also shows shops outside Cleer they can ask. Do not add another button.' }) };
   }
-  return { action, text: JSON.stringify({ items, note: 'Name up to three of these with price and shop. Use only what is here. Courier prices are shown at checkout once the address is in. The button under your reply opens the results, where they tap Buy safely Do not add another button.' }) };
+  // Only say what is true of these items: for a meet-up-only item Ava once said courier "isn't offered" and, in the
+  // same breath, that courier prices show at checkout.
+  const courier = items.some((i: any) => i.waysToGetIt.some((w: string) => w.startsWith('courier')));
+  const ways = courier
+    ? 'Courier prices are shown at checkout once the address is in, for the items that list courier.'
+    : 'Each item can be got only the ways listed for it: do not mention courier or any other way.';
+  return { action, text: JSON.stringify({ items, note: `Name up to three of these with price and shop. Use only what is here. ${ways} The button under your reply opens the results, where they tap Buy safely. Do not add another button.` }) };
 }

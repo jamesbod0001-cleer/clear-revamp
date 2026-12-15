@@ -33,3 +33,12 @@ test('no item or no area asks for it without searching; a limit or failure is sa
   assert.match(failed.text, /could not run/);
   assert.equal(failed.action, undefined);
 });
+
+test('courier prices at checkout are mentioned only when an item can go by courier', async () => {
+  const note = async (delivery: string[]) =>
+    JSON.parse((await avaProductSearch({}, 'u', { item: 'iPhone 13', area: 'Ikeja' }, async () => ({ sellers: [{ ...seller, delivery }] }), allow)).text).note as string;
+  assert.match(await note(['COURIER', 'MEETUP']), /Courier prices are shown at checkout/);
+  const meetUpOnly = await note(['MEETUP']);
+  assert.doesNotMatch(meetUpOnly, /checkout/);
+  assert.match(meetUpOnly, /only the ways listed/i);
+});
