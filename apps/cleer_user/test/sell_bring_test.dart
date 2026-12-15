@@ -1,5 +1,9 @@
 import 'package:cleer/domain/providers/bring/bring_provider.dart';
+import 'dart:async';
+
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/bring/bring_screens.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations_yo.dart' as yo;
@@ -94,6 +98,16 @@ void main() {
     expect(whatsAppNumber('(212) 555-0142', regionIso: 'US'), '12125550142');
     expect(whatsAppNumber('0803 123 4567', regionIso: 'XX'), '2348031234567', reason: 'an unknown region is taken as Nigeria');
     expect(whatsAppNumber('call me'), isNull);
+  });
+
+  testWidgets('Bring-2 names the shop in the message even when the shop loads after the page opens', (tester) async {
+    final shop = Completer<Storefront?>();
+    await pumpScreen(tester, const BringTellScreen(), size: _tall, overrides: [..._guest, myStorefrontProvider.overrideWith((ref) => shop.future)]);
+    expect(find.textContaining('Hello! It’s .'), findsOneWidget, reason: 'nothing to name yet');
+    shop.complete(const Storefront(id: 's', ownerId: 'o', handle: 'zada', name: 'Zada', status: 'LIVE'));
+    await settle(tester);
+    expect(find.textContaining('Hello! It’s Zada.'), findsOneWidget);
+    expect(find.textContaining('Hello! It’s .'), findsNothing);
   });
 
   testWidgets('Bring-3 previews the message the customer gets', (tester) async {

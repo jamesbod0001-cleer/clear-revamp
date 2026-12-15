@@ -174,6 +174,15 @@ class BringTellScreen extends HookConsumerWidget {
     final owner = (store?.verifiedSellerName ?? '').trim().split(' ').first;
     final message = useTextEditingController(text: bringMessageIn(tr, owner, storeName));
     useListenable(message);
+    // The shop can load after this page opens. The message written before it arrived has no shop name in it
+    // ("Hello! It's ."), so it is written again, unless the seller has already changed the words.
+    final written = useRef(message.text);
+    useEffect(() {
+      if (message.text != written.value) return null;
+      final fresh = bringMessageIn(tr, owner, storeName);
+      if (fresh != message.text) Future.microtask(() => message.text = written.value = fresh);
+      return null;
+    }, [owner, storeName]);
     // The message's language: the app's own language to start with.
     final lang = useState(appLanguages.any((l) => l.$1 == tr.localeName) ? tr.localeName : 'en');
     final editing = useState(false);
@@ -207,7 +216,7 @@ class BringTellScreen extends HookConsumerWidget {
       if (code == null || code == lang.value) return;
       final l = await ref.read(messageLanguageLoaderProvider)(Locale(code));
       lang.value = code;
-      message.text = bringMessageIn(l, owner, storeName);
+      message.text = written.value = bringMessageIn(l, owner, storeName);
     }
 
     Future<void> addContact() async {

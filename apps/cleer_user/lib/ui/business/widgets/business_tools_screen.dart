@@ -8,6 +8,7 @@ import 'package:cleer/ui/business/tools/real_deal_picker.dart';
 import 'package:cleer/ui/business/tools/real_promote.dart';
 import 'package:cleer/ui/business/tools/open_store_first.dart';
 import 'package:cleer/ui/common/page_note.dart';
+import 'package:cleer/ui/support/widgets/ava_button.dart' show pushOverAppActions;
 import 'package:cleer/ui/storefront/import/import_products_screen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_links/widgets/create_payment_link_sheet.dart';
@@ -31,6 +32,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 export 'package:cleer/ui/business/tools/biz_mode.dart';
 
+/// Tool pages have their own button along the bottom, so the floating Ava button is hidden while one is open
+/// (it sat on top of Check, Send invite, See courier prices and the rest).
+void _openTool(BuildContext context, Route<void> route) => pushOverAppActions(Navigator.of(context), route);
+
 /// Opens a Business tools screen by its prototype key. The storefront lives here too.
 void openBusinessTool(BuildContext context, String key) {
   if (key == 'store') {
@@ -41,7 +46,7 @@ void openBusinessTool(BuildContext context, String key) {
   final container = ProviderScope.containerOf(context, listen: false);
   final service = serviceToolScreen(key, container.read(bizModeProvider));
   if (service != null) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => service));
+    _openTool(context, MaterialPageRoute<void>(builder: (_) => service));
     return;
   }
   // Signed-in sellers get the real tools; the prototype demos are for preview mode only.
@@ -75,7 +80,7 @@ void openBusinessTool(BuildContext context, String key) {
     'track' => const TrackToolScreen(),
     _ => const SizedBox.shrink(),
   };
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+  _openTool(context, MaterialPageRoute<void>(builder: (_) => screen));
 }
 
 /// Tools that run on real data for signed-in sellers, in the hub's order. USDT isn't built yet,
@@ -108,7 +113,7 @@ void _openRealTool(BuildContext context, String key) {
     case 'customers':
       screen = const RealCustomersScreen();
     case 'staff':
-      withStorefront(context, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RealStaffScreen())));
+      withStorefront(context, () => _openTool(context, MaterialPageRoute<void>(builder: (_) => const RealStaffScreen())));
     case 'warn':
       screen = const RealCheckBuyerScreen();
     case 'promote':
@@ -139,7 +144,7 @@ void _openRealTool(BuildContext context, String key) {
     case 'quote':
       CreateAgreementRoute(type: AgreementType.request).push(context);
   }
-  if (screen != null) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen!));
+  if (screen != null) _openTool(context, MaterialPageRoute<void>(builder: (_) => screen!));
 }
 
 /// Profile → Business tools. Laid out like the prototype's hub: greeting, business type, Autopilot, tool grid.

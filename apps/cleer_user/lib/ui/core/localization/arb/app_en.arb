@@ -4040,6 +4040,8 @@
   },
   "businessRestockOpenShop": "Open shop",
   "businessDraftPromotion": "Draft a promo",
+  "businessPromotionShopPrompt": "Write a short post about my shop in simple Nigerian English, using my finished sales on Cleer. Say buyers’ money is held safely until they get their order. Include the shop link. I’ll review it before I share it.",
+  "businessPromotionReviewPrompt": "Write a short shop post in simple Nigerian English around this buyer’s review. Include the shop link. I’ll review it before I share it.",
   "businessPromotionPrompt": "Write a short shop post for this item in simple Nigerian English. Include the shop link. I’ll review it before I share it.",
   "addOverseasTracking": "Add overseas tracking",
   "overseasTrackingHelp": "Book the courier yourself, then enter the tracking number from the receipt. Check the number before you save it.",
