@@ -620,10 +620,11 @@ const alertsTopic = new Topic(stack, 'MoneyAlerts');
 new Alarm(stack, 'MoneyStreamFailureAlarm', { metric: moneyStreamFailures.metricApproximateNumberOfMessagesVisible(), threshold: 1, evaluationPeriods: 1, treatMissingData: TreatMissingData.NOT_BREACHING }).addAlarmAction(new SnsAction(alertsTopic));
 new CfnOutput(stack, 'MoneyStreamFailuresQueueUrl', { value: moneyStreamFailures.queueUrl });
 new CfnOutput(stack, 'MoneyAlertsTopicArn', { value: alertsTopic.topicArn });
+const PLAIN_TEXT_ALERTS = new Set(['DELIVERY_FOLLOWUP_BACKLOG', 'RECONCILE_PENDING_BACKLOG', 'HOSTED_CHECKOUT_UNCONFIRMED']);
 for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
-  ['DELIVERY_FOLLOWUP_BACKLOG', backend.evaluateDeadlines], ['RECONCILE_PENDING_BACKLOG', backend.reconcileLedger], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.clientWrite], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.publicLookup], ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
+  ['DELIVERY_FOLLOWUP_BACKLOG', backend.evaluateDeadlines], ['RECONCILE_PENDING_BACKLOG', backend.reconcileLedger], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.clientWrite], ['HOSTED_CHECKOUT_UNCONFIRMED_PUBLIC', backend.publicLookup], ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
   ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
   ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['IDENTITY_POSSIBLE_DUPLICATE', backend.verifyIdentity], ['IDENTITY_PERSON_CLAIM_RACE', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],
@@ -634,9 +635,11 @@ for (const [message, fn] of [
   ['WRITE_ERROR', backend.evaluateDeadlines], ['WRITE_ERROR_GROWTH', backend.growthAction], ['WRITE_ERROR_DELIVERY', backend.deliveryAction],
   ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],
 ] as const) {
+  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '');
   const filter = new MetricFilter(stack, `${message}Filter`, {
     logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
-    filterPattern: FilterPattern.stringValue('$.message', '=', message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR')), metricValue: '1',
+    // These three are written with console.warn as plain text, not through the JSON logger, so match the word itself.
+    filterPattern: PLAIN_TEXT_ALERTS.has(logged) ? FilterPattern.anyTerm(logged) : FilterPattern.stringValue('$.message', '=', logged), metricValue: '1',
   });
   new Alarm(stack, `${message}Alarm`, {
     metric: filter.metric({ statistic: 'Sum', period: Duration.minutes(5) }), threshold: 1, evaluationPeriods: 1,
