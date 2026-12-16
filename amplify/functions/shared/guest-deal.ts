@@ -1,7 +1,8 @@
-import { HOSTED_COLLECTION_ID_PREFIX } from './checkout-attempt-policy';
-import { randomInt, randomUUID } from 'node:crypto';
+import { checkoutRequestId, existingCheckout } from './checkout-request';
+import { lockedHostedCheckout } from './hosted-checkout-lock';
+import { randomInt } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { RULES, gatewayFeeFor } from './rules';
 import { guestKey } from './guest-risk';
 import { assertNotBlocked } from './blocks';
@@ -14,7 +15,6 @@ import { quoteCommitFields, storedPlace } from './delivery-commit';
 import { assertPayable } from './payment-eligibility';
 import { dropUnpaidWaiver } from './promo-use';
 import { collectTotal, feeShares } from './level-perks';
-import { createHostedLink, HOSTED_PREFIX } from './flutterwave-v3';
 import { hostedCardsEnabled } from './payment-capabilities';
 import { guestTrackKey, guestTrackLink } from './guest-texts';
 
@@ -75,23 +75,36 @@ export async function reserveGuestSpend(phone: string, agreementId: string, amou
   if (!table) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
   const who = guestKey(phone), day = lagosDay(now), month = day.slice(0, 7);
   const dealKey = { id: `GUESTDEAL#${agreementId}` };
-  const seen = (await store.send(new GetCommand({ TableName: table, Key: dealKey, ConsistentRead: true })))?.Item;
-  if (seen) return;
+  const get = async (id: string) => (await store.send(new GetCommand({ TableName: table, Key: {id}, ConsistentRead: true })))?.Item;
+  const already = async () => {
+    const seen = await get(dealKey.id);
+    if (!seen) return false;
+    if (seen.amount !== amount || (seen.who != null && seen.who !== who)) fail('PRICE_CHANGED', 'This order total changed. Contact Cleer before paying.');
+    return true;
+  };
+  if (!Number.isFinite(amount) || amount <= 0) fail('INVALID_AMOUNT', 'Check the payment total.');
+  if (await already()) return;
   if (amount > G.perDeal) fail('GUEST_LIMIT', `Without an account you can pay up to ₦${G.perDeal.toLocaleString('en-NG')} at a time. Make a free account and verify your ID to pay more.`);
   const ttl = Math.floor(now / 1000) + 40 * 86_400;
-  const add = async (id: string, field: 'total' | 'deals', by: number, max: number) => {
-    try {
-      await store.send(new UpdateCommand({ TableName: table, Key: { id }, UpdateExpression: `ADD ${field} :by SET expiresAt = :ttl`,
-        ConditionExpression: `attribute_not_exists(${field}) OR ${field} <= :room`, ExpressionAttributeValues: { ':by': by, ':room': max - by, ':ttl': ttl } }));
-      return true;
-    } catch { return false; }
-  };
-  const undo = (id: string, field: string, by: number) => store.send(new UpdateCommand({ TableName: table, Key: { id }, UpdateExpression: `ADD ${field} :back`, ExpressionAttributeValues: { ':back': -by } })).catch(() => undefined);
   const dayKey = `GUESTSPEND#${who}#${day}`, monthKey = `GUESTSPEND#${who}#${month}`, countKey = `GUESTCOUNT#${who}#${day}`;
-  if (!(await add(countKey, 'deals', 1, G.dealsPerDay))) fail('GUEST_LIMIT', `Without an account you can make ${G.dealsPerDay} orders a day. Make a free account to order more.`);
-  if (!(await add(dayKey, 'total', amount, G.perDay))) { await undo(countKey, 'deals', 1); fail('GUEST_LIMIT', `Without an account you can pay up to ₦${G.perDay.toLocaleString('en-NG')} a day. Make a free account and verify your ID to pay more.`); }
-  if (!(await add(monthKey, 'total', amount, G.perMonth))) { await undo(countKey, 'deals', 1); await undo(dayKey, 'total', amount); fail('GUEST_LIMIT', `Without an account you can pay up to ₦${G.perMonth.toLocaleString('en-NG')} a month. Make a free account and verify your ID to pay more.`); }
-  await store.send(new PutCommand({ TableName: table, Item: { ...dealKey, amount, expiresAt: ttl } }));
+  const limits = [
+    { id: countKey, field: 'deals', by: 1, max: G.dealsPerDay, message: `Without an account you can make ${G.dealsPerDay} orders a day. Make a free account to order more.` },
+    { id: dayKey, field: 'total', by: amount, max: G.perDay, message: `Without an account you can pay up to ₦${G.perDay.toLocaleString('en-NG')} a day. Make a free account and verify your ID to pay more.` },
+    { id: monthKey, field: 'total', by: amount, max: G.perMonth, message: `Without an account you can pay up to ₦${G.perMonth.toLocaleString('en-NG')} a month. Make a free account and verify your ID to pay more.` },
+  ];
+  try {
+    await store.send(new TransactWriteCommand({ TransactItems: [
+      { Put: { TableName: table, Item: {...dealKey, who, amount, expiresAt: ttl}, ConditionExpression: 'attribute_not_exists(id)' } },
+      ...limits.map(({id, field, by, max}) => ({ Update: { TableName: table, Key: {id}, UpdateExpression: `ADD ${field} :by SET expiresAt = :ttl`, ConditionExpression: `attribute_not_exists(${field}) OR ${field} <= :room`, ExpressionAttributeValues: { ':by': by, ':room': max - by, ':ttl': ttl } } })),
+    ] }));
+  } catch {
+    if (await already()) return;
+    for (const {id, field, by, max, message} of limits) {
+      const row = await get(id);
+      if ((row?.[field] ?? 0) + by > max) fail('GUEST_LIMIT', message);
+    }
+    fail('TRY_AGAIN', 'We could not confirm your payment limit. Try again.');
+  }
 }
 
 /**
@@ -100,10 +113,19 @@ export async function reserveGuestSpend(phone: string, agreementId: string, amou
  */
 export async function createGuestDeal(client: any, phone: string, firstName: string, p: any, deps: { secret: string; now?: string }) {
   const now = deps.now ?? new Date().toISOString();
+  const requestId = checkoutRequestId(guestUserId(phone), 'GUEST', String(p.linkId ?? ''), p.requestId);
+  const resume = async () => {
+    const a = await existingCheckout(client, requestId, guestUserId(phone), 'GUEST', String(p.linkId ?? ''));
+    if (a && a.invitedPhone !== phone) fail('FORBIDDEN', 'Only the buyer can resume this order.');
+    return a;
+  };
+  const existing = await resume();
+  if (existing) return {id: existing.id, shortCode: existing.shortCode, total: collectTotal(existing)};
   const { data: l } = await client.models.PaymentLink.get({ id: String(p.linkId ?? '') });
   if (!l || !l.active) fail('UNAVAILABLE', 'This link is no longer active.');
   if (l!.amount == null || l!.monthlyRetainer === true) fail('ACCOUNT_NEEDED', 'This link needs a Cleer account to pay.');
   const amount = Number(l!.amount);
+  if (p.expectedAmount != null && p.expectedAmount !== amount) fail('PRICE_CHANGED', 'The price changed. Reopen the link to review it.');
   if (amount > G.perDeal) fail('GUEST_LIMIT', `Without an account you can pay up to ₦${G.perDeal.toLocaleString('en-NG')} at a time. Make a free account and verify your ID to pay more.`);
   const { data: seller, errors: sellerErrors } = await client.models.User.get({ id: l!.ownerId });
   if (sellerErrors?.length || !sellerMayAcceptOrders(seller)) fail('UNAVAILABLE', 'This seller cannot take payments right now.');
@@ -127,14 +149,18 @@ export async function createGuestDeal(client: any, phone: string, firstName: str
   }).fields;
   if (!collect && !(l as any).deliveryEnabled) fail('COURIER_NOT_OFFERED', 'This link does not offer courier delivery.');
   const { data: ag, errors } = await client.models.Agreement.create({
-    shortCode: shortCode(), amount, ...courier, currency: 'NGN', disbursementType: 'ONE_TIME', category: l!.category ?? 'physical_goods', description: l!.title,
+    ...(requestId ? {id: requestId} : {}), shortCode: shortCode(), amount, ...courier, currency: 'NGN', disbursementType: 'ONE_TIME', category: l!.category ?? 'physical_goods', description: l!.title,
     participants: [guest.id, l!.ownerId], initiatorId: guest.id, initiatorRole: 'SENDER', senderId: guest.id, recipientId: l!.ownerId,
     recipientAccountNumber: dest!.accountNumber, recipientBankCode: dest!.bankCode,
     status: 'AWAITING_FUNDING', ...preAccepted(Date.parse(now)),
     deliveryDropoff: sealAddress(deps.secret, dropoff), deliveryDropoffArea: dropoffArea(dropoff),
     invitedPhone: phone, paymentLinkId: l!.id, paymentLinkChannel: linkChannel(p.channel), lastUpdatedBy: guest.id, createdAt: now,
   } as any);
-  if (errors?.length || !ag) fail('CHECKOUT_UNAVAILABLE', 'We could not start this order. Please try again.');
+  if (errors?.length || !ag) {
+    const raced = await resume();
+    if (raced) return {id: raced.id, shortCode: raced.shortCode, total: collectTotal(raced)};
+    fail('CHECKOUT_UNAVAILABLE', 'We could not start this order. Please try again.');
+  }
   return { id: ag.id, shortCode: ag.shortCode, total: collectTotal(ag) };
 }
 
@@ -156,23 +182,12 @@ export async function startGuestCheckout(client: any, phone: string, p: any, dep
   const amount = collectTotal(agreement);
   if (p.expectedTotal != null && Math.round(Number(p.expectedTotal) * 100) !== Math.round(amount * 100)) fail('PRICE_CHANGED', 'The total changed. Check the new total before paying.');
   await reserveGuestSpend(phone, agreement.id, amount, deps);
-  const reference = `${agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8)}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-  const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
-  const { data: started, errors } = await client.models.Transaction.create({ id: `${HOSTED_COLLECTION_ID_PREFIX}${reference}`, agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency,
-    cleerFee: 0, gatewayFee: gatewayFeeFor(agreement.amount), paymentMethodType: 'CARD', status: 'PENDING', owner: guestId, lastUpdatedBy: guestId } as any);
-  if (errors?.length) fail('CREATE_FAILED', 'We couldn’t start the payment. Try again.');
   const { data: me } = await client.models.User.get({ id: guestId });
-  try {
-    // The return page verifies order status independently of any payment redirect parameters.
-    const key = process.env.HANDOVER_CODE_KEY;
-    const track = key ? guestTrackLink(redirect.origin, agreement.shortCode, guestTrackKey(key, agreement.id, phone)) : null;
-    const link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: track ?? redirect.toString(), agreementId: agreement.id,
-      customer: { email: `no-email+${guestId}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: me?.firstName || 'Guest', phone } });
-    return { link, reference, amount, buyerFee: feeShares(agreement.amount, agreement.feeBearer, false).buyer, track };
-  } catch {
-    if (started?.id) await client.models.Transaction.update({ id: started.id, status: 'FAILED', lastUpdatedBy: guestId } as any).catch(() => undefined);
-    return fail('CARD_CHECKOUT_UNAVAILABLE', 'The payment page isn’t available right now. Try again later.');
-  }
+  const key = process.env.HANDOVER_CODE_KEY;
+  const track = key ? guestTrackLink(redirect.origin, agreement.shortCode, guestTrackKey(key, agreement.id, phone)) : null;
+  const result = await lockedHostedCheckout(client,guestId,{amount,currency:agreement.currency,redirectUrl:track??redirect.toString(),agreementId:agreement.id,
+    customer:{email:`no-email+${guestId}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`,name:me?.firstName||'Guest',phone}},gatewayFeeFor(agreement.amount),deps);
+  return {...result,buyerFee:feeShares(agreement.amount,agreement.feeBearer,false).buyer,track};
 }
 
 /**

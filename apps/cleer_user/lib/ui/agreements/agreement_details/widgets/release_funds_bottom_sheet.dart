@@ -8,6 +8,8 @@ import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -15,7 +17,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
-class ReleaseFundsBottomSheet extends ConsumerWidget {
+class ReleaseFundsBottomSheet extends HookConsumerWidget {
   const ReleaseFundsBottomSheet({super.key, required this.agreement});
 
   final Agreement agreement;
@@ -25,6 +27,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final busy = useState(false);
     final l10n = AppLocalizations.of(context)!;
     // The seller's first name, as on the rest of the deal page.
     final sellerName = (agreement.recipientName ?? agreement.recipient?.firstName ?? '').trim();
@@ -35,7 +38,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
     // The stage this sheet approves. Null while the stages load: the button stays off, so nothing is released for a stage not shown.
     String? shownMilestoneId;
     var stageLoading = false;
-    if (agreement.disbursementType == .milestones && agreement.category != .physicalGoods) {
+    if (agreement.disbursementType == .milestones && agreement.id != null) {
       final milestones = ref.watch(agreementMilestonesProvider(agreement.id!)).value ?? [];
       final milestone = milestones.firstWhereOrNull((m) => m.id == agreement.activeMilestoneId);
       shownMilestoneId = milestone?.id;
@@ -43,7 +46,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
       title = milestone == null ? l10n.releaseFunds : l10n.releaseMilestonePaymentTitle(milestone.order);
       // What arrives: the stage amount less the bank transfer charge. Not shown until the stage is known.
       final stage = (milestone?.amount ?? 0).toDouble();
-      final arrives = stage - CleerRules.payoutSendCost(stage);
+      final arrives = PaymentBreakdown.of(item: stage, feeBearer: agreement.feeBearer, feeWaived: agreement.feeWaived).sellerReceives;
       receives = milestone == null ? '' : l10n.releaseSheetStageReceives(seller, naira(arrives < 0 ? 0 : arrives), milestone.name);
       body = milestone == null ? '' : l10n.releaseSheetBodyStage;
     } else {
@@ -105,11 +108,18 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
         ],
         Gap(Dimens.spacing.sp24),
         const OfflineMoneyNotice(OfflineMoney.release),
+        if (stageLoading && agreement.id != null)
+          TextButton(onPressed: () => ref.invalidate(agreementMilestonesProvider(agreement.id!)), child: const Text('Reload payment stage')),
         PrimaryButton(
-          onPressed: () async {
-            if (blockedOffline(context, ref, OfflineMoney.release)) return;
-            if (!await confirmReleaseAuthentication(context, ref, agreement.id!) || !context.mounted) return;
-            context.pop();
+          onPressed: stageLoading || busy.value || agreement.id == null ? null : () async {
+            if (busy.value || blockedOffline(context, ref, OfflineMoney.release)) return;
+            busy.value = true;
+            try {
+              if (!await confirmReleaseAuthentication(context, ref, agreement.id!, milestoneId: shownMilestoneId) || !context.mounted) return;
+              context.pop();
+            } finally {
+              if (context.mounted) busy.value = false;
+            }
           },
           child: Text(title),
         ),

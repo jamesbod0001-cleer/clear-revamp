@@ -78,6 +78,7 @@ class PaymentBreakdownCard extends StatelessWidget {
               key: const ValueKey('payment-breakdown-total'),
               style: const TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w600, color: _navy)),
         ]),
+        const Padding(padding: EdgeInsets.only(top: 8), child: Text('Payment fees shown here apply to this transaction, not a monthly subscription.', style: TextStyle(fontSize: 12, color: _muted))),
       ]),
     );
   }

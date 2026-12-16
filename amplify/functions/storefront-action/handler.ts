@@ -10,6 +10,7 @@ import { restockDemand, restockWatchAction } from '../shared/restock-watch';
 import { bookingNoShowPercent, bookingNoShowTerms, bookingLateCancelTerms } from '../shared/booking-no-show';
 import { createHash } from 'node:crypto';
 import { moneyUpdate } from '../shared/payment-settlement';
+import { checkoutRequestId, existingCheckout } from '../shared/checkout-request';
 import { preAccepted, sellerPayoutDestination } from '../shared/seller-checkout';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -454,7 +455,15 @@ export const handler = async (event: any) => {
       return JSON.stringify({ ok: true });
     }
     /** Buyer taps "Buy safely" on a listing → AWAITING_FUNDING agreement. Price is read from the DB, never the client. */
+    case 'resumeListingCheckout': {
+      const id=checkoutRequestId(sub,'LISTING',p.listingId,p.requestId);
+      const a=await existingCheckout(client,id,sub,'LISTING',p.listingId);
+      return JSON.stringify({id:a?.id??null});
+    }
     case 'buyListing': {
+      const requestId=checkoutRequestId(sub,'LISTING',p.listingId,p.requestId);
+      const resumed=await existingCheckout(client,requestId,sub,'LISTING',p.listingId);
+      if(resumed)return JSON.stringify({id:resumed.id});
       const { data: l } = await client.models.Listing.get({ id: p.listingId });
       if (!l || !l.active) fail('UNAVAILABLE');
       if (l.ownerId === sub) fail('OWN_LISTING');
@@ -516,6 +525,7 @@ export const handler = async (event: any) => {
         weightKg: Math.round(Number((l as any).weightKg) * quantity * 100) / 100,
       }).fields;
       const { data: a, errors } = await client.models.Agreement.create({
+        ...(requestId?{id:requestId}:{}),
         shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: itemNgn, ...courier, ...(extras.ownRider ? ownRiderFields(itemNgn, extras.ownRider, l.ownerId, now) : {}), currency: 'NGN', disbursementType: 'ONE_TIME',
         category: l.category,
         description: startsAt
@@ -530,7 +540,11 @@ export const handler = async (event: any) => {
       } as any);
       // Logged without personal details, so a failed checkout can be diagnosed.
       if (errors?.length || !a) console.warn('CHECKOUT_CREATE_FAILED', JSON.stringify((errors ?? []).map((e: any) => ({ type: e.errorType, message: String(e.message ?? '').slice(0, 300), path: e.path }))));
-      if (errors?.length || !a) fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
+      if (errors?.length || !a) {
+        const raced=await existingCheckout(client,requestId,sub,'LISTING',p.listingId);
+        if(raced)return JSON.stringify({id:raced.id});
+        fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
+      }
       if (promo) await client.models.StorePromo.update({ storefrontId: promo.storefrontId, uses: (promo.uses ?? 0) + 1 });
       // The address the buyer just committed to is kept (sealed) so the next checkout offers it instead of asking again.
       if ((courier as any).deliveryDropoff) await client.models.User.update({ id: sub, savedDropoff: (courier as any).deliveryDropoff } as any).catch(() => undefined);

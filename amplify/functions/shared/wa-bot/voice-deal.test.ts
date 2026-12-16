@@ -193,7 +193,7 @@ function db() {
   } };
 }
 
-function voiceBot(over: { payouts?: number; heard?: string; fields?: any } = {}) {
+function voiceBot(over: { payouts?: number; heard?: string; fields?: any; textEnabled?: boolean } = {}) {
   const d = db();
   const NUMBER = '+2348021234567';
   d.rows.set(`WALINK#NUM#${NUMBER}`, { userId: 'u1', status: 'ACTIVE' });
@@ -206,6 +206,7 @@ function voiceBot(over: { payouts?: number; heard?: string; fields?: any } = {})
     now: () => Date.parse('2026-12-14T09:00:00Z'),
     create: { payouts: async () => payouts, banks: async () => [], lookup: async () => ({}),
       create: async (u, r) => { created.push([u, r]); return { id: 'new', shortCode: 'NEWD-1234', status: 'AWAITING_RECIPIENT' }; } },
+    sellerText: over.textEnabled ? (text, today) => dealFromWords(text, today, async () => over.fields ?? { customerName: 'Ngozi', description: 'dress', amount: 25000, readyDate: '2026-12-19', category: 'service_work' }) : undefined,
     voice: {
       fetchAudio: async () => ({ bytes: Buffer.from('OggS'), mime: 'audio/ogg' }),
       hear: async () => ({ text: over.heard ?? SAID, unsure: false }),
@@ -215,7 +216,7 @@ function voiceBot(over: { payouts?: number; heard?: string; fields?: any } = {})
   };
   let n = 0;
   const send = (m: Partial<Incoming>) => new WhatsAppAssistant(deps).handle({ messageId: `m${n++}`, threadId: 'wa_t', number: NUMBER, name: 'Bisi', text: '', ...m } as Incoming);
-  return { sent, created, invited, voice: () => send({ text: '[audio message received]', audio: { provider: 'meta', mediaId: '1' } }), tap: (choiceId: string) => send({ choiceId }) };
+  return { sent, created, invited, deps, db: d, text: (text: string) => send({ text }), voice: () => send({ text: '[audio message received]', audio: { provider: 'meta', mediaId: '1' } }), tap: (choiceId: string) => send({ choiceId }) };
 }
 
 test('Svc-9: voice note → “I heard” → yes: the deal is made by the app’s createAgreement and sent to Ngozi', async () => {
@@ -261,4 +262,86 @@ test('Svc-9: several payout accounts are asked first; a missing number is asked 
   await again.tap('wa_v_again');
   assert.match(again.sent.at(-1).text, /Send another voice note/);
   assert.equal(again.created.length, 0);
+});
+
+
+test('seller text drafts ask category, fee, delivery, payout and explicit final review; confirm only once', async () => {
+  const b = voiceBot({ textEnabled: true });
+  await b.text('I just sold Ngozi a dress for 25k. Her number is 0806 123 2210.');
+  assert.match(b.sent.at(-2).text, /New seller deal draft/);
+  assert.match(b.sent.at(-2).text, /25,000/);
+  assert.equal(b.created.length, 0);
+  await b.tap('wa_c_cat:physical_goods');
+  assert.match(b.sent.at(-1).text, /Who pays/);
+  await b.tap('wa_c_fee:SPLIT');
+  assert.match(b.sent.at(-1).text, /When should/);
+  await b.tap('wa_c_days:3');
+  await b.tap('wa_c_payout:0');
+  const review = b.sent.at(-1);
+  assert.match(review.text, /Review your deal/);
+  const confirm = review.interactive.options[0].id;
+  assert.match(confirm, /^wa_c_create:[a-f0-9]{24}$/);
+  await b.tap('wa_c_create:stale');
+  assert.equal(b.created.length, 0);
+  await Promise.all([b.tap(confirm), b.tap(confirm)]);
+  assert.equal(b.created.length, 1);
+  assert.equal(b.invited.length, 1);
+  assert.equal(b.created[0][0], 'u1');
+  assert.equal(b.created[0][1].agreement.amount, 25000);
+  assert.equal(b.created[0][1].options.invitedPhone, '+2348061232210');
+  assert.equal(b.created[0][1].options.feeBearer, 'SPLIT');
+  await b.tap(confirm);
+  assert.equal(b.created.length, 1);
+});
+
+test('text draft flag off and unlinked users cannot create a seller draft', async () => {
+  const a = voiceBot();
+  await a.text('I sold a dress for 25k to 0806 123 2210.');
+  assert.doesNotMatch(a.sent.map(x => x.text).join(' '), /New seller deal draft/);
+  const b = voiceBot({ textEnabled: true });
+  await b.deps.store.unlinkNumber('+2348021234567');
+  await b.text('I sold a dress for 25k to 0806 123 2210.');
+  assert.match(b.sent.at(-1).text, /Connect your/);
+  assert.equal(b.created.length, 0);
+});
+
+test('missing or invented amount and own phone fall back to guided entry', async () => {
+  const b = voiceBot({ textEnabled: true, fields: { description: 'dress', amount: 99999 } });
+  await b.text('I sold a dress for 25k to 0802 123 4567.');
+  await b.tap('wa_c_cat:physical_goods');
+  assert.match(b.sent.at(-1).text, /How much/);
+  await b.text('25000');
+  await b.tap('wa_c_fee:SENDER');
+  assert.match(b.sent.at(-1).text, /buyer’s phone number/);
+  assert.equal(b.created.length, 0);
+});
+
+test('another linked seller cannot resume the first seller’s draft; read-only status is caller scoped', async () => {
+  const b = voiceBot({ textEnabled: true });
+  await b.text('I sold Ngozi a dress for 25k to 0806 123 2210.');
+  const sameNumber = '+2348021234567';
+  // Simulate a stale session after an account re-link: the owner check must discard it even if cleanup failed.
+  b.db.rows.set(`WALINK#NUM#${sameNumber}`, { userId: 'u2', status: 'ACTIVE' });
+  await b.tap('wa_c_cat:physical_goods');
+  assert.equal(b.created.length, 0);
+  assert.doesNotMatch(b.sent.at(-1).text, /Who pays/);
+  const seen: string[] = [];
+  b.deps.deals = async user => { seen.push(user); return []; };
+  await b.text('Buyer don pay?');
+  assert.deepEqual(seen, ['u2']);
+  assert.equal(b.created.length, 0);
+});
+
+
+test('disabling seller text discards an unconfirmed draft and prevents its confirmation', async () => {
+  const b = voiceBot({ textEnabled: true });
+  await b.text('I sold Ngozi a dress for 25k to 0806 123 2210.');
+  await b.tap('wa_c_cat:physical_goods');
+  await b.tap('wa_c_fee:SENDER');
+  await b.tap('wa_c_days:3');
+  await b.tap('wa_c_payout:0');
+  const confirm = b.sent.at(-1).interactive.options[0].id;
+  b.deps.sellerText = undefined;
+  await b.tap(confirm);
+  assert.equal(b.created.length, 0);
 });

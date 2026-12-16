@@ -1,3 +1,4 @@
+import { deploymentPublicWebBase, deploymentCheckoutHosts } from '../shared/public-web-base';
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
@@ -27,9 +28,9 @@ export const clientWrite = defineFunction({
     FLW_HOSTED_CARDS_ENABLED: String(hostedCardsEnabled()),
     // A card from outside Nigeria (the buyer pays the higher card fee). Read when a card payment starts.
     FLW_INTERNATIONAL_CARDS_ENABLED: process.env.FLW_INTERNATIONAL_CARDS_ENABLED ?? 'false',
-    CHECKOUT_REDIRECT_HOSTS: process.env.CHECKOUT_REDIRECT_HOSTS ?? 'app.cleerpayments.com,cleerpayments.com',
+    CHECKOUT_REDIRECT_HOSTS: deploymentCheckoutHosts(),
     CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleerpayments.com',
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
-    PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com',
+    PUBLIC_WEB_BASE: deploymentPublicWebBase(),
   },
 });

@@ -17,13 +17,22 @@ const fakeStore = () => {
     send: async (cmd: any) => {
       const i = cmd.input, id = i.Item?.id ?? i.Key?.id, name = cmd.constructor.name;
       if (name === 'GetCommand') return { Item: items.get(id) };
-      if (name === 'PutCommand') { items.set(id, { ...i.Item }); return {}; }
-      const field = /ADD (\w+)/.exec(i.UpdateExpression)![1];
-      const row = items.get(id) ?? { id };
-      const by = i.ExpressionAttributeValues[':by'] ?? i.ExpressionAttributeValues[':back'];
-      if (i.ConditionExpression && row[field] != null && row[field] > i.ExpressionAttributeValues[':room']) throw new Error('ConditionalCheckFailed');
-      row[field] = (row[field] ?? 0) + by;
-      items.set(id, row);
+      if (name !== 'TransactWriteCommand') throw new Error('Unexpected command');
+      const next = new Map([...items].map(([k,v]) => [k, {...v}]));
+      for (const op of i.TransactItems) {
+        if (op.Put) {
+          if (next.has(op.Put.Item.id)) throw new Error('ConditionalCheckFailed');
+          next.set(op.Put.Item.id, {...op.Put.Item});
+        } else {
+          const u = op.Update, field = /ADD (\w+)/.exec(u.UpdateExpression)![1];
+          const row = next.get(u.Key.id) ?? {id: u.Key.id};
+          if ((row[field] ?? 0) > u.ExpressionAttributeValues[':room']) throw new Error('ConditionalCheckFailed');
+          row[field] = (row[field] ?? 0) + u.ExpressionAttributeValues[':by'];
+          next.set(u.Key.id, row);
+        }
+      }
+      items.clear();
+      for (const [k,v] of next) items.set(k,v);
       return {};
     },
   };
@@ -135,4 +144,19 @@ test('“Create my account”: a confirmed number takes its guest deals; nothing
   await createGuestDeal(db2.client(), NG, 'Ngozi', { linkId: 'l1', delivery: 'COLLECT', address: ADDRESS }, { secret: 's' });
   (db2.table('User').get(guestUserId(NG)) as any).accountStatus = 'FROZEN';
   assert.equal(await claimGuestDeals(db2.client(), 'ngozi-account', NG, true), 0, 'a frozen guest is for staff to decide');
+});
+
+test('concurrent reservation of the same deal counts exactly once', async () => {
+  const store = fakeStore(), o = {store, table:'t', now: Date.parse('2026-12-10T10:00:00Z')};
+  await Promise.all(Array.from({length: 8}, () => reserveGuestSpend(NG, 'same', 20000, o)));
+  assert.equal([...store.items.values()].find(r => r.id.startsWith('GUESTCOUNT')).deals, 1);
+  await assert.rejects(reserveGuestSpend(NG, 'same', 1000, o), /PRICE_CHANGED/);
+});
+test('guest retries resume the original deal even if the link closed', async () => {
+  const db = seed(), p = {linkId:'l1', delivery:'COLLECT', address:ADDRESS, requestId:'a1234567-1234-1234-1234-123456789012'};
+  const a = await createGuestDeal(db.client(), NG, 'Ngozi', p, {secret:'s'});
+  db.table('PaymentLink').get('l1')!.active = false;
+  const b = await createGuestDeal(db.client(), NG, 'Ngozi', p, {secret:'s'});
+  assert.deepEqual(b,a);
+  assert.equal(db.table('Agreement').size,1);
 });

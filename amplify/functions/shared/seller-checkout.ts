@@ -14,8 +14,10 @@ export function newestPayout<T extends { updatedAt?: string | null; createdAt?: 
  */
 export async function sellerPayoutDestination(client: any, userId: string) {
   const rows = (await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken }))).filter(r => r.userId === userId);
-  // If the choice can't be read, the newest account stands in, as before there was a choice to make.
-  const choice = await (async () => (await client.models.MainPayout.get({ id: userId })).data)().catch(() => null);
+  // A read outage must not silently switch the destination of money. A genuinely absent choice retains the normal fallback.
+  const result = await client.models.MainPayout.get({ id: userId });
+  if (result.errors?.length) throw new Error('CHECKOUT_UNAVAILABLE|Could not confirm the seller’s payout account. Please try again.');
+  const choice = result.data;
   const chosen = choice ? rows.find(r => r.accountNumber === choice.accountNumber && r.bankCode === choice.bankCode) : null;
   return chosen ?? newestPayout(rows);
 }

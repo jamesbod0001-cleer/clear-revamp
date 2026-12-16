@@ -1,7 +1,8 @@
+import 'package:uuid/uuid.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest_pay/guest_pay_provider.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
-import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, failureCode;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
@@ -24,7 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// Where Flutterwave's page sends the guest back to: Cleer's public pay page (its host is on the server's list).
 String guestReturnUrl() => '${AppConfig.publicBaseUrl}/pay';
 
-bool guestPayAllowed(PaymentLink l) => CleerRules.guestPayOn && l.amount != null && !l.monthlyRetainer && l.active;
+bool guestPayAllowed(PaymentLink l) => CleerRules.guestPayOn && l.amount != null && !l.monthlyRetainer && l.active && PaymentBreakdown.of(item: l.amount!).buyerTotal <= CleerRules.guestPayPerDay;
 
 enum _Step { form, code, bvn, delivery }
 
@@ -52,6 +53,9 @@ class GuestCheckoutScreen extends HookConsumerWidget {
     final paySession = useState<({String session, String firstName, String number})?>(null);
     final riders = useState<List<GuestRider>>([]);
     final rider = useState<GuestRider?>(null);
+    final selected = useState(!link.deliveryEnabled);
+    final quoteFailed = useState(false);
+    final attempt = useState<String?>(null);
     final pendingDeal = useState<({String id, String shortCode, double total})?>(null);
     final pendingCheckout = useState<({String page, String? track})?>(null);
     final breakdown = PaymentBreakdown.of(item: link.amount ?? 0, delivery: rider.value?.price ?? 0);
@@ -61,12 +65,16 @@ class GuestCheckoutScreen extends HookConsumerWidget {
       ..showSnackBar(SnackBar(content: Text(m)));
 
     Future<void> run(Future<void> Function() f) async {
+      if (busy.value) return;
       if (ref.read(guestModeProvider)) return toast(tr.sellBringGuestNoSend);
       busy.value = true;
       try {
         await f();
       } catch (e) {
-        if (context.mounted) toast(failureText(e));
+        if (context.mounted) {
+          if (pendingDeal.value == null && ['QUOTE_EXPIRED', 'PRICE_CHANGED', 'COURIER_NOT_OFFERED'].contains(failureCode(e))) { attempt.value = null; selected.value = !link.deliveryEnabled; rider.value = null; }
+          toast(failureText(e));
+        }
       } finally {
         if (context.mounted) busy.value = false;
       }
@@ -87,22 +95,30 @@ class GuestCheckoutScreen extends HookConsumerWidget {
           step.value = _Step.bvn;
         });
 
+    Future<void> loadQuotes() async {
+      quoteFailed.value = false;
+      try {
+        riders.value = await api.quote(paySession.value!.session, linkId: link.id, address: place.value!);
+      } catch (_) {
+        riders.value = [];
+        quoteFailed.value = true;
+      }
+    }
+
     Future<void> confirmId() => run(() async {
           final ok = await api.confirmBvn(session.value!, bvn.text.trim());
+          if (!context.mounted) return;
+          bvn.clear();
           paySession.value = ok;
-          if (link.deliveryEnabled) {
-            try {
-              riders.value = await api.quote(ok.session, linkId: link.id, address: place.value!);
-            } catch (_) {
-              riders.value = [];
-            }
-          }
           step.value = _Step.delivery;
+          if (link.deliveryEnabled) await loadQuotes();
         });
 
     Future<void> pay() => run(() async {
           final ok = paySession.value!;
-          final deal = pendingDeal.value ??= await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name, quoteToken: rider.value?.token);
+          if (!selected.value) return;
+          attempt.value ??= const Uuid().v4();
+          final deal = pendingDeal.value ??= await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name, quoteToken: rider.value?.token, requestId: attempt.value, expectedAmount: link.amount);
           final started = pendingCheckout.value ??= await api.checkout(ok.session, agreementId: deal.id, redirectUrl: guestReturnUrl(), expectedTotal: deal.total);
           final opened = await launchUrl(Uri.parse(started.page), mode: LaunchMode.externalApplication);
           if (!context.mounted) return;
@@ -113,7 +129,7 @@ class GuestCheckoutScreen extends HookConsumerWidget {
       _Step.form => (tr.guestContinue, start),
       _Step.code => (tr.guestContinue, code.text.trim().length == 6 ? confirmCode : null),
       _Step.bvn => (tr.guestContinue, bvn.text.trim().length == 11 ? confirmId : null),
-      _Step.delivery => (tr.guestPay(naira(breakdown.buyerTotal)), pay),
+      _Step.delivery => (attempt.value != null ? 'Resume payment' : tr.guestPay(naira(breakdown.buyerTotal)), selected.value && (pendingDeal.value != null || breakdown.buyerTotal <= CleerRules.guestPayPerDay) ? pay : null),
     };
     return FlowPage(
       title: tr.guestPayWithout,
@@ -148,6 +164,8 @@ class GuestCheckoutScreen extends HookConsumerWidget {
             autofillHints: const [AutofillHints.oneTimeCode],
           ),
           KitNote(text: tr.guestCodeNote, caution: true),
+          TextButton(onPressed: busy.value ? null : () => run(() async { sentTo.value = await api.sendCode(phone.value!); code.clear(); }), child: const Text('Resend code')),
+          TextButton(onPressed: busy.value ? null : () { code.clear(); step.value = _Step.form; }, child: const Text('Change phone or address')),
         ],
         if (step.value == _Step.bvn) ...[
           FlowLabel(tr.guestBvnTitle),
@@ -164,11 +182,13 @@ class GuestCheckoutScreen extends HookConsumerWidget {
         if (step.value == _Step.delivery) ...[
           FlowLabel(tr.guestDeliveryTitle),
           for (final r in riders.value) ...[
-            _Choice(key: Key('guest-rider-${r.token.hashCode}'), on: rider.value == r, title: r.etaHours == null ? r.name : tr.guestRiderEta(r.name, r.etaHours!), price: naira(r.price), onTap: () => rider.value = r),
+            _Choice(key: Key('guest-rider-${r.token.hashCode}'), on: rider.value == r, title: r.etaHours == null ? r.name : tr.guestRiderEta(r.name, r.etaHours!), price: naira(r.price), onTap: () { if (attempt.value == null && !busy.value) { rider.value = r; selected.value = true; } }),
             const Gap(8),
           ],
-          _Choice(key: const Key('guest-collect'), on: rider.value == null, title: tr.guestCollect, price: naira(0), onTap: () => rider.value = null),
-          if (link.deliveryEnabled && riders.value.isEmpty) ...[
+          _Choice(key: const Key('guest-collect'), on: selected.value && rider.value == null, title: tr.guestCollect, price: naira(0), onTap: () { if (attempt.value == null && !busy.value) { rider.value = null; selected.value = true; } }),
+          if (quoteFailed.value)
+            TextButton(onPressed: busy.value || attempt.value != null ? null : () => run(loadQuotes), child: const Text('Delivery prices unavailable. Retry')),
+          if (link.deliveryEnabled && riders.value.isEmpty && !quoteFailed.value) ...[
             const Gap(6),
             Text(tr.guestNoRiders, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
           ],
@@ -177,7 +197,7 @@ class GuestCheckoutScreen extends HookConsumerWidget {
         FlowRow(link.title, naira(breakdown.item)),
         if (rider.value != null) FlowRow(tr.delivery, naira(breakdown.delivery)),
         FlowRow(tr.buyForeignFee, naira(breakdown.buyerFee)),
-        FlowRow(tr.guestYouPay, naira(breakdown.buyerTotal), strong: true),
+        FlowRow(tr.guestYouPay, naira(pendingDeal.value?.total ?? breakdown.buyerTotal), strong: true),
         const Gap(10),
         KitNote(text: tr.guestHeldNote),
         const Gap(6),

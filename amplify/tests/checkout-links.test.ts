@@ -188,3 +188,13 @@ test('a payment link is saved as the product or service the seller chose, and th
   await assert.rejects(call('createPaymentLink', { title: 'Retainer', amount: 5000, monthlyRetainer: true, category: 'physical_goods' }, 'seller'), /INVALID_CATEGORY/);
   await assert.rejects(call('createPaymentLink', { title: 'Coaching', amount: 5000, category: 'service_work', deliveryEnabled: true, pickup: {}, weightKg: 1 }, 'seller'), /COURIER_NOT_OFFERED/);
 });
+
+test('payment link retry keeps the original order after a lost response; stale displayed prices are rejected',async()=>{
+  const p={linkId:'l',expectedAmount:5000,requestId:'a1234567-1234-1234-1234-123456789012'};
+  await assert.rejects(call('createAgreementFromLink',{...p,expectedAmount:4999}),/PRICE_CHANGED/);
+  const a=await call('createAgreementFromLink',p);
+  db.table('PaymentLink').get('l')!.active=false;
+  const b=await call('createAgreementFromLink',p);
+  assert.equal(a.id,b.id);
+  assert.equal(db.table('Agreement').size,1);
+});

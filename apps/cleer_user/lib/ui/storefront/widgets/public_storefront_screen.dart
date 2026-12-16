@@ -1,3 +1,5 @@
+import 'package:cleer/domain/services/low_data.dart';
+import 'package:cleer/domain/services/checkout_recovery.dart';
 import 'package:cleer/ui/service/service_booking_screens.dart' show ServiceBookingPicker;
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -57,6 +59,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(publicStorefrontProvider(handle));
+    final lowData = ref.watch(lowDataModeProvider).value ?? false;
     final tab = useState(0);
     final query = useState('');
     final shelf = useState<String?>(null);
@@ -85,6 +88,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         title: Text(async.value?.name ?? tr.storefront),
         // Trust-Public: the figures below were read from Cleer when this page opened, not copied onto it.
         actions: [
+          IconButton(tooltip: lowData ? 'Turn off low data mode' : 'Turn on low data mode', icon: Icon(lowData ? Icons.data_saver_on : Icons.data_saver_off), onPressed: () => ref.read(lowDataModeProvider.notifier).toggle()),
           if (async.value?.isLive == true)
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -162,7 +166,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  StoreHeader(store: s, profile: profile),
+                  StoreHeader(store: s, profile: profile, lowData: lowData),
                   const Gap(10),
                   KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.shieldCheck, text: tr.storeEscrowBar(seller)),
                   const Gap(10),
@@ -361,7 +365,10 @@ class _ListingCard extends HookConsumerWidget {
   final VoidCallback onRefresh;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final lowData = ref.watch(lowDataModeProvider).value ?? false;
+    final showPhotos = useState(false);
     final buying = useState(false);
+    final pending = useRef<Map<String, dynamic>?>(null);
     final expiryVersion = useState(0);
     final dropEnd = DateTime.tryParse(l.priceDropEndsAt ?? '');
     useEffect(() {
@@ -397,6 +404,19 @@ class _ListingCard extends HookConsumerWidget {
       if (buying.value) return;
       buying.value = true;
       try {
+        final owner = ref.read(userProfileProvider).value?.id;
+        if (owner == null) return;
+        const recovery = CheckoutRecovery();
+        final nonce = await recovery.getOrCreate(owner, 'listing', l.id);
+        final resumed = await ref.read(storefrontRepositoryProvider).action('resumeListingCheckout', {'listingId': l.id, 'requestId': nonce});
+        final prior = resumed.getOrThrow();
+        if (!context.mounted) return;
+        if (prior['id'] is String) {
+          await recovery.clear(owner, 'listing', l.id);
+          if (context.mounted) AgreementDetailsRoute(id: prior['id'] as String).go(context);
+          return;
+        }
+        if (pending.value == null) {
         final quantity =
             bookingLabel != null ||
                 dateLabel != null ||
@@ -440,9 +460,8 @@ class _ListingCard extends HookConsumerWidget {
           if (delivery == null || !context.mounted) return;
         }
         final courierQuote = delivery?.quote;
-        final result = await ref.read(storefrontRepositoryProvider).action(
-          'buyListing',
-          {
+        pending.value = {
+            'requestId': nonce,
             'listingId': l.id,
             'quantity': quantity,
             // The courier price the buyer chose goes on in the same step. If it has expired, no deal is made.
@@ -460,21 +479,27 @@ class _ListingCard extends HookConsumerWidget {
             },
             if (l.preOrderDeliveryDate != null)
               'expectedPreOrderDate': l.preOrderDeliveryDate,
-          },
-        );
+          };
+        }
+        final result = await ref.read(storefrontRepositoryProvider).action('buyListing', pending.value!);
         if (!context.mounted) return;
-        result.fold(
-          (agreement) =>
+        await result.fold(
+          (agreement) async {
+              await recovery.clear(owner, 'listing', l.id);
               // "Continue to Payment" opens the payment step on the deal; closing it leaves the buyer on the deal page.
-              AgreementDetailsRoute(id: agreement['id'] as String, action: 'pay').go(context),
-          (error) {
+              if (context.mounted) AgreementDetailsRoute(id: agreement['id'] as String, action: 'pay').go(context);
+          },
+          (error) async {
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(SnackBar(content: Text(failureText(error))));
+            if (['LISTING_CHANGED', 'QUOTE_EXPIRED', 'PROMO_INVALID', 'OUT_OF_STOCK', 'COURIER_NOT_OFFERED'].contains(failureCode(error))) { pending.value = null; await recovery.clear(owner, 'listing', l.id); }
             if (failureCode(error) == 'LISTING_CHANGED') onRefresh();
             if (failureCode(error) == 'PROMO_INVALID') onPromoRejected?.call();
           },
         );
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
       } finally {
         if (context.mounted) buying.value = false;
       }
@@ -504,7 +529,8 @@ class _ListingCard extends HookConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (l.photoKeys.isNotEmpty) ProofThumbs(keys: l.photoKeys),
+            if (l.photoKeys.isNotEmpty && (!lowData || showPhotos.value)) ProofThumbs(keys: l.photoKeys),
+            if (l.photoKeys.isNotEmpty && lowData && !showPhotos.value) TextButton(onPressed: () => showPhotos.value = true, child: const Text('Load product photos')),
             const Gap(8),
             if (listingTag(l, DateTime.now()) case final tag?) ...[KitPill(tag.text, tone: tag.tone), const Gap(4)],
             Text(l.title, style: context.typo.titleMedium),
@@ -522,7 +548,7 @@ class _ListingCard extends HookConsumerWidget {
                 icon: PhosphorIcon(PhosphorIconsBold.chatsCircle, size: 16),
                 label: Text(tr.qaLink),
               ),
-              if (l.videoKey != null)
+              if (l.videoKey != null && (!lowData || showPhotos.value))
                 TextButton.icon(
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4), visualDensity: VisualDensity.compact),
                   // A signed link to the seller's video; the browser or phone player opens it.
@@ -584,7 +610,7 @@ class _ListingCard extends HookConsumerWidget {
                 final button = FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   // Priced after a look: nothing is bought at an estimate. The buyer asks the provider on the listing.
-                  onPressed: l.quoteOnly
+                  onPressed: pending.value != null ? (buying.value ? null : startBuy) : l.quoteOnly
                       ? () => CustomBottomSheet.show(context: context, child: ListingQuestionsSheet(listingId: l.id, title: l.title, ownerId: ownerId))
                       : l.stock == 0 ||
                           batchClosed ||
@@ -592,7 +618,7 @@ class _ListingCard extends HookConsumerWidget {
                           buying.value
                       ? null
                       : startBuy,
-                  child: l.quoteOnly
+                  child: pending.value != null ? const Text('Resume checkout') : l.quoteOnly
                       ? Text(tr.buy2AskForQuote)
                       : appointmentClosed
                       ? Text(tr.businessBookingClosed)

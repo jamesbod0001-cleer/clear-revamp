@@ -1,6 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
+import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 import { FakeDb } from '../test-support/fake-backend';
 import { failedPayoutCount, payoutWaiting } from '../functions/shared/payout-hold';
 import { redactAdmin } from '../functions/shared/admin-redaction';
@@ -451,4 +452,29 @@ test('a staff refund no longer carries a choice about the payment fee', async ()
   assert.deepEqual([a.status, a.cancelReason, a.statusReason, a.adminFeeToBuyer, a.adminRecoverFee], ['CANCELLED', 'ADMIN', 'CANCEL:ADMIN', null, null]);
   assert.deepEqual(JSON.parse(db.rows('AdminAuditLog').find(r => r.action === 'refund.issue')!.after), { reason: 'ADMIN' });
   assert.equal(db.rows('FeeRecovery').length, 0);
+});
+
+test('vendor AI admin operations require active super admin, reason and audited Lambda invocation', async () => {
+  const old = LambdaClient.prototype.send;
+  const prior=process.env.VENDOR_AI_FUNCTION;
+  const invocations:any[]=[];
+  process.env.VENDOR_AI_FUNCTION='vendor-worker-test';
+  (LambdaClient.prototype as any).send=async(command:any)=>{
+    assert.ok(command instanceof InvokeCommand);
+    assert.ok(command.input.Payload);
+    invocations.push(JSON.parse(Buffer.from(command.input.Payload).toString('utf8')));
+    return {Payload:Buffer.from(JSON.stringify({enabled:false}))};
+  };
+  try {
+    await assert.rejects(act('vendorAi.operate','SUPERVISOR',{operation:'switch',enabled:false}),/FORBIDDEN/);
+    assert.equal(invocations.length,0);
+    const result=await act('vendorAi.operate','SUPER_ADMIN',{operation:'switch',enabled:false});
+    assert.equal(result.ok,true);assert.equal(invocations[0].action,'switch');
+    assert.equal(invocations[0].payload.reason,'Checked with the customer');
+    assert.ok(db.rows('AdminAuditLog').some(x=>x.action==='vendorAi.operate'));
+    await assert.rejects(act('vendorAi.operate','SUPER_ADMIN',{operation:'arbitrary'}),/INVALID_OPERATION/);
+  }finally{
+    LambdaClient.prototype.send=old;
+    if(prior===undefined)delete process.env.VENDOR_AI_FUNCTION;else process.env.VENDOR_AI_FUNCTION=prior;
+  }
 });

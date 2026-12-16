@@ -29,6 +29,7 @@ export interface HostedLinkRequest {
 export async function createHostedLink(r: HostedLinkRequest): Promise<string> {
     const response = await fetch(`${BASE}/payments`, {
         method: 'POST',
+        redirect: 'error', signal: AbortSignal.timeout(12000),
         headers: headers(),
         body: JSON.stringify({
             tx_ref: r.reference, amount: r.amount, currency: r.currency, redirect_url: r.redirectUrl, payment_options: 'card',

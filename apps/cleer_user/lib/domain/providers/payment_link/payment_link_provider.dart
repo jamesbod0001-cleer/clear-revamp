@@ -113,6 +113,8 @@ Future<String> createAgreementFromLink(
   String? retainerMonth,
   String? quoteToken,
   LinkChannel? channel,
+  String? requestId,
+  double? expectedAmount,
 }) async {
   final result = await runGrowth(repo, 'createAgreementFromLink', {
     'channel': ?channel?.name.toUpperCase(),
@@ -121,6 +123,8 @@ Future<String> createAgreementFromLink(
     'purpose': ?purpose,
     'retainerMonth': ?retainerMonth,
     'quoteToken': ?quoteToken,
+    'requestId': ?requestId,
+    'expectedAmount': ?expectedAmount,
   });
   return (result as Map)['id'] as String;
 }

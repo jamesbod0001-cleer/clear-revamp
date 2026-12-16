@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { feeShares } from '../level-perks';
 import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { naira } from './deals';
@@ -17,6 +18,8 @@ export type Draft = {
   banks?: { code: string; name: string }[]; bank?: { code: string; name: string };
   /** From a voice note (voice-deal.ts): the day it is ready, said by the seller, used instead of [days]. */
   readyDate?: string; customerName?: string;
+  /** A text-assisted draft has its own confirmation ID and linked owner. */
+  textDraftId?: string; textDraftOwner?: string;
 };
 export type Payout = { accountNumber: string; bankCode: string; bankName: string; accountName: string };
 export interface CreateDeps {
@@ -122,7 +125,7 @@ function summary(d: Draft, deps: CreateDeps): Reply {
     '', 'Tap *Create deal* to send it.',
   ].join('\n');
   // Create deal / Cancel, as in the design. BACK still changes an answer; an old "Start again" button keeps working.
-  return buttons(body, [{ id: 'wa_c_create', title: 'Create deal' }, CANCEL]);
+  return buttons(body, [{ id: d.textDraftId ? `wa_c_create:${d.textDraftId}` : 'wa_c_create', title: 'Create deal' }, CANCEL]);
 }
 
 /** The answer to the current question. `choice` is a tapped option id (or the option a typed number picked). */
@@ -151,12 +154,13 @@ export async function createStep(state: Step, text: string, choice: string | und
       return prompt('c_desc', d, deps);
     case 'c_desc':
       if (t.length < 3 || t.length > 500) return again('Please describe it in 3 to 500 characters.');
+      if (d.textDraftId && d.description && d.description !== t) delete d.amount;
       d.description = t;
       return prompt('c_cat', d, deps);
     case 'c_cat':
       if (kind !== 'wa_c_cat' || !['physical_goods', 'service_work'].includes(arg)) return prompt('c_cat', d, deps);
       d.category = arg as Draft['category'];
-      return prompt('c_amount', d, deps);
+      return prompt(d.textDraftId && d.amount != null ? 'c_fee' : 'c_amount', d, deps);
     case 'c_amount': {
       const amount = parseAmount(t);
       if (amount == null) return again(`Please send the price as a number, at least ₦${RULES.minDealAmount.toLocaleString('en-NG')} (e.g. 450000 or 450k).`);
@@ -166,7 +170,7 @@ export async function createStep(state: Step, text: string, choice: string | und
     case 'c_fee':
       if (kind !== 'wa_c_fee' || !['SENDER', 'SPLIT', 'RECIPIENT'].includes(arg)) return prompt('c_fee', d, deps);
       d.feeBearer = arg as Draft['feeBearer'];
-      return prompt('c_phone', d, deps);
+      return prompt(d.textDraftId && d.phone && d.phone !== deps.ownNumber ? 'c_days' : 'c_phone', d, deps);
     case 'c_phone': {
       const phone = parsePhone(t);
       if (!phone) return again('That doesn’t look like a phone number. Send it like 0803 123 4567 or +234 803 123 4567.');
@@ -186,6 +190,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       const chosen = kind === 'wa_c_payout' ? list[Number(arg)] : undefined;
       if (!chosen) return prompt('c_payout', d, deps, list);
       d.payout = { accountNumber: chosen.accountNumber, bankCode: chosen.bankCode, bankName: chosen.bankName, accountName: chosen.accountName };
+      if (d.textDraftId) d.textDraftId = randomBytes(12).toString('hex'); // every revised review gets a fresh confirmation
       return { replies: [summary(d, deps)], next: { step: 'c_confirm', draft: d } };
     }
     case 'c_bank': {
@@ -233,7 +238,10 @@ export async function createStep(state: Step, text: string, choice: string | und
       if (kind === 'wa_c_name' && arg === 'no') { delete d.payout; return again('OK. Please send the correct account number, or reply BACK to choose another bank.'); }
       return { replies: [buttons(`Is *${d.payout?.accountName}* the seller?`, [{ id: 'wa_c_name:yes', title: 'Yes, that’s them' }, { id: 'wa_c_name:no', title: 'No' }, CANCEL])], next: state };
     case 'c_confirm': {
-      if (kind !== 'wa_c_create') return { replies: [summary(d, deps)], next: state };
+      if (kind !== 'wa_c_create' || (d.textDraftId && arg !== d.textDraftId) || (!d.textDraftId && arg)) return { replies: [summary(d, deps)], next: state };
+      if (d.textDraftId && (d.textDraftOwner !== userId || d.role !== 'seller' || !d.description || !d.category || !d.amount || !d.feeBearer || !d.phone || d.phone === deps.ownNumber || !d.days || !d.payout)) {
+        return { replies: [{ text: 'This draft is incomplete or no longer belongs to this account. Start a new deal from MENU.' }], next: null };
+      }
       const request = {
         agreement: {
           initiatorRole: d.role === 'seller' ? 'RECIPIENT' : 'SENDER', amount: d.amount, disbursementType: 'ONE_TIME', category: d.category,
@@ -248,6 +256,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       try { created = await deps.create(userId, request); }
       catch (e: any) {
         const [, message] = String(e?.message ?? '').split('|');
+        if (d.textDraftId) return { replies: [{ text: 'We couldn’t confirm the deal was created. Check My deals before trying again, so you don’t create a duplicate. No payment is initiated here.' }], next: null };
         return { replies: [{ text: `The deal wasn’t created: ${message && message.length < 200 ? message : 'something went wrong.'}\nYou can try again in Cleer: ${new URL('/agreements/create_agreement/send', deps.webBase).href}` }], next: null };
       }
       const link = new URL(`/a/${created.shortCode}`, deps.webBase).href;

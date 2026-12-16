@@ -1,3 +1,4 @@
+import { deliveryFollowups } from '../shared/delivery-followup';
 import { reviewStuckBookings } from '../shared/delivery-booking';
 import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
@@ -81,6 +82,7 @@ export const handler = async (event: any) => {
         logger.error('DEADLINE_STEP_FAILED', { step: name, error, causes: error instanceof AggregateError ? error.errors.map(String) : undefined });
       }
     };
+    if(process.env.DELIVERY_FOLLOWUPS_ENABLED==='true') await step('deliveryFollowups', () => deliveryFollowups(client));
     await step('releaseReminders', () => runReleaseReminders(client)); // v6 buyer urgency (12h/4h/1h · 1h/15m)
     await step('courierHolds', () => reviewCourierHolds(client));
     await step('stuckBookings', async () => {

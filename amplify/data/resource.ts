@@ -65,6 +65,7 @@ import { adminAction } from "../functions/admin-action/resource";
 import { adminQuery } from "../functions/admin-query/resource";
 import { accountAction } from "../functions/account-action/resource";
 import { growthAction } from "../functions/growth-action/resource";
+import { vendorAi } from "../functions/vendor-ai/resource";
 import { whatsappAssistant } from "../functions/whatsapp-assistant/resource";
 import { publicLookup } from "../functions/public-lookup/resource";
 import { trustedLink } from "../functions/trusted-link/resource";
@@ -105,6 +106,9 @@ const schema = a.schema({
     .authorization(allow => [allow.publicApiKey()])
     .handler(a.handler.function(whatsappAssistant)),
 
+  vendorAiAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
+    .returns(a.json()).authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(vendorAi)),
   getServerTime: a.query().returns(a.datetime())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.custom({ entry: './resolvers/get-server-time.js' })),
@@ -223,7 +227,7 @@ const schema = a.schema({
   allow.resource(walletAction), allow.resource(clientWrite), allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
   allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
   allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(linkPreview), allow.resource(disputeAction),
-  allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(whatsappAssistant), allow.resource(publicLookup),
+  allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(whatsappAssistant), allow.resource(publicLookup), allow.resource(vendorAi).to(["query"]),
 ]);
 
 export type Schema = ClientSchema<typeof schema>;

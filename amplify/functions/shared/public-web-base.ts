@@ -23,3 +23,18 @@ export function cardBase(env: Record<string, string | undefined> = process.env):
   const own = `${site}/wa`, set = env.WHATSAPP_MEDIA_BASE?.trim().replace(/\/+$/, '') ?? '';
   return set === '' || set === own ? own : '';
 }
+
+/** Deployment defaults follow the hosted branch, not the payment rail (testing may use live rails).
+ * A caller may explicitly configure its own approved domain. */
+export function deploymentPublicWebBase(source: Record<string, string | undefined> = process.env): string {
+  const branch = source.AWS_BRANCH ?? source.BRANCH_NAME;
+  const fallback = branch === 'main' ? 'https://cleerpayments.com' : branch === 'testing' ? 'https://testing.cleerpayments.com' : 'https://staging.cleerpayments.com';
+  const base = publicWebBase({PUBLIC_WEB_BASE: source.PUBLIC_WEB_BASE || fallback});
+  if (!base) throw new Error('PUBLIC_WEB_BASE must be an HTTPS origin');
+  return base;
+}
+export function deploymentCheckoutHosts(source: Record<string, string | undefined> = process.env): string {
+  if (source.CHECKOUT_REDIRECT_HOSTS?.trim()) return source.CHECKOUT_REDIRECT_HOSTS;
+  const host = new URL(deploymentPublicWebBase(source)).host;
+  return host === 'cleerpayments.com' ? 'app.cleerpayments.com,cleerpayments.com' : host;
+}

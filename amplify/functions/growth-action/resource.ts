@@ -1,3 +1,4 @@
+import { deploymentPublicWebBase } from '../shared/public-web-base';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 import { pinpointAppId } from '../../config';
@@ -24,7 +25,7 @@ export const growthAction = defineFunction({
     FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
     FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
     FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
-    PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com',
+    PUBLIC_WEB_BASE: deploymentPublicWebBase(),
     BANK_CHECK_ACCOUNT_NUMBER: process.env.BANK_CHECK_ACCOUNT_NUMBER || '',
     BANK_CHECK_BANK_NAME: process.env.BANK_CHECK_BANK_NAME || '',
     BANK_CHECK_ACCOUNT_NAME: process.env.BANK_CHECK_ACCOUNT_NAME || 'Cleer Verify',

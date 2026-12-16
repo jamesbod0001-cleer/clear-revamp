@@ -1,3 +1,4 @@
+import { sweepPendingCollections } from '../shared/pending-collection-sweep';
 import { EXPIRED_CHECKOUT_ACTOR } from '../shared/checkout-attempt-policy';
 import { heldClaimedFor, paidFromHeld } from '../shared/held-rider-fee';
 import { Amplify } from 'aws-amplify';
@@ -29,7 +30,7 @@ async function raise(agreementId: string, summary: string, suggestedAction: stri
 }
 
 /** Every day: money out against Flutterwave's charge for each agreement with recent movement, plus stuck items. */
-export const handler = async () => {
+export const handler = async (event?: {mode?:string}) => {
   const now = Date.now();
   const since = new Date(now - LOOKBACK_MS).toISOString();
   const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
@@ -38,6 +39,7 @@ export const handler = async () => {
     clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
     businessEnv,
   });
+  if(event?.mode==='pendingCollections') return sweepPendingCollections(client,id=>refreshCollection(client,id,token,businessEnv),now);
   const deps = createFundingDeps(client, token, businessEnv);
   const recent = { or: [{ createdAt: { ge: since } }, { status: { eq: 'PENDING' } }] };
   const collections = await listAll<any>(nextToken => client.models.Transaction.list({ filter: recent, nextToken }));

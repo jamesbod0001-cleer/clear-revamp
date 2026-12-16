@@ -10,6 +10,7 @@ import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
 import { cognitoPostConfirmation } from './functions/cognito-post-confirmation/resource';
 import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
+import { vendorAi } from './functions/vendor-ai/resource';
 import { whatsappAssistant } from './functions/whatsapp-assistant/resource';
 import { defineBackend } from '@aws-amplify/backend';
 import { auth } from './auth/resource';
@@ -72,7 +73,7 @@ import { pinpointAppId, pushEnabled } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
-  auth, data, storage, publishLiveChange, paymentWebhookGateway, whatsappWebhook, whatsappAssistant,
+  auth, data, storage, publishLiveChange, paymentWebhookGateway, whatsappWebhook, whatsappAssistant, vendorAi,
   logAgreementStatus, logMilestoneStatus, logDisputeStatus, logMoneyStatus, backfillMoneyStatus, flutterwaveWebhook, previewAgreement,
   generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
   evaluateDeadlines, supportAiAgent,
@@ -264,6 +265,16 @@ const waCardUrl = publicUrl(backend.waCard, [HttpMethod.GET]);
 backend.addOutput({ custom: { waCardUrl: waCardUrl.url } });
 const whatsappUrl = publicUrl(backend.whatsappWebhook, [HttpMethod.GET, HttpMethod.POST]);
 backend.addOutput({ custom: { whatsappWebhookUrl: whatsappUrl.url } });
+// Dedicated Meta vendor endpoint, isolated from the shared Cleer transaction assistant.
+const vendorAiLambda = backend.vendorAi.resources.lambda as LambdaFn;
+if (process.env.VENDOR_AI_ENABLED === 'true') {
+  (backend.adminAction.resources.lambda as LambdaFn).addEnvironment('VENDOR_AI_FUNCTION', vendorAiLambda.functionName);
+  vendorAiLambda.grantInvoke(backend.adminAction.resources.lambda);
+}
+if (process.env.VENDOR_AI_ENABLED === 'true') {
+  const vendorAiUrl = publicUrl(backend.vendorAi, [HttpMethod.GET, HttpMethod.POST]);
+  backend.addOutput({ custom: { vendorAiWebhookUrl: vendorAiUrl.url } });
+}
 // The webhook hands each stored message to the assistant; growthAction asks it to greet a newly linked number.
 for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
   (caller.resources.lambda as LambdaFn).addEnvironment('WHATSAPP_ASSISTANT_FUNCTION', backend.whatsappAssistant.resources.lambda.functionName);
@@ -479,6 +490,33 @@ otpLimits.grantReadWriteData(backend.verifyIdentity.resources.lambda);
 const costStack = backend.createStack('CostControlsStack');
 const overviewProjection = new Table(costStack, 'OverviewProjection', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
 const overviewAggregate = new Table(costStack, 'OverviewAggregate', { partitionKey: { name: 'scope', type: AttributeType.STRING }, sortKey: { name: 'bucket', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, removalPolicy: RemovalPolicy.RETAIN });
+const vendorAiTable = new Table(costStack, 'VendorAiControl', { partitionKey: { name: 'pk', type: AttributeType.STRING }, sortKey: { name: 'sk', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, encryption: TableEncryption.AWS_MANAGED, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN, pointInTimeRecovery: true });
+vendorAiTable.grantReadWriteData(vendorAiLambda);
+vendorAiLambda.addEnvironment('VENDOR_AI_TABLE', vendorAiTable.tableName);
+new CfnOutput(Stack.of(vendorAiLambda), 'VendorAiWorkerName', { value: vendorAiLambda.functionName });
+// Separate encrypted inbox; only keys travel through the stream and dead-letter queue.
+const vendorInbox = new Table(costStack,'VendorAiInbox',{partitionKey:{name:'pk',type:AttributeType.STRING},sortKey:{name:'sk',type:AttributeType.STRING},billingMode:BillingMode.PAY_PER_REQUEST,encryption:TableEncryption.AWS_MANAGED,timeToLiveAttribute:'expiresAt',removalPolicy:RemovalPolicy.RETAIN,stream:StreamViewType.KEYS_ONLY});
+const vendorInboxFailures = new Queue(costStack,'VendorAiInboxFailures',{enforceSSL:true,encryption:QueueEncryption.SQS_MANAGED,retentionPeriod:Duration.days(7)});
+if(process.env.VENDOR_AI_ENABLED==='true'){
+  vendorInbox.grantReadWriteData(vendorAiLambda);
+  vendorAiLambda.addEnvironment('VENDOR_AI_INBOX_TABLE',vendorInbox.tableName);
+  vendorAiLambda.addEnvironment('VENDOR_AI_INBOX_STREAM_ARN',vendorInbox.tableStreamArn!);
+  vendorAiLambda.addEventSource(new DynamoEventSource(vendorInbox,{startingPosition:StartingPosition.TRIM_HORIZON,batchSize:1,parallelizationFactor:1,retryAttempts:5,maxRecordAge:Duration.hours(12),filters:[FilterCriteria.filter({eventName:FilterRule.isEqual('INSERT')})],onFailure:new SqsDlq(vendorInboxFailures)}));
+}
+// Isolate the vendor-line AI allowance from shared Cleer account-linking and payment-related rate records.
+const vendorModelBudget = new Table(costStack, 'VendorAiModelAllowance', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
+vendorModelBudget.grantReadWriteData(vendorAiLambda);
+vendorAiLambda.addEnvironment('AI_BUDGET_TABLE', vendorModelBudget.tableName);
+vendorAiLambda.addEnvironment('AI_DAILY_BUDGET_USD', '1');
+vendorAiLambda.addToRolePolicy(new PolicyStatement({actions:['bedrock:InvokeModel'], resources:['arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0', `arn:aws:bedrock:*:${costStack.account}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`]}));
+if(process.env.VENDOR_AI_ENABLED==='true'&&process.env.VENDOR_AI_VOICE_ENABLED==='true')vendorAiLambda.addToRolePolicy(new PolicyStatement({actions:['bedrock:InvokeModel'],resources:['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507']}));
+// Payment-attempt claims contain no provider URL; cached URLs separately expire after six hours.
+const hostedCheckoutLocks = new Table(costStack,'HostedCheckoutLocks',{partitionKey:{name:'id',type:AttributeType.STRING},billingMode:BillingMode.PAY_PER_REQUEST,encryption:TableEncryption.AWS_MANAGED,timeToLiveAttribute:'expiresAt',removalPolicy:RemovalPolicy.RETAIN,pointInTimeRecovery:true});
+for(const fn of [backend.clientWrite,backend.publicLookup]){
+  const lambda=fn.resources.lambda as LambdaFn;
+  hostedCheckoutLocks.grantReadWriteData(lambda);
+  lambda.addEnvironment('HOSTED_CHECKOUT_TABLE',hostedCheckoutLocks.tableName);
+}
 const aiBudget = new Table(costStack, 'AiAllowance', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
 for (const fn of [backend.publishLiveChange, backend.adminQuery]) {
   (fn.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_PROJECTION_TABLE', overviewProjection.tableName);
@@ -519,6 +557,11 @@ aiBudget.grantReadData(backend.dispatchActivityNotification.resources.lambda);
 
 // --- Schedules ---
 const stack = backend.createStack('CustomInfrastructureStack');
+if (process.env.VENDOR_AI_ENABLED === 'true') {
+  new Rule(stack, 'VendorAiSweepSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(
+    new LambdaFunction(vendorAiLambda, { event: RuleTargetInput.fromObject({ mode: 'vendor-ai-sweep' }), retryAttempts: 0 }));
+}
+
 // Speech to text for the mic (shared/speech.ts): Voxtral, in this Region only.
 // Voxtral hears the app's mic and (whatsappAssistant, Svc-9) WhatsApp voice notes; Converse uses the same permission.
 for (const fn of [backend.growthAction, backend.storefrontAction, backend.publicLookup, backend.whatsappAssistant]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507'] }));
@@ -544,6 +587,7 @@ new Rule(stack, 'RetainerRemindersSchedule', { schedule: Schedule.expression('cr
 
 new Rule(stack, 'RestockAlertsSchedule', { schedule: Schedule.rate(Duration.minutes(30)) }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'restock' }) }));
 
+if(process.env.FAST_COLLECTION_RECONCILE_ENABLED==='true')new Rule(stack, 'ReconcilePendingCollections',{schedule:Schedule.rate(Duration.minutes(5))}).addTarget(new LambdaFunction(backend.reconcileLedger.resources.lambda,{event:RuleTargetInput.fromObject({mode:'pendingCollections'}),retryAttempts:0}));
 new Rule(stack, 'ReconcileLedgerDaily', { schedule: Schedule.expression('cron(0 5 * * ? *)') }).addTarget(new LambdaFunction(backend.reconcileLedger.resources.lambda));
 
 // v6 F7 · monthly statement email — 07:00 Lagos (06:00 UTC) on the 1st of every month.
@@ -560,6 +604,17 @@ ms.grantInvoke(backend.growthAction.resources.lambda);
 backend.supportAiAgent.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
 backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
 
+// --- Vendor assistant operational alerts (subscribe an approved operations destination in staging) ---
+if (process.env.VENDOR_AI_ENABLED === 'true') {
+  const vendorAlerts = new Topic(stack, 'VendorAiAlerts');
+  new Alarm(stack,'VendorAiInboxDeadLetterAlarm',{metric:vendorInboxFailures.metricApproximateNumberOfMessagesVisible(),threshold:1,evaluationPeriods:1,treatMissingData:TreatMissingData.NOT_BREACHING}).addAlarmAction(new SnsAction(vendorAlerts));
+  new Alarm(stack,'VendorAiInboxDelayAlarm',{metric:vendorAiLambda.metric('IteratorAge',{period:Duration.minutes(5),statistic:'Maximum'}),threshold:60000,evaluationPeriods:2,treatMissingData:TreatMissingData.NOT_BREACHING}).addAlarmAction(new SnsAction(vendorAlerts));
+  new CfnOutput(stack, 'VendorAiAlertsTopicArn', {value:vendorAlerts.topicArn});
+  new Alarm(stack, 'VendorAiLambdaErrors', {metric:vendorAiLambda.metricErrors({period:Duration.minutes(5),statistic:'Sum'}),threshold:1,evaluationPeriods:1,treatMissingData:TreatMissingData.NOT_BREACHING}).addAlarmAction(new SnsAction(vendorAlerts));
+  const errors = new MetricFilter(stack, 'VendorAiOperationalFailureFilter', {logGroup:vendorAiLambda.logGroup,metricNamespace:'Cleer/VendorAI',metricName:'OperationalFailure',filterPattern:FilterPattern.anyTerm('VENDOR_AI_SEND_UNCONFIRMED','VENDOR_AI_REPLY_UNCONFIRMED','VENDOR_AI_JOB_REVIEW_REQUIRED','VENDOR_AI_WEBHOOK_RETRY'),metricValue:'1'});
+  new Alarm(stack,'VendorAiOperationalFailureAlarm',{metric:errors.metric({period:Duration.minutes(5),statistic:'Sum'}),threshold:1,evaluationPeriods:1,treatMissingData:TreatMissingData.NOT_BREACHING}).addAlarmAction(new SnsAction(vendorAlerts));
+}
+
 // --- Money alerts ---
 const alertsTopic = new Topic(stack, 'MoneyAlerts');
 new Alarm(stack, 'MoneyStreamFailureAlarm', { metric: moneyStreamFailures.metricApproximateNumberOfMessagesVisible(), threshold: 1, evaluationPeriods: 1, treatMissingData: TreatMissingData.NOT_BREACHING }).addAlarmAction(new SnsAction(alertsTopic));
@@ -568,7 +623,7 @@ new CfnOutput(stack, 'MoneyAlertsTopicArn', { value: alertsTopic.topicArn });
 for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
-  ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
+  ['DELIVERY_FOLLOWUP_BACKLOG', backend.evaluateDeadlines], ['RECONCILE_PENDING_BACKLOG', backend.reconcileLedger], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.clientWrite], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.publicLookup], ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
   ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
   ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['IDENTITY_POSSIBLE_DUPLICATE', backend.verifyIdentity], ['IDENTITY_PERSON_CLAIM_RACE', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],

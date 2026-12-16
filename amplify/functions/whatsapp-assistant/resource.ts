@@ -26,6 +26,8 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_RIDER_CHAT_ENABLED: process.env.WHATSAPP_RIDER_CHAT_ENABLED ?? 'false',
     // Svc-9: deals from voice notes (shared/wa-bot/voice-deal.ts). Off unless set to true.
     WHATSAPP_VOICE_DEALS_ENABLED: process.env.WHATSAPP_VOICE_DEALS_ENABLED ?? 'false',
+    WHATSAPP_COMMERCE_ASSISTANT_ENABLED: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED ?? 'false',
+    WHATSAPP_SELLER_TEXT_ENABLED: process.env.WHATSAPP_SELLER_TEXT_ENABLED ?? 'false',
     // The approved template that sends a chat-made deal to its customer (shared/deal-invite.ts). Empty: a text instead.
     ...(process.env.WHATSAPP_DEAL_INVITE_TEMPLATE ? { WHATSAPP_DEAL_INVITE_TEMPLATE: process.env.WHATSAPP_DEAL_INVITE_TEMPLATE } : {}),
     ...(process.env.WHATSAPP_DEAL_INVITE_LANGUAGE ? { WHATSAPP_DEAL_INVITE_LANGUAGE: process.env.WHATSAPP_DEAL_INVITE_LANGUAGE } : {}),

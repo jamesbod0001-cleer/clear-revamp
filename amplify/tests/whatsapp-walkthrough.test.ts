@@ -602,3 +602,29 @@ test('links in every reply point only at this environment’s Cleer site; no ste
     for (const o of [...s.buttons, ...s.rows]) assert.ok(o.title.length <= 24 && o.id.length <= 200);
   }
 });
+
+test('seller-scoped commerce flag · anonymous catalog, linked tracking and seller-only follow-up through real WhatsApp handlers', async () => {
+  const previous = process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED;
+  process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED = 'true';
+  try {
+    db.seed('Storefront', { id: 'shop-adaeze', ownerId: ADAEZE, handle: 'adaeze-shop', name: 'Adaeze Shop', status: 'LIVE' });
+    db.seed('Listing', { id: 'item-adaeze', storefrontId: 'shop-adaeze', ownerId: ADAEZE, active: true, title: 'Blue polo', stock: 2, price: 18000 });
+    db.seed('Listing', { id: 'item-other', storefrontId: 'shop-adaeze', ownerId: STRANGER, active: true, title: 'Foreign polo', stock: 2, price: 10000 });
+    const catalog = words(await say(NEW_WA, 'SHOP adaeze-shop polo under 20k'));
+    assert.match(catalog, /Blue polo/);
+    assert.doesNotMatch(catalog, /Foreign polo/);
+    assert.match(words(await say(NEW_WA, 'PRODUCT polo')), /Blue polo/);
+    assert.match(words(await say(NEW_WA, 'STATUS 7KQ3-M4PE')), /Connect your Cleer account/);
+    connect(TUNDE_WA, TUNDE);
+    assert.match(words(await say(TUNDE_WA, 'STATUS 7KQ3-M4PE')), /Deal 7KQ3-M4PE/);
+    assert.match(words(await say(TUNDE_WA, 'STATUS ZZZZ-1111')), /couldn’t find that deal/);
+    assert.match(words(await say(TUNDE_WA, 'FOLLOW UP 9HT4-B7XB')), /draft — not sent/);
+    connect(ADAEZE_WA, ADAEZE);
+    assert.match(words(await say(ADAEZE_WA, 'FOLLOW UP 9HT4-B7XB')), /couldn’t find that deal/);
+    assert.match(words(await say(ADAEZE_WA, 'LOW STOCK')), /Blue polo: 2 left/);
+    assert.equal(deal('deal-sofa-00002').status, 'AWAITING_FUNDING');
+  } finally {
+    if (previous === undefined) delete process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED;
+    else process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED = previous;
+  }
+});

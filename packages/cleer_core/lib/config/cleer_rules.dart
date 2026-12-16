@@ -328,7 +328,7 @@ abstract final class CleerRules {
 
   /// Pay without an account (PayBtn-5/6/7): off until the server's GUEST_CHECKOUT_ENABLED is on and counsel has
   /// confirmed the licence questions. Switch both together.
-  static const bool guestPayOn = false;
+  static const bool guestPayOn = bool.fromEnvironment('CLEER_GUEST_PAY', defaultValue: false);
   /// The day's limit without an account, as RULES.guestPay.perDay (CBN Tier 1).
   static const int guestPayPerDay = 30000;
 
