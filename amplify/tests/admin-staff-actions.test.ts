@@ -462,7 +462,7 @@ test('vendor AI admin operations require active super admin, reason and audited 
   (LambdaClient.prototype as any).send=async(command:any)=>{
     assert.ok(command instanceof InvokeCommand);
     assert.ok(command.input.Payload);
-    invocations.push(JSON.parse(Buffer.from(command.input.Payload).toString('utf8')));
+    invocations.push(JSON.parse(Buffer.from(command.input.Payload as Uint8Array).toString('utf8')));
     return {Payload:Buffer.from(JSON.stringify({enabled:false}))};
   };
   try {

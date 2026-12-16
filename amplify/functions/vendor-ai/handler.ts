@@ -63,7 +63,10 @@ export const handler=async(event:any)=>{
         if(!binding)continue;
         const parsed=parseWhatsAppEvents(payload,account,phone);
         // STOP updates consent immediately, before background offers may claim a send.
-        for(const m of parsed.messages.filter(m=>stopMessage(m.text))) await s.inbound(m);
+        for(const m of parsed.messages.filter(m=>stopMessage(m.text))){
+          const {id,accountId,phoneId,address,text,at}=m;
+          await s.inbound({id,accountId,phoneId,address,text,at,...(m.audio?.provider==='meta'?{audio:m.audio}:{})});
+        }
         for(const m of parsed.messages.filter(m=>!stopMessage(m.text))){
           const {id,accountId,phoneId,address,text,at}=m;
           await enqueue(inbox,{kind:'message',owner:binding.ownerId,message:{id,accountId,phoneId,address,text:redactSensitiveText(text),at,...(m.audio?.provider==='meta'?{audio:m.audio}:{})}});
