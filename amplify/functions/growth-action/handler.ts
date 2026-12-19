@@ -311,8 +311,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       }
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
       // A newly saved bank account waits before money goes to it, by the same rule as a sale's payout
-      // (new-bank-hold.ts): the first account a person ever saves waits RULES.payouts.newBankHoldMs; a second or
-      // replacement account, or any account saved after a password reset, waits RULES.payouts.changedBankHoldMs.
+      // (new-bank-hold.ts): any newly saved account waits RULES.payouts.newBankHoldMs; one saved after a password
+      // reset waits RULES.payouts.changedBankHoldMs.
       // A wait that staff ended (payout.releaseNewBankHold) is honoured. What cannot be read counts as the longer wait.
       const waitEnds = await newBankHoldAfterResetCheck(dest, sub, (id) => passwordResetAtMs(id, releaseStore.current),
         (error) => console.error('referral withdrawal: new bank wait check failed', { sub, error }), Date.now(), undefined, () => isFirstBank(client, sub, dest));

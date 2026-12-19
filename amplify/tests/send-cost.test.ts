@@ -397,7 +397,7 @@ test('a bank added before this rule, or more than a day ago, is not held', async
   }
   const now = new Date().toISOString();
   assert.equal(newBankHoldEndsMs({ userId: 'seller', createdAt: now }, 'seller'), Date.parse(now) + RULES.payouts.newBankHoldMs);
-  assert.equal(newBankHoldEndsMs({ userId: 'seller', createdAt: now }, 'seller', 0, Date.now(), false), Date.parse(now) + RULES.payouts.changedBankHoldMs, 'not a first bank: a day');
+  assert.equal(newBankHoldEndsMs({ userId: 'seller', createdAt: now }, 'seller', 0, Date.now(), false), Date.parse(now) + RULES.payouts.newBankHoldMs, 'not a first bank: the same hour');
   assert.equal(newBankHoldEndsMs({ userId: 'someone-else', createdAt: now }, 'seller'), 0, 'only the owner of the account is held by it');
   assert.equal(newBankHoldEndsMs(null, 'seller'), 0);
 });
@@ -418,14 +418,14 @@ test('after a password reset or number recovery in the last day, even a first ba
   assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(now - 2 * H), undefined, now, never, first), now + 19 * H);
   assert.equal(firstReads, 0, 'after a reset it does not matter whose first bank it is');
   assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(0), undefined, now, never, first), now - 4 * H);
-  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(0), undefined, now, never), now + 19 * H, 'not known to be a first bank: a day');
+  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(0), undefined, now, never), now - 4 * H, 'not known to be a first bank: still the hour');
   assert.equal(reads, 3);
   const old = { userId: 'seller', createdAt: new Date(now - 25 * H).toISOString() };
   assert.equal(await newBankHoldAfterResetCheck(old, 'seller', read(now - H), undefined, now, never, first), now - 24 * H, 'a bank older than a day is never held');
   assert.equal(reads, 3, 'and nothing is read for it');
   let failed = 0;
   assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', async () => { throw new Error('table down'); }, () => { failed++; }, now, never, first), now + 19 * H);
-  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(0), () => { failed++; }, now, never, async () => { throw new Error('table down'); }), now + 19 * H);
+  assert.equal(await newBankHoldAfterResetCheck(bank, 'seller', read(0), () => { failed++; }, now, never, async () => { throw new Error('table down'); }), now - 4 * H);
   assert.equal(failed, 2);
 });
 
@@ -446,7 +446,7 @@ test('a bank account whose wait staff ended early is not held, and an account lo
   assert.equal(await newBankHoldAfterResetCheck(fresh, 'seller', reset, undefined, now, async () => { throw new Error('table down'); }), Date.parse(fresh.createdAt) + 24 * H, 'a release that cannot be read is no release');
   assert.equal(newBankWaitFor({ id: 'seller' }, fresh, now, true), null);
   assert.deepEqual(newBankWaitFor({ id: 'seller' }, fresh, now), { until: new Date(Date.parse(fresh.createdAt) + H).toISOString() });
-  assert.deepEqual(newBankWaitFor({ id: 'seller' }, fresh, now, false, false), { until: new Date(Date.parse(fresh.createdAt) + 24 * H).toISOString() }, 'a changed bank: the day');
+  assert.deepEqual(newBankWaitFor({ id: 'seller' }, fresh, now, false, false), { until: new Date(Date.parse(fresh.createdAt) + H).toISOString() }, 'a changed bank: the same hour');
   const day = new Date(Date.parse(fresh.createdAt) + 24 * H).toISOString();
   assert.deepEqual(newBankWaitFor({ id: 'seller', firstPayoutHoldUntil: day }, fresh, now), { until: day }, 'the saved day-long wait');
   assert.deepEqual(newBankWaitFor({ id: 'seller', firstPayoutHoldUntil: new Date(now + 30 * 24 * H).toISOString() }, fresh, now), { locked: true });

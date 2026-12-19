@@ -175,8 +175,8 @@ otpLimits.grantWriteData(resetRecorder);
 resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 otpLimits.grantReadWriteData(backend.clientWrite.resources.lambda);
 (backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
-// Payouts use it too: a new bank account waits a day, not an hour, after a reset or when it is not the person's
-// first, and which account was first is remembered there (shared/new-bank-hold.ts).
+// Payouts use it too: a new bank account waits a day, not an hour, after a password reset, and which account was
+// a person's first is remembered there (shared/new-bank-hold.ts).
 otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
 (backend.processPayouts.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Referral reward withdrawals apply the same new-bank wait, so they read the same records.
