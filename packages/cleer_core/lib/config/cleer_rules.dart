@@ -15,9 +15,11 @@ class PayCodeBandRule {
 
 /// How Cleer's fee is worked out on one deal.
 class FeePlan {
-  const FeePlan({required this.id, required this.rate, this.freeFirstDeals = 0, this.freeBelow = 0, this.cap, this.freePayouts = false});
+  const FeePlan({required this.id, required this.rate, this.flat = 0, this.min = 0, this.freeFirstDeals = 0, this.freeBelow = 0, this.cap, this.freePayouts = false});
   final String id;
   final double rate;
+  /// Naira added to the rate part, and the least the fee can be (0 = none).
+  final int flat, min;
   /// A seller's first deals at no fee.
   final int freeFirstDeals;
   /// Deals below this amount carry no fee (0 = none).
@@ -32,7 +34,8 @@ class FeePlan {
     if (amount.isNaN || amount <= 0) return 0;
     if (completedDeals < freeFirstDeals) return 0;
     if (amount < freeBelow) return 0;
-    final fee = (amount * rate * 100).round() / 100;
+    final raw = ((amount * rate + flat) * 100).round() / 100;
+    final fee = raw < min ? min.toDouble() : raw;
     final c = cap;
     return c != null && fee > c ? c.toDouble() : fee;
   }
@@ -73,7 +76,17 @@ abstract final class CleerRules {
       quietFromHour > quietToHour ? hour >= quietFromHour || hour < quietToHour : hour >= quietFromHour && hour < quietToHour;
 
   // Fees
-  static const double gatewayFeeRate = 0.02;
+  // The Cleer fee (rules.ts fees, gatewayFeeFor): a rate plus a flat part, never below feeMin or above feeCap.
+  static const double gatewayFeeRate = 0.025;
+  static const int feeFlat = 150;
+  static const int feeMin = 250;
+  static const int feeCap = 5000;
+  /// The Cleer fee on a deal of [amount] (item plus delivery), to the kobo. Mirrors gatewayFeeFor in rules.ts.
+  static double feeFor(num amount) {
+    if (amount.isNaN || amount <= 0) return 0;
+    final fee = ((amount * gatewayFeeRate + feeFlat) * 100).round() / 100;
+    return fee < feeMin ? feeMin.toDouble() : fee > feeCap ? feeCap.toDouble() : fee;
+  }
   /// A card issued outside Nigeria: the buyer pays everything above [gatewayFeeRate] (rules.ts fees.internationalCardRate).
   static const double internationalCardRate = 0.048;
 
@@ -311,7 +324,7 @@ abstract final class CleerRules {
   // Fee plans. The fee charged today is [currentFeePlan] (the flat [gatewayFeeRate], what the backend charges).
   // [simpleFeePlanProposal] is the design's proposal, kept as data for the pricing decision; switching
   // [activeFeePlan] changes what the app shows, and the backend (rules.ts fees) must change with it.
-  static const FeePlan currentFeePlan = FeePlan(id: 'flat', rate: gatewayFeeRate);
+  static const FeePlan currentFeePlan = FeePlan(id: 'standard', rate: gatewayFeeRate, flat: feeFlat, min: feeMin, cap: feeCap, freeFirstDeals: 1);
   static const FeePlan simpleFeePlanProposal =
       FeePlan(id: 'simple', rate: 0.015, freeFirstDeals: 5, freeBelow: 5000, cap: 5000, freePayouts: true);
   static const FeePlan activeFeePlan = currentFeePlan;
@@ -336,8 +349,8 @@ abstract final class CleerRules {
 
   // Pricing proposals, built but switched off (RULES.proposals in amplify/functions/shared/rules.ts).
   /// Fee-2-Checkout: a buyer's first deals carry no Cleer fee ("Free · deal 3 of your first 5").
-  static const bool firstDealsFreeOn = false;
-  static const int firstDealsFreeCount = 5;
+  static const bool firstDealsFreeOn = true;
+  static const int firstDealsFreeCount = 1;
   /// Back-5-Level: levels by deals finished and Trust Score, with their perks.
   static const bool levelPerksOn = false;
 

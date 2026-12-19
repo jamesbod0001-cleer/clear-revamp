@@ -3,7 +3,7 @@
   "total": 100,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 2,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 90
@@ -21,10 +21,10 @@
   "total": 100,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 1,
-  "sellerFee": 1,
-  "sendCost": 10,
-  "sellerReceives": 89
+  "buyerFee": 125,
+  "sellerFee": 125,
+  "sendCost": 0,
+  "sellerReceives": 0
  },
  {
   "total": 100,
@@ -40,9 +40,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 2,
-  "sendCost": 10,
-  "sellerReceives": 88
+  "sellerFee": 250,
+  "sendCost": 0,
+  "sellerReceives": 0
  },
  {
   "total": 100,
@@ -57,7 +57,7 @@
   "total": 100,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 2,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 90
@@ -75,7 +75,7 @@
   "total": 999.99,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 20,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 989.99
@@ -93,10 +93,10 @@
   "total": 999.99,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 10,
-  "sellerFee": 10,
+  "buyerFee": 125,
+  "sellerFee": 125,
   "sendCost": 10,
-  "sellerReceives": 979.99
+  "sellerReceives": 864.99
  },
  {
   "total": 999.99,
@@ -112,9 +112,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 20,
+  "sellerFee": 250,
   "sendCost": 10,
-  "sellerReceives": 969.99
+  "sellerReceives": 739.99
  },
  {
   "total": 999.99,
@@ -129,7 +129,7 @@
   "total": 999.99,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 20,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 989.99
@@ -147,7 +147,7 @@
   "total": 1000,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 20,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 990
@@ -165,10 +165,10 @@
   "total": 1000,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 10,
-  "sellerFee": 10,
+  "buyerFee": 125,
+  "sellerFee": 125,
   "sendCost": 10,
-  "sellerReceives": 980
+  "sellerReceives": 865
  },
  {
   "total": 1000,
@@ -184,9 +184,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 20,
+  "sellerFee": 250,
   "sendCost": 10,
-  "sellerReceives": 970
+  "sellerReceives": 740
  },
  {
   "total": 1000,
@@ -201,7 +201,7 @@
   "total": 1000,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 20,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 990
@@ -219,7 +219,7 @@
   "total": 1234.56,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 24.69,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 1224.56
@@ -237,10 +237,10 @@
   "total": 1234.56,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 12.35,
-  "sellerFee": 12.34,
+  "buyerFee": 125,
+  "sellerFee": 125,
   "sendCost": 10,
-  "sellerReceives": 1212.22
+  "sellerReceives": 1099.56
  },
  {
   "total": 1234.56,
@@ -256,9 +256,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 24.69,
+  "sellerFee": 250,
   "sendCost": 10,
-  "sellerReceives": 1199.87
+  "sellerReceives": 974.56
  },
  {
   "total": 1234.56,
@@ -273,7 +273,7 @@
   "total": 1234.56,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 24.69,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 1224.56
@@ -291,7 +291,7 @@
   "total": 2500.5,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 50.01,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 2490.5
@@ -309,10 +309,10 @@
   "total": 2500.5,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 25.01,
-  "sellerFee": 25,
+  "buyerFee": 125,
+  "sellerFee": 125,
   "sendCost": 10,
-  "sellerReceives": 2465.5
+  "sellerReceives": 2365.5
  },
  {
   "total": 2500.5,
@@ -328,9 +328,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 50.01,
+  "sellerFee": 250,
   "sendCost": 10,
-  "sellerReceives": 2440.49
+  "sellerReceives": 2240.5
  },
  {
   "total": 2500.5,
@@ -345,7 +345,7 @@
   "total": 2500.5,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 50.01,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 2490.5
@@ -362,50 +362,50 @@
  {
   "total": 10000,
   "feeBearer": "SENDER",
+  "feeWaived": false,
+  "buyerFee": 400,
+  "sellerFee": 0,
+  "sendCost": 25,
+  "sellerReceives": 9975
+ },
+ {
+  "total": 10000,
+  "feeBearer": "SENDER",
+  "feeWaived": true,
+  "buyerFee": 0,
+  "sellerFee": 0,
+  "sendCost": 25,
+  "sellerReceives": 9975
+ },
+ {
+  "total": 10000,
+  "feeBearer": "SPLIT",
   "feeWaived": false,
   "buyerFee": 200,
-  "sellerFee": 0,
-  "sendCost": 25,
-  "sellerReceives": 9975
- },
- {
-  "total": 10000,
-  "feeBearer": "SENDER",
-  "feeWaived": true,
-  "buyerFee": 0,
-  "sellerFee": 0,
-  "sendCost": 25,
-  "sellerReceives": 9975
- },
- {
-  "total": 10000,
-  "feeBearer": "SPLIT",
-  "feeWaived": false,
-  "buyerFee": 100,
-  "sellerFee": 100,
-  "sendCost": 25,
-  "sellerReceives": 9875
- },
- {
-  "total": 10000,
-  "feeBearer": "SPLIT",
-  "feeWaived": true,
-  "buyerFee": 0,
-  "sellerFee": 0,
-  "sendCost": 25,
-  "sellerReceives": 9975
- },
- {
-  "total": 10000,
-  "feeBearer": "RECIPIENT",
-  "feeWaived": false,
-  "buyerFee": 0,
   "sellerFee": 200,
   "sendCost": 25,
   "sellerReceives": 9775
  },
  {
   "total": 10000,
+  "feeBearer": "SPLIT",
+  "feeWaived": true,
+  "buyerFee": 0,
+  "sellerFee": 0,
+  "sendCost": 25,
+  "sellerReceives": 9975
+ },
+ {
+  "total": 10000,
+  "feeBearer": "RECIPIENT",
+  "feeWaived": false,
+  "buyerFee": 0,
+  "sellerFee": 400,
+  "sendCost": 25,
+  "sellerReceives": 9575
+ },
+ {
+  "total": 10000,
   "feeBearer": "RECIPIENT",
   "feeWaived": true,
   "buyerFee": 0,
@@ -417,7 +417,7 @@
   "total": 10000,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 200,
+  "buyerFee": 400,
   "sellerFee": 0,
   "sendCost": 25,
   "sellerReceives": 9975
@@ -435,7 +435,7 @@
   "total": 33333.33,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 666.67,
+  "buyerFee": 983.33,
   "sellerFee": 0,
   "sendCost": 25,
   "sellerReceives": 33308.33
@@ -453,10 +453,10 @@
   "total": 33333.33,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 333.34,
-  "sellerFee": 333.33,
+  "buyerFee": 491.67,
+  "sellerFee": 491.66,
   "sendCost": 25,
-  "sellerReceives": 32975
+  "sellerReceives": 32816.67
  },
  {
   "total": 33333.33,
@@ -472,9 +472,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 666.67,
+  "sellerFee": 983.33,
   "sendCost": 25,
-  "sellerReceives": 32641.66
+  "sellerReceives": 32325
  },
  {
   "total": 33333.33,
@@ -489,7 +489,7 @@
   "total": 33333.33,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 666.67,
+  "buyerFee": 983.33,
   "sellerFee": 0,
   "sendCost": 25,
   "sellerReceives": 33308.33
@@ -507,7 +507,7 @@
   "total": 450000,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 9000,
+  "buyerFee": 5000,
   "sellerFee": 0,
   "sendCost": 50,
   "sellerReceives": 449950
@@ -525,10 +525,10 @@
   "total": 450000,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 4500,
-  "sellerFee": 4500,
+  "buyerFee": 2500,
+  "sellerFee": 2500,
   "sendCost": 50,
-  "sellerReceives": 445450
+  "sellerReceives": 447450
  },
  {
   "total": 450000,
@@ -544,9 +544,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 9000,
+  "sellerFee": 5000,
   "sendCost": 50,
-  "sellerReceives": 440950
+  "sellerReceives": 444950
  },
  {
   "total": 450000,
@@ -561,7 +561,7 @@
   "total": 450000,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 9000,
+  "buyerFee": 5000,
   "sellerFee": 0,
   "sendCost": 50,
   "sellerReceives": 449950
@@ -579,7 +579,7 @@
   "total": 1000000,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 20000,
+  "buyerFee": 5000,
   "sellerFee": 0,
   "sendCost": 50,
   "sellerReceives": 999950
@@ -597,10 +597,10 @@
   "total": 1000000,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 10000,
-  "sellerFee": 10000,
+  "buyerFee": 2500,
+  "sellerFee": 2500,
   "sendCost": 50,
-  "sellerReceives": 989950
+  "sellerReceives": 997450
  },
  {
   "total": 1000000,
@@ -616,9 +616,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 20000,
+  "sellerFee": 5000,
   "sendCost": 50,
-  "sellerReceives": 979950
+  "sellerReceives": 994950
  },
  {
   "total": 1000000,
@@ -633,7 +633,7 @@
   "total": 1000000,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 20000,
+  "buyerFee": 5000,
   "sellerFee": 0,
   "sendCost": 50,
   "sellerReceives": 999950
@@ -651,7 +651,7 @@
   "total": 0.01,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 0,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 0
@@ -669,9 +669,9 @@
   "total": 0.01,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 0,
-  "sellerFee": 0,
-  "sendCost": 10,
+  "buyerFee": 125,
+  "sellerFee": 125,
+  "sendCost": 0,
   "sellerReceives": 0
  },
  {
@@ -688,8 +688,8 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 0,
-  "sendCost": 10,
+  "sellerFee": 250,
+  "sendCost": 0,
   "sellerReceives": 0
  },
  {
@@ -705,7 +705,7 @@
   "total": 0.01,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 0,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 0
@@ -723,7 +723,7 @@
   "total": 12.5,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 0.25,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 2.5
@@ -741,10 +741,10 @@
   "total": 12.5,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 0.13,
-  "sellerFee": 0.12,
-  "sendCost": 10,
-  "sellerReceives": 2.38
+  "buyerFee": 125,
+  "sellerFee": 125,
+  "sendCost": 0,
+  "sellerReceives": 0
  },
  {
   "total": 12.5,
@@ -760,9 +760,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 0.25,
-  "sendCost": 10,
-  "sellerReceives": 2.25
+  "sellerFee": 250,
+  "sendCost": 0,
+  "sellerReceives": 0
  },
  {
   "total": 12.5,
@@ -777,7 +777,7 @@
   "total": 12.5,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 0.25,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 2.5
@@ -795,7 +795,7 @@
   "total": 149.75,
   "feeBearer": "SENDER",
   "feeWaived": false,
-  "buyerFee": 3,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 139.75
@@ -813,10 +813,10 @@
   "total": 149.75,
   "feeBearer": "SPLIT",
   "feeWaived": false,
-  "buyerFee": 1.5,
-  "sellerFee": 1.5,
+  "buyerFee": 125,
+  "sellerFee": 125,
   "sendCost": 10,
-  "sellerReceives": 138.25
+  "sellerReceives": 14.75
  },
  {
   "total": 149.75,
@@ -832,9 +832,9 @@
   "feeBearer": "RECIPIENT",
   "feeWaived": false,
   "buyerFee": 0,
-  "sellerFee": 3,
-  "sendCost": 10,
-  "sellerReceives": 136.75
+  "sellerFee": 250,
+  "sendCost": 0,
+  "sellerReceives": 0
  },
  {
   "total": 149.75,
@@ -849,7 +849,7 @@
   "total": 149.75,
   "feeBearer": null,
   "feeWaived": false,
-  "buyerFee": 3,
+  "buyerFee": 250,
   "sellerFee": 0,
   "sendCost": 10,
   "sellerReceives": 139.75

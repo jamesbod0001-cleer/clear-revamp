@@ -434,7 +434,7 @@ class TransactionDetailPage extends HookConsumerWidget {
               KitAction(
                 danger: true,
                 title: 'Refund the buyer',
-                text: 'Sends the buyer’s money back. You pick the reason, which decides who pays the 2% fee. This cannot be undone.',
+                text: 'Sends the buyer’s money back. You pick the reason, which decides who pays the Cleer fee. This cannot be undone.',
                 button: tr.refundBuyer,
                 onPressed: () async {
                   if (await _refundDialog(context, ref, id, a)) refresh();

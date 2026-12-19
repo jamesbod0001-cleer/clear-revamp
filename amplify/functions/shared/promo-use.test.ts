@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { FakeDb } from '../../test-support/fake-backend';
 import { refusePromoOnCreate, dropUnpaidWaiver, feeBackCredited } from './promo-use';
 import { collectTotal, feeShares, waiverStands } from './level-perks';
+import { RULES } from './rules';
+const OFF = { ...RULES.proposals, firstDealsFree: { ...RULES.proposals.firstDealsFree, on: false } };
 
 // Fee waivers are retired: Cleer never pays a deal's payment fee. These prove no path gives a new deal a zero fee,
 // an old unpaid waived deal is charged the fee, and a deal already paid under a waiver keeps what was collected.
@@ -30,18 +32,20 @@ test('a new deal never gets a waiver, even when the buyer holds an old promo and
     const a: any = db.table('Agreement').get(id)!;
     assert.ok(!a.feeWaived, id);
     assert.ok(!a.promoId, id);
-    assert.equal(collectTotal(a), 5100, `${id}: the buyer pays the deal plus the 2% fee`);
+    assert.equal(collectTotal(a), 5275, `${id}: the buyer pays the deal plus the Cleer fee`);
   }
   assert.equal(db.table('Promo').get('FIRST_FREE-buyer')!.usesLeft, 1, 'no promo use is spent');
 });
 
-test('the buyer total never drops the fee, whatever the waiver flag says', () => {
+test('with the free-deal offer off, the buyer total never drops the fee, whatever the waiver flag says', () => {
   for (const feeBearer of ['SENDER', 'SPLIT', 'RECIPIENT', null]) {
     const expected = 10000 + feeShares(10000, feeBearer).buyer;
-    assert.equal(collectTotal({ amount: 10000, feeBearer, feeWaived: true }), expected, String(feeBearer));
-    assert.equal(collectTotal({ amount: 10000, feeBearer, feeWaived: false }), expected, String(feeBearer));
+    assert.equal(collectTotal({ amount: 10000, feeBearer, feeWaived: true }, OFF), expected, String(feeBearer));
+    assert.equal(collectTotal({ amount: 10000, feeBearer, feeWaived: false }, OFF), expected, String(feeBearer));
   }
-  assert.equal(collectTotal({ amount: 10000, feeBearer: 'SENDER', feeWaived: true }), 10200);
+  assert.equal(collectTotal({ amount: 10000, feeBearer: 'SENDER', feeWaived: true }, OFF), 10400);
+  // With the free first deal on, only the payment guard sets the waiver, and then it is honoured.
+  assert.equal(collectTotal({ amount: 10000, feeBearer: 'SENDER', feeWaived: true }), 10000);
 });
 
 test('an unpaid deal still carrying an old waiver has it taken off before payment, in every unpaid state', async () => {
@@ -52,7 +56,7 @@ test('an unpaid deal still carrying an old waiver has it taken off before paymen
     const after = await dropUnpaidWaiver(client, a);
     assert.equal(after.feeWaived, false);
     assert.equal(db.table('Agreement').get(a.id)!.feeWaived, false);
-    assert.equal(collectTotal(after as any), 5100);
+    assert.equal(collectTotal(after as any), 5275);
   }
 });
 

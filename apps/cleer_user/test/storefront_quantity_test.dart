@@ -130,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     // Two items: the price, the 2% payment fee and the total are all shown before the buyer continues.
     expect(find.text('₦5,000'), findsOneWidget);
-    expect(find.text('Payment fee (2%)'), findsOneWidget);
+    expect(find.text('Cleer fee'), findsOneWidget);
     expect(find.text('₦100'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦5,100');
     expect(tester.widget<IconButton>(addOne).onPressed, isNull);

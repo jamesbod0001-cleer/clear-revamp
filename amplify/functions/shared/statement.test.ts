@@ -45,10 +45,10 @@ test('a statement lists what this person paid, was paid and was refunded, and no
     ReferralWithdrawal: [],
   };
   const november = await buildStatement(fakeClient(tables), 'buyer', '2026-11');
-  assert.deepEqual(november.rows.map(r => [r.title, r.note, r.amount, r.fee]), [['Paid through Cleer', 'Ankara fabric', -10000, 200]]);
+  assert.deepEqual(november.rows.map(r => [r.title, r.note, r.amount, r.fee]), [['Paid through Cleer', 'Ankara fabric', -10000, 400]]);
   assert.equal(november.moneyOut, 10000);
   assert.equal(november.moneyIn, 0);
-  assert.equal(november.fees, 200);
+  assert.equal(november.fees, 400);
 
   const december = await buildStatement(fakeClient(tables), 'buyer', '2026-12');
   assert.deepEqual(december.rows.map(r => [r.title, r.amount]), [['Refund', 4000], ['Paid through Cleer', -4000]]);

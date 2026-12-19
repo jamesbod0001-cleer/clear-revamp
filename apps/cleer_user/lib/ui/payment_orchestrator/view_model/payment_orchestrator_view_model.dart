@@ -656,7 +656,7 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 /// What a card issued outside Nigeria costs above the normal payment fee; the buyer pays it. Mirrors the server
 /// (RULES.fees.internationalCardRate − gatewayFeeFor in amplify/functions/shared/rules.ts).
 double foreignCardExtra(double amount) {
-  final normal = (amount * CleerRules.gatewayFeeRate * 100).roundToDouble() / 100;
+  final normal = CleerRules.feeFor(amount);
   final extra = amount * CleerRules.internationalCardRate - normal;
   return extra <= 0 ? 0 : (extra * 100).roundToDouble() / 100;
 }

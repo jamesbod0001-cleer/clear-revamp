@@ -127,7 +127,7 @@ test('Pay shows what the checkout will collect: the amount plus the buyer’s sh
   const text = h.sent[0].text;
   // WA-Chat-Pay: title, the deal, held by Cleer, then "Pay securely:" with the total the checkout collects.
   assert.match(text, /^\*Pay safely into Cleer\*\nPay for deal \*ABCD-1234\*\nYour payment is held by Cleer, not sent to the seller, until you confirm delivery\./);
-  assert.match(text, /\*Pay securely:\*\nPay ₦459,000 on Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay$/);
+  assert.match(text, /\*Pay securely:\*\nPay ₦455,000 on Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay$/);
   const sellerPays = harness({ deal: async () => deal({ feeBearer: 'RECIPIENT' }) });
   await sellerPays.say('', 'wa_act:pay:deal-0001-aaaa');
   assert.match(sellerPays.sent[0].text, /Pay ₦450,000 on Cleer: /);

@@ -21,7 +21,10 @@ export const RULES = {
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
-  fees: { gatewayRate: 0.02, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
+  // The Cleer fee (owner, 19 Dec 2026): gatewayRate of the deal plus `flat` naira, never less than `min` and never
+  // more than `cap`. One fee: it covers the payment provider's charge, VAT on it and messages (gatewayFeeFor below).
+  // The ₦5,000 cap only pays for itself on a provider whose own fee is capped (about ₦2,000).
+  fees: { gatewayRate: 0.025, flat: 150, min: 250, cap: 5_000, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
   // A seller's first payout bank account waits an hour before its first payout. A bank added or changed on an account
@@ -193,7 +196,8 @@ export const RULES = {
   //   their perks. `feeBackPerMonth`: deals a Silver gets the fee back on each month. Deals under `minDeal` and more
   //   than `samePersonPerYear` deals a year with the same person don't count.
   proposals: {
-    firstDealsFree: { on: false, deals: 5, maxFeePerDeal: 5_000 },
+    // Owner, 19 Dec 2026: ON, one deal. A buyer's first deal, up to ₦100,000, carries no Cleer fee, to attract customers.
+    firstDealsFree: { on: true, deals: 1, maxFeePerDeal: 2_650 }, // 2,650 is the fee on a ₦100,000 deal
     levelPerks: {
       on: false, minDeal: 2_000, samePersonPerYear: 3,
       levels: [
@@ -323,10 +327,22 @@ export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: C
   return { refund, feeKept: fee, feeToBuyer: false, deliveryKept, chargesKept, recoverFromSeller: 0, label: pol.label };
 }
 
-export const gatewayFeeFor = (amount: number) => Math.round(amount * RULES.fees.gatewayRate * 100) / 100;
+/** The Cleer fee on a deal of `amount` (item plus delivery), to the kobo: a rate plus a flat part, with a floor and a cap. */
+export const gatewayFeeFor = (amount: number) => {
+  if (!(amount > 0)) return 0;
+  const f = RULES.fees;
+  return Math.min(f.cap, Math.max(f.min, Math.round((amount * f.gatewayRate + f.flat) * 100) / 100));
+};
 
-/** The payment fee a refund is worked out with: what the provider reported, never less than the standard rate. Used by the preview and by the refund itself, so they cannot disagree. */
-export const refundGatewayFee = (storedFee: number | null | undefined, amount: number) => Math.max(Number(storedFee ?? 0) || 0, gatewayFeeFor(amount));
+/**
+ * The fee a refund is worked out with: the fee recorded when the deal was paid, so a deal paid under an older fee is
+ * never held to today's. Only a payment with no fee on record falls back to today's fee. Used by the preview and by
+ * the refund itself, so they cannot disagree.
+ */
+export const refundGatewayFee = (storedFee: number | null | undefined, amount: number) => {
+  const stored = Number(storedFee ?? 0) || 0;
+  return stored > 0 ? Math.round(stored * 100) / 100 : gatewayFeeFor(amount);
+};
 
 /** Paid boost in Find a product. Paid from the rewards balance; at most this many sponsored results per search. */
 export const BOOST = { price: 2000, days: 7, maxPerSearch: 2 } as const;

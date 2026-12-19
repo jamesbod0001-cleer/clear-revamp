@@ -19,7 +19,7 @@ export const mirror = () => ({
     newSellerOrderCap: R.orders.newSellerOrderCapNgn,
   },
   rates: {
-    gatewayFeeRate: R.fees.gatewayRate, internationalCardRate: R.fees.internationalCardRate, cleerServiceFeeRate: R.fees.cleerServiceRate,
+    gatewayFeeRate: R.fees.gatewayRate, feeFlat: R.fees.flat, feeMin: R.fees.min, feeCap: R.fees.cap, internationalCardRate: R.fees.internationalCardRate, cleerServiceFeeRate: R.fees.cleerServiceRate,
     silverCashbackRate: R.fees.cashback.SILVER, goldCashbackRate: R.fees.cashback.GOLD, payoutNameMatchMin: R.payouts.nameMatchMin,
   },
   minutes: {

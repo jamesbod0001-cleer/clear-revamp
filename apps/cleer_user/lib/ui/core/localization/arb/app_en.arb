@@ -1105,7 +1105,7 @@
     }
   },
   "autoReleaseIn": "Auto-release in",
-  "whoCoversTheGatewayFee": "Who pays the 2% payment fee?",
+  "whoCoversTheGatewayFee": "Who pays the Cleer fee?",
   "them": "Them",
   "you": "you",
   "recipient": "Recipient",
@@ -2631,7 +2631,7 @@
   "paidOutTo": "Paid out to",
   "paidWith": "Paid with",
   "t0FreeForNow": "₦0 · free for now",
-  "gatewayFee2": "Payment fee (2%)",
+  "gatewayFee2": "Cleer fee",
   "inMilestones": "In milestones",
   "payment": "Payment",
   "buyer": "Buyer",
@@ -3540,7 +3540,7 @@
   "electronicsFashion": "Electronics, fashion…",
   "servicesWorkLabel": "Services & work",
   "freelanceRepairs": "Freelance, repairs…",
-  "gatewayFeeTwoPercent": "Payment fee 2% · {p0}",
+  "gatewayFeeTwoPercent": "Cleer fee · {p0}",
   "@gatewayFeeTwoPercent": {
     "placeholders": {
       "p0": {}
@@ -4972,7 +4972,7 @@
   "profileVerifyALink": "Verify a link",
   "profileTrustSafety": "Trust & safety",
   "profileMoneySub": "Held by Flutterwave until release",
-  "profileFeesSub": "2% payment fee · no hidden charges",
+  "profileFeesSub": "2.5% + ₦150, never more than ₦5,000 · no hidden charges",
   "profileScamShieldSub": "Check a link or a person before you pay",
   "profileComplaintSub": "Cleer first, then the regulator",
   "profileBusinessTools": "Business tools · Autopilot",
@@ -4998,7 +4998,7 @@
   "trustSplit": "Split",
   "trustSeller": "Seller",
   "trustFeeItemPrice": "Item price",
-  "trustFeePayment": "Payment fee (2%)",
+  "trustFeePayment": "Cleer fee",
   "trustFeeCleer": "Cleer service fee",
   "trustFeeFree": "Free",
   "trustFeeBuyerPays": "Buyer pays",
@@ -6234,7 +6234,7 @@
   "payToBankAccount": "Pay to a bank account",
   "bankDealAcceptWindow": "The recipient has 48 hours to accept. If they don’t, your money goes back to you.",
   "breakdownItem": "Item",
-  "breakdownPaymentFeeRate": "Payment fee (2%)",
+  "breakdownPaymentFeeRate": "Cleer fee",
   "breakdownSellerFeeShare": "The seller pays {amount} of the payment fee.",
   "@breakdownSellerFeeShare": {
     "placeholders": {
@@ -8498,7 +8498,7 @@
     }
   },
   "cleerReference": "Cleer reference",
-  "paymentFeeChip": "Payment fee (2%): {amount}",
+  "paymentFeeChip": "Cleer fee: {amount}",
   "@paymentFeeChip": {
     "placeholders": {
       "amount": {

@@ -22,7 +22,7 @@ const ID = 'abcd1234-ffff', REF = 'abcd1234-ref';
 const past = new Date(Date.now() - 60_000).toISOString();
 const charge = (amount: number) => ({ id: 'chg_1', status: 'succeeded', amount, currency: 'NGN', reference: REF, meta: { cleer_agreement_id: ID } });
 
-/** A deal of `amount` the buyer paid for (with the 2% payment fee on top), released and ready to pay out. */
+/** A deal of `amount` the buyer paid for (with the Cleer fee on top), released and ready to pay out. */
 function seed(amount = 10_000, agreement: Record<string, unknown> = {}) {
   db.tables.clear();
   const paid = amount + gatewayFeeFor(amount);
@@ -91,8 +91,8 @@ test('the charge comes after the seller’s fee share, and an open row from an e
   db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 300, status: 'OPEN' });
   const flw2 = installFlutterwave({ charges: { chg_1: charge(10_000) } });
   await payouts({});
-  assert.deepEqual(sent(flw2), [10_000 - 200 - 25]);
-  assert.deepEqual(sent(flw2), [9_775]);
+  assert.deepEqual(sent(flw2), [10_000 - 400 - 25]);
+  assert.deepEqual(sent(flw2), [9_575]);
   assert.equal(db.rows('Payout')[0].fee, 25);
   assert.equal(flw.transfers.length, 0);
   assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['fee1', 'OPEN', 300, undefined]]);
@@ -104,7 +104,7 @@ test('the charge comes after a deduction this payout recorded before the rule ch
   db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 300, status: 'RECOVERED', recoveredOnAgreementId: ID, recoveredOnPayoutId: `AGREEMENT:${ID}` });
   const flw = installFlutterwave({ charges: { chg_1: charge(10_000) } });
   await payouts({});
-  assert.deepEqual(sent(flw), [10_000 - 200 - 300 - 25]);
+  assert.deepEqual(sent(flw), [10_000 - 400 - 300 - 25]);
   assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.status, r.amount]), [['fee1', 'RECOVERED', 300]]);
 });
 
@@ -162,13 +162,13 @@ test('each share of a split payout carries the charge of its own transfer', asyn
 test('the buyer’s figures do not move with the seller’s bank transfer charge', () => {
   const figures = () => JSON.stringify([
     collectTotal({ amount: 10_000, feeBearer: 'SENDER' }), collectTotal({ amount: 10_000, feeBearer: 'SPLIT' }), feeShares(10_000, 'SENDER'), feeShares(10_000, 'RECIPIENT'),
-    refundBreakdown({ paid: 10_200, gatewayFee: 200, reason: 'MUTUAL' }), refundBreakdown({ paid: 10_200, gatewayFee: 200, reason: 'SELLER_CANCEL' }),
+    refundBreakdown({ paid: 10_400, gatewayFee: 400, reason: 'MUTUAL' }), refundBreakdown({ paid: 10_400, gatewayFee: 400, reason: 'SELLER_CANCEL' }),
   ]);
   const withTiers = figures();
   process.env.PAYOUT_SEND_COST_NGN = '500';
   assert.equal(figures(), withTiers);
-  assert.equal(collectTotal({ amount: 10_000, feeBearer: 'SENDER' }), 10_200);
-  assert.equal(refundBreakdown({ paid: 10_200, gatewayFee: 200, reason: 'MUTUAL' }).refund, 10_000);
+  assert.equal(collectTotal({ amount: 10_000, feeBearer: 'SENDER' }), 10_400);
+  assert.equal(refundBreakdown({ paid: 10_400, gatewayFee: 400, reason: 'MUTUAL' }).refund, 10_000);
 });
 
 // ---------------------------------------------------------------- 8 · unused money going back to a buyer
@@ -201,23 +201,23 @@ test('unused money smaller than the charge for sending it is not sent', async ()
 // ---------------------------------------------------------------- 3 · the payment fee on a refund (no debts)
 
 test('the payment fee stays out of every refund, whatever the reason; the seller never owes it and Cleer never pays it', () => {
-  const b = (reason: any) => { const r = refundBreakdown({ paid: 5_100, gatewayFee: 100, reason }); return [r.refund, r.feeKept, r.recoverFromSeller]; };
+  const b = (reason: any) => { const r = refundBreakdown({ paid: 5_275, gatewayFee: 275, reason }); return [r.refund, r.feeKept, r.recoverFromSeller]; };
   // The seller's doing: the fee is still not returned, and nothing is taken from the seller's later payouts.
-  assert.deepEqual(b('SELLER_DECLINED'), [5_000, 100, 0]);
-  assert.deepEqual(b('STOCK_UNAVAILABLE'), [5_000, 100, 0]);
-  assert.deepEqual(b('SELLER_CANCEL'), [5_000, 100, 0]);
-  assert.deepEqual(b('SELLER_NO_DELIVERY'), [5_000, 100, 0]);
-  assert.deepEqual(b('DISPUTE_BUYER'), [5_000, 100, 0]);
-  assert.deepEqual(b('PROHIBITED'), [5_000, 100, 0]);
+  assert.deepEqual(b('SELLER_DECLINED'), [5_000, 275, 0]);
+  assert.deepEqual(b('STOCK_UNAVAILABLE'), [5_000, 275, 0]);
+  assert.deepEqual(b('SELLER_CANCEL'), [5_000, 275, 0]);
+  assert.deepEqual(b('SELLER_NO_DELIVERY'), [5_000, 275, 0]);
+  assert.deepEqual(b('DISPUTE_BUYER'), [5_000, 275, 0]);
+  assert.deepEqual(b('PROHIBITED'), [5_000, 275, 0]);
   // Nobody's fault, or the buyer's timing: the same figures.
-  assert.deepEqual(b('NOT_ACCEPTED'), [5_000, 100, 0]);
-  assert.deepEqual(b('BOOKING_EXPIRED'), [5_000, 100, 0]);
-  assert.deepEqual(b('RETAINER_EXPIRED'), [5_000, 100, 0]);
-  assert.deepEqual(b('BUYER_BEFORE_ACCEPT'), [5_000, 100, 0]);
-  assert.deepEqual(b('MUTUAL'), [5_000, 100, 0]);
+  assert.deepEqual(b('NOT_ACCEPTED'), [5_000, 275, 0]);
+  assert.deepEqual(b('BOOKING_EXPIRED'), [5_000, 275, 0]);
+  assert.deepEqual(b('RETAINER_EXPIRED'), [5_000, 275, 0]);
+  assert.deepEqual(b('BUYER_BEFORE_ACCEPT'), [5_000, 275, 0]);
+  assert.deepEqual(b('MUTUAL'), [5_000, 275, 0]);
   // Staff can no longer hand the fee back or put it on the seller.
-  const admin = refundBreakdown({ paid: 5_100, gatewayFee: 100, reason: 'ADMIN', adminFeeToBuyer: true, adminRecover: true });
-  assert.deepEqual([admin.refund, admin.feeKept, admin.feeToBuyer, admin.recoverFromSeller], [5_000, 100, false, 0]);
+  const admin = refundBreakdown({ paid: 5_275, gatewayFee: 275, reason: 'ADMIN', adminFeeToBuyer: true, adminRecover: true });
+  assert.deepEqual([admin.refund, admin.feeKept, admin.feeToBuyer, admin.recoverFromSeller], [5_000, 275, false, 0]);
   // No reason hands the fee back to the buyer, and none leaves it owed by the seller.
   for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [false, false], reason);
   // A deal paid under a retired fee-free promo had no fee collected, so there is none to keep or to recover.
@@ -232,14 +232,14 @@ test('a seller who declines a deal the buyer had paid for owes nothing: the buye
     const declined = { ...a, status: 'REJECTED', ...(cancelReason ? { cancelReason } : {}), lastUpdatedBy: 'seller' };
     await refunds(stream(a, declined), {} as any, () => {});
     await refunds(stream(a, declined), {} as any, () => {});
-    assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_000], 'paid 5,100 less the 100 payment fee');
+    assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_000], 'paid 5,275 less the 275 fee');
     assert.equal(db.rows('FeeRecovery').length, 0);
     const [row] = db.rows('Refund');
-    assert.deepEqual([row.amount, row.feeKept, row.feeRefunded, row.cancelReason], [5_000, 100, false, 'SELLER_DECLINED']);
+    assert.deepEqual([row.amount, row.feeKept, row.feeRefunded, row.cancelReason], [5_000, 275, false, 'SELLER_DECLINED']);
     const toSeller = db.rows('Activity').filter(r => r.userId === 'seller');
     assert.equal(toSeller.filter(r => r.heading === 'You declined a paid deal').length, 0);
     assert.equal(toSeller.filter(r => /payout|payment fee|owe/i.test(`${r.heading} ${r.supportingText}`)).length, 0, 'the seller is not told of any debt');
-    assert.match(db.rows('Activity').find(r => r.userId === 'buyer' && /^Refund/.test(r.heading))!.supportingText, /The ₦ 100\.00 payment fee isn’t refundable\.$/);
+    assert.match(db.rows('Activity').find(r => r.userId === 'buyer' && /^Refund/.test(r.heading))!.supportingText, /The ₦ 275\.00 payment fee isn’t refundable\.$/);
   }
 });
 
@@ -247,8 +247,8 @@ test('the cancel preview shows the same figures the refund is worked out with', 
   seed(5_000, { status: 'FUNDED' });
   const options: any = await cancelAction(db.client(), 'buyer', 'cancelOptions', { agreementId: ID });
   for (const reason of ['MUTUAL', 'SELLER_CANCEL', 'SELLER_NO_DELIVERY', 'BUYER_BEFORE_ACCEPT', 'SELLER_DECLINED'] as const) {
-    assert.deepEqual(options.refundPreview[reason], refundBreakdown({ paid: 5_100, gatewayFee: 100, reason, feeWaived: undefined, deliverySpent: 0, buyerCharges: 0, creditedBack: 0 }), reason);
-    assert.deepEqual([options.refundPreview[reason].refund, options.refundPreview[reason].feeKept, options.refundPreview[reason].recoverFromSeller], [5_000, 100, 0], reason);
+    assert.deepEqual(options.refundPreview[reason], refundBreakdown({ paid: 5_275, gatewayFee: 275, reason, feeWaived: undefined, deliverySpent: 0, buyerCharges: 0, creditedBack: 0 }), reason);
+    assert.deepEqual([options.refundPreview[reason].refund, options.refundPreview[reason].feeKept, options.refundPreview[reason].recoverFromSeller], [5_000, 275, 0], reason);
   }
 });
 
@@ -256,7 +256,7 @@ test('the cancel preview for a deal with a courier already booked matches the re
   const { a, flw } = seed(12_500, { status: 'IN_PROGRESS', deliveryFee: 2_500, deliveryFeeState: 'BOOKED', category: 'physical_goods' });
   const options: any = await cancelAction(db.client(), 'seller', 'cancelOptions', { agreementId: ID });
   assert.deepEqual([options.refundPreview.SELLER_CANCEL.refund, options.refundPreview.SELLER_CANCEL.feeKept, options.refundPreview.SELLER_CANCEL.deliveryKept, options.refundPreview.SELLER_CANCEL.recoverFromSeller],
-    [10_000, 250, 2_500, 0], 'paid 12,750 less the 250 payment fee and the 2,500 courier fee');
+    [10_000, 462.5, 2_500, 0], 'paid 12,962.50 less the 462.50 fee and the 2,500 courier fee');
   process.env.REFUND_SEND_COST_NGN = '0';
   const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'SELLER_CANCEL' };
   await refunds(stream(a, cancelled), {} as any, () => {});
@@ -271,7 +271,7 @@ test('a shop that took a paid order for an item it no longer had owes nothing: t
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_000]);
   assert.equal(db.rows('FeeRecovery').length, 0);
-  assert.equal(db.rows('Refund')[0].feeKept, 100);
+  assert.equal(db.rows('Refund')[0].feeKept, 275);
 });
 
 test('an open row from an earlier deal is not taken from the seller’s next payout, and stays open', async () => {
@@ -291,8 +291,8 @@ for (const reason of ['NOT_ACCEPTED', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'] as 
     await refunds(stream(a, cancelled), {} as any, () => {});
     assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_000]);
     assert.equal(db.rows('FeeRecovery').length, 0);
-    assert.equal(db.rows('Refund')[0].feeKept, 100);
-    assert.match(db.rows('Activity').find(r => r.userId === 'buyer' && /^Refund/.test(r.heading))!.supportingText, /The ₦ 100\.00 payment fee isn’t refundable\.$/);
+    assert.equal(db.rows('Refund')[0].feeKept, 275);
+    assert.match(db.rows('Activity').find(r => r.userId === 'buyer' && /^Refund/.test(r.heading))!.supportingText, /The ₦ 275\.00 payment fee isn’t refundable\.$/);
   });
 }
 

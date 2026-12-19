@@ -15,7 +15,10 @@
     "newSellerOrderCap": 50000
   },
   "rates": {
-    "gatewayFeeRate": 0.02,
+    "gatewayFeeRate": 0.025,
+    "feeFlat": 150,
+    "feeMin": 250,
+    "feeCap": 5000,
     "internationalCardRate": 0.048,
     "cleerServiceFeeRate": 0,
     "silverCashbackRate": 0.1,

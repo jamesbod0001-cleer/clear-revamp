@@ -5,7 +5,7 @@ const H = 3_600_000;
 export const RULES = Object.freeze({
   // What a person may pay or be paid in a day (CBN tiered KYC). ID: NIN or BVN. BOTH: NIN and BVN.
   limits: { PHONE: 50_000, ID: 50_000, BOTH: 200_000, BUSINESS: 20_000_000 },
-  fees: { gatewayRate: 0.02, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
+  fees: { gatewayRate: 0.025, flat: 150, min: 250, cap: 5000, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
   payouts: { newBankHoldMs: 1 * H, changedBankHoldMs: 24 * H, nameMatchMin: 0.85 },
@@ -39,7 +39,7 @@ export function urgencyPhase(leftMs, windowMs, paused = false) {
   return 'urgent';
 }
 
-export const gatewayFee = amount => Math.round(amount * RULES.fees.gatewayRate * 100) / 100;
+export const gatewayFee = amount => amount > 0 ? Math.min(RULES.fees.cap, Math.max(RULES.fees.min, Math.round((amount * RULES.fees.gatewayRate + RULES.fees.flat) * 100) / 100)) : 0;
 
 // ---------------- v7 · cancellation fee policy (mirror of amplify/functions/shared/rules.ts) ----------------
 export const FEE_POLICY = Object.freeze({

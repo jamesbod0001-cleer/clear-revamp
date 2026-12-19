@@ -4,12 +4,21 @@ import { FakeDb } from '../test-support/fake-backend';
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
 const { guardFunding, guardPaymentMethodResponse } = await import('../functions/flutterwave-proxy/limit-guard');
-// The buyer pays the deal amount plus their 2% payment fee: 1000 + 20.
-const body = { payment_method_id: 'pmd-buyer', amount: 1020, reference: 'abcd1234-ref', account_type: 'dynamic', customer_id: 'cust-buyer', meta: { cleer_agreement_id: 'a' } };
+// The buyer pays the deal amount plus the Cleer fee: 1000 + 250.
+const body = { payment_method_id: 'pmd-buyer', amount: 1250, reference: 'abcd1234-ref', account_type: 'dynamic', customer_id: 'cust-buyer', meta: { cleer_agreement_id: 'a' } };
 beforeEach(() => {
   db.tables.clear();
   for (const id of ['buyer', 'seller']) db.seed('User', { id, accountStatus: 'ACTIVE', paymentCustomerSandboxId: `cust-${id}` });
   db.seed('Agreement', { id: 'a', amount: 1000, currency: 'NGN', status: 'AWAITING_FUNDING', initiatorRole: 'SENDER', acceptedAt: '2026-01-01T00:00:00Z', senderId: 'buyer', recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '044', participants: ['buyer', 'seller'] });
+  // The buyer has already had their free first deal, so this one carries the fee.
+  db.seed('Agreement', { id: 'earlier', amount: 1000, currency: 'NGN', status: 'RELEASED', fundedAt: '2026-01-01T00:00:00Z', senderId: 'buyer', recipientId: 'seller' });
+  db.seed('IdentityClaim', { id: 'FREEDEAL|buyer|1', userId: 'freedeal:earlier' });
+});
+test('a buyer’s first deal is collected with no fee, and the fee-inclusive amount is refused', async () => {
+  db.table('IdentityClaim').delete('FREEDEAL|buyer|1');
+  await assert.rejects(call('POST', '/charges'), /PRICE_CHANGED/);
+  await call('POST', '/charges', { ...body, amount: 1000 });
+  assert.equal(db.table('Agreement').get('a')!.feeWaived, true);
 });
 const call = (method: string, route: string, payload = body, sub = 'buyer') => guardFunding(method, route, null, { sub }, JSON.stringify(payload));
 test('funding rejects altered amounts, foreign customers, static topups and wrong currencies', async () => {
@@ -104,10 +113,10 @@ test('bank transfer and USSD collect the buyer’s payment fee, the same total a
   assert.equal(db.rows('Agreement')[0].feeWaived, false, 'the waiver comes off before anything is collected');
   await call('POST', '/virtual-accounts', body);
   db.seed('Agreement', { ...db.rows('Agreement')[0], feeBearer: 'SPLIT', feeWaived: false });
-  await call('POST', '/virtual-accounts', { ...body, amount: 1010 });
+  await call('POST', '/virtual-accounts', { ...body, amount: 1125 });
   // The payment record holds what the buyer is asked to send.
   db.seed('Agreement', { ...db.rows('Agreement')[0], feeBearer: 'SENDER' });
   const { prepareCollection } = await import('../functions/flutterwave-proxy/limit-guard');
   const intent = await prepareCollection('POST', '/virtual-accounts', JSON.stringify({ ...body, reference: 'transfer-ref-1' }), 'buyer');
-  assert.equal(intent!.amount, 1020);
+  assert.equal(intent!.amount, 1250);
 });

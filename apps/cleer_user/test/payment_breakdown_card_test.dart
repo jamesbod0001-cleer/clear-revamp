@@ -14,7 +14,7 @@ void main() {
     expect(find.text('₦10,000'), findsOneWidget);
     expect(find.text('Delivery'), findsOneWidget);
     expect(find.text('₦2,500'), findsOneWidget);
-    expect(find.text('Payment fee (2%)'), findsOneWidget);
+    expect(find.text('Cleer fee'), findsOneWidget);
     expect(find.text('₦250'), findsOneWidget);
     expect(_total(tester), '₦12,750');
     await snap(tester, 'breakdown-buyer-delivery');

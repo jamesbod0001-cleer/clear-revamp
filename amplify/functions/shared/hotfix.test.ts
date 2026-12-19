@@ -230,14 +230,17 @@ test('product rules match across backend, web and app', async () => {
 
 test('level perks, fee sharing and deadlines', async () => {
     const { feeShares, cashbackFor, milestoneSilenceOver, decisionOverdue } = await import('./level-perks');
-    assert.deepEqual(feeShares(1000, 'SENDER'), { buyer: 20, seller: 0 });
-    assert.deepEqual(feeShares(1000, null), { buyer: 20, seller: 0 });
-    assert.deepEqual(feeShares(1000, 'RECIPIENT'), { buyer: 0, seller: 20 });
-    assert.deepEqual(feeShares(1000, 'SPLIT'), { buyer: 10, seller: 10 });
+    assert.deepEqual(feeShares(1000, 'SENDER'), { buyer: 250, seller: 0 });
+    assert.deepEqual(feeShares(1000, null), { buyer: 250, seller: 0 });
+    assert.deepEqual(feeShares(1000, 'RECIPIENT'), { buyer: 0, seller: 250 });
+    assert.deepEqual(feeShares(1000, 'SPLIT'), { buyer: 125, seller: 125 });
+    // 2.5% + ₦150, never below ₦250 or above ₦5,000.
+    assert.deepEqual(feeShares(10_000, 'SENDER'), { buyer: 400, seller: 0 });
+    assert.deepEqual(feeShares(1_000_000, 'SENDER'), { buyer: 5000, seller: 0 });
     // Only a deal already paid under a retired fee-free promo still carries feeWaived; its figures stay as collected.
     assert.deepEqual(feeShares(1000, 'SENDER', true), { buyer: 0, seller: 0 });
     assert.deepEqual(feeShares(1000, 'RECIPIENT', true), { buyer: 0, seller: 0 });
-    assert.deepEqual(feeShares(1000, 'SENDER', false), { buyer: 20, seller: 0 });
+    assert.deepEqual(feeShares(1000, 'SENDER', false), { buyer: 250, seller: 0 });
     assert.equal(cashbackFor('SILVER', 20), 2);
     assert.equal(cashbackFor('GOLD', 20), 5);
     assert.equal(cashbackFor('PLATINUM', 20), 5);

@@ -22,7 +22,7 @@ const { collaboratorPayoutAmounts } = await import('../functions/shared/collabor
 
 const ID = 'dlv01234-ffff', REF = 'dlv01234-ref';
 const past = new Date(Date.now() - 60_000).toISOString();
-const ITEM = 10000, DELIVERY = 2500, TOTAL = 12500, FEE = 250, PAID = 12750;
+const ITEM = 10000, DELIVERY = 2500, TOTAL = 12500, FEE = 462.5, PAID = 12962.5;
 const charge = { id: 'chg_1', status: 'succeeded', amount: PAID, currency: 'NGN', reference: REF, meta: { cleer_agreement_id: ID } };
 
 function seed(agreement: Record<string, unknown> = {}) {

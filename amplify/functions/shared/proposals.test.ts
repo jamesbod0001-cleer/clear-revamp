@@ -7,11 +7,13 @@ import { countingDeals, feeOfferFor, monthlyFeeBack, nextProposedLevel, proposed
 
 // The two pricing proposals are built switched off. These prove off changes nothing, and on works as designed
 // (Fee-2-Checkout "Free · deal 3 of your first 5"; Back-5-Level "2 more deals to Gold").
+// The tests use five free deals and a fee ceiling between the two deal sizes below, whatever the live settings are.
 const ON = {
   ...RULES.proposals,
-  firstDealsFree: { ...RULES.proposals.firstDealsFree, on: true },
+  firstDealsFree: { on: true, deals: 5, maxFeePerDeal: 3_900 },
   levelPerks: { ...RULES.proposals.levelPerks, on: true },
 } as ProposalRules;
+const OFF = { ...RULES.proposals, firstDealsFree: { ...RULES.proposals.firstDealsFree, on: false } } as ProposalRules;
 
 const setup = () => {
   const db = new FakeDb();
@@ -19,12 +21,13 @@ const setup = () => {
   return { db, client: db.client(), deal };
 };
 
-test('both proposals ship switched off, the same in the app', async () => {
-  assert.equal(RULES.proposals.firstDealsFree.on, false);
+test('the free first deal is on for one deal and level perks are off, the same in the app', async () => {
+  assert.equal(RULES.proposals.firstDealsFree.on, true);
+  assert.equal(RULES.proposals.firstDealsFree.deals, 1);
   assert.equal(RULES.proposals.levelPerks.on, false);
   const { readFile } = await import('node:fs/promises');
   const dart = await readFile(new URL('../../../packages/cleer_core/lib/config/cleer_rules.dart', import.meta.url), 'utf8');
-  assert.match(dart, /firstDealsFreeOn = false/);
+  assert.match(dart, /firstDealsFreeOn = true/);
   assert.match(dart, /levelPerksOn = false/);
   assert.match(dart, new RegExp(`firstDealsFreeCount = ${RULES.proposals.firstDealsFree.deals};`));
 });
@@ -32,11 +35,11 @@ test('both proposals ship switched off, the same in the app', async () => {
 test('off: the payment guard only takes an old waiver off, and the buyer pays the fee', async () => {
   const { db, client, deal } = setup();
   const a = deal('d1', { feeWaived: true });
-  const after: any = await settleFeeOffer(client, a);
+  const after: any = await settleFeeOffer(client, a, OFF);
   assert.equal(after.feeWaived, false);
-  assert.equal(collectTotal({ ...after, feeWaived: true }), 153_000, 'a waiver on an unpaid deal never counts while off');
+  assert.equal(collectTotal({ ...after, feeWaived: true }, OFF), 153_900, 'a waiver on an unpaid deal never counts while off');
   assert.equal(db.rows('IdentityClaim').length, 0);
-  assert.equal(await feeOfferFor(client, a), null);
+  assert.equal(await feeOfferFor(client, a, OFF), null);
 });
 
 test('on: a buyer’s first 5 deals are free, the same deal keeps its slot, and the 6th is charged', async () => {
@@ -53,7 +56,7 @@ test('on: a buyer’s first 5 deals are free, the same deal keeps its slot, and 
   assert.equal(db.rows('IdentityClaim').length, 5, 'paying twice for the same deal takes no new slot');
   const sixth: any = await settleFeeOffer(client, (db.table('Agreement') as any).get('d6')!, ON);
   assert.equal(sixth.feeWaived ?? false, false);
-  assert.equal(collectTotal(sixth, ON), 153_000);
+  assert.equal(collectTotal(sixth, ON), 153_900);
   assert.equal(await feeOfferFor(client, (db.table('Agreement') as any).get('d6')!, ON), null);
 });
 
@@ -98,4 +101,17 @@ test('Silver gets the fee back on one deal a month, only while the proposal is o
   assert.equal(monthlyFeeBack('SILVER', 900, 1, ON), 0);
   assert.equal(monthlyFeeBack(null, 900, 0, ON), 0);
   assert.equal(monthlyFeeBack('SILVER', 900, 0), 0, 'off by default');
+});
+
+test('live setting: a buyer’s first deal up to ₦100,000 is free, a bigger one is charged, and the second is charged', async () => {
+  const { db, client, deal } = setup();
+  const big: any = await settleFeeOffer(client, deal('big', { amount: 150_000 }));
+  assert.equal(big.feeWaived ?? false, false, 'above ₦100,000 the fee is charged and the free deal is kept');
+  const first: any = await settleFeeOffer(client, deal('first', { amount: 100_000 }));
+  assert.equal(first.feeWaived, true);
+  assert.equal(collectTotal(first), 100_000);
+  const second: any = await settleFeeOffer(client, deal('second', { amount: 100_000 }));
+  assert.equal(second.feeWaived ?? false, false);
+  assert.equal(collectTotal(second), 102_650);
+  assert.equal(db.rows('IdentityClaim').length, 1);
 });

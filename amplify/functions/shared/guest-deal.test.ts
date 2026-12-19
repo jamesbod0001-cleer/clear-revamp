@@ -69,7 +69,7 @@ test('a guest order from a fixed-price link: accepted, address sealed, number ke
   assert.equal(a.invitedPhone, NG);
   assert.equal(a.deliveryChoice, 'SELF');
   assert.ok(!String(a.deliveryDropoff).includes('Adeniyi'), 'the address is sealed');
-  assert.equal(r.total, 25_500, 'the buyer pays the 2% fee');
+  assert.equal(r.total, 25_775, 'the buyer pays the Cleer fee');
 });
 
 test('refused: an open amount, over the per-deal limit, the seller’s own number, a closed link or a paused pay code', async () => {

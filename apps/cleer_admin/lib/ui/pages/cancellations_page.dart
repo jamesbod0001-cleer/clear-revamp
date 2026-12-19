@@ -83,7 +83,7 @@ class CancellationsPage extends ConsumerWidget {
             KitTile(
               icon: Icons.event_busy_outlined,
               title: 'Cancelled in the last 30 days',
-              help: 'Each cancelled deal, why it was cancelled and what happened to the 2% fee. Tap one to open the deal.',
+              help: 'Each cancelled deal, why it was cancelled and what happened to the Cleer fee. Tap one to open the deal.',
               child: KitTable(
                 columns: const ['Deal', 'Amount', 'Why it was cancelled', 'What happened to the fee', 'Cancelled'],
                 flex: const [2, 2, 4, 4, 3],

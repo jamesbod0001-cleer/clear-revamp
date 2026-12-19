@@ -11,7 +11,7 @@ const send = async (type: string, data: any) => {
   return handler({ body, headers: { 'Flutterwave-Signature': createHmac('sha256', 'hash').update(body).digest('base64') } }, {} as any, () => {}) as any;
 };
 const id = 'abcd1234-ffff', reference = 'abcd1234-ref';
-const charge = { id: 'chg_1', amount: 1020, currency: 'NGN', reference, status: 'succeeded', meta: { cleer_agreement_id: id } };
+const charge = { id: 'chg_1', amount: 1250, currency: 'NGN', reference, status: 'succeeded', meta: { cleer_agreement_id: id } };
 function seed() {
   db.seed('Agreement', { id, status: 'AWAITING_FUNDING', amount: 1000, currency: 'NGN', senderId: 'buyer', recipientId: 'seller', initiatorRole: 'SENDER', acceptedAt: '2026-01-01T00:00:00Z', disbursementType: 'ONE_TIME' });
   db.seed('Transaction', { id: 'tx', agreementId: id, reference, amount: 1000, status: 'PENDING', flutterwaveId: 'chg_1' });
