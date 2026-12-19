@@ -1,11 +1,22 @@
 // A person's deals are read from the two indexes that hold them (as seller, as buyer), not by reading every deal on
 // Cleer and keeping theirs. The query is made by rewriting the existing list query, so it asks for the same fields.
 import 'package:amplify_api/amplify_api.dart';
+import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/models/ModelProvider.dart';
 import 'package:cleer_api/src/services/api/amplify_agreement_service_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Building a real query reads the list of models from the API plugin, so the test adds it (nothing is connected).
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    try {
+      await Amplify.addPlugin(AmplifyAPI(options: APIPluginOptions(modelProvider: ModelProvider.instance)));
+    } on AmplifyAlreadyConfiguredException {
+      // Another test in this run already set it up.
+    }
+  });
+
   const list = r'query listAgreements($filter: ModelAgreementFilterInput, $limit: Int, $nextToken: String) { listAgreements(filter: $filter, limit: $limit, nextToken: $nextToken) { items { id status } nextToken } }';
 
   test('the list query becomes an index query for the seller side and the buyer side', () {
