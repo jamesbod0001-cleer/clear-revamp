@@ -14,6 +14,7 @@ import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_ui/widgets/form_error.dart';
 import 'package:cleer/ui/profile/payout_destination/view_model/payout_destination_view_model.dart';
+import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -38,6 +39,9 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
     ref.watch(getBanksProvider(CountryCode.NG));
 
     ref.watch(payoutDestinationViewModelProvider);
+    // A second or replacement account waits 24 hours before money goes to it (the server's new-bank rule). Say so
+    // before the person adds it, not when a payout is late. A first account has no such wait.
+    final hasBankAlready = (ref.watch(userPayoutDestinationsProvider).value ?? const []).isNotEmpty;
     final viewModel = ref.read(payoutDestinationViewModelProvider.notifier);
     final resolveAccountCommand =
         viewModel.resolveAccountForPayoutDestinationCommand;
@@ -299,6 +303,36 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                 },
               ),
               Gap(Dimens.spacing.sp32),
+              if (hasBankAlready) ...[
+                Container(
+                  key: const ValueKey('add-bank-wait-warning'),
+                  padding: .all(Dimens.padding.p8),
+                  decoration: BoxDecoration(
+                    color: context.color.grayComponent,
+                    borderRadius: BorderRadius.circular(Dimens.radius.r8),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(top: Dimens.padding.p3),
+                        child: PhosphorIcon(PhosphorIconsRegular.warning, color: context.color.grey800),
+                      ),
+                      Gap(Dimens.spacing.sp12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          children: [
+                            Text(l10n.addBankWaitWarningTitle, style: context.typo.titleSmall.copyWith(color: context.color.grey800)),
+                            Text(l10n.addBankWaitWarningBody, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Gap(Dimens.spacing.sp12),
+              ],
               Container(
                 padding: .all(Dimens.padding.p8),
                 decoration: BoxDecoration(

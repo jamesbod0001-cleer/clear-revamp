@@ -179,6 +179,9 @@ otpLimits.grantReadWriteData(backend.clientWrite.resources.lambda);
 // first, and which account was first is remembered there (shared/new-bank-hold.ts).
 otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
 (backend.processPayouts.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Referral reward withdrawals apply the same new-bank wait, so they read the same records.
+otpLimits.grantReadWriteData(backend.growthAction.resources.lambda);
+(backend.growthAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
 otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);
 (backend.adminAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
