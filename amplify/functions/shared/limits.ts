@@ -2,13 +2,21 @@ import { createHmac } from 'node:crypto';
 import { RULES } from './rules';
 import { toKobo, fromKobo } from './money';
 
-/** Account limits are LIFETIME volume per tier (sum of agreements that reached FUNDED, either side). */
+/**
+ * Account limits are DAILY per tier, as CBN's tiered KYC sets them (RULES.limits): the item price a person pays or is
+ * paid in one Lagos day. A day's use is counted when money is held for a deal and given back if that hold is released
+ * the same day. lifetimeVolume is still kept, for the record and for number recovery, but no longer limits anyone.
+ */
 export const TIER_LIMITS = RULES.limits;
 export type Tier = keyof typeof TIER_LIMITS;
-const NEXT: Record<Tier, Tier | null> = { PHONE: 'NIN', NIN: 'BUSINESS', BUSINESS: null };
+const NEXT: Record<Tier, Tier | null> = { PHONE: 'NIN', NIN: 'BOTH', BOTH: 'BUSINESS', BUSINESS: null };
 
-export const tierOf = (u: { kycTier?: string | null }): Tier =>
-  (u.kycTier === 'NIN' || u.kycTier === 'BUSINESS') ? u.kycTier : 'PHONE';
+/** The date in Lagos (UTC+1, no daylight saving), which is the day a limit runs over. */
+export const lagosDay = (now: number = Date.now()) => new Date(now + 3_600_000).toISOString().slice(0, 10);
+
+/** NIN is one verified number (NIN or BVN); BOTH is that plus the other one (secondIdAt, set when it is verified). */
+export const tierOf = (u: { kycTier?: string | null; secondIdAt?: string | null }): Tier =>
+  u.kycTier === 'BUSINESS' ? 'BUSINESS' : u.kycTier === 'NIN' ? (u.secondIdAt ? 'BOTH' : 'NIN') : 'PHONE';
 
 /**
  * Where ID is required from day one (production), a phone-only account can transact nothing until it is verified.
@@ -18,10 +26,15 @@ export const idRequired = (source: Record<string, string | undefined> = process.
 export const limitFor = (tier: Tier, source: Record<string, string | undefined> = process.env) =>
   tier === 'PHONE' && idRequired(source) ? 0 : TIER_LIMITS[tier];
 
-export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: number | null; reservedVolume?: number | null }) {
+type LimitUser = { kycTier?: string | null; secondIdAt?: string | null; dayVolume?: number | null; dayVolumeDate?: string | null };
+/** What the account has used of today's allowance: nothing once the Lagos date has moved on. */
+export const dayUsed = (user: LimitUser, now: number = Date.now()) =>
+  user.dayVolumeDate === lagosDay(now) ? Math.max(0, user.dayVolume ?? 0) : 0;
+
+export function describeLimit(user: LimitUser, now: number = Date.now()) {
   const tier = tierOf(user);
   const limit = limitFor(tier);
-  const used = fromKobo(toKobo(Math.max(0, user.lifetimeVolume ?? 0)) + toKobo(Math.max(0, user.reservedVolume ?? 0)));
+  const used = fromKobo(toKobo(dayUsed(user, now)));
   const next = NEXT[tier];
   return { tier, limit, used, remaining: Math.max(0, limit - used), nextTier: next, nextLimit: next ? limitFor(next) : null };
 }
@@ -29,7 +42,8 @@ export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: 
 /** What the account holder can do next, by tier. The top tier has no further check to pass. */
 const NEXT_STEP: Record<Tier, string> = {
   PHONE: 'Verify your NIN to continue.',
-  NIN: 'Verify your business to continue.',
+  NIN: 'Add your BVN to raise it, or try again tomorrow.',
+  BOTH: 'Try again tomorrow, or contact Cleer Support to raise it.',
   BUSINESS: 'Contact Cleer Support to continue.',
 };
 
@@ -57,7 +71,7 @@ export class LimitExceededError extends Error {
     // An account with no allowance at all has not reached a limit: it has not been verified yet.
     super(limitFor(tier) === 0
       ? `LIMIT_EXCEEDED|${ID_REQUIRED_TEXT}`
-      : `LIMIT_EXCEEDED|Your account can transact ₦${limitFor(tier).toLocaleString('en-NG')} in total and has ₦${remaining.toLocaleString('en-NG')} left. ${NEXT_STEP[tier]}`);
+      : `LIMIT_EXCEEDED|Your account can pay or be paid ₦${limitFor(tier).toLocaleString('en-NG')} a day and has ₦${remaining.toLocaleString('en-NG')} left today. ${NEXT_STEP[tier]}`);
     this.name = 'LIMIT_EXCEEDED';
     this.idRequired = limitFor(tier) === 0;
   }

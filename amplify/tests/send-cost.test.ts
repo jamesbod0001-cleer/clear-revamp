@@ -341,7 +341,7 @@ test('a new seller’s first bank, saved in the last hour, holds the payout for 
   assert.deepEqual(sent(flw), [9_975]);
 }));
 
-test('a first bank more than an hour old pays at once; with nowhere to check it is a first bank, it waits the day', async () => {
+test('a bank more than an hour old pays at once, with or without a record that it is the first', async () => {
   await withSecurity(async () => {
     const { flw } = seed(10_000);
     db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(Date.now() - 61 * 60_000).toISOString() });
@@ -349,23 +349,23 @@ test('a first bank more than an hour old pays at once; with nowhere to check it 
     assert.equal(flw.transfers.length, 1);
     assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, undefined);
   });
-  // No security table: nothing says this is the person's first bank, so the careful wait applies.
+  // No security table: nothing says this is the person's first bank. Owner, 18 Dec 2026: the wait is the same hour.
   const { flw } = seed(10_000);
   const savedAt = Date.now() - 61 * 60_000;
   db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(savedAt).toISOString() });
   await payouts({});
-  assert.equal(flw.transfers.length, 0);
-  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + 24 * H);
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, undefined);
 });
 
-test('a bank added to an account that already has one waits a day, not an hour', () => withSecurity(async () => {
+test('a bank added to an account that already has one waits the same hour, not a day', () => withSecurity(async () => {
   const { flw } = seed(10_000);
-  const savedAt = Date.now() - 5 * H;
+  const savedAt = Date.now() - 30 * 60_000;
   db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(savedAt).toISOString() });
   db.seed('PayoutDestination', { accountNumber: '2222222222', bankCode: '044', accountName: 'Seller Person', userId: 'seller', currency: 'NGN', createdAt: new Date(NEW_BANK_HOLD_FROM_MS - 1000).toISOString() });
   await payouts({});
   assert.equal(flw.transfers.length, 0);
-  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + 24 * H);
+  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + H);
 }));
 
 test('removing the old account and adding another does not make a seller new again', () => withSecurity(async (table) => {
@@ -373,11 +373,12 @@ test('removing the old account and adding another does not make a seller new aga
   assert.equal(await claimFirstBank('seller', { accountNumber: '2222222222', bankCode: '044' }), true);
   assert.equal(await claimFirstBank('seller', { accountNumber: '2222222222', bankCode: '044' }), true, 'the same account is still the first');
   const { flw } = seed(10_000);
-  const savedAt = Date.now() - 5 * H;
+  const savedAt = Date.now() - 30 * 60_000;
   db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(savedAt).toISOString() });
   await payouts({});
+  // Owner, 18 Dec 2026: a replacement account waits the same hour as a first one.
   assert.equal(flw.transfers.length, 0);
-  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + 24 * H);
+  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + H);
   assert.equal(table.items.get('FIRSTBANK#seller').accountNumber, '2222222222', 'the first account on record is unchanged');
   assert.equal(await claimFirstBank('seller', { accountNumber: '1', bankCode: '2' }, table, undefined), false, 'nowhere to keep it: not a first bank');
   // isFirstBank: the only saved account, and the one on record.

@@ -231,14 +231,17 @@ String userErrorText(Object e, {String? message}) {
   return tr.errWithCode(text, code);
 }
 
-/// shared/limits.ts LimitExceededError: "…transact ₦LIMIT in total and has ₦LEFT left. Next step." The amounts and
+/// shared/limits.ts LimitExceededError: "…pay or be paid ₦LIMIT a day and has ₦LEFT left today. Next step." The amounts and
 /// the next step are read from it; the words are the app's own.
 String limitExceededText(String? serverText) {
   final t = serverText ?? '';
   final amounts = RegExp(r'₦([\d,]+(?:\.\d+)?)').allMatches(t).map((m) => '₦${m.group(1)}').toList();
   // Where ID is required before the first transaction there is no limit to quote (limits.ts ID_REQUIRED_TEXT).
   if (amounts.isEmpty && t.contains('first transaction')) return '${tr.verifyIdToStart}. ${tr.verifyIdToStartBody}';
-  final next = t.contains('NIN') ? tr.verifyYourNinToContinue : t.contains('business') ? tr.verifyYourBusinessToContinue : tr.limitContactSupportToContinue;
+  final next = t.contains('NIN') ? tr.verifyYourNinToContinue
+      : t.contains('BVN') ? tr.limitAddBvnOrTomorrow
+      : t.contains('tomorrow') ? tr.limitTryAgainTomorrow
+      : t.contains('business') ? tr.verifyYourBusinessToContinue : tr.limitContactSupportToContinue;
   if (amounts.length < 2) return '${tr.accountLimitReached}. $next.';
   return tr.limitExceededAmounts(amounts[0], amounts[1], next);
 }

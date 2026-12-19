@@ -77,7 +77,7 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const Key('limit-sheet-title'))).data, 'Verify your ID to start');
       expect(
         tester.widget<Text>(find.byKey(const Key('limit-sheet-body'))).data,
-        'Cleer checks who you are before any money moves. It takes about 2 minutes. After that you can transact up to ₦1,000,000 in total.',
+        'Cleer checks who you are before any money moves. It takes about 2 minutes. After that you can pay or be paid up to ₦50,000 a day.',
       );
       expect(find.textContaining('₦0'), findsNothing);
       expect(find.textContaining('₦50,000'), findsNothing);
@@ -92,7 +92,7 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const Key('limit-sheet-title'))).data, 'Verify your NIN to continue');
       expect(
         tester.widget<Text>(find.byKey(const Key('limit-sheet-body'))).data,
-        '₦2,500 is more than your remaining ₦2,000. Unverified accounts can transact below ₦50,000 in total. '
+        '₦2,500 is more than your remaining ₦2,000. Unverified accounts can transact below ₦50,000 a day. '
         'Verification is required before reaching ₦50,000. Verifying raises it to ₦1,000,000.',
       );
       expect(tester.takeException(), isNull);
@@ -102,7 +102,7 @@ void main() {
       const other = AccountLimit(tier: KycTier.phone, limit: 30000, used: 29000, remaining: 1000, nextTier: KycTier.nin, nextLimit: 800000);
       await pumpScreen(tester, const Scaffold(body: LimitReachedSheet(limit: other, amount: 2500)));
       final body = tester.widget<Text>(find.byKey(const Key('limit-sheet-body'))).data!;
-      expect(body, contains('below ₦30,000 in total'));
+      expect(body, contains('below ₦30,000 a day'));
       expect(body, contains('raises it to ₦800,000'));
       expect(body, isNot(contains('50,000')));
     });
@@ -119,8 +119,8 @@ void main() {
 
     test('an ordinary limit refusal still quotes its amounts', () {
       final text = userErrorText(DataFailure.unknown(
-          code: 'LIMIT_EXCEEDED', message: 'Your account can transact ₦50,000 in total and has ₦2,000 left. Verify your NIN to continue.'));
-      expect(text, 'Your account can transact ₦50,000 in total and has ₦2,000 left. Verify your NIN to continue.');
+          code: 'LIMIT_EXCEEDED', message: 'Your account can pay or be paid ₦50,000 a day and has ₦2,000 left today. Verify your NIN to continue.'));
+      expect(text, 'Your account can pay or be paid ₦50,000 a day and has ₦2,000 left today. Verify your NIN to continue.');
     });
   });
 

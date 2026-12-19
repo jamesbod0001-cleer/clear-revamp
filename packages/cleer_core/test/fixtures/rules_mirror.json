@@ -2,7 +2,8 @@
   "note": "Generated from amplify/functions/shared/rules.ts by amplify/tests/rules-mirror.test.ts. Do not edit by hand.",
   "naira": {
     "limitPhone": 50000,
-    "limitId": 1000000,
+    "limitId": 50000,
+    "limitBoth": 200000,
     "limitBusiness": 20000000,
     "mutualCancelReviewAbove": 50000,
     "minDealAmount": 1500,

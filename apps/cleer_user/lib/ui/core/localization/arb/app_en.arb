@@ -8170,7 +8170,9 @@
     }
   },
   "limitContactSupportToContinue": "Contact Cleer Support to continue",
-  "limitExceededAmounts": "Your account can transact {limit} in total and has {left} left. {next}.",
+  "limitExceededAmounts": "Your account can pay or be paid {limit} a day and has {left} left today. {next}.",
+  "limitAddBvnOrTomorrow": "Add your BVN to raise it, or try again tomorrow",
+  "limitTryAgainTomorrow": "Try again tomorrow, or contact Cleer Support to raise it",
   "@limitExceededAmounts": {
     "placeholders": {
       "limit": {
@@ -13368,7 +13370,7 @@
     }
   },
   "buy2LimitRaise": "Raise my limit",
-  "buy2LimitLifetime": "Your limit counts every deal you’ve done on Cleer, not just open ones, so finishing a deal doesn’t free it up.",
+  "buy2LimitLifetime": "Your limit is for one day. It starts again at midnight, Lagos time.",
   "buy2ReorderTitle": "Order again",
   "buy2ReorderHeading": "Order again?",
   "buy2ReorderEntry": "Order this again",
@@ -13648,7 +13650,7 @@
   "idUnderageWrongDob": "My date of birth is wrong",
   "verifyIdToStart": "Verify your ID to start",
   "verifyIdToStartBody": "Cleer checks who you are before any money moves. It takes about 2 minutes.",
-  "verifyIdToStartAllows": "After that you can transact up to {amount} in total.",
+  "verifyIdToStartAllows": "After that you can pay or be paid up to {amount} a day.",
   "@verifyIdToStartAllows": {
     "placeholders": {
       "amount": {
@@ -13656,7 +13658,7 @@
       }
     }
   },
-  "unverifiedAccountsBelow": "Unverified accounts can transact below {amount} in total. Verification is required before reaching {amount}.",
+  "unverifiedAccountsBelow": "Unverified accounts can transact below {amount} a day. Verification is required before reaching {amount}.",
   "@unverifiedAccountsBelow": {
     "placeholders": {
       "amount": {
@@ -13667,7 +13669,7 @@
   "kycTierPhoneNeeds": "Phone number confirmed",
   "kycTierNinNeeds": "NIN or BVN + selfie",
   "kycVerifyLaterRequired": "Verify later · needed before your first transaction",
-  "kycVerifyLaterBelow": "Verify later · transact below {amount} in total",
+  "kycVerifyLaterBelow": "Verify later · transact below {amount} a day",
   "@kycVerifyLaterBelow": {
     "placeholders": {
       "amount": {

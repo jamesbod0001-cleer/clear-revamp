@@ -38,13 +38,15 @@ class FeePlan {
   }
 }
 
-/// Account tiers. Limits are lifetime account limits, not per transaction.
+/// Account tiers. Limits are what a person may pay or be paid in one Lagos day (CBN tiered KYC), not lifetime.
 enum KycTierRule { phone, id, business }
 
 abstract final class CleerRules {
-  // Account limits (₦, lifetime per account)
+  // Account limits (₦ a day per account). limitId: NIN or BVN (CBN Tier 1). limitBoth: NIN and BVN (Tier 2).
+  // limitPhone is the testing allowance only: live accounts verify before their first transaction.
   static const int limitPhone = 50000;
-  static const int limitId = 1000000;
+  static const int limitId = 50000;
+  static const int limitBoth = 200000;
   static const int limitBusiness = 20000000;
   static int limitFor(KycTierRule t) => switch (t) {
         KycTierRule.phone => limitPhone,

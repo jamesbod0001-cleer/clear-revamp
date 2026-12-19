@@ -77,6 +77,7 @@ export const VolumeLedger = a.model({
   userId: a.id().required(),
   agreementId: a.id().required(),
   amount: a.float().required(),
+  day: a.string(), // the Lagos date the hold was made on: today's allowance is given back only if it is released that day
   createdAt: a.datetime(),
 }).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 

@@ -4,7 +4,14 @@
 const H = 3_600_000;
 
 export const RULES = {
-  limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  // CBN three-tier KYC for individuals (Customer Due Diligence Regulations 2023, reg. 16; circular of 1 Dec 2023), owner
+  // 18 Dec 2026. Each figure is the most a person may pay or be paid in one Lagos day (item price only: delivery money
+  // passes through). NIN = one of NIN or BVN (Tier 1). BOTH = NIN and BVN (Tier 2). BUSINESS is Cleer's own ceiling
+  // for a CAC-registered business: the tiers are for individuals. PHONE is the allowance on testing deploys only:
+  // where ID is required from day one (production) an account with neither number can transact nothing (limits.ts).
+  // Not built: Tier 3 (address proof, no set limit) and the Tier 1 / Tier 2 balance caps (₦300,000 / ₦500,000):
+  // Cleer holds no wallet balance for a person (walletEnabled is false).
+  limits: { PHONE: 50_000, NIN: 50_000, BOTH: 200_000, BUSINESS: 20_000_000 },
   // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time) and at most this many
   // a day. Deal updates and security alerts are not suggestions and always come through. A seller's listing with
   // lowStockAt or fewer left shows as running low.

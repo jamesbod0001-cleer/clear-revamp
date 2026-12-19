@@ -13,6 +13,7 @@ void main() {
     final app = <String, num>{
       'limitPhone': CleerRules.limitPhone,
       'limitId': CleerRules.limitId,
+      'limitBoth': CleerRules.limitBoth,
       'limitBusiness': CleerRules.limitBusiness,
       'mutualCancelReviewAbove': CleerRules.mutualCancelReviewAbove,
       'minDealAmount': CleerRules.minDealAmount,

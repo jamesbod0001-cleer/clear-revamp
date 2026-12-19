@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDb } from '../../test-support/fake-backend';
 import { updateVolume } from './volume-reservations';
-import { assertWithinLimit } from './limits';
+import { assertWithinLimit, lagosDay } from './limits';
+const TODAY = lagosDay();
 const setup = (used = 0) => {
   const db = new FakeDb();
-  for (const id of ['buyer', 'seller']) db.seed('User', { id, kycTier: 'PHONE', lifetimeVolume: used });
+  for (const id of ['buyer', 'seller']) db.seed('User', { id, kycTier: 'PHONE', lifetimeVolume: used, dayVolume: used, dayVolumeDate: TODAY });
   return { db, store: db.client().volumeStore, agreement: { id: 'a', senderId: 'buyer', recipientId: 'seller', amount: 3999.99 } };
 };
-test('PHONE threshold is strictly cumulative, including exact ₦50,000', async () => {
+test('PHONE threshold is strictly cumulative over the day, including exact ₦50,000', async () => {
   const { db } = setup(46000);
   await assertWithinLimit(db.client(), 'buyer', 3999.99);
   await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), /LIMIT_EXCEEDED/);
@@ -42,7 +43,7 @@ test('cancelled unpaid reservations free headroom without reducing successful li
 });
 test('seller limit rejection cannot leave a buyer reservation', async () => {
   const { db, store, agreement } = setup();
-  db.seed('User', { id: 'seller', lifetimeVolume: 49000 });
+  db.seed('User', { id: 'seller', lifetimeVolume: 49000, dayVolume: 49000, dayVolumeDate: TODAY });
   await assert.rejects(updateVolume(agreement, 'reserve', store), /LIMIT_EXCEEDED/);
   assert.equal(db.rows('VolumeLedger').length, 0);
 });
@@ -51,15 +52,15 @@ test('legacy ledger rows remain counted and verified accounts allow their exact 
   for (const id of ['buyer', 'seller']) db.seed('VolumeLedger', { id: `a#${id}`, amount: agreement.amount });
   await updateVolume(agreement, 'count', store);
   assert.equal(db.table('User').get('buyer')!.lifetimeVolume, 46000);
-  db.seed('User', { id: 'buyer', kycTier: 'NIN', lifetimeVolume: 996000 });
+  db.seed('User', { id: 'buyer', kycTier: 'NIN', lifetimeVolume: 996000, dayVolume: 46000, dayVolumeDate: TODAY });
   await assertWithinLimit(db.client(), 'buyer', 4000);
 });
 test('the limit message names the next step for the account’s own tier', async () => {
   const { db } = setup(49000);
-  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), /₦1,000 left\. Verify your NIN to continue\./);
-  db.seed('User', { id: 'buyer', kycTier: 'NIN', lifetimeVolume: 999000 });
-  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), (e: Error) => /Verify your business to continue\./.test(e.message) && !/NIN/.test(e.message));
-  db.seed('User', { id: 'buyer', kycTier: 'BUSINESS', lifetimeVolume: 19999000 });
+  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), /₦1,000 left today\. Verify your NIN to continue\./);
+  db.seed('User', { id: 'buyer', kycTier: 'NIN', lifetimeVolume: 999000, dayVolume: 49000, dayVolumeDate: TODAY });
+  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), (e: Error) => /₦50,000 a day/.test(e.message) && /Add your BVN to raise it/.test(e.message) && !/NIN/.test(e.message));
+  db.seed('User', { id: 'buyer', kycTier: 'BUSINESS', lifetimeVolume: 19999000, dayVolume: 19999000, dayVolumeDate: TODAY });
   await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), (e: Error) => /Contact Cleer Support to continue\./.test(e.message) && !/Verify/.test(e.message));
 });
 
@@ -74,4 +75,29 @@ test('a pay code admits only one of two payments that together exceed its buyer 
   await updateVolume(blocked, 'reserve', store, 5000);
   await updateVolume(blocked, 'count', store);
   await assert.rejects(updateVolume({ ...first, id: 'c' }, 'reserve', store, 5000), /PAY_CODE_LIMIT/);
+});
+
+test('the limit is a day’s, not a lifetime’s: yesterday’s deals leave today’s allowance whole', async () => {
+  const db = new FakeDb(), yesterday = lagosDay(Date.now() - 86_400_000);
+  for (const id of ['buyer', 'seller']) db.seed('User', { id, kycTier: 'NIN', lifetimeVolume: 900_000, dayVolume: 50_000, dayVolumeDate: yesterday });
+  const store = db.client().volumeStore, deal = { id: 'a', senderId: 'buyer', recipientId: 'seller', amount: 50_000 };
+  await updateVolume(deal, 'reserve', store);
+  assert.equal(db.table('User').get('buyer')!.dayVolume, 50_000);
+  assert.equal(db.table('User').get('buyer')!.dayVolumeDate, TODAY);
+  await assert.rejects(updateVolume({ ...deal, id: 'b', amount: 1500 }, 'reserve', store), /₦50,000 a day and has ₦0 left today/);
+  // A hold given up the same day gives the allowance back; one that is funded does not.
+  await updateVolume(deal, 'release', store);
+  assert.equal(db.table('User').get('buyer')!.dayVolume, 0);
+  await updateVolume({ ...deal, id: 'c' }, 'reserve', store);
+  await updateVolume({ ...deal, id: 'c' }, 'count', store);
+  await updateVolume({ ...deal, id: 'c' }, 'release', store);
+  assert.equal(db.table('User').get('buyer')!.dayVolume, 50_000);
+  assert.equal(db.table('User').get('buyer')!.lifetimeVolume, 950_000);
+});
+test('with NIN and BVN both verified the day’s allowance is ₦200,000', async () => {
+  const db = new FakeDb();
+  for (const id of ['buyer', 'seller']) db.seed('User', { id, kycTier: 'NIN', secondIdAt: '2026-12-01T00:00:00.000Z' });
+  const store = db.client().volumeStore;
+  await updateVolume({ id: 'a', senderId: 'buyer', recipientId: 'seller', amount: 200_000 }, 'reserve', store);
+  await assert.rejects(updateVolume({ id: 'b', senderId: 'buyer', recipientId: 'seller', amount: 1500 }, 'reserve', store), /₦200,000 a day/);
 });

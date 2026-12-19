@@ -5,7 +5,7 @@ import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FakeDb } from '../test-support/fake-backend';
 import { idRequiredFromDayOne } from '../functions/shared/business-env';
-import { ID_REQUIRED_TEXT, LimitExceededError, assertWithinLimit, describeLimit, limitFor } from '../functions/shared/limits';
+import { ID_REQUIRED_TEXT, LimitExceededError, assertWithinLimit, describeLimit, lagosDay, limitFor } from '../functions/shared/limits';
 import { updateVolume } from '../functions/shared/volume-reservations';
 import { limitsAnswer, knowledgeFallback } from '../functions/shared/support-knowledge';
 import { RULES } from '../functions/shared/rules';
@@ -42,7 +42,7 @@ test('a phone-only account has no allowance where ID is required, and the testin
     assert.equal(limitFor('NIN'), RULES.limits.NIN);
     assert.deepEqual(describeLimit({ kycTier: 'PHONE' }),
       { tier: 'PHONE', limit: 0, used: 0, remaining: 0, nextTier: 'NIN', nextLimit: RULES.limits.NIN });
-    assert.equal(describeLimit({ kycTier: 'NIN', lifetimeVolume: 1000 }).remaining, RULES.limits.NIN - 1000);
+    assert.equal(describeLimit({ kycTier: 'NIN', dayVolume: 1000, dayVolumeDate: lagosDay() }).remaining, RULES.limits.NIN - 1000);
   });
   await withRule(false, () => {
     assert.equal(limitFor('PHONE'), RULES.limits.PHONE);
@@ -94,12 +94,12 @@ test('money already held for an unverified account still completes after the rul
 test('the support assistant answers with the rule this deploy enforces', async () => {
   await withRule(true, () => {
     assert.match(limitsAnswer(), /^Every account verifies with NIN or BVN and a selfie before its first transaction\./);
-    assert.match(limitsAnswer(), /allows ₦1,000,000 in total/);
-    assert.doesNotMatch(limitsAnswer(), /50,000/);
+    assert.match(limitsAnswer(), /NIN or BVN verified you can pay or be paid ₦50,000 a day\. Add the other number and it is ₦200,000 a day/);
+    assert.doesNotMatch(limitsAnswer(), /Unverified accounts/);
     assert.equal(knowledgeFallback('what is my limit'), limitsAnswer());
   });
   await withRule(false, () => {
-    assert.match(limitsAnswer(), /^Unverified accounts can transact ₦50,000 in total\. Verifying with NIN or BVN raises this to ₦1,000,000/);
+    assert.match(limitsAnswer(), /^Unverified accounts can pay or be paid ₦50,000 a day\. With your NIN or BVN verified/);
   });
 });
 

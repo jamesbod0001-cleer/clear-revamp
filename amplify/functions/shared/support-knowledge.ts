@@ -8,9 +8,9 @@ const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
 /** What an account may transact at each level, from the figures the server enforces. */
 export function limitsAnswer(source: Record<string, string | undefined> = process.env) {
   const phone = limitFor('PHONE', source);
-  const verified = `Verifying with NIN or BVN ${phone ? 'raises this to' : 'allows'} ${naira(limitFor('NIN', source))} in total, and a verified business ${naira(limitFor('BUSINESS', source))}.`;
+  const verified = `With your NIN or BVN verified you can pay or be paid ${naira(limitFor('NIN', source))} a day. Add the other number and it is ${naira(limitFor('BOTH', source))} a day. A verified business can do ${naira(limitFor('BUSINESS', source))} a day.`;
   return phone
-    ? `Unverified accounts can transact ${naira(phone)} in total. ${verified}`
+    ? `Unverified accounts can pay or be paid ${naira(phone)} a day. ${verified}`
     : `Every account verifies with NIN or BVN and a selfie before its first transaction. It takes about 2 minutes. ${verified}`;
 }
 
