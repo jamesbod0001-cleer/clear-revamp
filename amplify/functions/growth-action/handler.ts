@@ -37,6 +37,7 @@ import { env } from '$amplify/env/growth-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail, isParticipant } from '../shared/auth.utils';
 import { bindReferral, claimWithdrawal, settleWithdrawal } from '../shared/referral-money';
+import { newBankHoldEndsMs } from '../shared/new-bank-hold';
 import { mayBindReferral, withdrawBlock } from '../shared/reward-eligibility';
 import { listAll } from '../shared/list-all';
 import { getAccessToken, getBaseUrl, resolveAccountName } from '../shared/flutterwave.client';
@@ -308,6 +309,11 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         if (bankName && nameMatchScore(legal, bankName) >= NAME_MATCH_AUTO) { dest = d; break; }
       }
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
+      // A newly saved bank account waits before money goes to it, as it does for a sale's payout (new-bank-hold.ts).
+      // This path does not look up a recent password reset or whether it is the first account, so it takes the careful
+      // answer for both and waits the full RULES.payouts.changedBankHoldMs.
+      if (newBankHoldEndsMs(dest, sub, Date.now(), Date.now(), false) > Date.now()) fail('WITHDRAWAL_NOT_ALLOWED',
+        'You added this bank account recently. For your safety, you can withdraw rewards to it 24 hours after it was added.');
       // The bank charges to send money out and Cleer does not carry it: the whole balance leaves, the transfer is the
       // balance less the charge, and the withdrawal keeps both figures.
       const sendCost = payoutSendCost(amount);

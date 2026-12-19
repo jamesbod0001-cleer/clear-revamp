@@ -153,7 +153,7 @@ class AbroadSignupRoute extends GoRouteData with $AbroadSignupRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => AbroadDetailsScreen(
         // Abroad: password step signs up with abroadSignupProvider.cognitoAttributes (see HANDOFF v6 F4).
-        onContinue: () => CreatePasswordRoute(phoneNumber: ProviderScope.containerOf(context).read(abroadSignupProvider)!.e164).push(context),
+        onContinue: () => _abroadPassword(context, push: true),
         onUseNigerianNumber: () => context.pop(),
       );
 }
@@ -169,8 +169,20 @@ class SecureDeviceRoute extends GoRouteData with $SecureDeviceRoute {
   const SecureDeviceRoute({this.redirectTo});
   final String? redirectTo;
   @override
-  Widget build(BuildContext context, GoRouterState state) => SecureDeviceScreen(onDone: () => CreatePasswordRoute(
-    phoneNumber: ProviderScope.containerOf(context).read(abroadSignupProvider)!.e164, redirectTo: redirectTo).go(context));
+  Widget build(BuildContext context, GoRouterState state) => SecureDeviceScreen(onDone: () => _abroadPassword(context, redirectTo: redirectTo));
+}
+
+/// Opens Create password for an abroad sign-up. The details typed on the first abroad step live only in memory, so a
+/// web reload or a direct link to a later step finds none. That used to crash here; now the person is sent back to
+/// the first abroad step to enter them again.
+void _abroadPassword(BuildContext context, {String? redirectTo, bool push = false}) {
+  final details = ProviderScope.containerOf(context).read(abroadSignupProvider);
+  if (details == null) {
+    const AbroadSignupRoute().go(context);
+    return;
+  }
+  final next = CreatePasswordRoute(phoneNumber: details.e164, redirectTo: redirectTo);
+  push ? next.push(context) : next.go(context);
 }
 
 @TypedGoRoute<SignupVerifyIdentityRoute>(path: '/signup/verify_id')

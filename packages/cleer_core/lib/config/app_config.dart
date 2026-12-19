@@ -1,8 +1,14 @@
 class AppConfig {
+  /// A release build made without `--dart-define=APP_ENV=...` used to count as live ('main'). It now counts as
+  /// 'unconfigured' and the app refuses to start (see [isMissingInRelease] and main.dart), so a build can only be
+  /// live when someone said so.
   static const String environment = String.fromEnvironment(
     'APP_ENV',
-    defaultValue: bool.fromEnvironment('dart.vm.product') ? 'main' : 'local',
+    defaultValue: bool.fromEnvironment('dart.vm.product') ? 'unconfigured' : 'local',
   );
+
+  /// True for a release build that was not told which environment it is.
+  static const bool isMissingInRelease = bool.fromEnvironment('dart.vm.product') && !bool.hasEnvironment('APP_ENV');
 
   /// Helper flag to check if running in live/production environment
   static bool get isLive => environment == 'main';
