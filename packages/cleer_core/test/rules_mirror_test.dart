@@ -14,9 +14,6 @@ void main() {
       'limitPhone': CleerRules.limitPhone,
       'limitId': CleerRules.limitId,
       'limitBoth': CleerRules.limitBoth,
-      'feeFlat': CleerRules.feeFlat,
-      'feeMin': CleerRules.feeMin,
-      'feeCap': CleerRules.feeCap,
       'limitBusiness': CleerRules.limitBusiness,
       'mutualCancelReviewAbove': CleerRules.mutualCancelReviewAbove,
       'minDealAmount': CleerRules.minDealAmount,
@@ -37,6 +34,9 @@ void main() {
   test('fee and cashback rates match the server', () {
     final app = <String, num>{
       'gatewayFeeRate': CleerRules.gatewayFeeRate,
+      'feeFlat': CleerRules.feeFlat,
+      'feeMin': CleerRules.feeMin,
+      'feeCap': CleerRules.feeCap,
       'internationalCardRate': CleerRules.internationalCardRate,
       'cleerServiceFeeRate': CleerRules.cleerServiceFeeRate,
       'silverCashbackRate': CleerRules.silverCashbackRate,

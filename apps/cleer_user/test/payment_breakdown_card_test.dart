@@ -15,8 +15,8 @@ void main() {
     expect(find.text('Delivery'), findsOneWidget);
     expect(find.text('₦2,500'), findsOneWidget);
     expect(find.text('Cleer fee'), findsOneWidget);
-    expect(find.text('₦250'), findsOneWidget);
-    expect(_total(tester), '₦12,750');
+    expect(find.text('₦462.50'), findsOneWidget); // 2.5% of item plus delivery, plus ₦150
+    expect(_total(tester), '₦12,962.50');
     await snap(tester, 'breakdown-buyer-delivery');
   });
 
@@ -24,8 +24,8 @@ void main() {
     await pumpScreen(tester, Scaffold(body: PaymentBreakdownCard(breakdown: PaymentBreakdown.of(item: 10000, feeBearer: 'SPLIT'))));
     expect(find.text('Deal amount'), findsOneWidget);
     expect(find.text('Delivery'), findsNothing);
-    expect(find.text('The seller pays ₦100 of the payment fee.'), findsOneWidget);
-    expect(_total(tester), '₦10,100');
+    expect(find.text('The seller pays ₦200 of the payment fee.'), findsOneWidget);
+    expect(_total(tester), '₦10,200');
   });
 
   testWidgets('seller sees what they receive, and that delivery is not theirs', (tester) async {
@@ -34,11 +34,11 @@ void main() {
       Scaffold(body: PaymentBreakdownCard(breakdown: PaymentBreakdown.of(item: 10000, delivery: 2500, feeBearer: 'RECIPIENT'), viewerIsBuyer: false)),
     );
     expect(find.text('Delivery is paid to the courier, not to you.'), findsOneWidget);
-    expect(find.text('−₦250'), findsOneWidget);
+    expect(find.text('−₦462.50'), findsOneWidget);
     expect(find.text('You receive on release'), findsOneWidget);
-    // ₦9,750 after the seller's fee share, less the ₦25 bank transfer charge shown on its own row.
+    // ₦9,537.50 after the seller's fee share, less the ₦25 bank transfer charge shown on its own row.
     expect(find.text('Bank transfer charge'), findsOneWidget);
-    expect(_total(tester), '₦9,725');
+    expect(_total(tester), '₦9,512.50');
   });
 
   testWidgets('seller with their own rider is told the delivery money is theirs', (tester) async {

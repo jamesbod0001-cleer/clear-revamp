@@ -47,7 +47,7 @@ void main() {
     await pumpScreen(tester, const GuestCheckoutScreen(link: _link), size: _tall);
     expect(find.text('1 · Where should it go?'), findsOneWidget);
     expect(find.text('We text you the tracking link. Your delivery code is on it.'), findsOneWidget);
-    expect(find.text('₦25,500'), findsOneWidget, reason: 'item plus the 2% fee');
+    expect(find.text('₦25,775'), findsOneWidget, reason: 'item plus the Cleer fee (2.5% + ₦150)');
     expect(find.text('Your money is held by Cleer, not sent to the seller, until you confirm you got it.'), findsOneWidget);
     expect(find.text('Without an account you can pay up to ₦30,000 a day.'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget, reason: 'the number is confirmed before anything is paid');

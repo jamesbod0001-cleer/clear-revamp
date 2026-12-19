@@ -100,7 +100,7 @@ void main() {
     ]);
     await _open(tester, repo)();
     // Before an address there is no price, and the total is the item and its payment fee only.
-    expect(_total(tester), '₦20,400');
+    expect(_total(tester), '₦20,650');
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'See delivery prices')).onPressed, isNull);
 
     await _fillAddress(tester);
@@ -110,20 +110,20 @@ void main() {
     expect([id, action, payload['listingId'], payload['quantity']], ['-', 'prequote', 'l1', 2]);
     expect(payload['dropoff'], {'name': 'Ada Buyer', 'address': '5 Bode Thomas Street, Surulere, near National Stadium, Lagos', 'state': 'Lagos', 'phone': '08098765432'});
 
-    // Cheapest is chosen first: item 20,000 + delivery 2,500, and the 2% fee on both.
+    // Cheapest is chosen first: item 20,000 + delivery 2,500, and the Cleer fee (2.5% + ₦150) on both.
     expect(find.text('Fez Delivery'), findsOneWidget);
     expect(find.text('Delivery'), findsOneWidget);
-    expect(_total(tester), '₦22,950');
+    expect(_total(tester), '₦23,212.50');
     await snap(tester, 'buy-delivery-prices');
     await tester.tap(find.text('Kwik'));
     await tester.pumpAndSettle();
-    expect(_total(tester), '₦24,480');
+    expect(_total(tester), '₦24,750');
 
     // Changing the address throws the prices away: a price belongs to one address.
     await tester.enterText(find.widgetWithText(TextField, 'Street and area'), '9 Awolowo Road, Ikoyi');
     await tester.pumpAndSettle();
     expect(find.text('Kwik'), findsNothing);
-    expect(_total(tester), '₦20,400');
+    expect(_total(tester), '₦20,650');
   });
 
   testWidgets('arranging with the seller adds no delivery money, and no courier on the route says so', (tester) async {
@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.text('Arrange with the seller'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Any delivery cost is paid outside this payment'), findsWidgets);
-    expect(_total(tester), '₦20,400');
+    expect(_total(tester), '₦20,650');
     expect(find.text('Continue to Payment'), findsOneWidget);
   });
 }

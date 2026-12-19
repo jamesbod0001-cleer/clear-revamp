@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show storefrontRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart'
-    show DataFailure, StorefrontRepository;
+    show DataFailure, StorefrontRepository, User;
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'screenshots/harness.dart';
@@ -24,6 +26,18 @@ class _GuestOff extends GuestMode {
 class _SignedIn extends AuthUseCase {
   @override
   FutureOr<AuthState> build() => const AuthState.signedIn(identity: null);
+}
+
+/// The buyer's own account: buying starts by looking for a checkout this person left unfinished.
+class _Buyer extends UserProfile {
+  @override
+  FutureOr<User?> build() => const User(id: 'u1', identityId: 'i1', phoneNumber: '+2348035551234', firstName: 'Tunde', lastName: 'Bakare', flutterwaveCustomerId: 'c1');
+}
+
+/// A shop with no unfinished checkout for this buyer.
+class _Checkout extends Fake implements StorefrontRepository {
+  @override
+  Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async => const Success({});
 }
 
 class _RestockRepository extends Fake implements StorefrontRepository {
@@ -44,6 +58,8 @@ class _RestockRepository extends Fake implements StorefrontRepository {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   testWidgets(
     'a sold-out listing lets a buyer start and stop a restock alert',
     (tester) async {
@@ -100,6 +116,8 @@ void main() {
       overrides: [
         guestModeProvider.overrideWith(_GuestOff.new),
         authUseCaseProvider.overrideWith(_SignedIn.new),
+        userProfileProvider.overrideWith(_Buyer.new),
+        storefrontRepositoryProvider.overrideWithValue(_Checkout()),
         publicStorefrontProvider('ada-shop').overrideWith(
           (ref) async => const Storefront(
             id: 'shop',
@@ -128,11 +146,11 @@ void main() {
     final addOne = find.widgetWithIcon(IconButton, Icons.add);
     await tester.tap(addOne);
     await tester.pumpAndSettle();
-    // Two items: the price, the 2% payment fee and the total are all shown before the buyer continues.
+    // Two items: the price, the Cleer fee (2.5% + ₦150) and the total are all shown before the buyer continues.
     expect(find.text('₦5,000'), findsOneWidget);
     expect(find.text('Cleer fee'), findsOneWidget);
-    expect(find.text('₦100'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦5,100');
+    expect(find.text('₦275'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦5,275');
     expect(tester.widget<IconButton>(addOne).onPressed, isNull);
   });
 
@@ -150,6 +168,8 @@ void main() {
       overrides: [
         guestModeProvider.overrideWith(_GuestOff.new),
         authUseCaseProvider.overrideWith(_SignedIn.new),
+        userProfileProvider.overrideWith(_Buyer.new),
+        storefrontRepositoryProvider.overrideWithValue(_Checkout()),
         shopPromoProvider('ada-shop').overrideWith((ref) => (code: 'SAVE10', percent: 10)),
         publicStorefrontProvider('ada-shop').overrideWith(
           (ref) async => const Storefront(
@@ -169,7 +189,7 @@ void main() {
     await tester.tap(find.widgetWithIcon(IconButton, Icons.add));
     await tester.pumpAndSettle();
     expect(find.text('₦4,500'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦4,590');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦4,762.50');
   });
 
   testWidgets('appointment time is shown before a buyer can continue', (
@@ -181,6 +201,8 @@ void main() {
       overrides: [
         guestModeProvider.overrideWith(_GuestOff.new),
         authUseCaseProvider.overrideWith(_SignedIn.new),
+        userProfileProvider.overrideWith(_Buyer.new),
+        storefrontRepositoryProvider.overrideWithValue(_Checkout()),
         publicStorefrontProvider('ada-shop').overrideWith(
           (ref) async => Storefront(
             id: 'shop',

@@ -53,7 +53,7 @@ void main() {
     final (id, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([id, action, payload['recipientPhone'], payload['itemNgn'], payload['weightKg']], ['-', 'prequote', '+2348030000000', 8000.0, 3.5]);
     expect(payload['dimensions'], {'length': 35.0, 'width': 25.0, 'height': 20.0});
-    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,912.50');
     await snap(tester, 'send-funds-courier');
     // Another size is another parcel: the price is asked for again.
     await tester.tap(find.text('Large · up to 8 kg'));
@@ -81,7 +81,7 @@ void main() {
     await pumpScreen(tester, const Scaffold(body: Padding(padding: EdgeInsets.all(16), child: FeeBreakdownCard(amount: 8000, counterpartyName: 'Tunde', delivery: 2500))));
     expect(find.text('Delivery'), findsOneWidget);
     expect(find.text('₦2,500'), findsOneWidget);
-    expect(find.text('₦10,710'), findsOneWidget); // 8,000 + 2,500 + 2% of both
+    expect(find.text('₦10,912.50'), findsOneWidget); // 8,000 + 2,500 + the fee on both (2.5% + ₦150)
     expect(find.textContaining('₦8,000'), findsWidgets); // the seller still receives the item price
   });
 

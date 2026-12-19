@@ -310,7 +310,7 @@ void main() {
       await pumpScreen(tester, const VerifyIdentityScreen(), overrides: account());
       expect(find.text('Verify ID'), findsOneWidget);
       expect(find.text('Verify your NIN'), findsOneWidget);
-      expect(find.text('Verify your NIN to raise your limit to ₦1,000,000. It takes about 2 minutes.'), findsOneWidget);
+      expect(find.text('Verify your NIN to raise your limit to ₦50,000. It takes about 2 minutes.'), findsOneWidget);
       expect(find.text('National Identification Number (NIN)'), findsOneWidget);
       expect(
         find.text('Your NIN is checked against the national register and matched to a selfie. Cleer never shows it to the other person.'),
@@ -318,9 +318,11 @@ void main() {
       );
       // The three levels, with the figures the server enforces.
       final ladder = find.byKey(const Key('id-limit-ladder'));
-      for (final line in ['Now · phone only', '₦50,000', 'After NIN or BVN', '₦1,000,000', 'Registered business (CAC)', '₦20,000,000']) {
+      for (final line in ['Now · phone only', 'After NIN or BVN', 'Registered business (CAC)', '₦20,000,000']) {
         expect(find.descendant(of: ladder, matching: find.text(line)), findsOneWidget, reason: line);
       }
+      // Outside production a phone-only account and a verified one have the same daily figure.
+      expect(find.descendant(of: ladder, matching: find.text('₦50,000')), findsNWidgets(2));
       expect(find.text(tr.startAbout2Minutes), findsNothing);
       expect(find.text('From NIMC'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -331,7 +333,7 @@ void main() {
       await tester.tap(find.text('BVN'));
       await settle(tester);
       expect(find.text('Verify with NIN or BVN'), findsOneWidget);
-      expect(find.text('Use whichever you have to hand. Either one raises your limit to ₦1,000,000.'), findsOneWidget);
+      expect(find.text('Use whichever you have to hand. Either one raises your limit to ₦50,000.'), findsOneWidget);
       expect(find.text('Bank Verification Number (BVN)'), findsOneWidget);
       expect(find.text('Don’t know it? Dial *565*0# from the phone number linked to your bank.'), findsOneWidget);
       expect(
@@ -389,7 +391,7 @@ void main() {
       expect(find.text('NIN verified'), findsOneWidget);
       expect(find.text('Your legal name is now on your profile and your payouts go only to bank accounts in that name.'), findsOneWidget);
       final facts = find.byKey(const Key('id-result-facts'));
-      for (final line in ['Legal name · from NIN', 'TUNDE ADEWALE BAKARE', 'Account limit', '₦1,000,000']) {
+      for (final line in ['Legal name · from NIN', 'TUNDE ADEWALE BAKARE', 'Account limit', '₦50,000']) {
         expect(find.descendant(of: facts, matching: find.text(line)), findsOneWidget, reason: line);
       }
       expect(find.text('Done'), findsOneWidget);

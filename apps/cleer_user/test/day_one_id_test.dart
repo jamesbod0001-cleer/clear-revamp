@@ -32,7 +32,7 @@ class _Profile extends UserProfile {
 }
 
 /// What get-account-limit answers for a new phone-only account in production and on the testing deploy.
-const _production = AccountLimit(tier: KycTier.phone, limit: 0, used: 0, remaining: 0, nextTier: KycTier.nin, nextLimit: 1000000);
+const _production = AccountLimit(tier: KycTier.phone, limit: 0, used: 0, remaining: 0, nextTier: KycTier.nin, nextLimit: 50000);
 const _testing = AccountLimit(tier: KycTier.phone, limit: 50000, used: 0, remaining: 50000, nextTier: KycTier.nin, nextLimit: 1000000);
 
 List<Override> _account(AccountLimit limit) => [
@@ -80,7 +80,6 @@ void main() {
         'Cleer checks who you are before any money moves. It takes about 2 minutes. After that you can pay or be paid up to ₦50,000 a day.',
       );
       expect(find.textContaining('₦0'), findsNothing);
-      expect(find.textContaining('₦50,000'), findsNothing);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Verify NIN · 2 minutes')).onPressed, isNotNull);
       expect(find.text('Not now'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -144,10 +143,9 @@ void main() {
     testWidgets('in production the page shows nothing can move on a phone number alone', (tester) async {
       await pumpScreen(tester, const VerifyIdentityScreen(), overrides: _account(_production));
       final ladder = find.byKey(const Key('id-limit-ladder'));
-      for (final line in ['Now · phone only', '₦0', 'After NIN or BVN', '₦1,000,000', 'Registered business (CAC)', '₦20,000,000']) {
+      for (final line in ['Now · phone only', '₦0', 'After NIN or BVN', '₦50,000', 'Registered business (CAC)', '₦20,000,000']) {
         expect(find.descendant(of: ladder, matching: find.text(line)), findsOneWidget, reason: line);
       }
-      expect(find.text('₦50,000'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
