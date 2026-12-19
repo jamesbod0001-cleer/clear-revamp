@@ -407,7 +407,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: s.id }, { nextToken }));
     if (!canExtendInspection(c, events)) fail('INSPECTION_EXTENSION_UNAVAILABLE', 'This inspection deadline cannot be extended.');
     const now = new Date().toISOString();
-    const releaseEligibleAt = new Date(Date.parse(c.agreement.releaseEligibleAt) + 86_400_000).toISOString();
+    // One extension, as long as the check itself and never more than a day: 1 hour after a handover code, 24 hours otherwise.
+    const extraMs = Math.min(86_400_000, (Number(c.agreement.inspectionWindowSec) > 0 ? Number(c.agreement.inspectionWindowSec) : 86_400) * 1000);
+    const releaseEligibleAt = new Date(Date.parse(c.agreement.releaseEligibleAt) + extraMs).toISOString();
     const updated = await updateAgreementIf(client, {
       id: c.agreement.id, releaseEligibleAt, inspectionExtendedAt: now, lastUpdatedBy: c.sub,
     }, { and: [
@@ -1047,7 +1049,7 @@ export async function markDelivered(c: { sub: string; agreement: any }, s: any, 
   await moveShipment(client, s, 'DELIVERED', { deliveredAt: now });
   await appendDeliveryEvent(client, s, { type: 'CODE_CONFIRMED', source, actorId: c.sub, lat: p.lat, lng: p.lng, mediaKeys: p.photoKeys });
   // v6: window comes from shared rules (meetup = instant release, perishable 2h, Gold 12h, else 24h).
-  await startInspection(client, c.agreement, c.sub, { deliveryMethod: s.method });
+  await startInspection(client, c.agreement, c.sub, { deliveryMethod: s.method, codeUsed: usesHandoverCode(kindOf(s)) });
   return { ok: true };
 }
 

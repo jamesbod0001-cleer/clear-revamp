@@ -1,4 +1,4 @@
-import { RULES } from '../shared/rules';
+import { RULES, releaseWaitMs } from '../shared/rules';
 import { pausedDeadline, dealStates } from '../shared/non-delivery-days';
 import { nonDeliveryDays } from '../shared/cancel';
 import { createActivityRecord } from '../shared/activity.utils';
@@ -74,8 +74,8 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
     }
     // The payout waits RULES.release.coolOffMs, as after the buyer's own release: the buyer can still report a problem
     // in that time (Edge-Del-Late), and a report stops the payout.
-    const release = () => updateAgreementIf(client, {
-      id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: new Date(Date.now() + RULES.release.coolOffMs).toISOString(), lastUpdatedBy: 'AUTO_RELEASE',
+    const release = (waitMs: number = RULES.release.coolOffMs) => updateAgreementIf(client, {
+      id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: new Date(Date.now() + waitMs).toISOString(), lastUpdatedBy: 'AUTO_RELEASE',
     }, { and: [
       { status: { eq: 'READY_FOR_RELEASE' } },
       { releaseEligibleAt: { eq: a.releaseEligibleAt } },
@@ -91,12 +91,13 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
     const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }, { nextToken }));
     const shipment = (await client.models.Shipment.get({ id: a.activeShipmentId })).data;
     const kind = kindOf(shipment), proof = proofOf(kind);
-    const hours = Math.round(RULES.release.coolOffMs / 3_600_000);
-    const released = async (why: string, sellerWhy = 'The buyer’s check time ended with no problem reported.') => {
-      const moved = await release();
+    const released = async (why: string, sellerWhy = 'The buyer’s check time ended with no problem reported.', waitMs: number = RULES.release.coolOffMs) => {
+      const moved = await release(waitMs);
       if (!moved) return;
-      if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', `${why} You can still report a problem in the next ${hours} hours.`, a.id);
-      if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Payment released', `${sellerWhy} Cleer pays you out in ${hours} hours, once the buyer’s time to report a problem has passed.`, a.id);
+      const hours = Math.round(waitMs / 3_600_000);
+      // Delivered with the handover code: nothing more to wait for, so neither side is told of a further wait.
+      if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', waitMs > 0 ? `${why} You can still report a problem in the next ${hours} hours.` : why, a.id);
+      if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Payment released', waitMs > 0 ? `${sellerWhy} Cleer pays you out in ${hours} hours, once the buyer’s time to report a problem has passed.` : `${sellerWhy} Your payout is on its way.`, a.id);
     };
     // A trusted person's approval counts as the buyer's only when Cleer's own record shows the item moved. Older
     // rows written before that rule are ignored here too.
@@ -104,8 +105,9 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
     const codeTyped = proof === 'CODE' && events.some((e: any) => e.type === 'CODE_CONFIRMED');
     // Staff checked the proof and approved releasing on this delivery (release.unblock).
     const staffApproved = a.releaseApprovedFor === a.activeShipmentId;
-    if (buyerConfirmed) return released('You confirmed you received it, so the money is going to the seller.', 'The buyer confirmed they received it.');
-    if (codeTyped || staffApproved) return released('The release window ended with no problem reported.');
+    const waitMs = releaseWaitMs(codeTyped);
+    if (buyerConfirmed) return released('You confirmed you received it, so the money is going to the seller.', 'The buyer confirmed they received it.', waitMs);
+    if (codeTyped || staffApproved) return released(codeTyped ? 'Your check time ended with no problem reported, so the money is going to the seller.' : 'The release window ended with no problem reported.', undefined, waitMs);
     if (proof === 'COURIER_RECORD' && courierRecordSaysDelivered(shipment, events)) {
       // Ask the courier again now: a failed or returned delivery it reported since must stop the release.
       let now_: CourierUpdate | null = null;

@@ -27,7 +27,8 @@ import { assertPayable } from '../shared/payment-eligibility';
 import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
 import { settleFeeOffer } from '../shared/proposals';
 import { claimGuestDeals } from '../shared/guest-deal';
-import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
+import { gatewayFeeFor, inspectionWindowMs, releaseWaitMs, RULES } from '../shared/rules';
+import { handoverCodeConfirmed } from '../shared/inspection';
 import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
 import { withinRateLimit } from '../shared/rate-limit';
@@ -245,7 +246,10 @@ export const handler = async (event: any): Promise<string> => {
       // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
       // Released soon after a forgotten password was replaced: the money waits out the rest of that day first.
-      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub));
+      // Delivered with the buyer's handover code: the money goes at once. A release soon after a password reset still waits.
+      const codeUsed = !input.milestoneId && agreement.disbursementType !== 'MILESTONES' && await handoverCodeConfirmed(client, agreement);
+      const floorMs = releaseWaitMs(codeUsed);
+      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub), { release: { coolOffMs: floorMs }, security: RULES.security });
       if (input.milestoneId) {
         const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
         if (!milestone || milestone.agreementId !== agreement.id) fail('NOT_FOUND');
@@ -259,7 +263,7 @@ export const handler = async (event: any): Promise<string> => {
         return JSON.stringify({ id: milestone.id });
       }
       if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
-      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs), sub))) fail('CHANGED');
+      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs, floorMs), sub))) fail('CHANGED');
       return JSON.stringify({ id: agreement.id });
     }
     case 'updateAgreement': return applyAgreementUpdate(input, sub, now);

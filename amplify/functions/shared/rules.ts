@@ -25,7 +25,9 @@ export const RULES = {
   // more than `cap`. One fee: it covers the payment provider's charge, VAT on it and messages (gatewayFeeFor below).
   // The ₦5,000 cap only pays for itself on a provider whose own fee is capped (about ₦2,000).
   fees: { gatewayRate: 0.025, flat: 150, min: 250, cap: 5_000, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
-  inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
+  // codeMs / codePerishableMs: the buyer gave the handover code, so they are holding the item. Their check is short and
+  // the seller is paid when it ends (CEO, 19 Dec 2026). The longer windows are for a delivery nobody confirmed with a code.
+  inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H, codeMs: 1 * H, codePerishableMs: 30 * 60_000 },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
   // A seller's first payout bank account waits an hour before its first payout. A bank added or changed on an account
   // that already had one waits a day, and so does any new bank when the owner replaced a forgotten password or
@@ -56,7 +58,9 @@ export const RULES = {
   // After the buyer's own release, the payout waits this long so a mistake can still be reported.
   // coolOffMs: every release, the buyer's own or automatic, waits this long before the payout is sent; a problem can be
   // reported until reportCutoffMs before it ends, so a report can never race the payout.
-  release: { coolOffMs: 2 * H, extraCheckMs: 24 * H, reportCutoffMs: 10 * 60_000 },
+  // coolOffCodeMs: no wait at all when the handover code was used. The buyer checked the item in person, gave the code,
+  // and then either released it themselves or let their check time run out.
+  release: { coolOffMs: 2 * H, coolOffCodeMs: 0, extraCheckMs: 24 * H, reportCutoffMs: 10 * 60_000 },
   // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
   // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
   // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
@@ -213,8 +217,10 @@ export type LevelName = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | string | nul
 const goldOrAbove = (lvl: LevelName) => lvl === 'GOLD' || lvl === 'PLATINUM';
 
 /** 0 = release now (meetup). Perishables are capped at 2h, even for Gold sellers. */
-export function inspectionWindowMs(p: { deliveryMethod?: string | null; isPerishable?: boolean | null; sellerLevel?: LevelName; abroad?: boolean | null }): number {
+export function inspectionWindowMs(p: { deliveryMethod?: string | null; isPerishable?: boolean | null; sellerLevel?: LevelName; abroad?: boolean | null; codeUsed?: boolean | null }): number {
   if (p.deliveryMethod === 'MEETUP') return 0;
+  // The buyer gave the handover code at the door: 1 hour to check, 30 minutes for food. Not for goods sent abroad.
+  if (p.codeUsed && !p.abroad) return p.isPerishable ? RULES.inspection.codePerishableMs : RULES.inspection.codeMs;
   // Abroad, the buyer (or the person receiving it) may need longer to collect from customs or a depot and check it.
   if (p.abroad && !p.isPerishable) return RULES.international.inspectionMs;
   const base = goldOrAbove(p.sellerLevel) ? RULES.inspection.goldMs : RULES.inspection.standardMs;
@@ -223,6 +229,14 @@ export function inspectionWindowMs(p: { deliveryMethod?: string | null; isPerish
 
 /** Reminder points as time LEFT. Keys are stored in Agreement.remindersSent so each fires once. */
 export function reminderPoints(windowMs: number): { key: string; leftMs: number; label: string }[] {
+  if (windowMs <= RULES.inspection.codePerishableMs) return [
+    { key: '15m', leftMs: 15 * 60_000, label: '15 minutes' },
+    { key: '5m', leftMs: 5 * 60_000, label: '5 minutes' },
+  ].filter(r => r.leftMs < windowMs);
+  if (windowMs <= RULES.inspection.codeMs) return [
+    { key: '30m', leftMs: 30 * 60_000, label: '30 minutes' },
+    { key: '10m', leftMs: 10 * 60_000, label: '10 minutes' },
+  ];
   if (windowMs <= RULES.inspection.perishableMs) return [
     { key: '1h', leftMs: 1 * H, label: '1 hour' },
     { key: '15m', leftMs: 15 * 60_000, label: '15 minutes' },
@@ -233,6 +247,9 @@ export function reminderPoints(windowMs: number): { key: string; leftMs: number;
     { key: '1h', leftMs: 1 * H, label: '1 hour' },
   ].filter(r => r.leftMs < windowMs);
 }
+
+/** How long a release waits before the payout is sent: nothing when the handover code was used, the usual cool-off otherwise. */
+export const releaseWaitMs = (codeUsed: boolean) => codeUsed ? RULES.release.coolOffCodeMs : RULES.release.coolOffMs;
 
 export const humanWindow = (ms: number) => ms >= H ? `${Math.round(ms / H)}h` : `${Math.round(ms / 60_000)} minutes`;
 
