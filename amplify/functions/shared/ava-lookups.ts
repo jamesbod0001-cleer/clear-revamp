@@ -1,6 +1,6 @@
 import { fail } from './auth.utils';
 import { avaProductSearch } from './ava-product-search';
-import { describeLimit } from './limits';
+import { describeLimit, withDayUse } from './limits';
 import { redactSensitiveText } from './support-guardrails';
 import { dealsFor } from './wa-bot/deals';
 
@@ -20,7 +20,7 @@ export async function avaLookup(client: any, userId: string, name: string, input
   if (name === 'get_my_account') {
     const { data: me } = await client.models.User.get({ id: userId });
     if (!me) return { text: 'Account not found.' };
-    const limit = describeLimit(me);
+    const limit = describeLimit(await withDayUse(client, me));
     return { text: JSON.stringify({ tier: limit.tier, remainingLimit: limit.remaining, level: me.level ?? null, accountStatus: me.accountStatus ?? 'ACTIVE' }) };
   }
   const summary = (a: any) => ({ code: a.shortCode, role: a.senderId === userId ? 'buyer' : 'seller', amount: a.amount, status: a.status, description: a.description });

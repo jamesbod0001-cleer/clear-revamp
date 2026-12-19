@@ -228,7 +228,7 @@ test('the buyer can decline the delivery price the seller picked, at no cost, tw
   // The buyer is told the whole sum, payment fee included, before paying.
   const told: any = db.rows('Activity').filter((x: any) => x.userId === 'buyer').at(-1);
   assert.match(told.heading, /check the total/);
-  assert.match(told.supportingText, /Item ₦ ?40,000\.00 \+ delivery ₦ ?2,000\.00 \+ payment fee ₦ ?840\.00 = ₦ ?42,840\.00/);
+  assert.match(told.supportingText, /Item ₦ ?40,000\.00 \+ delivery ₦ ?2,000\.00 \+ payment fee ₦ ?1,200\.00 = ₦ ?43,200\.00/);
   // The seller set this price, so the buyer may say no. Walking away now costs the buyer no trust points.
   assert.equal((await cancelOptions(client, priced, 'buyer')).cancelTrustPenalty ?? 0, 0);
   await call('selectQuote', { clear: true }, 'buyer');

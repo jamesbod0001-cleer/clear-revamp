@@ -10,6 +10,7 @@ const db = new FakeDb();
 const { handler: clientWrite } = await import('../functions/client-write/handler');
 const { cancelAction } = await import('../functions/shared/cancel');
 const { updateVolume } = await import('../functions/shared/volume-reservations');
+const { lagosDay, dayRowId } = await import('../functions/shared/limits');
 
 const write = async (action: string, input: any, sub = 'seller') =>
   JSON.parse(await clientWrite({ identity: { sub }, arguments: { action, input: JSON.stringify(input) } } as any) as string);
@@ -175,8 +176,8 @@ test('limits count the item price only: delivery passes through to the courier',
   assert.equal(db.table('User').get('buyer')!.reservedVolume, 2500);
   await updateVolume(a, 'count', storeFromDb());
   assert.equal(db.table('User').get('buyer')!.lifetimeVolume, 2500);
-  // Without NIN a buyer near the ₦50,000 total is told when creating the deal, not at the pay step days later.
-  db.seed('User', { ...db.table('User').get('buyer')!, lifetimeVolume: 48000 });
+  // A buyer who has used ₦48,000 of today's ₦50,000 is told when creating the deal, not at the pay step days later.
+  db.seed('VolumeLedger', { id: dayRowId('buyer'), userId: 'buyer', agreementId: `DAY#${lagosDay()}`, amount: 48000, status: 'COUNTED' });
   await assert.rejects(write('createAgreement', { agreement: { initiatorRole: 'SENDER', amount: 2500, currency: 'NGN', disbursementType: 'ONE_TIME', category: 'physical_goods', description: 'Wig', expectedReleaseDate: '2030-01-01', recipientAccountNumber: 'PENDING', recipientBankCode: 'PENDING' } }, 'buyer'), /LIMIT_EXCEEDED/);
 });
 
@@ -186,7 +187,7 @@ function storeFromDb() {
     getUser: async (id: string) => db.table('User').get(id) ?? null,
     getLedger: async (id: string) => db.table('VolumeLedger').get(id) ?? null,
     commit: async (changes: any[]) => {
-      for (const c of changes) { db.seed('User', c.nextUser); db.seed('VolumeLedger', c.nextLedger); }
+      for (const c of changes) { db.seed('User', c.nextUser); db.seed('VolumeLedger', c.nextLedger); if (c.day) db.seed('VolumeLedger', c.day.next); }
       return true;
     },
   } as any;

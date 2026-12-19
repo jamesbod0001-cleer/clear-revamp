@@ -285,6 +285,8 @@ test('04 my deals and one deal · the list and the deal card come from the recor
 
 test('05 start a deal · a seller answers each step (taps and typed numbers), and the app’s createAgreement makes the deal', async () => {
   connect(ADAEZE_WA, ADAEZE);
+  // A deal this size is above a personal account's daily limit (₦50,000, or ₦200,000 with NIN and BVN): she sells as a verified business.
+  db.seed('User', { ...db.table('User').get(ADAEZE), kycTier: 'BUSINESS' });
   const start = last(await tap(ADAEZE_WA, 'wa_start', 'Start a deal'));
   assert.match(start.text, /^\*Start a new deal\*/);
   assert.deepEqual(ids(start), ['wa_c_role:seller', 'wa_c_role:buyer', 'wa_c_cancel']);
@@ -332,7 +334,7 @@ test('05 start a deal · a seller answers each step (taps and typed numbers), an
   for (const step of ['wa_c_role:seller', 'Speaker', 'wa_c_cat:physical_goods', '95000', 'wa_c_fee:SPLIT', '08031230142', 'wa_c_days:7', 'wa_c_payout:0'])
     await (step.startsWith('wa_') ? tap(ADAEZE_WA, step) : say(ADAEZE_WA, step));
   const refused = words(await tap(ADAEZE_WA, 'wa_c_create'));
-  assert.match(refused, /^The deal wasn’t created: Your account can transact .+ Verify your NIN to continue\.\nYou can try again in Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/create_agreement\/send$/);
+  assert.match(refused, /^The deal wasn’t created: Your account can pay or be paid .+ Verify your NIN to continue\.\nYou can try again in Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/create_agreement\/send$/);
   assert.equal(db.rows('Agreement').filter((r: any) => r.description === 'Speaker').length, 0);
   // Cancel works from the first question.
   await tap(ADAEZE_WA, 'wa_start');

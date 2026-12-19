@@ -4,7 +4,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/get-account-limit';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
-import { describeLimit } from '../shared/limits';
+import { describeLimit, withDayUse } from '../shared/limits';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -15,6 +15,6 @@ export const handler: Schema['getAccountLimit']['functionHandler'] = async (even
   const { sub } = caller(event);
   const { data: user } = await client.models.User.get({ id: sub });
   if (!user) fail('USER_NOT_FOUND');
-  const d = describeLimit(user);
+  const d = describeLimit(await withDayUse(client, user));
   return { tier: d.tier, limit: d.limit, used: d.used, remaining: d.remaining, nextTier: d.nextTier, nextLimit: d.nextLimit };
 };

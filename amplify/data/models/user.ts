@@ -42,11 +42,6 @@ export const User = a.model({
   paymentCustomerSandboxId: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   reservedVolume: a.float().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   lifetimeVolume: a.float().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // sum of FUNDED agreement amounts, both sides
-  // CBN tiered KYC (limits.ts): what the account has used of today's allowance, the Lagos date that is for, and
-  // when a second ID number (the BVN after a NIN, or the reverse) was verified, which makes the account Tier 2.
-  dayVolume: a.float().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
-  dayVolumeDate: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
-  secondIdAt: a.datetime().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   accountStatus: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // ACTIVE | PAUSED | FROZEN | CLOSED
 
   // v6 — ID choice, diaspora, privacy

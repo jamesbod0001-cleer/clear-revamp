@@ -6,6 +6,10 @@ import { toKobo, fromKobo } from './money';
  * Account limits are DAILY per tier, as CBN's tiered KYC sets them (RULES.limits): the item price a person pays or is
  * paid in one Lagos day. A day's use is counted when money is held for a deal and given back if that hold is released
  * the same day. lifetimeVolume is still kept, for the record and for number recovery, but no longer limits anyone.
+ *
+ * Where it is kept: one VolumeLedger row per person per day (dayRowId), changed only inside the same DynamoDB
+ * transaction as the hold (volume-reservations.ts), so two payments at the same moment cannot both use the same
+ * allowance. It is a ledger row and not a User field because the data model cannot take another field (TS2590).
  */
 export const TIER_LIMITS = RULES.limits;
 export type Tier = keyof typeof TIER_LIMITS;
@@ -14,7 +18,8 @@ const NEXT: Record<Tier, Tier | null> = { PHONE: 'NIN', NIN: 'BOTH', BOTH: 'BUSI
 /** The date in Lagos (UTC+1, no daylight saving), which is the day a limit runs over. */
 export const lagosDay = (now: number = Date.now()) => new Date(now + 3_600_000).toISOString().slice(0, 10);
 
-/** NIN is one verified number (NIN or BVN); BOTH is that plus the other one (secondIdAt, set when it is verified). */
+/** NIN is one verified number (NIN or BVN); BOTH is that plus the other one (secondIdAt). Nothing sets secondIdAt yet:
+ * the add-a-second-ID step is not built, and it will need somewhere to record this (the data model is full, TS2590). */
 export const tierOf = (u: { kycTier?: string | null; secondIdAt?: string | null }): Tier =>
   u.kycTier === 'BUSINESS' ? 'BUSINESS' : u.kycTier === 'NIN' ? (u.secondIdAt ? 'BOTH' : 'NIN') : 'PHONE';
 
@@ -25,6 +30,19 @@ export const tierOf = (u: { kycTier?: string | null; secondIdAt?: string | null 
 export const idRequired = (source: Record<string, string | undefined> = process.env) => source.ID_REQUIRED_FROM_DAY_ONE === 'true';
 export const limitFor = (tier: Tier, source: Record<string, string | undefined> = process.env) =>
   tier === 'PHONE' && idRequired(source) ? 0 : TIER_LIMITS[tier];
+
+/** The id of the VolumeLedger row that holds what one person has used of one Lagos day's allowance. */
+export const dayRowId = (userId: string, day: string = lagosDay()) => `DAY#${userId}#${day}`;
+
+/**
+ * The account with today's use read in, for describeLimit. This read is for telling someone early; the hold itself
+ * re-reads and checks inside its transaction, which is what actually enforces the limit when many people pay at once.
+ */
+export async function withDayUse<T extends { id?: string | null }>(client: any, user: T, now: number = Date.now()) {
+  const day = lagosDay(now);
+  const row = user.id ? (await client.models?.VolumeLedger?.get({ id: dayRowId(user.id, day) }))?.data : null;
+  return { ...user, dayVolume: Math.max(0, Number(row?.amount ?? 0)), dayVolumeDate: day };
+}
 
 type LimitUser = { kycTier?: string | null; secondIdAt?: string | null; dayVolume?: number | null; dayVolumeDate?: string | null };
 /** What the account has used of today's allowance: nothing once the Lagos date has moved on. */
@@ -83,7 +101,7 @@ export async function assertWithinLimit(client: any, userId: string, amount: num
   if (user.accountStatus === 'FROZEN' || user.accountStatus === 'CLOSED') {
     const e = new Error('ACCOUNT_RESTRICTED|Your account is restricted. Contact support.'); e.name = 'ACCOUNT_RESTRICTED'; throw e;
   }
-  const d = describeLimit(user);
+  const d = describeLimit(await withDayUse(client, user));
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('INVALID_AMOUNT');
   if (d.tier === 'PHONE' ? toKobo(amount) >= toKobo(d.remaining) : toKobo(amount) > toKobo(d.remaining)) throw new LimitExceededError(userId, d.tier, d.remaining);
   return d;

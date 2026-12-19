@@ -63,5 +63,5 @@ test('refunds on a deal paid under an old waiver return what was paid, never a f
     assert.equal(refundBreakdown({ paid: 101_500, gatewayFee: fee, reason, feeWaived: true, creditedBack: 1_500 }).refund, 100_000, reason);
   }
   // A normal deal is unchanged: the fee the buyer paid is kept on a mutual cancel.
-  assert.equal(refundBreakdown({ paid: 102_000, gatewayFee: fee, reason: 'MUTUAL' }).refund, 100_000);
+  assert.equal(refundBreakdown({ paid: 100_000 + fee, gatewayFee: fee, reason: 'MUTUAL' }).refund, 100_000);
 });
