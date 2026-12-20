@@ -4,6 +4,7 @@ import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/sign_in_result/sign_in_result.dart';
 import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
@@ -41,7 +42,7 @@ class LoginScreen extends ConsumerWidget {
     }
 
     String title = l10n.welcomeBack;
-    String? subtitle = tr.logInWithYourPhoneNumberOrEmail;
+    String? subtitle = tr.loginOneAccount;
 
     if (preview != null) {
       if (preview.initiatorRole == InitiatorRole.sender) {
@@ -133,38 +134,31 @@ class LoginScreen extends ConsumerWidget {
                     vertical: 24,
                   ),
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: AppBackButton(
-                        onPressed: context.isAtLeastTablet
-                            ? () => CreateAccountRoute(
-                                redirectTo: redirectTo,
-                              ).pushReplacement(context)
-                            : null,
-                      ),
-                    ),
-                    const Gap(20),
-                    Align(
+                    // Back on the left, the Cleer logo in the page's ink in the middle (prototype v2).
+                    Stack(
                       alignment: Alignment.center,
-                      child: Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: AppColors.successLight,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: AppColors.green200),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: AppBackButton(
+                            onPressed: context.isAtLeastTablet
+                                ? () => CreateAccountRoute(
+                                    redirectTo: redirectTo,
+                                  ).pushReplacement(context)
+                                : null,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.lock_outline_rounded,
-                          color: AppColors.success,
-                          size: 28,
+                        Assets.icons.cleerPrimaryLogo.svg(
+                          key: const Key('login-logo'),
+                          height: 26,
+                          colorFilter: const ColorFilter.mode(AppColors.secondary, BlendMode.srcIn),
                         ),
-                      ),
+                      ],
                     ),
-                    const Gap(20),
+                    const Gap(24),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
                     Text(
                       title,
-                      textAlign: TextAlign.center,
                       style: context.typo.headlineSmall.copyWith(
                         color: AppColors.secondary,
                         fontWeight: FontWeight.w600,
@@ -175,7 +169,6 @@ class LoginScreen extends ConsumerWidget {
                       const Gap(8),
                       Text(
                         subtitle,
-                        textAlign: TextAlign.center,
                         style: context.typo.bodyMedium.copyWith(
                           color: AppColors.grey600,
                           fontWeight: FontWeight.w400,

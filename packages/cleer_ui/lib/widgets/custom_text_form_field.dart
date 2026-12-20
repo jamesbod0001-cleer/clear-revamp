@@ -35,7 +35,11 @@ class CustomTextFormField extends StatefulWidget {
     this.onChanged,
     this.readOnly = false,
     this.focusNode,
+    this.fillColor,
   });
+
+  /// The field's own fill on a light page, when it should not be the usual field colour (white on the log-in page).
+  final Color? fillColor;
 
   final TextFormFieldVariant variant;
 
@@ -136,7 +140,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
             alpha: isActive ? 0.10 : 0.20,
           );
         } else {
-          fillColor = context.color.grayComponent;
+          fillColor = widget.fillColor ?? context.color.grayComponent;
         }
 
         return Column(
