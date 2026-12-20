@@ -19,7 +19,7 @@ async function blank(stage: CardStage): Promise<Buffer> {
 const site = () => (process.env.PUBLIC_WEB_BASE ?? '').replace(/\/+$/, '');
 
 /**
- * GET /wa/card/c1-<stage>-<amount>-<sig>.png: the stage's card with the amount drawn in. An address Cleer didn't sign
+ * GET /wa/card/<version>-<stage>-<amount>-<sig>.png: the stage's card with the amount drawn in. An address Cleer didn't sign
  * gets a 404. If the card can't be drawn, WhatsApp is sent to the same card without the amount, so the message still
  * goes out with its picture.
  */

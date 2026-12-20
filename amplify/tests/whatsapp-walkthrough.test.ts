@@ -350,7 +350,7 @@ test('06 pay, then held · the buyer’s pay link and total come from the deal; 
   const total = collectTotal(a as any);
   assert.equal(pay[0].kind, 'image'); assert.equal(pay[0].image, `${WEB}/wa/wa-pay.png`);
   // WA-Chat-Pay: one message, the card on top; "Pay securely:" then the total the checkout collects and its link.
-  assert.ok(pay[0].text.startsWith(`*Pay safely into Cleer*\nPay for deal *${a.shortCode}*\nYour payment is held by Cleer, not sent to the seller`));
+  assert.ok(pay[0].text.startsWith(`*Pay safely through Cleer*\nPay for deal *${a.shortCode}*\nYour payment is held safely, not sent to the seller`));
   assert.ok(pay[0].text.includes(`*Pay securely:*\nPay ${naira(total)} on Cleer: ${WEB}/agreements/details/${a.id}?action=pay`));
   linksAreCleer(pay);
   assert.equal(deal(a.id).status, 'AWAITING_FUNDING', 'paying in chat moves nothing: it is a link');

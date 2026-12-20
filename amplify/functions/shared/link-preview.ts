@@ -34,7 +34,7 @@ export function dealPreview(agreement: any, creatorFirstName: unknown, now = Dat
   // The creator is the buyer (the sender) when they made it to pay; otherwise the seller asking to be paid.
   const creatorPays = agreement.initiatorId && agreement.initiatorId === agreement.senderId;
   return creatorPays
-    ? { title: `${name} wants to pay you through Cleer`, description: 'Held safely by Cleer until delivery. Open the link to see the deal and accept.' }
+    ? { title: `${name} wants to pay you through Cleer`, description: 'Held safely until delivery. Open the link to see the deal and accept.' }
     : { title: `${name} asked you to pay through Cleer`, description: 'Your money is held safely by Cleer until you have what you paid for. Open the link to see the deal.' };
 }
 

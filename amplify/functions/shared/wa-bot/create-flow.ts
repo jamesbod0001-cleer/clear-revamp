@@ -71,7 +71,7 @@ const buttons = (body: string, options: { id: string; title: string }[], footer?
 };
 
 export function startCreate(): Result {
-  return ask('c_role', {}, buttons('*Start a new deal*\nCleer holds the payment until the buyer confirms delivery, so both sides are protected.\n\nAre you selling or buying?',
+  return ask('c_role', {}, buttons('*Start a new deal*\nThe payment is held safely until the buyer confirms delivery, so both sides are protected.\n\nAre you selling or buying?',
     [{ id: 'wa_c_role:seller', title: 'I’m selling' }, { id: 'wa_c_role:buyer', title: 'I’m buying' }, CANCEL]));
 }
 

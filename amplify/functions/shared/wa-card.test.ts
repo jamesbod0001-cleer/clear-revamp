@@ -23,7 +23,7 @@ test('png: decodes what it encodes, and decodes the cards drawn by the generator
 
 test('card address: signed stage and amount, refused when changed', () => {
   const file = cardFile({ stage: 'created', amount: 450000 }, KEY);
-  assert.match(file, /^card\/c1-created-450000-[A-Za-z0-9_-]{22}\.png$/);
+  assert.match(file, /^card\/c2-created-450000-[A-Za-z0-9_-]{22}\.png$/);
   assert.deepEqual(parseCardPath(`/wa/${file}`, KEY), { stage: 'created', amount: 450000 });
   // Another amount, another stage, another key, or a reshaped number: not Cleer's card.
   assert.equal(parseCardPath(`/wa/${file.replace('450000', '450001')}`, KEY), null);
@@ -31,7 +31,7 @@ test('card address: signed stage and amount, refused when changed', () => {
   assert.equal(parseCardPath(`/wa/${file}`, 'x'.repeat(40)), null);
   assert.equal(parseCardPath(`/wa/${file.replace('-450000-', '-0450000-')}`, KEY), null);
   assert.equal(parseCardPath(`/wa/${file}`, ''), null);
-  assert.equal(parseCardPath('/wa/card/c1-hacked-450000-aaaaaaaaaaaaaaaaaaaaaa.png', KEY), null);
+  assert.equal(parseCardPath('/wa/card/c2-hacked-450000-aaaaaaaaaaaaaaaaaaaaaa.png', KEY), null);
   assert.equal(parseCardPath(`/wa/${file}/../x`, KEY), null);
 });
 

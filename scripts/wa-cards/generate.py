@@ -43,8 +43,8 @@ STAGES = {
                    sub='Share the deal link with the other person. We’ll update you here.',
                    pill='Waiting for the other side', step=0, badge='Protected by Cleer'),
     'pay': dict(label='SECURE PAYMENT', lines=['Your money stays', 'protected'],
-                sub='It goes to Cleer, not the seller, until you confirm delivery.',
-                pill='Pay into Cleer', step=0, badge='Card · Transfer · USSD'),
+                sub='It is held safely, not sent to the seller, until you confirm delivery.',
+                pill='Pay through Cleer', step=0, badge='Card · Transfer · USSD'),
     'paid': dict(label='PAYMENT SECURED', lines=['Your money is', 'held safely'],
                  sub='Nothing is released until delivery is confirmed.',
                  pill='Held safely', step=1, badge='Protected by Cleer'),
@@ -56,7 +56,7 @@ STAGES = {
                      pill='Released to the seller', step=3, badge='Protected by Cleer'),
     # The other side's cards (deal alerts and the invite): a deal someone sent you, paid for you, on its way, paid out.
     'received': dict(label='NEW DEAL', lines=['You have a new deal'],
-                     sub='Open it to check the details. Cleer keeps the money safe until delivery.',
+                     sub='Open it to check the details. The payment is held safely until delivery.',
                      pill='Waiting for you', step=0, badge='Protected by Cleer'),
     'funded': dict(label='PAYMENT SECURED', lines=['The buyer has paid'],
                    sub='It’s held safely. Send the item now, and you’re paid when they confirm.',
@@ -68,6 +68,12 @@ STAGES = {
                    sub='The buyer confirmed delivery. Your payment is on its way to your bank.',
                    pill='Released to you', step=3, badge='Protected by Cleer'),
 }
+# The welcome card (first message to a new number): not a deal stage, drawn with a sample amount.
+# Wording never says who holds the money (brand rule; CEO, 20 Dec 2026).
+WELCOME = dict(label='CLEER ON WHATSAPP', lines=['Buy and sell safely', 'with anyone'],
+               sub='The payment is held safely until the buyer confirms delivery.',
+               pill='Held safely until delivery', step=1, badge='Protected payments')
+WELCOME_AMOUNT = '450,000'
 STEPS = ['Created', 'Paid', 'Delivered', 'Released']
 
 PANEL = (736, 132, 1136, 425)          # left, top, right, bottom
@@ -100,7 +106,7 @@ def rounded(d, box, r, fill=None, outline=None, width=1):
     d.rounded_rectangle(box, r, fill=fill, outline=outline, width=width)
 
 def card(stage, with_amount):
-    s = STAGES[stage]
+    s = stage if isinstance(stage, dict) else STAGES[stage]
     im = Image.open(os.path.join(os.path.dirname(__file__), 'background.png')).convert('RGB')
     # Left: label, headline, the line under it, and the badge.
     over = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(over)
@@ -187,8 +193,18 @@ def glyphs():
         sizes.append(dict(size=size, chars=out))
     return sizes
 
+def welcome():
+    im = card(WELCOME, True)
+    size = AMOUNT_SIZES[0]
+    sign, base, adv = naira_sign(size)
+    x, y = AMOUNT['x'], AMOUNT['baseline']
+    im.paste(Image.new('RGB', sign.size, NAVY), (x, round(y - base)), sign)
+    ImageDraw.Draw(im).text((x + adv, y), WELCOME_AMOUNT, font=font('ExtraBold', size), fill=NAVY, anchor='ls')
+    return im
+
 def main():
     os.makedirs(os.path.join(OUT_WEB, 'base'), exist_ok=True)
+    welcome().save(os.path.join(OUT_WEB, 'wa-welcome.png'), optimize=True)
     for stage in STAGES:
         card(stage, True).save(os.path.join(OUT_WEB, 'base', f'{stage}.png'), optimize=True)
         card(stage, False).save(os.path.join(OUT_WEB, f'wa-{stage}.png'), optimize=True)

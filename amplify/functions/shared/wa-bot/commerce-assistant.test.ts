@@ -79,7 +79,7 @@ test('public paused shop, private commands for unknown buyer, exact authorizatio
   const good=await f.run('TRACK TEST-0001','buyer-a');
   assert.match(good.text,/In transit/);assert.match(good.text,/2026-12-15T08:00:00/);
   assert.doesNotMatch(good.text,/evil.example|08061232210|private/);
-  assert.match((await f.run('STATUS TEST-0001','seller-a')).text,/Paid · held by Cleer/);
+  assert.match((await f.run('STATUS TEST-0001','seller-a')).text,/Paid · held safely/);
   f.db.models.Shipment.get=async()=>({data:{...shipment,buyerId:'buyer-b'}});
   assert.match((await f.run('TRACK TEST-0001','buyer-a')).text,/couldn’t check/);
 });

@@ -400,7 +400,7 @@ export class WhatsAppAssistant {
     try { found = await this.d.payCode!(code); } catch { found = null; }
     const site = /^https:\/\/[^/]+$/.test(this.d.webBase) ? this.d.webBase : '';
     if (!found || !site || !found.url.startsWith(`${site}/`)) return `We couldn’t find an open pay code *${code}*. Check it against the video or picture${site ? `, and only ever pay on ${site.replace(/^https:\/\//, '')}` : ''}.`;
-    return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held by Cleer until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
+    return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held safely until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
   }
 
   /** What a buyer is told about a seller's deal before paying, and the one place to pay. */
@@ -515,7 +515,7 @@ export class WhatsAppAssistant {
     const token = await this.d.store.newLinkToken(m.number);
     // WA-Chat-Welcome: one message, the Cleer card at the top and the words as its caption.
     return { image: WA.cards.welcome, text: [`*Welcome to ${WA.brand}*`,
-      `Buy and sell with anyone, safely. ${WA.brand} holds the payment until the buyer confirms delivery.`, '',
+      `Buy and sell with anyone, safely. The payment is held safely until the buyer confirms delivery.`, '',
       `Connect your ${WA.brand} account to check your deals, start new ones and get updates right here.`, '',
       '*Connect your account:*', this.link(`/w/${token}`), '',
       `New to ${WA.brand}? The same link lets you sign up${this.d.signup ? ', or reply *JOIN* to sign up right here' : ''}.`,
@@ -531,7 +531,7 @@ export class WhatsAppAssistant {
     return { kind: 'list', body: '*More options*\nChoose what you need.', button: 'See options', footer: FOOTER, sections: [{ title: WA.brand, options: [
       ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Item and price in one message' }] : []),
       ...(this.d.bank ? [{ id: 'wa_bank', title: 'Bank account', description: 'Where Cleer pays you' }] : []),
-      { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely into Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
+      { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely through Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
       { id: 'wa_pick:problem', title: 'Report a problem', description: 'We pause the payment and help' }, { id: 'wa_pick:receipt', title: 'Receipts', description: 'Get a receipt for a deal' },
       ...(this.d.find ? [{ id: 'wa_find', title: 'Find a product', description: 'Search shops on Cleer' }] : []),
       ...(this.d.commerce ? [{ id: 'wa_business', title: 'Business assistant', description: 'Your shop, links and reports' }] : []),
@@ -750,9 +750,9 @@ export class WhatsAppAssistant {
           // The total the checkout will collect (amount plus the buyer's share of the fee), so the chat and the payment page agree.
           // WA-Chat-Pay: the card, then "Pay securely:" and the link for the total the checkout collects.
           const total = collectTotal({ amount: Number(deal.amount), feeBearer: deal.feeBearer });
-          out.push({ image: { stage: 'pay', amount: deal.amount }, text: [`*Pay safely into ${WA.brand}*`,
+          out.push({ image: { stage: 'pay', amount: deal.amount }, text: [`*Pay safely through ${WA.brand}*`,
             `Pay for deal *${deal.shortCode}*`,
-            `Your payment is held by ${WA.brand}, not sent to the seller, until you confirm delivery. Pay by card, bank transfer or USSD.`, '',
+            `Your payment is held safely, not sent to the seller, until you confirm delivery. Pay by card, bank transfer or USSD.`, '',
             '*Pay securely:*', `Pay ${naira(total)} on ${WA.brand}: ${this.link(`${page}?action=pay`)}`].join('\n') });
         }
         else if (action === 'release' && this.d.pinPage && this.d.store.newPinToken) {
