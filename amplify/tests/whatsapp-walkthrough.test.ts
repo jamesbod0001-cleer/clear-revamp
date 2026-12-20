@@ -453,7 +453,7 @@ test('08 → 09 confirm and release · the one-time link opens the secure PIN pa
   assert.equal(told.length, 1);
   assert.equal(told[0].kind, 'image');
   assert.equal(told[0].image, `${WEB}/wa/wa-released.png`);
-  assert.equal(told[0].text, `✅ *Payment released · ${a.shortCode}*\nYou confirmed delivery, so Cleer is now paying the seller ${naira(a.amount)}. Thanks for using Cleer.\n\nWhat next? Reply *1* for My deals, *2* for Start a deal or *3* for More.`);
+  assert.equal(told[0].text, `✅ *Payment released · ${a.shortCode}*\nYou confirmed delivery, so Cleer is now paying the seller ${naira(a.amount)}. Thanks for using Cleer.\nHow was it? Once the seller is paid, reply *RATE* and a number from 1 to 5, like *RATE 5*.\n\nWhat next? Reply *1* for My deals, *2* for Start a deal or *3* for More.`);
   // The link worked once.
   await assert.rejects(page('view'), /EXPIRED/);
   // Typed 1 after "Payment released" = My deals.

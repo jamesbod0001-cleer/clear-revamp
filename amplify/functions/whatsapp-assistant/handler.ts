@@ -20,6 +20,7 @@ import { withinRateLimit } from '../shared/rate-limit';
 import { cancelAction } from '../shared/cancel';
 import { sendPendingAgreementReminder } from '../shared/agreement-reminder';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { listAll } from '../shared/list-all';
 import { nigerianBanks } from '../shared/banks';
 import { bankRecipientLookup } from '../shared/bank-recipient';
@@ -148,7 +149,7 @@ const lambda = new LambdaClient({});
  */
 /** The app's identity check, run by verify-identity as this customer (a trusted call: see its handler). */
 async function verifyIdentityAs(sub: string, input: { nin: string; idType: 'NIN' | 'BVN'; selfieKey: string }) {
-  const fn = process.env.VERIFY_IDENTITY_FUNCTION;
+  const fn = await peer('verify');
   if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
   const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify({ waIdentity: { sub, ...input } })) }));
   const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
@@ -156,6 +157,25 @@ async function verifyIdentityAs(sub: string, input: { nin: string; idType: 'NIN'
   return typeof body === 'string' ? JSON.parse(body) : body;
 }
 const s3 = new S3Client({});
+
+/**
+ * The other functions this one calls, and the vault bucket. Their names are read once from a stored parameter
+ * (backend.ts, WA_PEERS) because this function's settings are at Lambda's 4 KB cap. A setting of the old name, where
+ * one is present (tests, an older deploy), is used first.
+ */
+type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'growth' | 'vault';
+const PEER_SETTING: Record<Peer, string> = { verify: 'VERIFY_IDENTITY_FUNCTION', join: 'JOIN_AGREEMENT_FUNCTION', pay: 'PAYMENT_PROXY_FUNCTION',
+  delivery: 'DELIVERY_ACTION_FUNCTION', growth: 'GROWTH_ACTION_FUNCTION', vault: 'VAULT_BUCKET' };
+let peersRead: Promise<Record<string, unknown>> | undefined;
+async function peer(which: Peer): Promise<string | undefined> {
+  const set = process.env[PEER_SETTING[which]];
+  if (set) return set;
+  const name = process.env.WA_PEERS;
+  if (!name) return undefined;
+  peersRead ??= new SSMClient({}).send(new GetParameterCommand({ Name: name })).then(r => JSON.parse(r.Parameter?.Value ?? '{}') as Record<string, unknown>);
+  try { const v = (await peersRead)[which]; return typeof v === 'string' && v ? v : undefined; }
+  catch (e) { peersRead = undefined; throw e; }
+}
 
 /** Another Cleer function, run as this customer. Refusals come back as the app's own "CODE|message". */
 async function invokeAs(fn: string | undefined, sub: string, args: Record<string, unknown>) {
@@ -168,8 +188,8 @@ async function invokeAs(fn: string | undefined, sub: string, args: Record<string
   try { return JSON.parse(body); } catch { return body; }
 }
 /** The payment provider, only through the app's own proxy and its checks (flutterwave-proxy), as this customer. */
-const paymentAs = (sub: string, method: string, endpoint: string, payload: Record<string, unknown>, headers?: Record<string, string>) =>
-  invokeAs(process.env.PAYMENT_PROXY_FUNCTION, sub, { method, endpoint, payload: JSON.stringify(payload), headers: headers ? JSON.stringify(headers) : null });
+const paymentAs = async (sub: string, method: string, endpoint: string, payload: Record<string, unknown>, headers?: Record<string, string>) =>
+  invokeAs(await peer('pay'), sub, { method, endpoint, payload: JSON.stringify(payload), headers: headers ? JSON.stringify(headers) : null });
 
 async function clientWrite(payload: Record<string, any>) {
   const fn = process.env.CLIENT_WRITE_FUNCTION;
@@ -233,7 +253,7 @@ async function asUser(userId: string, action: string, input: Record<string, unkn
 /** Adding the seller's own bank account in chat (shared/wa-bot/bank-flow.ts): the app's name rule, then the saved account. */
 /** Agree and pay in the chat (shared/wa-bot/pay-flow.ts). The same calls, with the same bodies, as the app's bank-transfer checkout. */
 const payDeps: Omit<PayDeps, 'limit' | 'webBase' | 'now'> = {
-  join: async (userId, shortCode) => String(await invokeAs(process.env.JOIN_AGREEMENT_FUNCTION, userId, { shortCode }) ?? ''),
+  join: async (userId, shortCode) => String(await invokeAs(await peer('join'), userId, { shortCode }) ?? ''),
   deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
   total: deal => collectTotal(deal as any),
   customer: async userId => {
@@ -255,16 +275,16 @@ const payDeps: Omit<PayDeps, 'limit' | 'webBase' | 'now'> = {
     return id;
   },
   // Delivery in the chat: the app's own price check and choice (delivery-action), as that buyer. Asking books nothing.
-  ...(process.env.DELIVERY_ACTION_FUNCTION ? {
+  ...({
     quotes: async (userId: string, dealId: string, dropoff: { address: string; state: string; phone: string }) => {
-      const r: any = await invokeAs(process.env.DELIVERY_ACTION_FUNCTION, userId, { agreementId: dealId, action: 'prequote', payload: JSON.stringify({ dropoff }) });
+      const r: any = await invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'prequote', payload: JSON.stringify({ dropoff }) });
       return (Array.isArray(r?.quotes) ? r.quotes : []).map((q: any) => ({ label: String(q.providerName ?? q.provider ?? 'Courier').slice(0, 30), service: String(q.serviceName ?? '').slice(0, 40),
         price: Number(q.price), etaHours: Number.isFinite(Number(q.etaHours)) ? Number(q.etaHours) : null, token: String(q.quoteToken ?? '') }));
     },
     choose: async (userId: string, dealId: string, token: string) => {
-      await invokeAs(process.env.DELIVERY_ACTION_FUNCTION, userId, { agreementId: dealId, action: 'selectQuote', payload: JSON.stringify({ quoteToken: token }) });
+      await invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'selectQuote', payload: JSON.stringify({ quoteToken: token }) });
     },
-  } : {}),
+  }),
   account: async (userId, deal, customerId, total, reference) => {
     const r: any = await paymentAs(userId, 'POST', '/virtual-accounts', { reference, customer_id: customerId, amount: total, currency: 'NGN', account_type: 'dynamic', meta: { cleer_agreement_id: deal.id } });
     const v = r?.data ?? {};
@@ -329,9 +349,10 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
           return u && (u.kycTier === 'NIN' || u.kycTier === 'BUSINESS') ? { first: String(u.legalFirstName ?? u.firstName ?? ''), last: String(u.legalLastName ?? u.lastName ?? '') } : null;
         },
         saveSelfie: async (userId, jpeg) => {
-          if (!process.env.VAULT_BUCKET) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+          const vault = await peer('vault');
+          if (!vault) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
           const key = `kyc/wa/${userId}/${Date.now()}-${randomBytes(6).toString('hex')}.jpg`;
-          await s3.send(new PutObjectCommand({ Bucket: process.env.VAULT_BUCKET, Key: key, Body: jpeg, ContentType: 'image/jpeg' }));
+          await s3.send(new PutObjectCommand({ Bucket: vault, Key: key, Body: jpeg, ContentType: 'image/jpeg' }));
           return key;
         },
         verify: verifyIdentityAs,
@@ -437,8 +458,9 @@ function assistantFor() {
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     bank: bankDeps,
+    rate: async (userId, dealId, stars) => { await invokeAs(await peer('growth'), userId, { action: 'submitRating', payload: JSON.stringify({ agreementId: dealId, stars, tags: [] }) }); },
     // Off unless this environment's deploy turned it on (WHATSAPP_PAY_IN_CHAT).
-    pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' && process.env.PAYMENT_PROXY_FUNCTION && process.env.JOIN_AGREEMENT_FUNCTION ? payDeps : undefined,
+    pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' ? payDeps : undefined,
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
     mediaBase: cardBase(),
