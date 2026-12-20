@@ -34,7 +34,7 @@ export async function findChargebackDeal(data: any, isV3Event: boolean) {
   const { data: agreement } = await client.models.Agreement.get({ id: transaction.agreementId });
   return agreement ? { transaction, agreement } : null;
 }
-export const openChargeback = (transaction: any, agreement: any, data: any) => openChargebackCase(client, transaction, agreement, data);
+export const openChargeback = (transaction: any, agreement: any, data: any, verified = true) => openChargebackCase(client, transaction, agreement, data, 'FLUTTERWAVE_WEBHOOK', { verified });
 export const updateTransactionFailed = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'FAILED', undefined, 'FLUTTERWAVE_WEBHOOK');
 export const updateTransactionCancelled = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'CANCELLED', undefined, 'FLUTTERWAVE_WEBHOOK');
 export async function findPayoutByRef(reference: string) {
