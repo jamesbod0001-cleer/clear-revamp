@@ -25,7 +25,7 @@ type Row = Record<string, any>;
  * `image` is a branded card from WHATSAPP_MEDIA_BASE, sent with the text as its caption: a file there, or a deal stage's
  * card with the deal's amount drawn in (shared/wa-card.ts).
  */
-export type Outgoing = { text: string; interactive?: WhatsAppInteractive; image?: string | CardSpec };
+export type Outgoing = { text: string; interactive?: WhatsAppInteractive; /** The card may lead a reply of more than one message (the first-contact welcome, CEO 19 Dec 2026). */ lead?: boolean; image?: string | CardSpec };
 export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio };
 
 export interface AssistantDeps {
@@ -121,7 +121,7 @@ export class WhatsAppAssistant {
   private rich(o: Outgoing, last: boolean) {
     if (o.interactive) return o.interactive;
     const base = this.d.mediaBase?.replace(/\/+$/, '');
-    if (!last || !o.image || !base || !/^https:\/\//.test(base) || o.text.length > 1024) return undefined;
+    if ((!last && !o.lead) || !o.image || !base || !/^https:\/\//.test(base) || o.text.length > 1024) return undefined;
     let file: string;
     try { file = typeof o.image === 'string' ? o.image : cardFile(o.image, this.d.cardKey ?? ''); } catch { return undefined; }
     return { kind: 'image' as const, url: `${base}/${file}` };

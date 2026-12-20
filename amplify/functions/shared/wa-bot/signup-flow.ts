@@ -21,7 +21,7 @@ export interface SignupDeps {
   discard(username: string, phone: string): Promise<void>;
   webBase: string; phone: string;
 }
-export type SignupReply = { text: string; interactive?: WhatsAppInteractive; image?: string };
+export type SignupReply = { text: string; interactive?: WhatsAppInteractive; image?: string; /** A picture that leads a two-message reply. */ lead?: boolean };
 export type SignupResult = { replies: SignupReply[]; next: { step: string; draft: SignupDraft } | null;
   /** The account is ready (connect this number to it). */ userId?: string;
   /** What the person came to do, so the next message can lead there. */ want?: 'sell' | 'pay';
@@ -37,14 +37,20 @@ const buttons = (body: string, options: { id: string; title: string }[], header?
   ({ text: body, interactive: { kind: 'buttons', header, body, footer: FOOTER, options } });
 const ask = (step: string, draft: SignupDraft, reply: SignupReply): SignupResult => ({ replies: [reply], next: { step, draft } });
 
-const CHOICES = [{ id: 'wa_s_sell', title: 'Sell something' }, { id: 'wa_s_pay', title: 'Pay a seller' }, { id: 'wa_s_have', title: 'My deals' }];
+/** Kept for buttons already sitting in people's chats from before 19 Dec 2026 (Sell something / Pay a seller / My deals). */
+const JOIN_OR_LOGIN = [{ id: 'wa_s_new', title: 'Join Cleer' }, { id: 'wa_s_have', title: 'Log in' }];
 
-/** First contact ("Hi Cleer"): one welcome and the three things people come to do. */
+/**
+ * First contact ("Hi Cleer"), as the CEO asked on 19 Dec 2026: first the Cleer logo with a welcome, then a second
+ * message asking whether the person wants to join or log in. The picture goes first on purpose; the two are sent one
+ * after the other, in order.
+ */
 export function signupWelcome(): SignupResult {
-  // A button message: the Cleer header sits inside it. No separate picture, which could arrive after the buttons.
-  return ask('s_intro', {}, buttons([`*Welcome to ${HEADER}*`,
-    'The buyer’s money is held safely until delivery, then the seller is paid.', '',
-    'What would you like to do?'].join('\n'), CHOICES, HEADER));
+  return { replies: [
+    { image: RULES.whatsapp.cards.welcome, lead: true, text: [`*Welcome to ${HEADER}* 👋`,
+      'Pay and get paid safely. The buyer’s money is held until the item arrives, then the seller is paid.'].join('\n') },
+    buttons('Are you new to Cleer, or do you already have an account?', JOIN_OR_LOGIN, HEADER),
+  ], next: { step: 's_intro', draft: {} } };
 }
 
 /** Why the ID check, and the one thing asked before the account opens: confirm this number. */
@@ -73,10 +79,12 @@ export async function signupStep(step: string, draft: SignupDraft, text: string,
       if (choice === 'wa_s_what') return ask('s_intro', draft, buttons(['*How Cleer works*',
         '1. Buyer and seller agree a deal on Cleer.', '2. The buyer pays through Cleer. The seller can see it’s paid.',
         '3. The seller delivers.', '4. The buyer confirms, and the seller is paid.', '',
-        'If something goes wrong, the money stays locked while we help sort it out.'].join('\n'), CHOICES, HEADER));
-      // wa_s_new: the older "Create my account" button and the JOIN word.
+        'If something goes wrong, the money stays locked while we help sort it out.'].join('\n'), JOIN_OR_LOGIN, HEADER));
+      // Join Cleer (and the JOIN word). The older Sell something / Pay a seller buttons lead the same way.
       const want = choice === 'wa_s_sell' || /^sell\b/i.test(t) ? 'sell' as const : choice === 'wa_s_pay' || /^pay\b/i.test(t) ? 'pay' as const : undefined;
-      if (!want && choice !== 'wa_s_new') return signupWelcome();
+      const join = choice === 'wa_s_new' || /^(join|new|1)\b/i.test(t);
+      if (/^(log ?in|sign ?in|login)\b/i.test(t)) return { replies: [], next: null, connect: true };
+      if (!want && !join) return signupWelcome();
       if (await deps.taken(deps.phone)) return already();
       return explain({ want }, deps);
     }
