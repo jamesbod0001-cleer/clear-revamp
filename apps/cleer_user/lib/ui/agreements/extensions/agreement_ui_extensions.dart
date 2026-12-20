@@ -85,8 +85,10 @@ extension AgreementUIExtensions on Agreement {
       case AgreementStatus.funded:
       case AgreementStatus.inProgress:
       case AgreementStatus.readyForRelease:
-      case AgreementStatus.processingRelease:
         return l10n.fundsHeld;
+      case AgreementStatus.processingRelease:
+        // Released by the buyer: no longer held, on its way to the seller's bank.
+        return me != null && (recipientId ?? recipient?.id) == me ? l10n.statusPayoutOnItsWay : l10n.statusPayingSeller;
       case AgreementStatus.released:
         return l10n.released;
       case AgreementStatus.disputed:

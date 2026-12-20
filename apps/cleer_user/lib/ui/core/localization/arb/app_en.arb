@@ -744,6 +744,8 @@
   "thisAgreementDoesNotBelongToYou": "This deal is not yours.",
   "accept": "Accept",
   "fundsHeld": "Held safely",
+  "statusPayingSeller": "Paying the seller",
+  "statusPayoutOnItsWay": "On its way to your bank",
   "released": "Released",
   "agreementStatus": "Deal status",
   "agreementInitiated": "Deal initiated",

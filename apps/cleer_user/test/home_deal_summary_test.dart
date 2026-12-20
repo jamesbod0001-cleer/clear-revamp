@@ -22,6 +22,15 @@ void main() {
       expect(summary.comingToYou, 180000);
     });
 
+    test('money the buyer has released is no longer in their protected total, but still counts as coming to the seller', () {
+      final released = deal.copyWith(id: 'r1', status: AgreementStatus.processingRelease, amount: 3000);
+      final asBuyer = summariseHomeDeals([released.copyWith(senderId: me, recipientId: 'someone-else')], me);
+      expect(asBuyer.paidByYou, 0);
+      expect(asBuyer.paidDealCount, 0);
+      final asSeller = summariseHomeDeals([released.copyWith(senderId: 'someone-else', recipientId: me)], me);
+      expect(asSeller.comingToYou, 3000);
+    });
+
     test('a deal that is only agreed holds no money on either side', () {
       final summary = summariseHomeDeals([
         deal.copyWith(id: 'p1', status: AgreementStatus.awaitingRecipient, amount: 2000),
