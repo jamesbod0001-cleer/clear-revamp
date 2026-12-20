@@ -52,7 +52,8 @@ function lagosTime(iso: string | undefined): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-const refusal = (e: any) => { const m = /^([A-Z_0-9]+)\|(.{1,200})$/s.exec(String(e?.message ?? '')); return m ? { code: m[1], message: m[2] } : null; };
+// "CODE|words for the customer". A refusal that carries only its code (NOT_FOUND|NOT_FOUND) has no words to show.
+const refusal = (e: any) => { const m = /^([A-Z_0-9]+)\|(.{1,200})$/s.exec(String(e?.message ?? '')); return m && !/^[A-Z_0-9]+$/.test(m[2]) ? { code: m[1], message: m[2] } : null; };
 
 const FOOTER = RULES.whatsapp.footer;
 const ADDRESS_EXAMPLE = 'Example: 12 Allen Avenue, Ikeja, Lagos';
