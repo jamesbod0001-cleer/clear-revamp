@@ -189,7 +189,12 @@ export async function cancelOptions(client: any, a: any, sub: string) {
   const sellerCancelsBooking = !!bookingReadyToCancel && sellerOf(a) === sub;
   const buyerCancelsLate = !!bookingReadyToCancel && buyer && a.bookingLateCancelAccepted === true &&
     a.bookingNoShowPercent === bookingNoShowPercent && now < bookingTime && bookingTime - now < 48 * 3_600_000;
-  const bookingCancelReason = sellerCancelsBooking ? 'SELLER_CANCEL' : buyerCancelsLate ? bookingLateCancelReason : null;
+  // CEO, 20 Dec 2026: a seller who has been paid but has not sent anything may cancel alone, and the buyer is refunded.
+  // Only a one-off deal that is simply waiting to be sent: nothing shipped or booked with a courier, no release under
+  // way, no dispute or hold, and no cancellation already with Cleer for review.
+  const sellerCancelsUnsent = a.status === 'FUNDED' && a.disbursementType === 'ONE_TIME' && !!tx && sellerOf(a) === sub && !!buyerOf(a) && buyerOf(a) !== sub &&
+    !shipped && !courierLive && !a.releaseEligibleAt && !a.autoReleaseBlocked && !a.payoutHold && !a.activeDisputeId && !a.settlementRevision && a.cancelRequestStatus !== 'REVIEW';
+  const bookingCancelReason = sellerCancelsBooking || sellerCancelsUnsent ? 'SELLER_CANCEL' : buyerCancelsLate ? bookingLateCancelReason : null;
 
   return {
     status: a.status, isBuyer: buyer, paid, shipped,
@@ -289,7 +294,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
           'payoutHold', 'autoReleaseBlocked', 'settlementRevision', 'activeDisputeId', 'cancelRequestStatus',
         ].map(unchanged)] });
         if (!moved) fail('CHANGED', 'This booking changed. Open it again before you cancel.');
-        await notify(client, otherParty(a, sub), a, 'Booking cancelled', sellerCancelled
+        await notify(client, otherParty(a, sub), a, Number.isFinite(Date.parse(a.bookingStartsAt)) ? 'Booking cancelled' : 'Seller cancelled', sellerCancelled
           ? 'The seller cancelled. Your payment will be refunded. The payment fee isn’t refundable.'
           : 'The buyer cancelled close to the booking time. Cleer will process the agreed 30% booking deposit.', 'PAYMENT');
         return { ok: true, reason: o.cancelNowReason };

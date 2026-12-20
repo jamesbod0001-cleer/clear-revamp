@@ -63,8 +63,13 @@ const webBase = () => {
 };
 
 /** Exported for tests only (amplify/tests/whatsapp-decline.test.ts). */
-export async function act(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel', deal: any) {
+export async function act(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel' | 'cantsend', deal: any) {
   const role = roleOf(deal, userId);
+  // A seller who has been paid but has not sent anything cancels alone (shared/cancel.ts decides whether that holds).
+  if (action === 'cantsend') {
+    await cancelAction(client, userId, 'cancelNow', { agreementId: deal.id, reason: 'The seller can’t send this order (cancelled on WhatsApp).' });
+    return `Sale ${deal.shortCode} is cancelled. The buyer’s payment is being refunded. Don’t send the item.`;
+  }
   // After payment and before sending: one side asks to cancel, the other answers (shared/cancel.ts decides everything).
   if (action === 'askcancel') {
     await cancelAction(client, userId, 'cancelRequest', { agreementId: deal.id, reason: role === 'seller' ? 'The seller can’t send this order (asked on WhatsApp).' : 'The buyer asked to cancel this order (on WhatsApp).' });
