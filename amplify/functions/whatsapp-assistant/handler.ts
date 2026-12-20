@@ -254,6 +254,17 @@ const payDeps: Omit<PayDeps, 'limit' | 'webBase' | 'now'> = {
     if (typeof id !== 'string' || !id) throw new Error('PAYMENT_PROFILE_MISSING');
     return id;
   },
+  // Delivery in the chat: the app's own price check and choice (delivery-action), as that buyer. Asking books nothing.
+  ...(process.env.DELIVERY_ACTION_FUNCTION ? {
+    quotes: async (userId: string, dealId: string, dropoff: { address: string; state: string; phone: string }) => {
+      const r: any = await invokeAs(process.env.DELIVERY_ACTION_FUNCTION, userId, { agreementId: dealId, action: 'prequote', payload: JSON.stringify({ dropoff }) });
+      return (Array.isArray(r?.quotes) ? r.quotes : []).map((q: any) => ({ label: String(q.providerName ?? q.provider ?? 'Courier').slice(0, 30), service: String(q.serviceName ?? '').slice(0, 40),
+        price: Number(q.price), etaHours: Number.isFinite(Number(q.etaHours)) ? Number(q.etaHours) : null, token: String(q.quoteToken ?? '') }));
+    },
+    choose: async (userId: string, dealId: string, token: string) => {
+      await invokeAs(process.env.DELIVERY_ACTION_FUNCTION, userId, { agreementId: dealId, action: 'selectQuote', payload: JSON.stringify({ quoteToken: token }) });
+    },
+  } : {}),
   account: async (userId, deal, customerId, total, reference) => {
     const r: any = await paymentAs(userId, 'POST', '/virtual-accounts', { reference, customer_id: customerId, amount: total, currency: 'NGN', account_type: 'dynamic', meta: { cleer_agreement_id: deal.id } });
     const v = r?.data ?? {};

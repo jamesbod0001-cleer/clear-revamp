@@ -461,6 +461,9 @@ backend.verifyIdentity.resources.lambda.grantInvoke(backend.whatsappAssistant.re
 backend.joinAgreement.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('PAYMENT_PROXY_FUNCTION', backend.flutterwaveProxy.resources.lambda.functionName);
 backend.flutterwaveProxy.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+// Delivery in the chat: courier prices and the buyer's choice go through delivery-action, as that buyer.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('DELIVERY_ACTION_FUNCTION', backend.deliveryAction.resources.lambda.functionName);
+backend.deliveryAction.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);

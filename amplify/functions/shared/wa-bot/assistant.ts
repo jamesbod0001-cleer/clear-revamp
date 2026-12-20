@@ -14,7 +14,7 @@ import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
 import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { saleStart, saleStep } from './sale-flow';
-import { payInChat, type PayDeps } from './pay-flow';
+import { payInChat, payStep, type PayDeps, type PayResult } from './pay-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
@@ -547,8 +547,14 @@ export class WhatsAppAssistant {
     // A seller's offer the buyer was just shown: agree and pay by transfer in the chat, or the link to Cleer's page.
     const offered = /^wa_offer(link)?:([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)$/.exec(choice ?? '');
     if (offered && offered[1]) return { out: [{ text: `Pay by card, USSD or transfer on Cleer:\n${this.d.webBase}/a/${offered[2]}` }], session: null, handoff: false };
-    if (offered && this.d.pay) {
-      return { out: await payInChat(userId, offered[2], { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now }), session: null, handoff: false };
+    // Agree and pay (pay-flow.ts): the tap, then the buyer's delivery address and courier where the sale needs them.
+    const paying = !!session?.step?.startsWith('p_') && (!choice || choice.startsWith('wa_p_'));
+    if (this.d.pay && ((offered && !offered[1]) || paying)) {
+      const deps: PayDeps = { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now };
+      const r: PayResult = paying ? await payStep(session!.step, session!.draft ?? {}, text, choice, userId, m.number, deps) : await payInChat(userId, offered![2], deps);
+      const last = r.replies.at(-1)?.interactive;
+      return { out: r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x),
+        session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff: false };
     }
     if (!choice && idle && this.d.sellerText) choice = transactionMenuRequest(text);
     if (!choice && idle && /^(cancel (my )?order|i want to cancel|cancel (my )?deal)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:askcancel';
