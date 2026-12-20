@@ -2,7 +2,7 @@ import { listAll } from '../list-all';
 
 type Row = Record<string, any>;
 export type Role = 'buyer' | 'seller';
-export type DealAction = 'accept' | 'decline' | 'pay' | 'remind' | 'track' | 'problem' | 'release' | 'receipt' | 'agent';
+export type DealAction = 'accept' | 'decline' | 'pay' | 'remind' | 'track' | 'problem' | 'release' | 'receipt' | 'agent' | 'cantsend' | 'askcancel' | 'agreecancel' | 'refusecancel';
 
 /** Plain words for each deal status, the same everywhere in chat. */
 export const STATUS_WORDS: Record<string, string> = {
@@ -39,7 +39,15 @@ export function nextActions(a: Row, role: Role): DealAction[] {
     case 'AWAITING_RECIPIENT':
       return a.initiatorRole === 'SENDER' ? (role === 'seller' ? ['accept', 'decline'] : ['remind']) : (role === 'buyer' ? ['accept', 'decline'] : ['remind']);
     case 'AWAITING_FUNDING': return role === 'buyer' ? ['pay', 'decline'] : ['remind'];
-    case 'FUNDED': case 'IN_PROGRESS': return ['track', 'problem'];
+    case 'FUNDED': {
+      // A request to cancel is waiting: the one who asked waits, the other answers it.
+      if (a.cancelRequestStatus === 'PENDING') {
+        const asker: Role = a.cancelRequestedById && a.cancelRequestedById === a.senderId ? 'buyer' : 'seller';
+        return role === asker ? ['track', 'problem'] : ['agreecancel', 'refusecancel', 'problem'];
+      }
+      return role === 'seller' ? ['track', 'cantsend', 'problem'] : ['track', 'askcancel', 'problem'];
+    }
+    case 'IN_PROGRESS': return ['track', 'problem'];
     case 'READY_FOR_RELEASE': return role === 'buyer' ? ['release', 'problem'] : ['track', 'problem'];
     // The seller's "You've been paid" alert goes out at PROCESSING_RELEASE, with a Get receipt button.
     case 'PROCESSING_RELEASE': case 'RELEASED': return ['receipt'];
@@ -54,6 +62,9 @@ export const RECEIPT_STATUSES = new Set(['FUNDED', 'IN_PROGRESS', 'READY_FOR_REL
 export const ACTION_TITLES: Record<DealAction, string> = {
   accept: 'Accept deal', decline: 'Decline', pay: 'Pay now', remind: 'Send a reminder', track: 'Track delivery',
   problem: 'Report a problem', release: 'Confirm & release', receipt: 'Get receipt', agent: 'Talk to the team',
+  // Prototype v2: after payment and before sending, either side may ask the other to cancel (the app's cancel rules).
+  // The seller's button reads "I can't send this", the buyer's "Cancel my order"; the other side agrees or keeps the deal.
+  cantsend: 'I can’t send this', askcancel: 'Cancel my order', agreecancel: 'Agree to cancel', refusecancel: 'Keep the deal',
 };
 
 export function dealLine(a: Row, userId: string) {

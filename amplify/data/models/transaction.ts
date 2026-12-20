@@ -33,10 +33,13 @@ export const Transaction = a.model({
     owner: a.string(),
     lastUpdatedBy: a.string(),
 
+    createdAt: a.datetime(),
     agreement: a.belongsTo('Agreement', 'agreementId'),
     refunds: a.hasMany('Refund', 'transactionId'),
 }).secondaryIndexes((index) => [
-    index("flutterwaveId").queryField("transactionsByFlutterwaveId")
+    index("flutterwaveId").queryField("transactionsByFlutterwaveId"),
+    index("status").sortKeys(["createdAt"]).queryField("transactionsByStatusAndDate"),
+    index("agreementId").queryField("transactionsByAgreement")
 ]).authorization(allow => [
     allow.owner().identityClaim('sub').to(['read']),
 ]);

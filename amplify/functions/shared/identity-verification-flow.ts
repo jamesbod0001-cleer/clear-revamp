@@ -27,6 +27,11 @@ type Dependencies = {
   savePhoto?: (key: string, jpeg: Buffer) => Promise<void>;
   readOutcome?: (id: string) => Promise<any>;
   provider: () => Promise<IdentityProvider> | IdentityProvider;
+  /**
+   * Where this request's selfie must sit, when it is not the customer's own upload folder: the WhatsApp ID page saves
+   * it for people who have never signed in to the app (verify-identity/handler.ts, trusted call only).
+   */
+  selfiePrefix?: string;
   alert: (code: string, status?: number, detail?: string) => void;
 };
 
@@ -127,7 +132,8 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
   if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) fail('ACCOUNT_RESTRICTED', 'Contact Cleer Support to verify this account.');
   const verified = (u: any) => ({ status: 'VERIFIED', legalFirstName: u.legalFirstName, legalLastName: u.legalLastName, attemptsLeft: 0 });
   if (isVerified(user)) return verified(user);
-  if (!user.identityId || !input.selfieKey.startsWith(`kyc/${user.identityId}/`)) fail('INVALID_SELFIE_KEY');
+  const selfieFolder = deps.selfiePrefix ?? (user.identityId ? `kyc/${user.identityId}/` : null);
+  if (!selfieFolder || !input.selfieKey.startsWith(selfieFolder) || input.selfieKey.includes('..')) fail('INVALID_SELFIE_KEY');
 
   const token = await lease(client, sub);
   try {

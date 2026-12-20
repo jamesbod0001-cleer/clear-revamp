@@ -127,7 +127,7 @@ test('Pay shows what the checkout will collect: the amount plus the buyer’s sh
   const text = h.sent[0].text;
   // WA-Chat-Pay: title, the deal, held by Cleer, then "Pay securely:" with the total the checkout collects.
   assert.match(text, /^\*Pay safely into Cleer\*\nPay for deal \*ABCD-1234\*\nYour payment is held by Cleer, not sent to the seller, until you confirm delivery\./);
-  assert.match(text, /\*Pay securely:\*\nPay ₦459,000 on Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay$/);
+  assert.match(text, /\*Pay securely:\*\nPay ₦455,000 on Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay$/);
   const sellerPays = harness({ deal: async () => deal({ feeBearer: 'RECIPIENT' }) });
   await sellerPays.say('', 'wa_act:pay:deal-0001-aaaa');
   assert.match(sellerPays.sent[0].text, /Pay ₦450,000 on Cleer: /);
@@ -141,8 +141,8 @@ test('PROBLEM typed after a deal message reports that deal and pauses its releas
   assert.match(h.sent.at(-1).text, /Reply \*PROBLEM\* instead/);
   await h.say('PROBLEM');
   assert.deepEqual(holds, [[USER, ready.id]]);
-  assert.equal(h.sent.at(-1).text, '*We’re on it*\nA Cleer team member will reply here about *ABCD-1234*. Please tell us what happened.\n\n'
-    + 'We’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.');
+  assert.equal(h.sent.at(-1).text, '*Sorry about that. We’re on it.*\nA person at Cleer will review *ABCD-1234* and reply here.\nTell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.\n\n'
+    + 'We’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.');
   assert.equal(h.states.at(-1)[1], 'WAITING_HUMAN');
 });
 
@@ -260,6 +260,8 @@ test('STOP is answered even while the chat is waiting for staff', async () => {
   const h = harness();
   h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(Date.now() - 60_000).toISOString();
   assert.equal(await h.say('Stop'), 'handled');
+  assert.match(h.sent.at(-1).text, /^\*Offers and reminders are off\.\*/);
+  assert.equal(await h.say('Disconnect'), 'handled');
   assert.equal(await h.store.link(NUMBER), null);
   assert.match(h.sent.at(-1).text, /no longer connected/);
 });
@@ -289,12 +291,21 @@ test('when the assistant cannot answer, the chat is queued for staff and the cus
   assert.equal(h.sent.length, 1);
 });
 
-test('AGENT hands the chat to staff; STOP disconnects the number', async () => {
+test('AGENT hands the chat to staff; STOP turns off offers and reminders only; START turns them on; DISCONNECT leaves', async () => {
   const h = harness();
   await h.say('agent');
   assert.equal(h.states.at(-1)[1], 'WAITING_HUMAN');
   await h.say('STOP');
+  assert.equal(h.sent.at(-1).text, ['*Offers and reminders are off.*', 'I’ll still message you here about a deal you are in. Send *START* to turn them back on.', '',
+    'To disconnect this number from Cleer completely, send *DISCONNECT*. Cleer never asks for your PIN or a code in chat.'].join('\n'));
+  assert.equal((await h.store.link(NUMBER))?.userId, USER, 'the number stays connected, so deal messages still arrive');
+  assert.equal(await h.store.quiet(NUMBER), true);
+  await h.say('start');
+  assert.match(h.sent.at(-1).text, /^\*Offers and reminders are back on\.\*/);
+  assert.equal(await h.store.quiet(NUMBER), false);
+  await h.say('STOP'); await h.say('disconnect');
   assert.equal(await h.store.link(NUMBER), null);
+  assert.equal(await h.store.quiet(NUMBER), false, 'disconnecting clears it');
   assert.match(h.sent.at(-1).text, /no longer connected/);
 });
 
@@ -487,17 +498,23 @@ test('the "Deal created" card says it was sent to the other person only when Cle
   assert.deepEqual(cardOf(noInvite.interactive.url), { stage: 'shared', amount: 450000 });
 });
 
-test('"Hi" from a new number is one message with the Cleer card at the top (WA-Chat-Welcome), never a picture after it', async () => {
+test('"Hi" from a new number: the Cleer logo with a welcome first, then a second message asking to join or log in', async () => {
   for (const hello of ['Hi', 'hi', 'Hello!', 'Hi Cleer', 'good morning']) {
     const h = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
     await h.say(hello);
-    assert.equal(h.sent.length, 1, hello);
+    assert.equal(h.sent.length, 2, hello);
     assert.deepEqual(h.sent[0].interactive, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-welcome.png' });
-    assert.match(h.sent[0].text, /^\*Welcome to Cleer\*\nBuy and sell with anyone, safely\./);
-    assert.match(h.sent[0].text, /\*Connect your account:\*\nhttps:\/\/testing\.cleerpayments\.com\/w\/[A-Za-z0-9_-]{22}\n/);
-    assert.match(h.sent[0].text, /reply \*JOIN\* to sign up right here/);
-    assert.match(h.sent[0].text, /_Link valid for 15 minutes · Reply AGENT for help_$/);
+    assert.match(h.sent[0].text, /^\*Welcome to Cleer\* 👋\nPay and get paid safely\. The buyer’s money is held until the item arrives, then the seller is paid\.$/);
+    assert.equal(h.sent[1].interactive.kind, 'buttons');
+    assert.match(h.sent[1].text, /^Are you new to Cleer, or do you already have an account\?/);
+    assert.deepEqual(h.sent[1].interactive.options, [{ id: 'wa_s_new', title: 'Join Cleer' }, { id: 'wa_s_have', title: 'Log in' }]);
   }
+  // "Log in" from a number with no account: the connect card, one message, link valid for 15 minutes.
+  const k = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
+  await k.say('hi'); await k.say('', 'wa_s_have');
+  assert.deepEqual(k.sent.at(-1).interactive, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-welcome.png' });
+  assert.match(k.sent.at(-1).text, /\*Connect your account:\*\nhttps:\/\/testing\.cleerpayments\.com\/w\/[A-Za-z0-9_-]{22}\n/);
+  assert.match(k.sent.at(-1).text, /_Link valid for 15 minutes · Reply AGENT for help_$/);
   const off = harness({ mediaBase: 'https://testing.cleerpayments.com/wa' }, false);
   await off.say('hi');
   assert.doesNotMatch(off.sent[0].text, /JOIN/, 'JOIN is only offered when sign-up in chat is on');
@@ -506,7 +523,7 @@ test('"Hi" from a new number is one message with the Cleer card at the top (WA-C
 test('button messages carry the Cleer header inside them; a card only goes on the last message of a reply', async () => {
   const h = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
   await h.say('', 'wa_s_what');
-  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['Create my account', 'I have an account']);
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['Join Cleer', 'Log in']);
   for (const s of h.sent) assert.notEqual(s.interactive?.kind, 'image');
   assert.equal(h.sent.at(-1).interactive.header, 'Cleer');
   // "I have an account": the connect card comes last, as a single message.
@@ -588,59 +605,84 @@ function signupHarness(over: { taken?: boolean; mediaBase?: string } = {}) {
   return { ...h, calls, setCode: (c: string) => { codeOk = c; } };
 }
 
-test('a new number can create an account in chat: name, optional email, terms, texted code, then connected', async () => {
+test('first contact: "Hi Cleer", Join Cleer explains the ID check, the number is confirmed, then the ID step', async () => {
   const h = signupHarness();
-  await h.say('hi');
-  assert.match(h.sent[0].text, /Welcome to Cleer/);
-  assert.match(h.sent[0].text, /reply \*JOIN\*/);
-  await h.say('JOIN');
-  assert.match(h.sent.at(-1).text, /first name/);
-  await h.say('ada');
-  await h.say('obi-nwosu');
-  await h.say('', 'wa_s_skip');
-  const review = h.sent.at(-1).text;
-  assert.match(review, /Name: Ada Obi-Nwosu/); assert.match(review, /\/policy\/tos/); assert.match(review, /Email: not added/);
-  assert.doesNotMatch(review, /2348021234567/, 'the full number is never repeated back');
+  await h.say('Hi Cleer');
+  assert.match(h.sent[0].text, /^\*Welcome to Cleer\* 👋/);
+  assert.doesNotMatch(h.sent[0].text + h.sent[1].text, /\/w\//, 'no connect link on first contact');
+  await h.say('', 'wa_s_new');
+  const why = h.sent.at(-1).text;
+  assert.match(why, /^\*To use Cleer, I need to confirm who you are\.\*\nOnce only, about 2 minutes\. Have your NIN ready\. No NIN\? Use your BVN\./);
+  assert.match(why, /\/policy\/tos/);
+  assert.doesNotMatch(why, /2348021234567/, 'the full number is never repeated back');
+  assert.doesNotMatch(why, /name/i, 'no name is asked: it comes from the ID check');
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['Continue', 'Cancel']);
   await h.say('', 'wa_s_create');
-  assert.deepEqual(h.calls[0], ['start', { phone: NUMBER, firstName: 'Ada', lastName: 'Obi-Nwosu', email: undefined }]);
+  assert.deepEqual(h.calls[0], ['start', { phone: NUMBER, firstName: 'Pending', lastName: 'Verification' }]);
   assert.match(h.sent.at(-1).text, /6-digit code/);
   await h.say('000000');
   assert.match(h.sent.at(-1).text, /isn’t right/);
   await h.say('123 456');
   assert.equal(h.calls.at(-1)[0], 'finish');
   assert.deepEqual(await h.store.link(NUMBER), { userId: 'new-user', linkedAt: '2026-12-01T12:00:00.000Z' });
-  assert.match(h.sent.at(-1).text, /Your Cleer account is ready, Ada/);
+  const done = h.sent.at(-1).text;
+  assert.match(done, /^✅ \*Number confirmed\*/);
+  assert.match(done, /\*Next: confirm who you are\*, before any money moves\./);
+  assert.match(done, /never ask for your NIN, BVN, PIN or card details in chat/);
   assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['My deals', 'Start a deal', 'More']);
   assert.equal(h.states.at(-1)[2], 'new-user');
   await h.say('', 'wa_deals');
   assert.match(h.sent.at(-1).text, /Your deals/);
 });
 
-test('sign-up: a number already on Cleer gets the connect link; bad names and emails are asked again; CANCEL discards', async () => {
+test('first contact: typed numbers and words work; JOIN and buttons from before still open an account', async () => {
+  const h = signupHarness();
+  await h.say('hello');
+  await h.say('1');
+  assert.match(h.sent.at(-1).text, /^\*To use Cleer, I need to confirm who you are\.\*/);
+  await h.say('continue');
+  assert.match(h.sent.at(-1).text, /6-digit code/);
+  await h.say('123456');
+  assert.match(h.sent.at(-1).text, /Number confirmed/);
+
+  const login = signupHarness();
+  await login.say('hello'); await login.say('2');
+  assert.match(login.sent.at(-1).text, /Connect your account:/);
+  const typed = signupHarness();
+  await typed.say('hi'); await typed.say('log in');
+  assert.match(typed.sent.at(-1).text, /Connect your account:/);
+
+  const j = signupHarness();
+  await j.say('JOIN');
+  assert.match(j.sent.at(-1).text, /^\*To use Cleer, I need to confirm who you are\.\*/);
+  const old = signupHarness();
+  await old.say('', 'wa_s_sell');
+  assert.match(old.sent.at(-1).text, /^\*To sell, I need to confirm who you are\.\*/);
+  const lost = signupHarness();
+  await lost.say('how much is garri');
+  assert.match(lost.sent.at(-1).text, /Are you new to Cleer/);
+});
+
+test('sign-up: a number already on Cleer gets the connect link; BACK returns to the choices; CANCEL discards', async () => {
   const taken = signupHarness({ taken: true });
-  await taken.say('hi'); await taken.say('', 'wa_s_new');
+  await taken.say('hi'); await taken.say('', 'wa_s_sell');
   assert.match(taken.sent.at(-2).text, /already have a Cleer account/);
   assert.match(taken.sent.at(-1).text, /\/w\/[A-Za-z0-9_-]{22}/);
   assert.equal(taken.calls.length, 0);
 
   const h = signupHarness();
-  await h.say('hi'); await h.say('', 'wa_s_new');
-  await h.say('http://x.y'); assert.match(h.sent.at(-1).text, /letters only/);
-  await h.say('Ada'); await h.say('Obi');
-  await h.say('not-an-email'); assert.match(h.sent.at(-1).text, /doesn’t look like an email/);
-  await h.say('back'); assert.match(h.sent.at(-1).text, /last name/);
-  await h.say('Obi'); await h.say('Ada@Example.com');
-  assert.match(h.sent.at(-1).text, /Email: ada@example\.com/);
-  await h.say('', 'wa_s_create');
+  await h.say('hi'); await h.say('', 'wa_s_sell');
+  await h.say('back'); assert.match(h.sent.at(-1).text, /Are you new to Cleer/);
+  await h.say('', 'wa_s_pay'); await h.say('', 'wa_s_create');
   await h.say('cancel');
   assert.deepEqual(h.calls.map(c => c[0]), ['start', 'discard']);
   assert.match(h.sent.at(-1).text, /No account was created/);
   assert.equal(await h.store.link(NUMBER), null);
 });
 
-test('sign-up: five wrong codes stop it and remove the unconfirmed account; "I have an account" sends the connect link', async () => {
+test('sign-up: five wrong codes stop it and remove the unconfirmed account; "Log in" sends the connect link', async () => {
   const h = signupHarness();
-  await h.say('hi'); await h.say('', 'wa_s_new'); await h.say('Ada'); await h.say('Obi'); await h.say('skip'); await h.say('', 'wa_s_create');
+  await h.say('hi'); await h.say('', 'wa_s_sell'); await h.say('', 'wa_s_create');
   for (let i = 0; i < 5; i++) await h.say('999999');
   assert.match(h.sent.at(-1).text, /Too many wrong codes/);
   assert.equal(h.calls.at(-1)[0], 'discard');
@@ -914,4 +956,53 @@ test('without the find feature a typed request is answered as before', async () 
   await h.say('find iPhone 13 in Ikeja');
   assert.match(h.sent[0].text, /didn’t understand/);
   assert.doesNotMatch(h.sent[0].text, /FIND/);
+});
+
+test('a buyer with no account sends the seller’s deal code: the deal, the verified seller and the one place to pay', async () => {
+  const offers: Record<string, any> = { '7Q2K-ABCD-EFGH': { item: 'Ankara dress', amount: 25000, seller: 'Tunde B.', verified: true, url: 'https://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH' } };
+  const h = harness({ dealOffer: async (code: string) => offers[code] ?? null }, false);
+  await h.say('I want to pay for Ankara dress (7Q2K-ABCD-EFGH)');
+  assert.equal(h.sent.at(-1).text, ['*Hi, this is Cleer.*', 'Tunde B. (ID verified) is selling: *Ankara dress* · ₦25,000.',
+    'You see it before the seller is paid: your money is held until you receive it and check it.', '',
+    '*Agree and pay safely here:*', 'https://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH', '',
+    '_No app needed. You do not need to send a screenshot: the bank tells us when you pay. We never ask for your PIN or a code in chat._'].join('\n'));
+  // A code that is not an open offer says so, and never a link.
+  await h.say('zzzz-zzzz-zzzz');
+  assert.match(h.sent.at(-1).text, /^We couldn’t find an open deal \*ZZZZ-ZZZZ-ZZZZ\*\./);
+  assert.doesNotMatch(h.sent.at(-1).text, /\/a\//);
+  // A link that points anywhere but this Cleer site is never passed on.
+  const fake = harness({ dealOffer: async () => ({ item: 'x', amount: 5000, seller: 'A', verified: false, url: 'https://evil.example/a/7Q2K-ABCD-EFGH' }) }, false);
+  await fake.say('7Q2K-ABCD-EFGH');
+  assert.match(fake.sent.at(-1).text, /^We couldn’t find an open deal/);
+});
+
+test('a photo or file is never taken as proof of payment: the bank is the only proof, and a person is one word away', async () => {
+  const h = harness();
+  for (const said of ['[image message received. Ask the customer to describe it in text; attachments are not imported.]',
+    '[Message without text received. Ask the customer to describe it in text; attachments are not imported.]']) {
+    await h.say(said);
+    assert.match(h.sent.at(-1).text, /^\*I can’t open photos or files in this chat\.\*\nIf that is a payment screenshot: I never confirm a payment from a screenshot\. I only trust the bank/);
+    assert.match(h.sent.at(-1).text, /Reply \*AGENT\*/);
+  }
+});
+
+test('a buyer with an account sends a seller’s code: Agree and pay stays in the chat with a bank account number', async () => {
+  const offer = { item: 'Ankara dress', amount: 25000, seller: 'Tunde B.', verified: true, url: 'https://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH' };
+  const deal = { id: 'deal-0001-abcd', senderId: USER, status: 'AWAITING_FUNDING', amount: 25000, description: 'Ankara dress', deliveryChoice: 'SELF' };
+  const joined: string[] = [];
+  const h = harness({ dealOffer: async () => offer, pay: {
+    join: async (userId: string, code: string) => { joined.push(`${userId}:${code}`); return deal.id; }, deal: async () => deal, total: () => 25200,
+    customer: async () => 'cus_1', account: async () => ({ accountNumber: '9912345678', bankName: 'Wema Bank', amount: 25200 }) } });
+  await h.say('I want to pay for Ankara dress (7q2k-abcd-efgh)');
+  const card = h.sent.at(-1);
+  assert.deepEqual(card.interactive.options.map((o: { id: string }) => o.id), ['wa_offer:7Q2K-ABCD-EFGH', 'wa_offerlink:7Q2K-ABCD-EFGH', 'wa_menu']);
+  assert.match(card.interactive.body, /^Tunde B\. \(ID verified\) is selling: \*Ankara dress\* · ₦25,000\./);
+  assert.deepEqual(joined, [], 'nothing is agreed until the tap');
+  await h.say('1');
+  assert.deepEqual(joined, [`${USER}:7Q2K-ABCD-EFGH`]);
+  assert.deepEqual(h.sent.slice(-3).map((s: { text: string }) => s.text.split('\n')[0]), ['*Agreed. Pay ₦25,200 by bank transfer*', '9912345678',
+    'Send exactly *₦25,200*, fees included. I’ll confirm here the moment the bank tells us. No screenshot needed.']);
+  // The other button is the page, for card or USSD.
+  await h.say('Pay on Cleer', 'wa_offerlink:7Q2K-ABCD-EFGH');
+  assert.equal(h.sent.at(-1).text, 'Pay by card, USSD or transfer on Cleer:\nhttps://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH');
 });

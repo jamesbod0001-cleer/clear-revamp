@@ -137,6 +137,6 @@ test('a statement lists the buyer\'s payment and the seller\'s payout from the r
   const seller = await call('statement', { month: '2026-11' });
   assert.deepEqual(seller.rows.map((r: any) => [r.title, r.amount]), [['Released to you', 5000]]);
   const buyer = await call('statement', { month: '2026-11' }, 'other');
-  assert.deepEqual(buyer.rows.map((r: any) => [r.title, r.amount, r.fee]), [['Paid through Cleer', -5000, 100]]);
+  assert.deepEqual(buyer.rows.map((r: any) => [r.title, r.amount, r.fee]), [['Paid through Cleer', -5000, 275]]);
   assert.equal((await call('statement', { month: '2026-10' })).rows.length, 0);
 });

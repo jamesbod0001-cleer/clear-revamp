@@ -8,9 +8,9 @@ import { answerPriceProposal, proposePrice } from './price-proposal';
 const CODE = 'ABCD-EFGH-JKLM';
 const setup = (extra: any = {}) => {
   const db = new FakeDb();
-  db.seed('User', { id: 'buyer', firstName: 'Tunde', kycTier: 'NIN', accountStatus: 'ACTIVE', lifetimeVolume: 0, reservedVolume: 0 });
-  db.seed('User', { id: 'shop', firstName: 'Kemi', kycTier: 'NIN', accountStatus: 'ACTIVE', phoneNumber: '+2348021234567', isPhoneVerified: true, lifetimeVolume: 0, reservedVolume: 0 });
-  db.seed('User', { id: 'stranger', firstName: 'Ola', kycTier: 'NIN', accountStatus: 'ACTIVE', phoneNumber: '+2348099999999', isPhoneVerified: true, lifetimeVolume: 0, reservedVolume: 0 });
+  db.seed('User', { id: 'buyer', firstName: 'Tunde', kycTier: 'BUSINESS', accountStatus: 'ACTIVE', lifetimeVolume: 0, reservedVolume: 0 });
+  db.seed('User', { id: 'shop', firstName: 'Kemi', kycTier: 'BUSINESS', accountStatus: 'ACTIVE', phoneNumber: '+2348021234567', isPhoneVerified: true, lifetimeVolume: 0, reservedVolume: 0 });
+  db.seed('User', { id: 'stranger', firstName: 'Ola', kycTier: 'BUSINESS', accountStatus: 'ACTIVE', phoneNumber: '+2348099999999', isPhoneVerified: true, lifetimeVolume: 0, reservedVolume: 0 });
   db.seed('Agreement', { id: 'deal', shortCode: CODE, amount: 450000, currency: 'NGN', description: 'iPhone 13', status: 'AWAITING_RECIPIENT',
     initiatorId: 'buyer', initiatorRole: 'SENDER', senderId: 'buyer', participants: ['buyer'], disbursementType: 'ONE_TIME',
     linkLocked: true, invitedPhone: '+2348021234567', ...extra });

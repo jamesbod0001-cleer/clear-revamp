@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/providers/network/network_provider.dart';
@@ -88,13 +89,16 @@ Future<void> _openLateCode(WidgetTester tester) async {
 
 void main() {
   group('opening screen', () {
-    testWidgets('shows the mark, the name, the promise and who handles payments', (tester) async {
+    testWidgets('shows the mark, the two-part promise, the line under it and the Cleer address', (tester) async {
       await pumpScreen(tester, const SplashScreen(), overrides: [authUseCaseProvider.overrideWith(_Starting.new)]);
+      await tester.pump(const Duration(seconds: 2));
+      await snap(tester, 'splash');
       expect(find.byKey(const Key('splash-wordmark')), findsOneWidget);
-      expect(find.text('Cleer'), findsOneWidget);
-      expect(find.text('Payment held safely until delivery'), findsOneWidget);
-      expect(find.text('Payments by Flutterwave'), findsOneWidget);
-      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('${tr.splashPay} ${tr.splashGetPaid}'), findsOneWidget);
+      expect(find.text(tr.splashTagline), findsOneWidget);
+      expect(find.text(AppConfig.brandDomain), findsOneWidget);
+      // Who holds the money is not claimed on the opening screen.
+      expect(find.textContaining('Flutterwave'), findsNothing);
       // Still checking the sign-in, so nothing to act on yet.
       expect(find.text(tr.tryAgain), findsNothing);
       // The design draws no spinner here.
@@ -104,7 +108,7 @@ void main() {
 
     testWidgets('fits a short phone without overflowing', (tester) async {
       await pumpScreen(tester, const SplashScreen(), size: const Size(320, 568), overrides: [authUseCaseProvider.overrideWith(_Starting.new)]);
-      expect(find.text('Payments by Flutterwave'), findsOneWidget);
+      expect(find.text(AppConfig.brandDomain), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -310,7 +314,7 @@ void main() {
       await pumpScreen(tester, const VerifyIdentityScreen(), overrides: account());
       expect(find.text('Verify ID'), findsOneWidget);
       expect(find.text('Verify your NIN'), findsOneWidget);
-      expect(find.text('Verify your NIN to raise your limit to ₦1,000,000. It takes about 2 minutes.'), findsOneWidget);
+      expect(find.text('Verify your NIN to raise your limit to ₦50,000. It takes about 2 minutes.'), findsOneWidget);
       expect(find.text('National Identification Number (NIN)'), findsOneWidget);
       expect(
         find.text('Your NIN is checked against the national register and matched to a selfie. Cleer never shows it to the other person.'),
@@ -318,9 +322,11 @@ void main() {
       );
       // The three levels, with the figures the server enforces.
       final ladder = find.byKey(const Key('id-limit-ladder'));
-      for (final line in ['Now · phone only', '₦50,000', 'After NIN or BVN', '₦1,000,000', 'Registered business (CAC)', '₦20,000,000']) {
+      for (final line in ['Now · phone only', 'After NIN or BVN', 'Registered business (CAC)', '₦20,000,000']) {
         expect(find.descendant(of: ladder, matching: find.text(line)), findsOneWidget, reason: line);
       }
+      // Outside production a phone-only account and a verified one have the same daily figure.
+      expect(find.descendant(of: ladder, matching: find.text('₦50,000')), findsNWidgets(2));
       expect(find.text(tr.startAbout2Minutes), findsNothing);
       expect(find.text('From NIMC'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -331,7 +337,7 @@ void main() {
       await tester.tap(find.text('BVN'));
       await settle(tester);
       expect(find.text('Verify with NIN or BVN'), findsOneWidget);
-      expect(find.text('Use whichever you have to hand. Either one raises your limit to ₦1,000,000.'), findsOneWidget);
+      expect(find.text('Use whichever you have to hand. Either one raises your limit to ₦50,000.'), findsOneWidget);
       expect(find.text('Bank Verification Number (BVN)'), findsOneWidget);
       expect(find.text('Don’t know it? Dial *565*0# from the phone number linked to your bank.'), findsOneWidget);
       expect(
@@ -389,7 +395,7 @@ void main() {
       expect(find.text('NIN verified'), findsOneWidget);
       expect(find.text('Your legal name is now on your profile and your payouts go only to bank accounts in that name.'), findsOneWidget);
       final facts = find.byKey(const Key('id-result-facts'));
-      for (final line in ['Legal name · from NIN', 'TUNDE ADEWALE BAKARE', 'Account limit', '₦1,000,000']) {
+      for (final line in ['Legal name · from NIN', 'TUNDE ADEWALE BAKARE', 'Account limit', '₦50,000']) {
         expect(find.descendant(of: facts, matching: find.text(line)), findsOneWidget, reason: line);
       }
       expect(find.text('Done'), findsOneWidget);

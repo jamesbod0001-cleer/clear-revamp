@@ -32,8 +32,8 @@ class GuestPayApi {
   }
 
   /// [quoteToken] null: the guest collects it.
-  Future<({String id, String shortCode, double total})> createDeal(String session, {required String linkId, required Map<String, dynamic> address, required String channel, String? quoteToken}) async {
-    final j = (await _run('guestCreateDeal', {'session': session, 'linkId': linkId, 'address': address, 'channel': channel,
+  Future<({String id, String shortCode, double total})> createDeal(String session, {required String linkId, required Map<String, dynamic> address, required String channel, String? quoteToken, String? requestId, double? expectedAmount}) async {
+    final j = (await _run('guestCreateDeal', {'session': session, 'linkId': linkId, 'address': address, 'channel': channel, if (requestId != null) 'requestId': requestId, if (expectedAmount != null) 'expectedAmount': expectedAmount,
       if (quoteToken == null) 'delivery': 'COLLECT' else 'quoteToken': quoteToken})) as Map;
     return (id: '${j['id']}', shortCode: '${j['shortCode']}', total: (j['total'] as num).toDouble());
   }

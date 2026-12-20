@@ -51,9 +51,12 @@ void main() {
     expect(payCodeStateFrom('PAUSED'), PayCodeState.paused);
   });
 
-  test('fee plans: today’s flat fee is the default; the proposal is data', () {
-    expect(CleerRules.activeFeePlan.id, 'flat');
-    expect(CleerRules.activeFeePlan.feeFor(45000), 900);
+  test('fee plans: today’s fee is the default; the proposal is data', () {
+    expect(CleerRules.activeFeePlan.id, 'standard');
+    expect(CleerRules.activeFeePlan.feeFor(45000), 0); // the first deal is free
+    expect(CleerRules.activeFeePlan.feeFor(45000, completedDeals: 1), 1275); // 2.5% + ₦150
+    expect(CleerRules.activeFeePlan.feeFor(2000, completedDeals: 1), 250); // never below ₦250
+    expect(CleerRules.activeFeePlan.feeFor(1000000, completedDeals: 1), 5000); // never above ₦5,000
     final p = CleerRules.simpleFeePlanProposal;
     expect(p.feeFor(100000, completedDeals: 2), 0);
     expect(p.feeFor(4000, completedDeals: 9), 0);

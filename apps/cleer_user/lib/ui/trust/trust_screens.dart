@@ -64,7 +64,7 @@ class FeesDeadlinesScreen extends HookWidget {
     final payer = useState('split');
     useListenable(amountText);
     final amount = double.tryParse(amountText.text.replaceAll(',', '')) ?? 0;
-    final fee = amount * CleerRules.gatewayFeeRate;
+    final fee = CleerRules.feeFor(amount);
     final buyerShare = payer.value == 'buyer' ? 1.0 : payer.value == 'seller' ? 0.0 : 0.5;
     String hours(Duration d) => d.inHours >= 48 && d.inHours % 24 == 0 ? tr.trustDays(d.inDays) : tr.trustHours(d.inHours);
     final rows = <(String, String, bool)>[

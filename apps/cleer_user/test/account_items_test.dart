@@ -142,8 +142,8 @@ void main() {
 
   test('the server’s account-limit refusal is shown in app words with its amounts', () {
     final text = userErrorText(DataFailure.unknown(code: 'LIMIT_EXCEEDED',
-        message: 'Your account can transact ₦10,000 in total and has ₦2,500 left. Verify your NIN to continue.'));
-    expect(text, 'Your account can transact ₦10,000 in total and has ₦2,500 left. Verify your NIN to continue.');
+        message: 'Your account can pay or be paid ₦10,000 a day and has ₦2,500 left today. Verify your NIN to continue.'));
+    expect(text, 'Your account can pay or be paid ₦10,000 a day and has ₦2,500 left today. Verify your NIN to continue.');
     expect(accountActionErrorText(DataFailure.unknown(code: 'OPEN_AGREEMENTS', message: 'Finish or cancel your 2 open agreements first.')), 'Finish or cancel your open deals first.');
   });
 }

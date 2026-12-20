@@ -66,8 +66,14 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             const channelType = isAppleToken ? 'APNS' : 'GCM';
 
             let linkedNumber: string | null | undefined;
-            const whatsappNumber = async () => linkedNumber !== undefined ? linkedNumber
-                : (linkedNumber = process.env.AI_BUDGET_TABLE ? await new WaStore().linkedNumber(userId) : null);
+            // STOP on WhatsApp (wa-bot/store.ts setQuiet) turns off everything there except notices about a deal.
+            const aboutADeal = ['DELIVERY', 'AGREEMENT', 'PAYMENT', 'DISPUTE'].includes(String(type));
+            const whatsappNumber = async () => {
+                if (linkedNumber !== undefined) return linkedNumber;
+                const store = process.env.AI_BUDGET_TABLE ? new WaStore() : null;
+                const number = store ? await store.linkedNumber(userId) : null;
+                return (linkedNumber = number && !aboutADeal && await store!.quiet(number) ? null : number);
+            };
             await dispatchNotifications(activity, user, {
                 available: notificationAvailability(),
                 whatsappNumber,
@@ -184,7 +190,7 @@ async function alertContext(activity: any, userId: string): Promise<AlertContext
     if (!table || typeof activity.entityId !== 'string' || !activity.entityId) return {};
     try {
         const got = await ddbClient.send(new GetItemCommand({ TableName: table, Key: { id: { S: activity.entityId } },
-            ProjectionExpression: '#f0, #f1, #f2, #f3, #f4, #f5, #f6', ExpressionAttributeNames: { '#f0': 'shortCode', '#f1': 'description', '#f2': 'amount', '#f3': 'senderId', '#f4': 'recipientId', '#f5': 'recipientAccountNumber', '#f6': 'recipientBankCode' } }));
+            ProjectionExpression: '#f0, #f1, #f2, #f3, #f4, #f5, #f6, #f7', ExpressionAttributeNames: { '#f0': 'shortCode', '#f1': 'description', '#f2': 'amount', '#f3': 'senderId', '#f4': 'recipientId', '#f5': 'recipientAccountNumber', '#f6': 'recipientBankCode', '#f7': 'inspectionWindowSec' } }));
         const deal = got.Item ? unmarshall(got.Item) : null;
         if (!deal || (deal.senderId !== userId && deal.recipientId !== userId)) return {};
         // The account number is only ever shown, as its last four digits, to the seller it belongs to.

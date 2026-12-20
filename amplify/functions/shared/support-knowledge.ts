@@ -8,9 +8,9 @@ const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
 /** What an account may transact at each level, from the figures the server enforces. */
 export function limitsAnswer(source: Record<string, string | undefined> = process.env) {
   const phone = limitFor('PHONE', source);
-  const verified = `Verifying with NIN or BVN ${phone ? 'raises this to' : 'allows'} ${naira(limitFor('NIN', source))} in total, and a verified business ${naira(limitFor('BUSINESS', source))}.`;
+  const verified = `With your NIN or BVN verified you can pay or be paid ${naira(limitFor('NIN', source))} a day. Add the other number and it is ${naira(limitFor('BOTH', source))} a day. A verified business can do ${naira(limitFor('BUSINESS', source))} a day.`;
   return phone
-    ? `Unverified accounts can transact ${naira(phone)} in total. ${verified}`
+    ? `Unverified accounts can pay or be paid ${naira(phone)} a day. ${verified}`
     : `Every account verifies with NIN or BVN and a selfie before its first transaction. It takes about 2 minutes. ${verified}`;
 }
 
@@ -20,7 +20,7 @@ export const SECTIONS: KnowledgeSection[] = [
   { id: 'paying', title: 'Paying', tags: ['pay', 'fund', 'card', 'transfer', 'ussd', 'opay', 'checkout', 'deposit'],
     body: 'Pay from the agreement by card, bank transfer, USSD or OPay. Card details are entered on Flutterwave’s secure page, never in the Cleer app. On buyer-created agreements the seller accepts first (72 hours), then the buyer has 48 hours to pay.' },
   { id: 'fees', title: 'Fees', tags: ['fee', 'charge', 'cost', 'gateway', 'cashback'],
-    body: 'There is a 2% Flutterwave payment fee. Cleer’s own service fee is free for now. The fee can be carried by the buyer, the seller or split, as chosen on the agreement. Silver earns 10% and Gold 25% of the fee they paid back as cashback on completed deals (verified ID needed, up to ₦5,000 every 30 days, and only on deals that count toward your level).' },
+    body: 'There is one Cleer fee on each deal: 2.5% of the deal plus ₦150, never less than ₦250 and never more than ₦5,000. A buyer’s first deal up to ₦100,000 is free. The fee can be carried by the buyer, the seller or split, as chosen on the agreement. Silver earns 10% and Gold 25% of the fee they paid back as cashback on completed deals (verified ID needed, up to ₦5,000 every 30 days, and only on deals that count toward your level).' },
   { id: 'release', title: 'Releasing money', tags: ['release', 'payout', 'when', 'paid', 'money', 'confirm', 'inspection', 'milestone'],
     body: 'After proof of delivery the buyer has 24 hours to check the item (2 hours for perishables, 12 hours for Gold sellers; a meetup releases on the delivery code). Then it releases automatically unless a problem is reported. A milestone releases if the buyer doesn’t respond within 72 hours of it being marked ready.' },
   { id: 'delivery', title: 'Delivery and delivery codes', tags: ['delivery', 'courier', 'rider', 'bus', 'meetup', 'handover', 'code', 'tracking', 'ship'],
@@ -28,7 +28,7 @@ export const SECTIONS: KnowledgeSection[] = [
   { id: 'disputes', title: 'Disputes', tags: ['dispute', 'problem', 'issue', 'wrong', 'damaged', 'evidence', 'report'],
     body: 'Report a problem from the agreement before the money is released. The money stays held safely, the other side has 48 hours to respond, and Cleer decides within 72 hours of the report. Photos, tracking and unboxing videos settle disputes fastest.' },
   { id: 'cancel', title: 'Cancelling and refunds', tags: ['cancel', 'refund', 'back', 'return', 'decline', 'never deliver', 'didn', 'not deliver', 'no show', 'scam', 'money back'],
-    body: 'Before payment either side can cancel at no charge. After payment one side asks and the other has 24 hours to agree; no reply goes to a dispute. Agreed cancellations above ₦50,000 get a quick check by Cleer. Once shipped, a buyer needs a dispute. If nothing was sent 48 hours after the delivery date, the buyer can cancel alone and is refunded. Refunds go back to the method used: within 24 hours for transfer, USSD or OPay, and 3 to 7 working days for cards. The 2% payment fee is never refunded on a cancelled paid deal, whoever cancels, and delivery money a courier already used is not refunded either. Sellers are never charged afterwards: nothing is taken from a later payout.' },
+    body: 'Before payment either side can cancel at no charge. After payment one side asks and the other has 24 hours to agree; no reply goes to a dispute. Agreed cancellations above ₦50,000 get a quick check by Cleer. Once shipped, a buyer needs a dispute. If nothing was sent 48 hours after the delivery date, the buyer can cancel alone and is refunded. Refunds go back to the method used: within 24 hours for transfer, USSD or OPay, and 3 to 7 working days for cards. The Cleer fee is never refunded on a cancelled paid deal, whoever cancels, and delivery money a courier already used is not refunded either. Sellers are never charged afterwards: nothing is taken from a later payout.' },
   { id: 'limits', title: 'Verification and limits', tags: ['limit', 'kyc', 'verify', 'nin', 'bvn', 'tier', 'identity', 'business'],
     // Read when asked, so the answer follows the rule this deploy enforces (ID from day one in production).
     get body() { return limitsAnswer(); } },

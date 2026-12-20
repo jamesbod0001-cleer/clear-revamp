@@ -110,4 +110,32 @@ void main() {
     await pumpScreen(tester, WhatsAppPinScreen(key: const ValueKey('again'), token: 'tok2', api: api), size: const Size(390, 1200));
     expect(tester.widget<TextField>(find.byKey(const ValueKey('wa-pin-enter'))).enabled, isFalse);
   });
+  testWidgets('a bank link shows the account in full and adds it with the PIN alone, with no deal and no tick box', (tester) async {
+    final calls = <List<Object?>>[];
+    Future<Map<String, dynamic>> api(String token, String action, [Map<String, dynamic> payload = const {}]) async {
+      calls.add([action, payload]);
+      final view = {'action': 'bank', 'bankName': 'GTBank', 'accountNumber': '0123456789', 'accountName': 'ADA OBI',
+        'step': 'enter', 'locked': false, 'chatLink': 'https://wa.me/2348000000001'};
+      return action == 'bankSave' ? {...view, 'step': 'done'} : view;
+    }
+
+    await pumpScreen(tester, WhatsAppPinScreen(token: 'tok', api: api), size: const Size(390, 900));
+    expect(find.text('Add this bank account'), findsOneWidget);
+    expect(find.text('GTBank'), findsOneWidget);
+    expect(find.text('0123456789'), findsOneWidget);
+    expect(find.text('ADA OBI'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wa-pin-have-item')), findsNothing);
+    final add = find.byKey(const ValueKey('wa-pin-release'));
+    expect(tester.widget<FilledButton>(add).onPressed, isNull, reason: 'nothing is added without the PIN');
+    await tester.enterText(find.byKey(const ValueKey('wa-pin-enter')), '482913');
+    await tester.pump();
+    await snap(tester, 'wa-bank-enter');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await settle(tester);
+    expect(calls.last, ['bankSave', {'pin': '482913'}]);
+    expect(find.text('Bank account added'), findsOneWidget);
+    expect(find.text('GTBank · 0123456789'), findsOneWidget);
+    await snap(tester, 'wa-bank-done');
+  });
 }

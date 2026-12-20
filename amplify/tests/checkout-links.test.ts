@@ -7,6 +7,7 @@ const db = new FakeDb();
 const { handler } = await import('../functions/growth-action/handler');
 const { handler: preview } = await import('../functions/preview-agreement/handler');
 const { assertPayable } = await import('../functions/shared/payment-eligibility');
+const { lagosDay, dayRowId } = await import('../functions/shared/limits');
 const { acceptBuyerInvitation, sweepCancellations } = await import('../functions/shared/cancel');
 const call = (action: string, payload: any, sub = 'buyer') =>
   Promise.resolve(handler({ identity: { sub }, arguments: { action, payload: JSON.stringify(payload) } } as any, {} as any, () => {})).then(r => JSON.parse(r as string))
@@ -158,6 +159,7 @@ test('link checkout answers with the deal id only, never the seller’s bank det
 test('a buyer blocked by the seller’s limit is told so without the seller’s figures, and the seller is told once', async () => {
   const a = await call('createAgreementFromLink', { linkId: 'l' });
   db.seed('User', { ...db.table('User').get('seller'), kycTier: 'PHONE', lifetimeVolume: 48000 });
+  db.seed('VolumeLedger', { id: dayRowId('seller'), userId: 'seller', agreementId: `DAY#${lagosDay()}`, amount: 48000, status: 'COUNTED' });
   db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'NIN' });
   const attempt = () => assertPayable(db.client(), db.table('Agreement').get(a.id), 'buyer');
   await assert.rejects(attempt(), (e: Error) => e.name === 'SELLER_LIMIT_REACHED' && /^SELLER_LIMIT_REACHED\|The seller cannot take this payment yet\./.test(e.message) && !/₦|NIN/.test(e.message));
@@ -172,6 +174,7 @@ test('a buyer over their own limit still gets their own limit message', async ()
   const a = await call('createAgreementFromLink', { linkId: 'l' });
   db.seed('User', { ...db.table('User').get('seller'), kycTier: 'NIN' });
   db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'PHONE', lifetimeVolume: 48000 });
+  db.seed('VolumeLedger', { id: dayRowId('buyer'), userId: 'buyer', agreementId: `DAY#${lagosDay()}`, amount: 48000, status: 'COUNTED' });
   await assert.rejects(assertPayable(db.client(), db.table('Agreement').get(a.id), 'buyer'), /LIMIT_EXCEEDED\|.*Verify your NIN to continue\./);
 });
 
@@ -187,4 +190,14 @@ test('a payment link is saved as the product or service the seller chose, and th
   await assert.rejects(call('createPaymentLink', { title: 'Odd', amount: 5000, category: 'crypto' }, 'seller'), /INVALID_CATEGORY/);
   await assert.rejects(call('createPaymentLink', { title: 'Retainer', amount: 5000, monthlyRetainer: true, category: 'physical_goods' }, 'seller'), /INVALID_CATEGORY/);
   await assert.rejects(call('createPaymentLink', { title: 'Coaching', amount: 5000, category: 'service_work', deliveryEnabled: true, pickup: {}, weightKg: 1 }, 'seller'), /COURIER_NOT_OFFERED/);
+});
+
+test('payment link retry keeps the original order after a lost response; stale displayed prices are rejected',async()=>{
+  const p={linkId:'l',expectedAmount:5000,requestId:'a1234567-1234-1234-1234-123456789012'};
+  await assert.rejects(call('createAgreementFromLink',{...p,expectedAmount:4999}),/PRICE_CHANGED/);
+  const a=await call('createAgreementFromLink',p);
+  db.table('PaymentLink').get('l')!.active=false;
+  const b=await call('createAgreementFromLink',p);
+  assert.equal(a.id,b.id);
+  assert.equal(db.table('Agreement').size,1);
 });

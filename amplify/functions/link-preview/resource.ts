@@ -1,3 +1,4 @@
+import { deploymentPublicWebBase } from '../shared/public-web-base';
 import { defineFunction } from '@aws-amplify/backend';
 import { resolveBusinessEnv } from '../shared/business-env';
 
@@ -11,6 +12,6 @@ export const linkPreview = defineFunction({
   resourceGroupName: 'data',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
-    PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com',
+    PUBLIC_WEB_BASE: deploymentPublicWebBase(),
   },
 });

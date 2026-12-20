@@ -14,41 +14,54 @@ class QuickActionsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Prototype v2: the question, then the two actions with the seller's first. The four tool links live under
+    // Home's "More" (HomeToolLinks below).
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr.startATransactionTitle, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+      Text(tr.home2WhatToDo, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
       const Gap(12),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: _ActionCard(
-              icon: PhosphorIconsBold.arrowUpRight,
-              iconBg: AppColors.primary,
-              title: tr.paySomeoneTitle,
-              subtitle: tr.heldUntilYouConfirmDelivery,
-              pill: tr.youReTheBuyer,
-              pillBg: AppColors.successLight,
-              pillFg: AppColors.success,
-              tag: tr.worksFromAbroad,
-              onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .send).push(context)),
-            ),
-          ),
-          const Gap(10),
-          Expanded(
-            child: _ActionCard(
+              key: const Key('home-get-paid'),
               icon: PhosphorIconsBold.arrowDownLeft,
               iconBg: AppColors.primaryBlue,
-              title: tr.requestPaymentTitle,
-              subtitle: tr.securedBeforeYouDeliver,
+              title: tr.home2GetPaid,
+              subtitle: tr.home2GetPaidSub,
               pill: tr.youReTheSeller,
               pillBg: AppColors.brandTint,
               pillFg: AppColors.blue800,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .request).push(context)),
             ),
           ),
+          const Gap(10),
+          Expanded(
+            child: _ActionCard(
+              key: const Key('home-pay-seller'),
+              icon: PhosphorIconsBold.arrowUpRight,
+              iconBg: AppColors.primary,
+              title: tr.home2PaySeller,
+              subtitle: tr.home2PaySellerSub,
+              pill: tr.youReTheBuyer,
+              pillBg: AppColors.successLight,
+              pillFg: AppColors.success,
+              // Kept from the earlier decision: Home has no separate abroad banner, so this card says it.
+              tag: tr.worksFromAbroad,
+              onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .send).push(context)),
+            ),
+          ),
         ]),
       ),
-      const Gap(12),
-      Material(
+    ]);
+  }
+}
+
+/// Payment link, Refer and earn, Verify a link and Seller badge: shown under Home's "More".
+class HomeToolLinks extends ConsumerWidget {
+  const HomeToolLinks({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Material(
         color: context.color.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
         child: Padding(
@@ -60,9 +73,7 @@ class QuickActionsSection extends ConsumerWidget {
             _Link(icon: PhosphorIconsDuotone.sealCheck, label: tr.sellerBadge, onTap: () => guestGuard(context, ref, () => SellerBadgeRoute().push(context))),
           ]),
         ),
-      ),
-    ]);
-  }
+      );
 }
 
 class _Link extends StatelessWidget {
@@ -94,7 +105,7 @@ class _Link extends StatelessWidget {
 }
 
 class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap, this.pill, this.pillBg, this.pillFg, this.tag});
+  const _ActionCard({super.key, required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap, this.pill, this.pillBg, this.pillFg, this.tag});
   final String? pill;
   final Color? pillBg, pillFg;
 

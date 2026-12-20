@@ -59,7 +59,7 @@ class OnboardingCarousel extends HookWidget {
 
     return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.heroTop, AppColors.surfaceMuted]),
+        gradient: AppColors.splashGradient,
       ),
       child: SafeArea(
         child: Column(
@@ -87,11 +87,17 @@ class OnboardingCarousel extends HookWidget {
                 ],
               ),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-                child: TextButton(
+            Padding(
+              padding: Dimens.of(context).edgeInsetsScreenHorizontal,
+              child: Row(children: [
+                Assets.icons.cleerPrimaryLogo.svg(
+                  key: const Key('onboarding-logo'),
+                  height: 26,
+                  semanticsLabel: l10n.cleer,
+                  colorFilter: const ColorFilter.mode(AppColors.onHero, BlendMode.srcIn),
+                ),
+                const Spacer(),
+                TextButton(
                   onPressed: () => CreateAccountRoute().push(context),
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -101,7 +107,7 @@ class OnboardingCarousel extends HookWidget {
                   ),
                   child: Text(l10n.skip),
                 ),
-              ),
+              ]),
             ),
             Expanded(
               child: PageView.builder(
@@ -128,7 +134,7 @@ class OnboardingCarousel extends HookWidget {
                           child: Text(
                             second,
                             textAlign: TextAlign.center,
-                            style: titleStyle.copyWith(color: AppColors.onHero),
+                            style: titleStyle.copyWith(color: AppColors.primary),
                           ),
                         ),
                         const Gap(14),

@@ -1,6 +1,8 @@
 import { createActivityRecord } from './activity.utils';
 import { RULES, inspectionWindowMs, humanWindow } from './rules';
 import { moveAgreement } from './agreement-state';
+import { listAll } from './list-all';
+import { kindOf, usesHandoverCode } from './delivery-rules';
 
 /**
  * v6 · call whenever there is proof of delivery (handover code, courier POD, buyer "Collected" at the park).
@@ -8,14 +10,14 @@ import { moveAgreement } from './agreement-state';
  *  - MEETUP → PROCESSING_RELEASE now (buyer inspected before giving the code).
  *  - Others → READY_FOR_RELEASE with releaseEligibleAt = now + window; reminders reset.
  */
-export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null; minWindowMs?: number } = {}) {
+export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null; minWindowMs?: number; codeUsed?: boolean } = {}) {
   const method = opts.deliveryMethod ?? agreement.deliveryMethod ?? null;
   let sellerLevel: string | null = null;
   if (agreement.recipientId) {
     const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
     sellerLevel = seller?.level ?? null;
   }
-  const base = inspectionWindowMs({ deliveryMethod: method, isPerishable: !!agreement.isPerishable, sellerLevel, abroad: agreement.goodsDestination === 'shippedAbroad' });
+  const base = inspectionWindowMs({ deliveryMethod: method, isPerishable: !!agreement.isPerishable, sellerLevel, abroad: agreement.goodsDestination === 'shippedAbroad', codeUsed: opts.codeUsed === true });
   // Some proof (a courier's own delivered record) always gives the buyer a minimum time to check, even for a Gold seller.
   const windowMs = base === 0 ? 0 : Math.max(base, opts.minWindowMs ?? 0);
   const now = new Date();
@@ -32,6 +34,18 @@ export async function startInspection(client: any, agreement: any, actor: string
   if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Your parcel has arrived · check it, then release the money',
     `You have ${humanWindow(windowMs)} to report a problem. After that the money is released to the seller and can’t be reversed.`, agreement.id);
   return { windowMs, releaseEligibleAt: eligible };
+}
+
+/**
+ * True when this deal's delivery was confirmed with the buyer's handover code: a rider (or the seller at a meetup)
+ * typed it at the handover. A courier's own record, or the buyer's tap alone, does not count.
+ */
+export async function handoverCodeConfirmed(client: any, agreement: any): Promise<boolean> {
+  if (!agreement?.activeShipmentId) return false;
+  const { data: shipment } = await client.models.Shipment.get({ id: agreement.activeShipmentId });
+  if (!shipment || !usesHandoverCode(kindOf(shipment))) return false;
+  const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: shipment.id }, { nextToken }));
+  return events.some((e: any) => e.type === 'CODE_CONFIRMED');
 }
 
 export { RULES };

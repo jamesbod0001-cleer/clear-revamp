@@ -12,17 +12,17 @@ const check = (a: any, amount: number) => evaluateCharge(charge(amount), a, 'abc
 
 test('an unpaid deal needs the full buyer total, to the kobo', () => {
   const a = deal();
-  assert.equal(collectTotal(a), 102000);
+  assert.equal(collectTotal(a), 102650);
   assert.deepEqual(check(a, 100000), { ok: false, reason: 'UNDERPAID' });
-  assert.deepEqual(check(a, 101999.99), { ok: false, reason: 'UNDERPAID' });
-  assert.equal(check(a, 102000).ok, true);
-  assert.equal(check(a, 103800).ok, true, 'a foreign card pays more, never less');
+  assert.deepEqual(check(a, 102649.99), { ok: false, reason: 'UNDERPAID' });
+  assert.equal(check(a, 102650).ok, true);
+  assert.equal(check(a, 104800).ok, true, 'a foreign card pays more, never less');
 });
 
 test('the buyer’s share follows who agreed to pay the fee', () => {
   assert.equal(check(deal({ feeBearer: 'RECIPIENT' }), 100000).ok, true);
   assert.equal(check(deal({ feeBearer: 'SPLIT' }), 100000).ok, false);
-  assert.equal(check(deal({ feeBearer: 'SPLIT' }), 101000).ok, true);
+  assert.equal(check(deal({ feeBearer: 'SPLIT' }), 101325).ok, true);
 });
 
 test('a deal that is already funded keeps verifying against its amount', () => {

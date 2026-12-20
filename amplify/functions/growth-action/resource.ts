@@ -1,6 +1,10 @@
+import { deploymentPublicWebBase } from '../shared/public-web-base';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 import { pinpointAppId } from '../../config';
+
+// This function sits at Lambda's 4 KB settings limit: a setting with nothing in it still takes room, so those are left out.
+const only = (name: string, value: string | undefined): Record<string, string> => (value ? { [name]: value } : {});
 
 export const growthAction = defineFunction({
   name: 'growth-action',
@@ -14,20 +18,21 @@ export const growthAction = defineFunction({
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     PINPOINT_APP_ID: pinpointAppId(),
-    NOTIFICATION_FROM_EMAIL: process.env.NOTIFICATION_FROM_EMAIL || '',
+    ...only('NOTIFICATION_FROM_EMAIL', process.env.NOTIFICATION_FROM_EMAIL),
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
-    MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
+    ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME),
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
-    MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
+    ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL),
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
     FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
     FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
     FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
-    PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com',
-    BANK_CHECK_ACCOUNT_NUMBER: process.env.BANK_CHECK_ACCOUNT_NUMBER || '',
-    BANK_CHECK_BANK_NAME: process.env.BANK_CHECK_BANK_NAME || '',
-    BANK_CHECK_ACCOUNT_NAME: process.env.BANK_CHECK_ACCOUNT_NAME || 'Cleer Verify',
+    PUBLIC_WEB_BASE: deploymentPublicWebBase(),
+    // v6-actions.ts reads these as empty when they are not set, and names the account 'Cleer Verify' by default.
+    ...only('BANK_CHECK_ACCOUNT_NUMBER', process.env.BANK_CHECK_ACCOUNT_NUMBER),
+    ...only('BANK_CHECK_BANK_NAME', process.env.BANK_CHECK_BANK_NAME),
+    ...only('BANK_CHECK_ACCOUNT_NAME', process.env.BANK_CHECK_ACCOUNT_NAME === 'Cleer Verify' ? undefined : process.env.BANK_CHECK_ACCOUNT_NAME),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Cleer's WhatsApp number (digits only) for the app's "Open WhatsApp" button; empty hides the button.
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',

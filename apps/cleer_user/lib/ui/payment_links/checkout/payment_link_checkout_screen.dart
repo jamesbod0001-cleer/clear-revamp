@@ -22,6 +22,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:cleer/domain/services/checkout_recovery.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/payment_links/pay_code/buyer_guard_screens.dart';
 import 'package:cleer_core/cleer_core.dart' show CleerRules, PayCodeState;
@@ -45,6 +46,8 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
     useListenable(buyerAmt);
     useListenable(purpose);
     final busy = useState(false);
+    final attempt = useRef<({String id, double amount, String? purpose, String? month, String? quote})?>(null);
+    final profile = ref.watch(userProfileProvider);
     // Guard-4: for a pay code, the buyer first checks the seller's live photo and name before paying.
     final sellerChecked = useState(false);
     final fmt = NumberFormat('#,##0');
@@ -117,7 +120,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                 else ...[
                   TextField(
                     controller: buyerAmt,
-                    enabled: !busy.value,
+                    enabled: !busy.value && attempt.value == null,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     style: context.typo.headlineSmall,
@@ -131,7 +134,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                   const Gap(12),
                   TextField(
                     controller: purpose,
-                    enabled: !busy.value,
+                    enabled: !busy.value && attempt.value == null,
                     maxLength: 80,
                     decoration: InputDecoration(labelText: tr.businessPaymentPurpose),
                   ),
@@ -169,19 +172,36 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
             Text(tr.businessBuyerPaymentSafety, style: context.typo.bodySmall),
             const Gap(20),
             FilledButton.icon(
-              onPressed: ok && !busy.value
+              onPressed: (ok || attempt.value != null) && !busy.value && !profile.isLoading
                   ? () async {
                       if (busy.value) return;
                       final here = GoRouterState.of(context).uri.toString();
-                      if (ref.read(userProfileProvider).value == null) { CreateAccountRoute(redirectTo: here).go(context); return; }
+                      if (profile.value == null) {
+                        if (guestPayAllowed(link)) {
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GuestCheckoutScreen(link: link, channel: channel ?? LinkChannel.link)));
+                        } else {
+                          CreateAccountRoute(redirectTo: here).go(context);
+                        }
+                        return;
+                      }
                       busy.value = true;
+                      final owner = profile.value!.id;
+                      const recovery = CheckoutRecovery();
                       try {
-                        if (!link.monthlyRetainer && !await ensureWithinLimit(context, ref, amount)) return;
+                        final nonce = await recovery.getOrCreate(owner, 'link', link.id);
+                        final resumed = await runGrowth(ref.read(growthRepositoryProvider), 'resumeLinkCheckout', {'linkId': link.id, 'requestId': nonce});
+                        if (!context.mounted) return;
+                        if (resumed['id'] is String) {
+                          await recovery.clear(owner, 'link', link.id);
+                          if (context.mounted) AgreementDetailsRoute(id: resumed['id'] as String).go(context);
+                          return;
+                        }
+                        if (attempt.value == null && !link.monthlyRetainer && !await ensureWithinLimit(context, ref, amount)) return;
                         if (!context.mounted) return;
                         // The link offers courier delivery: the buyer prices it to their address first, and the
                         // price goes on in the same step that makes the deal.
                         String? quoteToken;
-                        if (link.deliveryEnabled && !openAmount) {
+                        if (attempt.value == null && link.deliveryEnabled && !openAmount) {
                           final me = ref.read(userProfileProvider).value;
                           final choice = await CustomBottomSheet.show<BuyDeliveryChoice>(
                             context: context,
@@ -190,18 +210,24 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                           if (choice == null || !context.mounted) return;
                           quoteToken = choice.quote?.quoteToken;
                         }
+                        final saved = attempt.value ??= (id: nonce, amount: amount, purpose: openAmount ? purposeText : null, month: link.retainerMonth, quote: quoteToken);
                         final id = await createAgreementFromLink(
                           ref.read(growthRepositoryProvider),
                           link.id,
-                          amount,
-                          quoteToken: quoteToken,
-                          purpose: openAmount ? purposeText : null,
-                          retainerMonth: link.retainerMonth,
+                          saved.amount,
+                          quoteToken: saved.quote,
+                          purpose: saved.purpose,
+                          retainerMonth: saved.month,
+                          requestId: saved.id,
+                          expectedAmount: openAmount ? null : saved.amount,
                           channel: channel,
                         );
-                        if (context.mounted) AgreementDetailsRoute(id: id).go(context);
+                        await recovery.clear(owner, 'link', link.id);
+                        if (context.mounted) AgreementDetailsRoute(id: id, action: openAmount || link.monthlyRetainer ? null : 'pay').go(context);
                       } catch (e) {
-                        if (context.mounted && failureCode(e) == 'RETAINER_MONTH_CHANGED') {
+                        if (context.mounted && ['RETAINER_MONTH_CHANGED', 'QUOTE_EXPIRED', 'PRICE_CHANGED', 'COURIER_NOT_OFFERED'].contains(failureCode(e))) {
+                          attempt.value = null;
+                          await recovery.clear(owner, 'link', link.id);
                           ref.invalidate(publicPaymentLinkProvider(handle, slug));
                         }
                         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
@@ -214,10 +240,16 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
               label: Text(
                 busy.value
                     ? (openAmount ? tr.businessSendingAmount : tr.businessPreparingCheckout)
+                    : attempt.value != null
+                    ? 'Resume checkout'
+                    : guestPayAllowed(link) && !profile.isLoading && profile.value == null
+                    ? tr.guestPayWithout
                     : link.monthlyRetainer
                     ? tr.businessOpenMonth
                     : openAmount
                     ? tr.businessSendAmount
+                    : link.deliveryEnabled
+                    ? 'Choose delivery & review'
                     : ok
                     ? tr.payIntoEscrow4ec35(fmt.format(PaymentBreakdown.of(item: amount.toDouble()).buyerTotal))
                     : tr.enterAnAmountToPay,
@@ -227,13 +259,13 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
             Center(child: Text(tr.businessCheckoutMethods, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
             // PayBtn-6: someone without a Cleer account can still pay a fixed-price link, once their number and BVN
             // are confirmed (switched on with CleerRules.guestPayOn).
-            if (guestPayAllowed(link) && ref.watch(userProfileProvider).value == null) ...[
+            if (guestPayAllowed(link) && !profile.isLoading && profile.value == null) ...[
               const Gap(8),
               Center(
                 child: TextButton(
                   key: const Key('guest-pay-entry'),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GuestCheckoutScreen(link: link, channel: channel ?? LinkChannel.link))),
-                  child: Text(tr.guestPayWithout),
+                  onPressed: () => CreateAccountRoute(redirectTo: GoRouterState.of(context).uri.toString()).go(context),
+                  child: Text(tr.guestCreateAccount),
                 ),
               ),
             ],

@@ -1,3 +1,5 @@
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -166,7 +168,7 @@ class _Hero extends StatelessWidget {
           const Gap(10),
           Text(tr.sellAsARegisteredBusiness, style: context.typo.titleLarge.copyWith(color: AppColors.onHero)),
           const Gap(6),
-          Text(tr.showARegisteredBusinessBadgeOn,
+          Text(tr.showARegisteredBusinessBadgeOn(naira(CleerRules.limitBusiness)),
               style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
         ])),
       );
@@ -185,7 +187,7 @@ class _Status extends StatelessWidget {
           const Gap(16),
           Text(approved ? tr.businessVerified : tr.underReview, style: context.typo.headlineSmall),
           const Gap(8),
-          Text(approved ? tr.yourRegisteredBusinessBadgeIsLive
+          Text(approved ? tr.yourRegisteredBusinessBadgeIsLive(naira(CleerRules.limitBusiness))
               : tr.ourComplianceTeamIsCheckingAgainst('${info?.registeredName ?? tr.yourDocuments}'),
               textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
           const Spacer(),

@@ -50,7 +50,7 @@ void main() {
 
   test('limits are account limits', () {
     expect(CleerRules.limitFor(KycTierRule.phone), 50000);
-    expect(CleerRules.limitFor(KycTierRule.id), 1000000);
+    expect(CleerRules.limitFor(KycTierRule.id), 50000); // a day, with NIN or BVN
     expect(CleerRules.limitFor(KycTierRule.business), 20000000);
   });
 

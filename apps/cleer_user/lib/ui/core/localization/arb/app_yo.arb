@@ -1887,7 +1887,14 @@
     }
   },
   "verifyWithNinOrBvn": "Fi NIN tàbí BVN jẹ́rìí sí ara rẹ",
-  "addYourBusinessCac20mLimit": "Fi òwò rẹ kún un (CAC) · ààlà ₦20m",
+  "addYourBusinessCac20mLimit": "Fi òwò rẹ kún un (CAC) · ààlà {p0}",
+  "@addYourBusinessCac20mLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "startAbout2Minutes": "Bẹ̀rẹ̀ · nǹkan bí ìṣẹ́jú 2",
   "nigerianLawRequiresUsToVerify": "Òfin Nàìjíríà ní ká yẹ ẹni tó ń fi owó ránṣẹ́ àti ẹni tó ń gbà á wò. A máa ń yẹ NIN rẹ wò lọ́dọ̀ NIMC tàbí BVN rẹ lọ́dọ̀ NIBSS, a kì í sì í fi í han ẹnikẹ́ni. Nọ́mbà 4 tó kẹ́yìn nìkan la máa ń pamọ́.",
   "whyWeAsk": "Ìdí tí a fi ń béèrè",
@@ -1904,8 +1911,22 @@
   },
   "idVerified": "A ti jẹ́rìí sí ID",
   "verifyYourId": "Jẹ́rìí sí ID rẹ",
-  "addYourCacBusinessToRaise": "Fi òwò CAC rẹ kún un láti gbé e dé ₦20,000,000 →",
-  "verifyYourNinToRaiseYour": "Jẹ́rìí sí NIN rẹ láti gbé ààlà rẹ dé ₦1,000,000 →",
+  "addYourCacBusinessToRaise": "Fi òwò CAC rẹ kún un láti gbé e dé {p0} →",
+  "@addYourCacBusinessToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyYourNinToRaiseYour": "Jẹ́rìí sí NIN rẹ láti gbé ààlà rẹ dé {p0} →",
+  "@verifyYourNinToRaiseYour": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "verifyBusiness": "Jẹ́rìí sí òwò",
   "verifyNin2Minutes": "Jẹ́rìí sí NIN · ìṣẹ́jú 2",
   "isMoreThanYourRemaining": "{p0} ju {p1} tó kù fún ọ lọ. ",
@@ -1999,10 +2020,24 @@
       }
     }
   },
-  "yourRegisteredBusinessBadgeIsLive": "Àmì “Òwò tí a forúkọ rẹ̀ sílẹ̀” rẹ ti hàn lórí ṣọ́ọ̀bù rẹ àti àwọn líǹkì ìsanwó rẹ. Ààlà àkáǹtì: ₦20m.",
+  "yourRegisteredBusinessBadgeIsLive": "Àmì “Òwò tí a forúkọ rẹ̀ sílẹ̀” rẹ ti hàn lórí ṣọ́ọ̀bù rẹ àti àwọn líǹkì ìsanwó rẹ. Ààlà àkáǹtì: {p0}.",
+  "@yourRegisteredBusinessBadgeIsLive": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "underReview": "À ń ṣàyẹ̀wò rẹ̀",
   "businessVerified": "A ti jẹ́rìí sí òwò",
-  "showARegisteredBusinessBadgeOn": "Fi àmì “Òwò tí a forúkọ rẹ̀ sílẹ̀” hàn lórí ṣọ́ọ̀bù àti àwọn líǹkì rẹ, gbé ààlà àkáǹtì rẹ dé ₦20m, kí o sì máa gba owó rẹ sínú àkáǹtì òwò.",
+  "showARegisteredBusinessBadgeOn": "Fi àmì “Òwò tí a forúkọ rẹ̀ sílẹ̀” hàn lórí ṣọ́ọ̀bù àti àwọn líǹkì rẹ, gbé ààlà àkáǹtì rẹ dé {p0}, kí o sì máa gba owó rẹ sínú àkáǹtì òwò.",
+  "@showARegisteredBusinessBadgeOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "sellAsARegisteredBusiness": "Tà gẹ́gẹ́ bí òwò tí a forúkọ rẹ̀ sílẹ̀",
   "businessVerification": "Ìjẹ́rìí òwò",
   "submitForReview": "Fi ránṣẹ́ fún àyẹ̀wò",
@@ -2091,8 +2126,22 @@
   },
   "theUsualRuleForAnyNew": "Òfin tó wà fún báǹkì ìgbowó tuntun èyíkéyìí nìyí, kí ẹni tó bá gba àkáǹtì rẹ má bàa kó owó inú rẹ̀ lọ.",
   "t24hHoldOnYourFirstPayout": "Ìdádúró wákàtí 1 lórí owó àkọ́kọ́ tí wàá gbà",
-  "addCacBusinessRegistrationToRaise": "Fi ìforúkọsílẹ̀ òwò CAC kún un láti gbé e dé ₦20m.",
-  "t1mAccountLimit": "Ààlà àkáǹtì ₦1m",
+  "addCacBusinessRegistrationToRaise": "Fi ìforúkọsílẹ̀ òwò CAC kún un láti gbé e dé {p0}.",
+  "@addCacBusinessRegistrationToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "t1mAccountLimit": "Ààlà àkáǹtì {p0}",
+  "@t1mAccountLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "neverSmsFaceIdCoversLog": "Kò sí SMS láé. Face ID ló wà fún wíwọlé àti títú owó sílẹ̀.",
   "codesBy": "Kóòdù nípasẹ̀ {p0}",
   "@codesBy": {

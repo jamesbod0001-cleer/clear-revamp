@@ -2,7 +2,7 @@ import { RULES, gatewayFeeFor } from './rules';
 import type { ProposalRules } from './proposals';
 
 /**
- * What the 2% gateway fee costs each side, by who agreed to carry it.
+ * What the Cleer fee (gatewayFeeFor in rules.ts) costs each side, by who agreed to carry it.
  * Fee waivers are retired: no new deal gets one. `feeWaived` is only true on a deal that was paid while an old
  * fee-free promo applied (the payment guards take it off any unpaid deal before collecting), so its payout, refund
  * and receipt keep matching what was really collected. Nobody is charged after the fact.

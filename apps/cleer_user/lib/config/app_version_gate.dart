@@ -51,3 +51,25 @@ class UpdateRequiredApp extends StatelessWidget {
         ),
       );
 }
+
+/// Shown instead of the app when a release build was made without saying which environment it is for
+/// (`--dart-define=APP_ENV=main`, `testing` or `develop`). Nothing is loaded and nobody can sign in.
+class BuildNotConfiguredApp extends StatelessWidget {
+  const BuildNotConfiguredApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const MaterialApp(
+        home: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Cleer can’t open', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                SizedBox(height: 12),
+                Text('This copy of the app was not set up correctly. Your money is held safely. Please update Cleer or try again later.', textAlign: TextAlign.center),
+              ]),
+            ),
+          ),
+        ),
+      );
+}

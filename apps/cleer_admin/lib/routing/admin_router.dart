@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/pages/vendor_ai_page.dart';
 import 'package:cleer_admin/ui/pages/notices_page.dart';
 import 'package:cleer_admin/ui/pages/pay_codes_page.dart';
 import 'package:cleer_admin/ui/pages/customers_page.dart';
@@ -30,6 +31,7 @@ class NavItem {
   bool visibleTo(StaffSession session) => switch (path) {
     '/disputes' => ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'].any(session.can),
     '/deliveries' => ['delivery.manage', 'risk.manage'].any(session.can),
+    '/vendor-ai' => session.role == 'SUPER_ADMIN' && session.can('team.manage'),
     '/team' => ['team.manage', 'audit.read'].any(session.can),
     _ => permission == null || session.can(permission!),
   };
@@ -49,6 +51,7 @@ final navItems = [
   NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
   NavItem('/pay-codes', 'Pay codes', Icons.qr_code_2, 'risk.manage', group: 'Risk'),
   NavItem('/exceptions', 'Problems to fix', Icons.report_gmailerrorred, null, group: 'Risk'),
+  if (const bool.fromEnvironment('CLEER_VENDOR_AI', defaultValue: false)) NavItem('/vendor-ai', 'Vendor AI', Icons.auto_awesome, 'team.manage', group: 'Admin'),
   NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage', group: 'Admin'),
   NavItem('/access', 'My access & security', Icons.admin_panel_settings_outlined, null, group: 'Admin'),
 ];
@@ -69,6 +72,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
             GoRoute(path: '/customers', builder: (_, __) => const CustomersPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => CustomerJourneyPage(id: s.pathParameters['id']!)),
             ]),
+            if (const bool.fromEnvironment('CLEER_VENDOR_AI', defaultValue: false)) GoRoute(path: '/vendor-ai', builder: (_, __) => const VendorAiPage()),
             GoRoute(path: '/access', builder: (_, __) => const AccessSecurityPage()),
             GoRoute(path: '/transactions', builder: (_, __) => TransactionsPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => TransactionDetailPage(id: s.pathParameters['id']!)),

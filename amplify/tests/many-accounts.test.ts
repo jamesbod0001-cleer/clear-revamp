@@ -134,14 +134,16 @@ test('Silver and Gold earn fee cashback, but only for a verified person, never o
   try {
     db.seed('User', { id: 'gold', firstName: 'G', level: 'GOLD', completedCount: 60, ...verified });
     db.seed('User', { id: 'silver', firstName: 'S', level: 'SILVER', isPhoneVerified: true, kycTier: 'PHONE' });
-    // Seller pays the 2% fee on ₦50,000 (₦1,000): Gold gets 25% = ₦250. The unverified Silver buyer pays nothing back.
+    // Seller pays the Cleer fee on ₦50,000 (2.5% + ₦150 = ₦1,400): Gold gets 25% = ₦350. The unverified Silver buyer pays nothing back.
     const a = { id: 'cb1', senderId: 'silver', recipientId: 'gold', amount: 50_000, currency: 'NGN', feeBearer: 'RECIPIENT', status: 'RELEASED' };
     db.seed('Agreement', a); await released(a);
-    assert.equal(db.table('User').get('gold')!.referralBalance, 250);
-    // A huge deal with another partner: cashback stops at the 30-day allowance.
-    db.seed('User', { id: 'big', firstName: 'B', ...verified });
-    const b = { id: 'cb2', senderId: 'big', recipientId: 'gold', amount: 5_000_000, currency: 'NGN', feeBearer: 'RECIPIENT', status: 'RELEASED' };
-    db.seed('Agreement', b); await released(b);
+    assert.equal(db.table('User').get('gold')!.referralBalance, 350);
+    // Huge deals with other partners: the fee is capped at ₦5,000, so each earns ₦1,250, and cashback stops at the 30-day allowance.
+    for (const n of [1, 2, 3, 4]) {
+      db.seed('User', { id: `big${n}`, firstName: 'B', ...verified });
+      const b = { id: `cb2-${n}`, senderId: `big${n}`, recipientId: 'gold', amount: 5_000_000, currency: 'NGN', feeBearer: 'RECIPIENT', status: 'RELEASED' };
+      db.seed('Agreement', b); await released(b);
+    }
     assert.equal(db.table('User').get('gold')!.referralBalance, 5000);
     // Trading with someone on the same phone install earns nothing.
     db.seed('User', { id: 'twin', firstName: 'T', level: 'GOLD', completedCount: 60, deviceInstallationHash: 'p', ...verified });

@@ -7,11 +7,11 @@ import { listAll } from './list-all';
  * A new payout bank account waits before its first payout, however it was added: in the app, by the ₦50 bank check,
  * or by claiming the account a buyer named. A stolen sign-in that adds its own bank cannot be paid at once.
  *
- *  - A seller's FIRST bank account waits an hour (RULES.payouts.newBankHoldMs). A new seller never notices: a deal
- *    takes longer than that to pay, deliver and pass the buyer's time to report a problem.
- *  - A bank added or changed on an account that already had one waits a day (RULES.payouts.changedBankHoldMs), and so
- *    does any new bank when the owner replaced a forgotten password or recovered their number in the last day. That is
- *    what a stolen sign-in looks like, and the real owner needs the time to notice.
+ *  - Any newly saved bank account waits an hour (RULES.payouts.newBankHoldMs), whether it is the seller's first or a
+ *    second or replacement one (owner's decision, 18 Dec 2026; a changed account used to wait a day).
+ *  - A new bank waits a day (RULES.payouts.changedBankHoldMs) when the owner replaced a forgotten password or
+ *    recovered their number in the last day. That is what a stolen sign-in looks like, and the real owner needs the
+ *    time to notice.
  *
  * Which account was a person's first is remembered in the account security table (FIRSTBANK#), so removing the old
  * account and adding another does not make a seller new again.
@@ -32,7 +32,11 @@ export function newBankHoldEndsMs(destination: { userId?: string | null; created
   if (!destination || !ownerId || destination.userId !== ownerId) return 0;
   const saved = Date.parse(destination.createdAt ?? '');
   if (!Number.isFinite(saved) || saved < NEW_BANK_HOLD_FROM_MS) return 0;
-  return saved + (!firstBank || recentReset(resetAtMs, nowMs) ? RULES.payouts.changedBankHoldMs : RULES.payouts.newBankHoldMs);
+  // Owner's decision, 18 Dec 2026: a second or replacement account waits the same hour as a first one. Only a recent
+  // password reset or number recovery makes the wait a day. `firstBank` is still passed in and recorded, but no
+  // longer changes the wait.
+  void firstBank;
+  return saved + (recentReset(resetAtMs, nowMs) ? RULES.payouts.changedBankHoldMs : RULES.payouts.newBankHoldMs);
 }
 
 /**

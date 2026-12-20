@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'screenshots/harness.dart';
 
-// The two pricing proposals ship switched off; their screens are shown here as they look when switched on.
+// The first deal is free (owner, 19 Dec 2026). The level perks ship switched off; their screens are shown here as they look when switched on.
 void main() {
-  test('both proposals are switched off in the app', () {
-    expect(CleerRules.firstDealsFreeOn, isFalse);
+  test('the first deal is free; level perks are switched off in the app', () {
+    expect(CleerRules.firstDealsFreeOn, isTrue);
     expect(CleerRules.levelPerksOn, isFalse);
   });
 

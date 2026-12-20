@@ -279,12 +279,14 @@ test('04 my deals and one deal · the list and the deal card come from the recor
   assert.match(track, /^\*Delivery · 4RW9-K2NF\*\nStatus: Paid · in progress\n\n\*Live tracking:\*\nhttps:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-logo-00003\?tab=delivery$/);
   const shoe = last(await tap(TUNDE_WA, 'wa_deal:deal-shoe-00004'));
   assert.deepEqual(ids(shoe), ['wa_act:agent:deal-shoe-00004', 'wa_menu']);
-  assert.match(words(await tap(TUNDE_WA, 'wa_act:agent:deal-shoe-00004', 'Talk to the team')), /A Cleer team member will reply here about \*2LD6-V9QD\*/);
+  assert.match(words(await tap(TUNDE_WA, 'wa_act:agent:deal-shoe-00004', 'Talk to the team')), /A person at Cleer will review \*2LD6-V9QD\* and reply here/);
   assert.equal(threadOf(TUNDE_WA).status, 'WAITING_HUMAN');
 });
 
 test('05 start a deal · a seller answers each step (taps and typed numbers), and the app’s createAgreement makes the deal', async () => {
   connect(ADAEZE_WA, ADAEZE);
+  // A deal this size is above a personal account's daily limit (₦50,000, or ₦200,000 with NIN and BVN): she sells as a verified business.
+  db.seed('User', { ...db.table('User').get(ADAEZE), kycTier: 'BUSINESS' });
   const start = last(await tap(ADAEZE_WA, 'wa_start', 'Start a deal'));
   assert.match(start.text, /^\*Start a new deal\*/);
   assert.deepEqual(ids(start), ['wa_c_role:seller', 'wa_c_role:buyer', 'wa_c_cancel']);
@@ -332,7 +334,7 @@ test('05 start a deal · a seller answers each step (taps and typed numbers), an
   for (const step of ['wa_c_role:seller', 'Speaker', 'wa_c_cat:physical_goods', '95000', 'wa_c_fee:SPLIT', '08031230142', 'wa_c_days:7', 'wa_c_payout:0'])
     await (step.startsWith('wa_') ? tap(ADAEZE_WA, step) : say(ADAEZE_WA, step));
   const refused = words(await tap(ADAEZE_WA, 'wa_c_create'));
-  assert.match(refused, /^The deal wasn’t created: Your account can transact .+ Verify your NIN to continue\.\nYou can try again in Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/create_agreement\/send$/);
+  assert.match(refused, /^The deal wasn’t created: Your account can pay or be paid .+ Verify your NIN to continue\.\nYou can try again in Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/create_agreement\/send$/);
   assert.equal(db.rows('Agreement').filter((r: any) => r.description === 'Speaker').length, 0);
   // Cancel works from the first question.
   await tap(ADAEZE_WA, 'wa_start');
@@ -354,18 +356,20 @@ test('06 pay, then held · the buyer’s pay link and total come from the deal; 
   assert.equal(deal(a.id).status, 'AWAITING_FUNDING', 'paying in chat moves nothing: it is a link');
   // More → Pay for a deal lists only deals waiting for this buyer's payment.
   await tap(TUNDE_WA, 'wa_more');
-  const pick = last(await say(TUNDE_WA, '1'));
+  const pick = last(await say(TUNDE_WA, '3'));
   assert.deepEqual(ids(pick), [`wa_act:pay:${a.id}`]);
 
   // The payment lands (FUNDED). The buyer's "Paid · held safely" alert, then its buttons.
   db.seed('Agreement', { ...a, status: 'FUNDED' });
   const alert = dealAlertCard({ userId: TUNDE, heading: 'Funds Secured', entityId: a.id }, { deal: deal(a.id), otherName: 'Adaeze Okafor' })!;
   assert.equal(alert.body, `🛡️ *Paid · held safely*\n${a.shortCode} · ${a.description}\nWe’re holding ${naira(a.amount)}. Adaeze can see it’s paid and will send the item. Nothing is released until you confirm delivery.`);
-  const [trackId, problemId] = alert.kind === 'buttons' ? alert.options.map(o => o.id) : [];
+  const [trackId, cancelId, problemId] = alert.kind === 'buttons' ? alert.options.map(o => o.id) : [];
   assert.match(words(await tap(TUNDE_WA, trackId, 'Track delivery')), new RegExp(`\\?tab=delivery$`));
+  // "Cancel my order" asks first: nobody cancels alone after paying, and the fee is not refunded.
+  assert.match(words(await tap(TUNDE_WA, cancelId, 'Cancel my order')), /^\*Cancel this order\?\*\nIt has not been sent yet\. If the seller agrees, you get your money back\. The Cleer fee is not refunded/);
   const prob = words(await tap(TUNDE_WA, problemId, 'Report a problem'));
-  assert.match(prob, new RegExp(`about \\*${a.shortCode}\\*`));
-  assert.match(prob, /We’ve paused the payment while we look into it\./);
+  assert.match(prob, new RegExp(`review \\*${a.shortCode}\\*`));
+  assert.match(prob, /We’ve paused the payment while we look into it, so the seller cannot receive it\./);
   assert.equal(deal(a.id).autoReleaseBlocked, true);
   // "On its way" alert: one Track button.
   const way = dealAlertCard({ userId: TUNDE, heading: 'Courier collected the parcel', supportingText: 'GIG Logistics has collected the item from the seller.', entityId: a.id }, { deal: deal(a.id) })!;
@@ -395,13 +399,13 @@ test('07 what the seller gets · New deal → Accept / Decline / Main menu, Paid
   // Paid: Track delivery / Report a problem.
   db.seed('Agreement', { ...deal(offer.id), status: 'FUNDED' });
   const paid = dealAlertCard({ userId: ADAEZE, heading: 'Check your payment in Cleer', entityId: offer.id }, { deal: deal(offer.id), otherName: 'Tunde Adeyemi' })!;
-  assert.equal(paid.body, `🛡️ *Paid · held safely*\nTunde paid *${naira(offer.amount)}* for ${offer.shortCode}. It’s held for you.\nSend the item now. You’re paid when Tunde confirms.`);
+  assert.equal(paid.body, `🛡️ *PAID · held safely*\nTunde paid *${naira(offer.amount)}* for ${offer.shortCode}, confirmed by the bank. It’s locked for you.\nTrust this message, never a screenshot. Pack it and send it now; you’re paid when Tunde confirms.`);
   assert.match(words(await tap(ADAEZE_WA, `wa_act:track:${offer.id}`, 'Track delivery')), /\?tab=delivery$/);
 
   // Paid out: the alert goes out when the buyer releases (PROCESSING_RELEASE); its Get receipt must work then.
   db.seed('Agreement', { ...deal(offer.id), status: 'PROCESSING_RELEASE' });
   const out = dealAlertCard({ userId: ADAEZE, heading: 'Item Received', entityId: offer.id }, { deal: deal(offer.id), otherName: 'Tunde Adeyemi' })!;
-  assert.equal(out.body, `🎉 *You’ve been paid · ${offer.shortCode}*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7731.`);
+  assert.equal(out.body, `🎉 *You’ve been paid · ${offer.shortCode}*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7731.\nSend *SELL* for your next sale.`);
   const receipt = words(await tap(ADAEZE_WA, `wa_act:receipt:${offer.id}`, 'Get receipt'));
   assert.equal(receipt, `*Receipt · ${offer.shortCode}*\n${WEB}/agreements/details/${offer.id}?action=receipt`);
   db.seed('Agreement', { ...deal(offer.id), status: 'RELEASED' });
@@ -461,7 +465,7 @@ test('10 report a problem · PROBLEM after the release message pauses that deal;
   const a = deal('deal-phone-0001');
   await tap(TUNDE_WA, `wa_act:release:${a.id}`, 'Confirm & release');
   const out = await say(TUNDE_WA, 'PROBLEM');
-  assert.equal(words(out), `*We’re on it*\nA Cleer team member will reply here about *${a.shortCode}*. Please tell us what happened.\n\nWe’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.`);
+  assert.equal(words(out), `*Sorry about that. We’re on it.*\nA person at Cleer will review *${a.shortCode}* and reply here.\nTell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.\n\nWe’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.`);
   assert.equal(deal(a.id).autoReleaseBlocked, true);
   assert.equal(threadOf(TUNDE_WA).status, 'WAITING_HUMAN');
   // The customer's own words go to staff, unanswered by the bot. A greeting is never met with silence: it gets the
@@ -485,7 +489,7 @@ test('10 report a problem · PROBLEM after the release message pauses that deal;
   const which = last(await tap(ADAEZE_WA, 'wa_pick:problem', 'Report a problem'));
   assert.match(which.text, /^\*Which deal\?\*/);
   assert.ok(ids(which).includes('wa_act:problem:deal-logo-00003'));
-  assert.match(words(await say(ADAEZE_WA, String(ids(which).indexOf('wa_act:problem:deal-logo-00003') + 1))), /about \*4RW9-K2NF\*/);
+  assert.match(words(await say(ADAEZE_WA, String(ids(which).indexOf('wa_act:problem:deal-logo-00003') + 1))), /review \*4RW9-K2NF\*/);
 });
 
 test('11 more options · every row leads to its screen; Disconnect asks first, Keep connected keeps it', async () => {
@@ -495,7 +499,11 @@ test('11 more options · every row leads to its screen; Disconnect asks first, K
   const more = last(await tap(TUNDE_WA, 'wa_more', 'More'));
   assert.equal(more.kind, 'list'); assert.equal(more.button, 'See options');
   assert.match(more.text, /^\*More options\*\nChoose what you need\./);
-  assert.deepEqual(titles(more), ['Pay for a deal', 'Confirm delivery', 'Report a problem', 'Receipts', 'Find a product', 'Talk to the Cleer team', 'Disconnect WhatsApp']);
+  assert.deepEqual(titles(more), ['Sell something', 'Bank account', 'Pay for a deal', 'Confirm delivery', 'Report a problem', 'Receipts', 'Find a product', 'Talk to the Cleer team', 'Disconnect WhatsApp']);
+  // Sell something and Bank account open the same chats as typing SELL and BANK.
+  assert.match(words(await tap(TUNDE_WA, 'wa_sell', 'Sell something')), /sell|price/i);
+  assert.match(words(await tap(TUNDE_WA, 'wa_bank', 'Bank account')), /account number/i);
+  await tap(TUNDE_WA, 'wa_menu');
   // Pay for a deal → only the deal waiting for his payment → the pay link.
   const pay = last(await tap(TUNDE_WA, 'wa_pick:pay'));
   assert.deepEqual(ids(pay), ['wa_act:pay:deal-buy-000008']);
@@ -541,7 +549,7 @@ test('garbled text, out-of-range numbers, someone else’s deal and stale button
   assert.equal(words(await tap(TUNDE_WA, 'wa_deal:deal-other-0005')).split('\n')[0], 'We couldn’t find that deal on your account.');
   assert.equal(words(await tap(TUNDE_WA, 'wa_act:release:deal-other-0005')).split('\n')[0], 'I couldn’t find that deal on your account.');
   assert.equal(words(await tap(TUNDE_WA, 'wa_do:decline:deal-other-0005')).split('\n')[0], 'That isn’t available any more.');
-  assert.match(words(await say(TUNDE_WA, 'ZZZZ-1111')), /didn’t understand/);
+  assert.match(words(await say(TUNDE_WA, 'ZZZZ-1111')), /^We couldn’t find an open deal \*ZZZZ-1111\*\. Check the code with the seller\./, 'a code that is nobody’s open offer says so plainly, with no link');
   assert.equal([...tbl('kv').keys()].filter(k => k.startsWith('WAPIN#')).length, 0);
   assert.equal(deal('deal-other-0005').status, 'READY_FOR_RELEASE');
   // A made-up or malformed id.
@@ -600,5 +608,31 @@ test('links in every reply point only at this environment’s Cleer site; no ste
   for (const s of outbox) {
     assert.ok(s.buttons.length <= 3 && s.rows.length <= 10);
     for (const o of [...s.buttons, ...s.rows]) assert.ok(o.title.length <= 24 && o.id.length <= 200);
+  }
+});
+
+test('seller-scoped commerce flag · anonymous catalog, linked tracking and seller-only follow-up through real WhatsApp handlers', async () => {
+  const previous = process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED;
+  process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED = 'true';
+  try {
+    db.seed('Storefront', { id: 'shop-adaeze', ownerId: ADAEZE, handle: 'adaeze-shop', name: 'Adaeze Shop', status: 'LIVE' });
+    db.seed('Listing', { id: 'item-adaeze', storefrontId: 'shop-adaeze', ownerId: ADAEZE, active: true, title: 'Blue polo', stock: 2, price: 18000 });
+    db.seed('Listing', { id: 'item-other', storefrontId: 'shop-adaeze', ownerId: STRANGER, active: true, title: 'Foreign polo', stock: 2, price: 10000 });
+    const catalog = words(await say(NEW_WA, 'SHOP adaeze-shop polo under 20k'));
+    assert.match(catalog, /Blue polo/);
+    assert.doesNotMatch(catalog, /Foreign polo/);
+    assert.match(words(await say(NEW_WA, 'PRODUCT polo')), /Blue polo/);
+    assert.match(words(await say(NEW_WA, 'STATUS 7KQ3-M4PE')), /Connect your Cleer account/);
+    connect(TUNDE_WA, TUNDE);
+    assert.match(words(await say(TUNDE_WA, 'STATUS 7KQ3-M4PE')), /Deal 7KQ3-M4PE/);
+    assert.match(words(await say(TUNDE_WA, 'STATUS ZZZZ-1111')), /couldn’t find that deal/);
+    assert.match(words(await say(TUNDE_WA, 'FOLLOW UP 9HT4-B7XB')), /draft — not sent/);
+    connect(ADAEZE_WA, ADAEZE);
+    assert.match(words(await say(ADAEZE_WA, 'FOLLOW UP 9HT4-B7XB')), /couldn’t find that deal/);
+    assert.match(words(await say(ADAEZE_WA, 'LOW STOCK')), /Blue polo: 2 left/);
+    assert.equal(deal('deal-sofa-00002').status, 'AWAITING_FUNDING');
+  } finally {
+    if (previous === undefined) delete process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED;
+    else process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED = previous;
   }
 });

@@ -4,6 +4,7 @@ import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/dead_end.dart';
+import 'package:cleer/ui/whatsapp/whatsapp_id_view.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -91,6 +92,8 @@ class WhatsAppPinScreen extends HookWidget {
     // Kept once a code is sent, so a later refusal (which leaves the view as it was) still shows "Send a new code".
     final codeSent = useState(false);
     final haveItem = useState(false);
+    // Adding another bank account from the chat (bank-page.ts): the same PIN steps, nothing about a deal.
+    final bank = v?['action'] == 'bank';
     if (v?['codeSent'] == true) codeSent.value = true;
 
     // A PIN is hidden and never autofilled; the texted code is shown and may be filled from the SMS.
@@ -133,6 +136,9 @@ class WhatsAppPinScreen extends HookWidget {
             style: TextButton.styleFrom(foregroundColor: AppColors.green700, minimumSize: const Size(48, 48)),
           );
 
+    // An ID link from the chat opens the ID page instead (same one-time-link route, different step).
+    if (v?['action'] == 'identity') return WhatsAppIdView(token: token, api: api, first: v!);
+
     Widget body;
     if (v == null) {
       body = Center(
@@ -154,11 +160,11 @@ class WhatsAppPinScreen extends HookWidget {
       body = ListView(padding: const EdgeInsets.fromLTRB(20, 48, 20, 28), children: [
         const Center(child: PhosphorIcon(PhosphorIconsFill.checkCircle, size: 64, color: AppColors.green700)),
         const SizedBox(height: 16),
-        Text(tr.waPinDoneTitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+        Text(bank ? tr.waBankDoneTitle : tr.waPinDoneTitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        Text('${v['shortCode']} · ${v['amount']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: AppColors.grey700)),
+        Text(bank ? '${v['bankName']} · ${v['accountNumber']}' : '${v['shortCode']} · ${v['amount']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: AppColors.grey700)),
         const SizedBox(height: 8),
-        Text(tr.waPinDoneBody, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
+        Text(bank ? tr.waBankDoneBody : tr.waPinDoneBody, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
         const SizedBox(height: 24),
         if (chatLink != null)
           backToChat(filled: true)
@@ -167,15 +173,15 @@ class WhatsAppPinScreen extends HookWidget {
       ]);
     } else {
       final locked = v['locked'] == true && step == 'enter';
-      final ready = haveItem.value && switch (step) {
+      final ready = (bank || haveItem.value) && switch (step) {
         'create' => pin.text.length == 6 && confirm.text.length == 6 && code.text.length == 6,
         'password' => password.text.isNotEmpty,
         _ => pin.text.length == 6,
       };
       void submit() {
         if (!ready || busy.value || locked) return;
-        run('release', {
-          'haveItem': true,
+        run(bank ? 'bankSave' : 'release', {
+          if (!bank) 'haveItem': true,
           if (step == 'password') 'password': password.text else ...{'pin': pin.text, if (step == 'create') ...{'confirm': confirm.text, 'code': code.text}},
         });
       }
@@ -188,8 +194,20 @@ class WhatsAppPinScreen extends HookWidget {
           if (chatLink != null) backToChat(),
         ]),
         const SizedBox(height: 6),
-        Text(tr.waPinTitle, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+        Text(bank ? tr.waBankTitle : tr.waPinTitle, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
         const SizedBox(height: 14),
+        if (bank)
+          _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${v['bankName']}', key: const ValueKey('wa-bank-name'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            // Every digit, so the owner can check it is the account they typed in the chat.
+            Text('${v['accountNumber']}', key: const ValueKey('wa-bank-number'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 2, color: AppColors.secondary)),
+            const SizedBox(height: 4),
+            Text('${v['accountName']}', style: const TextStyle(fontSize: 14, color: AppColors.grey700)),
+            const SizedBox(height: 10),
+            Text(tr.waBankOnlyIf, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+          ]))
+        else
         _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${v['item']}'.isEmpty ? tr.waPinDeal('${v['shortCode']}') : '${v['item']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
@@ -204,7 +222,7 @@ class WhatsAppPinScreen extends HookWidget {
         ])),
         const SizedBox(height: 16),
         // The buyer confirms they have the item first, then types the PIN (WA-Pin).
-        _Card(child: CheckboxListTile(
+        if (!bank) _Card(child: CheckboxListTile(
           key: const ValueKey('wa-pin-have-item'),
           value: haveItem.value,
           onChanged: busy.value ? null : (x) => haveItem.value = x ?? false,
@@ -265,7 +283,7 @@ class WhatsAppPinScreen extends HookWidget {
         Semantics(container: true, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const PhosphorIcon(PhosphorIconsFill.warning, size: 16, color: AppColors.error),
           const SizedBox(width: 8),
-          Expanded(child: Text(tr.waPinScamWarning, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
+          Expanded(child: Text(bank ? tr.waBankWarning : tr.waPinScamWarning, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
         ])),
         const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -281,7 +299,7 @@ class WhatsAppPinScreen extends HookWidget {
           style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary, minimumSize: const Size(0, 52)),
           child: busy.value
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.secondary))
-              : Text(tr.waPinReleaseButton('${v['amount']}')),
+              : Text(bank ? tr.waBankButton : tr.waPinReleaseButton('${v['amount']}')),
         ),
         if (v['appLink'] is String && _ownSite(v['appLink'] as String))
           TextButton(

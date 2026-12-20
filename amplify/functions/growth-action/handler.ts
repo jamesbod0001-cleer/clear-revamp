@@ -21,6 +21,7 @@ import { maskedPayeeName } from '../shared/collaborator-payouts';
 import { sendPendingAgreementReminder } from '../shared/agreement-reminder';
 import { retainerReminderAction, retainerAgreementId } from '../shared/retainer-reminders';
 import { retainerPeriod } from '../shared/retainer-period';
+import { checkoutRequestId, existingCheckout } from '../shared/checkout-request';
 import { preAccepted, sellerPayoutDestination } from '../shared/seller-checkout';
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { discoverableByPhone } from '../shared/contact-verification';
@@ -36,6 +37,8 @@ import { env } from '$amplify/env/growth-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail, isParticipant } from '../shared/auth.utils';
 import { bindReferral, claimWithdrawal, settleWithdrawal } from '../shared/referral-money';
+import { newBankHoldAfterResetCheck, isFirstBank, releaseStore } from '../shared/new-bank-hold';
+import { passwordResetAtMs } from '../shared/password-reset-guard';
 import { mayBindReferral, withdrawBlock } from '../shared/reward-eligibility';
 import { listAll } from '../shared/list-all';
 import { getAccessToken, getBaseUrl, resolveAccountName } from '../shared/flutterwave.client';
@@ -307,6 +310,16 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         if (bankName && nameMatchScore(legal, bankName) >= NAME_MATCH_AUTO) { dest = d; break; }
       }
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
+      // A newly saved bank account waits before money goes to it, by the same rule as a sale's payout
+      // (new-bank-hold.ts): any newly saved account waits RULES.payouts.newBankHoldMs; one saved after a password
+      // reset waits RULES.payouts.changedBankHoldMs.
+      // A wait that staff ended (payout.releaseNewBankHold) is honoured. What cannot be read counts as the longer wait.
+      const waitEnds = await newBankHoldAfterResetCheck(dest, sub, (id) => passwordResetAtMs(id, releaseStore.current),
+        (error) => console.error('referral withdrawal: new bank wait check failed', { sub, error }), Date.now(), undefined, () => isFirstBank(client, sub, dest));
+      if (waitEnds > Date.now()) {
+        const hours = Math.max(1, Math.ceil((waitEnds - Date.now()) / 3_600_000));
+        fail('NEW_BANK_WAIT', `You added this bank account recently. To keep your money safe, you can withdraw to it in about ${hours} ${hours === 1 ? 'hour' : 'hours'}.`);
+      }
       // The bank charges to send money out and Cleer does not carry it: the whole balance leaves, the transfer is the
       // balance less the charge, and the withdrawal keeps both figures.
       const sendCost = payoutSendCost(amount);
@@ -415,7 +428,15 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     case 'startRetainerReminder':
     case 'stopRetainerReminder':
       return out(await retainerReminderAction(client, me, event.arguments.action, p.linkId));
+    case 'resumeLinkCheckout': {
+      const id=checkoutRequestId(sub,'LINK',p.linkId,p.requestId);
+      const a=await existingCheckout(client,id,sub,'LINK',p.linkId);
+      return out({id:a?.id??null});
+    }
     case 'createAgreementFromLink': {
+      const requestId=checkoutRequestId(sub,'LINK',p.linkId,p.requestId);
+      const resumed=await existingCheckout(client,requestId,sub,'LINK',p.linkId);
+      if(resumed)return out({id:resumed.id});
       const { data: l } = await client.models.PaymentLink.get({ id: p.linkId });
       if (!l || !l.active) fail('UNAVAILABLE', 'This link is no longer active.');
       if (l!.ownerId === sub) fail('OWN_LINK', 'You can’t pay your own link.');
@@ -426,6 +447,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
 
       const openAmount = l!.amount == null;
       const amount = l!.amount ?? Number(p.amount);
+      if(!openAmount&&p.expectedAmount!=null&&(!Number.isFinite(p.expectedAmount)||p.expectedAmount!==amount))fail('PRICE_CHANGED','The price changed. Refresh the link and review the new total.');
       if (!Number.isFinite(amount) || amount < 100) fail('INVALID_AMOUNT', 'Enter an amount of at least ₦100.');
       if (openAmount && amount > MAX_OPEN_LINK_AMOUNT) {
         fail('OPEN_LINK_LIMIT', 'This link can take up to ₦500,000. Ask the seller for a link with the price already set.');
@@ -443,9 +465,10 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (period && (openAmount || p.retainerMonth !== period.month)) {
         fail('RETAINER_MONTH_CHANGED', 'Refresh the link to see the current month before you pay.');
       }
-      const id = period ? retainerAgreementId(l!.id, sub, period.month) : undefined;
+      const id = period ? retainerAgreementId(l!.id, sub, period.month) : requestId;
       const existingRetainer = async () => {
         if (!id) return null;
+        if (!period) return existingCheckout(client,id,sub,'LINK',p.linkId);
         const existing = await client.models.Agreement.get({ id });
         if (existing.errors?.length) fail('CHECKOUT_UNAVAILABLE', 'We could not check your retainer. Try again.');
         const a = existing.data;
@@ -463,7 +486,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       }).fields;
       if (p.quoteToken != null && (openAmount || period || !(l as any).deliveryEnabled)) fail('COURIER_NOT_OFFERED', 'This link does not offer courier delivery.');
       const { data: ag, errors } = await client.models.Agreement.create({
-        ...(id && period ? { id, retainerMonth: period.month, deliverBy: period.dueAt } : {}),
+        ...(id ? {id} : {}), ...(period ? { retainerMonth: period.month, deliverBy: period.dueAt } : {}),
         shortCode: shortCode(), amount, ...courier, currency: 'NGN', disbursementType: 'ONE_TIME', category: l!.category ?? 'physical_goods', description: period ? `${l!.title} · ${period.month}` : openAmount ? purpose : l!.title,
         participants: [sub, l!.ownerId], initiatorId: sub, initiatorRole: 'SENDER', senderId: sub, recipientId: l!.ownerId,
         recipientAccountNumber: dest!.accountNumber, recipientBankCode: dest!.bankCode,

@@ -11,7 +11,7 @@ const R = RULES as any;
 export const mirror = () => ({
   note: 'Generated from amplify/functions/shared/rules.ts by amplify/tests/rules-mirror.test.ts. Do not edit by hand.',
   naira: {
-    limitPhone: R.limits.PHONE, limitId: R.limits.NIN, limitBusiness: R.limits.BUSINESS,
+    limitPhone: R.limits.PHONE, limitId: R.limits.NIN, limitBoth: R.limits.BOTH, limitBusiness: R.limits.BUSINESS,
     mutualCancelReviewAbove: R.mutualCancelReviewAbove, minDealAmount: R.minDealAmount,
     payoutSendCostSmallUpTo: R.payouts.sendCost.tiers[0].upTo, payoutSendCostSmall: R.payouts.sendCost.tiers[0].cost,
     payoutSendCostMediumUpTo: R.payouts.sendCost.tiers[1].upTo, payoutSendCostMedium: R.payouts.sendCost.tiers[1].cost,
@@ -19,7 +19,7 @@ export const mirror = () => ({
     newSellerOrderCap: R.orders.newSellerOrderCapNgn,
   },
   rates: {
-    gatewayFeeRate: R.fees.gatewayRate, internationalCardRate: R.fees.internationalCardRate, cleerServiceFeeRate: R.fees.cleerServiceRate,
+    gatewayFeeRate: R.fees.gatewayRate, feeFlat: R.fees.flat, feeMin: R.fees.min, feeCap: R.fees.cap, internationalCardRate: R.fees.internationalCardRate, cleerServiceFeeRate: R.fees.cleerServiceRate,
     silverCashbackRate: R.fees.cashback.SILVER, goldCashbackRate: R.fees.cashback.GOLD, payoutNameMatchMin: R.payouts.nameMatchMin,
   },
   minutes: {

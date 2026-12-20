@@ -38,8 +38,20 @@
 
   <title>Cleer</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Shown while the app downloads, so the first thing on screen is Cleer and not a white page. The colours are
+       the splash tokens in packages/cleer_ui (splashGlow, secondary, splashEdge). splash.js removes it on the
+       app's first frame. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #030551; }
+    #cleer-splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(120% 70% at 50% 38%, #0B1FA8 0%, #030551 58%, #02033A 100%); transition: opacity .25s ease-out; }
+    #cleer-splash img { width: 104px; height: 104px; border-radius: 28px; box-shadow: 0 30px 60px -20px rgba(0,0,16,.7); }
+    #cleer-splash.gone { opacity: 0; pointer-events: none; }
+  </style>
 </head>
 <body>
+  <div id="cleer-splash" aria-hidden="true"><img src="icons/Icon-192.png" alt=""></div>
+  <script src="splash.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

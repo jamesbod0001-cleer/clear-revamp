@@ -4,7 +4,14 @@
 const H = 3_600_000;
 
 export const RULES = {
-  limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  // CBN three-tier KYC for individuals (Customer Due Diligence Regulations 2023, reg. 16; circular of 1 Dec 2023), owner
+  // 18 Dec 2026. Each figure is the most a person may pay or be paid in one Lagos day (item price only: delivery money
+  // passes through). NIN = one of NIN or BVN (Tier 1). BOTH = NIN and BVN (Tier 2). BUSINESS is Cleer's own ceiling
+  // for a CAC-registered business: the tiers are for individuals. PHONE is the allowance on testing deploys only:
+  // where ID is required from day one (production) an account with neither number can transact nothing (limits.ts).
+  // Not built: Tier 3 (address proof, no set limit) and the Tier 1 / Tier 2 balance caps (₦300,000 / ₦500,000):
+  // Cleer holds no wallet balance for a person (walletEnabled is false).
+  limits: { PHONE: 50_000, NIN: 50_000, BOTH: 200_000, BUSINESS: 20_000_000 },
   // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time) and at most this many
   // a day. Deal updates and security alerts are not suggestions and always come through. A seller's listing with
   // lowStockAt or fewer left shows as running low.
@@ -14,8 +21,13 @@ export const RULES = {
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
-  fees: { gatewayRate: 0.02, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
-  inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
+  // The Cleer fee (owner, 19 Dec 2026): gatewayRate of the deal plus `flat` naira, never less than `min` and never
+  // more than `cap`. One fee: it covers the payment provider's charge, VAT on it and messages (gatewayFeeFor below).
+  // The ₦5,000 cap only pays for itself on a provider whose own fee is capped (about ₦2,000).
+  fees: { gatewayRate: 0.025, flat: 150, min: 250, cap: 5_000, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
+  // codeMs / codePerishableMs: the buyer gave the handover code, so they are holding the item. Their check is short and
+  // the seller is paid when it ends (CEO, 19 Dec 2026). The longer windows are for a delivery nobody confirmed with a code.
+  inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H, codeMs: 1 * H, codePerishableMs: 30 * 60_000 },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
   // A seller's first payout bank account waits an hour before its first payout. A bank added or changed on an account
   // that already had one waits a day, and so does any new bank when the owner replaced a forgotten password or
@@ -46,7 +58,9 @@ export const RULES = {
   // After the buyer's own release, the payout waits this long so a mistake can still be reported.
   // coolOffMs: every release, the buyer's own or automatic, waits this long before the payout is sent; a problem can be
   // reported until reportCutoffMs before it ends, so a report can never race the payout.
-  release: { coolOffMs: 2 * H, extraCheckMs: 24 * H, reportCutoffMs: 10 * 60_000 },
+  // coolOffCodeMs: no wait at all when the handover code was used. The buyer checked the item in person, gave the code,
+  // and then either released it themselves or let their check time run out.
+  release: { coolOffMs: 2 * H, coolOffCodeMs: 0, extraCheckMs: 24 * H, reportCutoffMs: 10 * 60_000 },
   // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
   // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
   // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
@@ -186,7 +200,8 @@ export const RULES = {
   //   their perks. `feeBackPerMonth`: deals a Silver gets the fee back on each month. Deals under `minDeal` and more
   //   than `samePersonPerYear` deals a year with the same person don't count.
   proposals: {
-    firstDealsFree: { on: false, deals: 5, maxFeePerDeal: 5_000 },
+    // Owner, 19 Dec 2026: ON, one deal. A buyer's first deal, up to ₦100,000, carries no Cleer fee, to attract customers.
+    firstDealsFree: { on: true, deals: 1, maxFeePerDeal: 2_650 }, // 2,650 is the fee on a ₦100,000 deal
     levelPerks: {
       on: false, minDeal: 2_000, samePersonPerYear: 3,
       levels: [
@@ -202,8 +217,10 @@ export type LevelName = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | string | nul
 const goldOrAbove = (lvl: LevelName) => lvl === 'GOLD' || lvl === 'PLATINUM';
 
 /** 0 = release now (meetup). Perishables are capped at 2h, even for Gold sellers. */
-export function inspectionWindowMs(p: { deliveryMethod?: string | null; isPerishable?: boolean | null; sellerLevel?: LevelName; abroad?: boolean | null }): number {
+export function inspectionWindowMs(p: { deliveryMethod?: string | null; isPerishable?: boolean | null; sellerLevel?: LevelName; abroad?: boolean | null; codeUsed?: boolean | null }): number {
   if (p.deliveryMethod === 'MEETUP') return 0;
+  // The buyer gave the handover code at the door: 1 hour to check, 30 minutes for food. Not for goods sent abroad.
+  if (p.codeUsed && !p.abroad) return p.isPerishable ? RULES.inspection.codePerishableMs : RULES.inspection.codeMs;
   // Abroad, the buyer (or the person receiving it) may need longer to collect from customs or a depot and check it.
   if (p.abroad && !p.isPerishable) return RULES.international.inspectionMs;
   const base = goldOrAbove(p.sellerLevel) ? RULES.inspection.goldMs : RULES.inspection.standardMs;
@@ -212,6 +229,14 @@ export function inspectionWindowMs(p: { deliveryMethod?: string | null; isPerish
 
 /** Reminder points as time LEFT. Keys are stored in Agreement.remindersSent so each fires once. */
 export function reminderPoints(windowMs: number): { key: string; leftMs: number; label: string }[] {
+  if (windowMs <= RULES.inspection.codePerishableMs) return [
+    { key: '15m', leftMs: 15 * 60_000, label: '15 minutes' },
+    { key: '5m', leftMs: 5 * 60_000, label: '5 minutes' },
+  ].filter(r => r.leftMs < windowMs);
+  if (windowMs <= RULES.inspection.codeMs) return [
+    { key: '30m', leftMs: 30 * 60_000, label: '30 minutes' },
+    { key: '10m', leftMs: 10 * 60_000, label: '10 minutes' },
+  ];
   if (windowMs <= RULES.inspection.perishableMs) return [
     { key: '1h', leftMs: 1 * H, label: '1 hour' },
     { key: '15m', leftMs: 15 * 60_000, label: '15 minutes' },
@@ -222,6 +247,9 @@ export function reminderPoints(windowMs: number): { key: string; leftMs: number;
     { key: '1h', leftMs: 1 * H, label: '1 hour' },
   ].filter(r => r.leftMs < windowMs);
 }
+
+/** How long a release waits before the payout is sent: nothing when the handover code was used, the usual cool-off otherwise. */
+export const releaseWaitMs = (codeUsed: boolean) => codeUsed ? RULES.release.coolOffCodeMs : RULES.release.coolOffMs;
 
 export const humanWindow = (ms: number) => ms >= H ? `${Math.round(ms / H)}h` : `${Math.round(ms / 60_000)} minutes`;
 
@@ -316,10 +344,22 @@ export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: C
   return { refund, feeKept: fee, feeToBuyer: false, deliveryKept, chargesKept, recoverFromSeller: 0, label: pol.label };
 }
 
-export const gatewayFeeFor = (amount: number) => Math.round(amount * RULES.fees.gatewayRate * 100) / 100;
+/** The Cleer fee on a deal of `amount` (item plus delivery), to the kobo: a rate plus a flat part, with a floor and a cap. */
+export const gatewayFeeFor = (amount: number) => {
+  if (!(amount > 0)) return 0;
+  const f = RULES.fees;
+  return Math.min(f.cap, Math.max(f.min, Math.round((amount * f.gatewayRate + f.flat) * 100) / 100));
+};
 
-/** The payment fee a refund is worked out with: what the provider reported, never less than the standard rate. Used by the preview and by the refund itself, so they cannot disagree. */
-export const refundGatewayFee = (storedFee: number | null | undefined, amount: number) => Math.max(Number(storedFee ?? 0) || 0, gatewayFeeFor(amount));
+/**
+ * The fee a refund is worked out with: the fee recorded when the deal was paid, so a deal paid under an older fee is
+ * never held to today's. Only a payment with no fee on record falls back to today's fee. Used by the preview and by
+ * the refund itself, so they cannot disagree.
+ */
+export const refundGatewayFee = (storedFee: number | null | undefined, amount: number) => {
+  const stored = Number(storedFee ?? 0) || 0;
+  return stored > 0 ? Math.round(stored * 100) / 100 : gatewayFeeFor(amount);
+};
 
 /** Paid boost in Find a product. Paid from the rewards balance; at most this many sponsored results per search. */
 export const BOOST = { price: 2000, days: 7, maxPerSearch: 2 } as const;

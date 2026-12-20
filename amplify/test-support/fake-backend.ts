@@ -136,8 +136,9 @@ export class FakeDb {
         commit: async (changes: any[], payCode?: any) => {
           if (changes.some(c => JSON.stringify(db.table('User').get(c.user.id)) !== JSON.stringify(c.user) || JSON.stringify(db.table('VolumeLedger').get(c.nextLedger.id) ?? null) !== JSON.stringify(c.ledger))) return false;
           if (payCode && JSON.stringify(db.table('VolumeLedger').get(payCode.next.id) ?? null) !== JSON.stringify(payCode.prior)) return false;
+          if (changes.some(c => c.day && JSON.stringify(db.table('VolumeLedger').get(c.day.next.id) ?? null) !== JSON.stringify(c.day.prior))) return false;
           if (payCode) db.seed('VolumeLedger', payCode.next);
-          for (const c of changes) { db.seed('User', c.nextUser); db.seed('VolumeLedger', c.nextLedger); }
+          for (const c of changes) { db.seed('User', c.nextUser); db.seed('VolumeLedger', c.nextLedger); if (c.day) db.seed('VolumeLedger', c.day.next); }
           return true;
         },
       },

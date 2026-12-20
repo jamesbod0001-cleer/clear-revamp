@@ -128,3 +128,15 @@ test('Edit shop: the name is tidied and changes once in 30 days; the picture mus
   await assert.rejects(call('update', { logo: { key: 'storefronts/eu-west-1:someone-else/logo/1.jpg' } }), /INVALID_MEDIA_KEY/);
   assert.equal((await call('update', { logo: null })).logo, null);
 });
+
+test('seller listing checkout can resume the same deal after the seller closes the listing',async()=>{
+  await call('create',{name:'Tunde Gadgets',handle:'tunde-gadgets',city:'Ikeja'});
+  const fan=await call('upsertListing',{title:'Desk fan',category:'physical_goods',price:30000,stock:5});
+  db.seed('User',{id:'buyer',firstName:'Ngozi',kycTier:'NIN'});
+  const p={listingId:fan.id,quantity:1,expectedUnitPrice:30000,requestId:'a1234567-1234-1234-1234-123456789012'};
+  const a=await call('buyListing',p,'buyer');
+  db.table('Listing').get(fan.id)!.active=false;
+  const b=await call('buyListing',p,'buyer');
+  assert.equal(a.id,b.id);
+  assert.equal(db.table('Agreement').size,1);
+});

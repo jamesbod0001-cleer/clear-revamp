@@ -8,6 +8,7 @@ export const evaluateDeadlines = defineFunction({
     resourceGroupName: 'data',
     timeoutSeconds: 300, // 5 minutes max
     environment: {
+    DELIVERY_FOLLOWUPS_ENABLED: process.env.DELIVERY_FOLLOWUPS_ENABLED ?? 'false',
       ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
         // Opens the buyer's sealed address to book a return the seller has paid for (shared/return-shipping.ts).

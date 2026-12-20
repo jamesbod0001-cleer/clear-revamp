@@ -113,7 +113,7 @@ class LoginForm extends HookConsumerWidget {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    backgroundColor: AppColors.surfaceMuted,
+                    backgroundColor: AppColors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     side: const BorderSide(color: AppColors.outline),
                     shape: RoundedRectangleBorder(
@@ -170,8 +170,11 @@ class LoginForm extends HookConsumerWidget {
                 textInputAction: TextInputAction.next,
                 autocorrect: false,
                 enableSuggestions: false,
+                // White fields on the log-in page (prototype v2).
                 decoration: InputDecoration(
                   hintText: tr.loginIdentifierPlaceholder,
+                  filled: true,
+                  fillColor: AppColors.white,
                 ),
                 onChanged: (_) => sync(),
               ),
@@ -206,6 +209,7 @@ class LoginForm extends HookConsumerWidget {
         CustomTextFormField(
           controller: pwController,
           isPassword: true,
+          fillColor: AppColors.white,
           onChanged: (_) => sync(),
         ),
         if (error != null) ...[
@@ -246,7 +250,7 @@ class LoginForm extends HookConsumerWidget {
           onPressed: !state.isLoading && viewModel.formState.isFormValid
               ? viewModel.login
               : null,
-          child: Text(l10n.login),
+          child: Text(l10n.logIn),
         ),
         if (bioEnabled) ...[
           Gap(Dimens.spacing.sp10),

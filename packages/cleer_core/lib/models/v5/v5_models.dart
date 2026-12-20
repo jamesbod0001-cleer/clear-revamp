@@ -14,7 +14,9 @@ List<String> _sl(dynamic v) => v == null ? const [] : (v as List).whereType<Stri
 // ---------- Limits & identity ----------
 enum KycTier { phone, nin, business }
 
-KycTier kycTierFrom(String? s) => switch (s) { 'NIN' => KycTier.nin, 'BUSINESS' => KycTier.business, _ => KycTier.phone };
+// BOTH is the server's name for NIN and BVN both verified (CBN Tier 2, limits.ts). The app has no separate level for
+// it yet, so it is shown as ID verified with the higher daily figure the server sends.
+KycTier kycTierFrom(String? s) => switch (s) { 'NIN' || 'BOTH' => KycTier.nin, 'BUSINESS' => KycTier.business, _ => KycTier.phone };
 
 class AccountLimit {
   const AccountLimit({required this.tier, required this.limit, required this.used, required this.remaining, this.nextTier, this.nextLimit});
@@ -37,7 +39,7 @@ class AccountLimit {
         nextTier: j['nextTier'] == null ? null : kycTierFrom(j['nextTier']), nextLimit: _dn(j['nextLimit']));
 }
 
-/// The three tiers shown on the Verify ID screen. Lifetime account limits, not per day / per transaction.
+/// The three tiers shown on the Verify ID screen. Daily limits (CBN tiered KYC), not lifetime.
 class TierSpec {
   const TierSpec(this.tier, this.title, this.requirement, this.limit);
   final KycTier tier;

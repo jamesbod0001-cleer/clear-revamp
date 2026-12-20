@@ -1,3 +1,4 @@
+import { sweepPendingCollections } from '../shared/pending-collection-sweep';
 import { EXPIRED_CHECKOUT_ACTOR } from '../shared/checkout-attempt-policy';
 import { heldClaimedFor, paidFromHeld } from '../shared/held-rider-fee';
 import { Amplify } from 'aws-amplify';
@@ -28,8 +29,17 @@ async function raise(agreementId: string, summary: string, suggestedAction: stri
   await client.models.ExceptionCase.create({ kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId, summary, suggestedAction, createdAt: new Date().toISOString() });
 }
 
-/** Every day: money out against Flutterwave's charge for each agreement with recent movement, plus stuck items. */
-export const handler = async () => {
+type DailyReconcileResult = { mismatches: number; stuck: number; collectionFailures: number };
+type PendingSweepResult = Awaited<ReturnType<typeof sweepPendingCollections>>;
+
+/** Every day: money out against Flutterwave's charge for each agreement with recent movement, plus stuck items.
+ * Called with { mode: 'pendingCollections' } by the 5-minute schedule, it only sweeps recent pending collections. */
+export function handler(): Promise<DailyReconcileResult>;
+export function handler(event: { mode: 'pendingCollections' }): Promise<PendingSweepResult>;
+export function handler(event?: { mode?: string }): Promise<DailyReconcileResult | PendingSweepResult>;
+export function handler(event?: { mode?: string }) { return reconcile(event); }
+
+async function reconcile(event?: {mode?:string}): Promise<DailyReconcileResult | PendingSweepResult> {
   const now = Date.now();
   const since = new Date(now - LOOKBACK_MS).toISOString();
   const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
@@ -38,6 +48,7 @@ export const handler = async () => {
     clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
     businessEnv,
   });
+  if(event?.mode==='pendingCollections') return sweepPendingCollections(client,id=>refreshCollection(client,id,token,businessEnv),now);
   const deps = createFundingDeps(client, token, businessEnv);
   const recent = { or: [{ createdAt: { ge: since } }, { status: { eq: 'PENDING' } }] };
   const collections = await listAll<any>(nextToken => client.models.Transaction.list({ filter: recent, nextToken }));
@@ -93,4 +104,4 @@ export const handler = async () => {
   }
   logger.info('Reconciliation finished', { payouts: payouts.length, refunds: refunds.length, mismatches, stuck: stuck.length });
   return { mismatches, stuck: stuck.length, collectionFailures };
-};
+}

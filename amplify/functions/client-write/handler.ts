@@ -1,4 +1,4 @@
-import { HOSTED_COLLECTION_ID_PREFIX } from '../shared/checkout-attempt-policy';
+import { lockedHostedCheckout } from '../shared/hosted-checkout-lock';
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
@@ -18,17 +18,17 @@ import { env } from '$amplify/env/client-write';
 import type { Schema } from '../../data/resource';
 import { ownTransactionByReference } from '../shared/collection-attempt';
 import { refreshCollection } from '../shared/collection-refresh';
-import { randomUUID, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { agreementForKey, isProofKey, ownerFolderOf, partyUploadForDeal } from '../shared/proof-access';
 import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.utils';
 import { assertPayable } from '../shared/payment-eligibility';
-import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
 import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
 import { settleFeeOffer } from '../shared/proposals';
 import { claimGuestDeals } from '../shared/guest-deal';
-import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
+import { gatewayFeeFor, inspectionWindowMs, releaseWaitMs, RULES } from '../shared/rules';
+import { handoverCodeConfirmed } from '../shared/inspection';
 import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
 import { withinRateLimit } from '../shared/rate-limit';
@@ -230,6 +230,12 @@ export const handler = async (event: any): Promise<string> => {
     case 'confirmIdentity':
       // Asked by a phone set to "ask again before money moves" when it has no fingerprint or face to check.
       return JSON.stringify(await confirmIdentity(sub, input));
+    case 'confirmWithPin':
+      // The Cleer PIN (or, for an account with no PIN yet, its password) checked on its own, with the PIN's own lock.
+      // Asked before a second bank account is added from WhatsApp (shared/wa-bot/bank-page.ts).
+      await refuseWhileLocked(sub);
+      await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
+      return JSON.stringify({ ok: true });
     case 'pinStatus':
       return JSON.stringify(await pinStatus(client, sub));
     case 'setPin':
@@ -246,7 +252,10 @@ export const handler = async (event: any): Promise<string> => {
       // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
       // Released soon after a forgotten password was replaced: the money waits out the rest of that day first.
-      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub));
+      // Delivered with the buyer's handover code: the money goes at once. A release soon after a password reset still waits.
+      const codeUsed = !input.milestoneId && agreement.disbursementType !== 'MILESTONES' && await handoverCodeConfirmed(client, agreement);
+      const floorMs = releaseWaitMs(codeUsed);
+      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub), { release: { coolOffMs: floorMs }, security: RULES.security });
       if (input.milestoneId) {
         const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
         if (!milestone || milestone.agreementId !== agreement.id) fail('NOT_FOUND');
@@ -260,7 +269,7 @@ export const handler = async (event: any): Promise<string> => {
         return JSON.stringify({ id: milestone.id });
       }
       if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
-      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs), sub))) fail('CHANGED');
+      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs, floorMs), sub))) fail('CHANGED');
       return JSON.stringify({ id: agreement.id });
     }
     case 'updateAgreement': return applyAgreementUpdate(input, sub, now);
@@ -505,23 +514,8 @@ export const handler = async (event: any): Promise<string> => {
       if (input.expectedTotal != null && Math.round(Number(input.expectedTotal) * 100) !== Math.round(amount * 100)) {
         fail('PRICE_CHANGED', 'The total changed since you opened this. Check the new total before paying.');
       }
-      const idPart = agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
-      const reference = `${idPart}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-      const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
-      const { data: started, errors } = await client.models.Transaction.create({ id: `${HOSTED_COLLECTION_ID_PREFIX}${reference}`, agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub } as any);
-      if (errors?.length) fail('CREATE_FAILED');
-      let link: string;
-      try {
-        link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: redirect.toString(), agreementId: agreement.id,
-          customer: { email: me!.email ?? `no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: `${me!.firstName} ${me!.lastName}`, phone: me!.phoneNumber } });
-      } catch (e) {
-        // No card page was opened, so nothing can be charged: the attempt is closed at once. Left PENDING it would count
-        // as "payment started" and lock the delivery choice and the address for good.
-        console.warn('HOSTED_CHECKOUT_FAILED', agreement.id, String((e as Error)?.message ?? e).slice(0, 120));
-        if (started?.id) await client.models.Transaction.update({ id: started.id, status: 'FAILED', lastUpdatedBy: sub } as any).catch(() => undefined);
-        fail('CARD_CHECKOUT_UNAVAILABLE', 'Card payment isn’t available right now. Pay by bank transfer, or try again later.');
-      }
-      return JSON.stringify({ id: flutterwaveId, link, reference, amount });
+      return JSON.stringify(await lockedHostedCheckout(client,sub,{amount,currency:agreement.currency,redirectUrl:redirect.toString(),agreementId:agreement.id,
+        customer:{email:me!.email??`no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`,name:`${me!.firstName} ${me!.lastName}`,phone:me!.phoneNumber}},Math.round((gatewayFeeFor(agreement.amount)+cardExtra)*100)/100));
     }
     default:
       return fail('UNKNOWN_ACTION');

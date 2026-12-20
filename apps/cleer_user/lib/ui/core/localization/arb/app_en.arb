@@ -305,7 +305,7 @@
   "atLeast1Lowercase": "At least 1 lowercase",
   "atLeast1Number": "At least 1 number",
   "atLeast8Characters": "At least 8 characters",
-  "welcomeBack": "Welcome Back",
+  "welcomeBack": "Welcome back",
   "pickUpWhereYouLeftOff": "Pick up where you left off.",
   "password": "Password",
   "forgotPassword": "Forgot Password",
@@ -357,6 +357,8 @@
   "manageTheBankAccountThatReceivesReleasedFunds": "Manage the bank account that receives released money.",
   "whereReleasedFundsWillBeSentAfterASuccessfulAgreement": "Where released money will be sent after a successful deal.",
   "fundsAreOnlyPaidOutToVerifiedBankAccountsInYourName": "Money is only paid out to verified bank accounts in your name.",
+  "addBankWaitWarningTitle": "A new account waits 1 hour",
+  "addBankWaitWarningBody": "To protect you from fraud, payouts and reward withdrawals to a newly added bank account start 1 hour after you add it. If you reset your password in the last 24 hours, the wait is 24 hours.",
   "addAccount": "Add Account",
   "payoutDestination": "Bank account",
   "edit": "Edit",
@@ -1103,7 +1105,7 @@
     }
   },
   "autoReleaseIn": "Auto-release in",
-  "whoCoversTheGatewayFee": "Who pays the 2% payment fee?",
+  "whoCoversTheGatewayFee": "Who pays the Cleer fee?",
   "them": "Them",
   "you": "you",
   "recipient": "Recipient",
@@ -1865,7 +1867,14 @@
     }
   },
   "verifyWithNinOrBvn": "Verify with NIN or BVN",
-  "addYourBusinessCac20mLimit": "Add your business (CAC) · ₦20m limit",
+  "addYourBusinessCac20mLimit": "Add your business (CAC) · {p0} limit",
+  "@addYourBusinessCac20mLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "startAbout2Minutes": "Start · about 2 minutes",
   "nigerianLawRequiresUsToVerify": "Nigerian law requires us to check who is sending and receiving money. We check your NIN with NIMC or your BVN with NIBSS and never show it to anyone. We keep only the last 4 digits.",
   "whyWeAsk": "Why we ask",
@@ -1882,8 +1891,22 @@
   },
   "idVerified": "ID verified",
   "verifyYourId": "Verify your ID",
-  "addYourCacBusinessToRaise": "Add your CAC business to raise it to ₦20,000,000 →",
-  "verifyYourNinToRaiseYour": "Verify your NIN to raise your limit to ₦1,000,000 →",
+  "addYourCacBusinessToRaise": "Add your CAC business to raise it to {p0} →",
+  "@addYourCacBusinessToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyYourNinToRaiseYour": "Verify your NIN to raise your limit to {p0} a day →",
+  "@verifyYourNinToRaiseYour": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "verifyBusiness": "Verify business",
   "verifyNin2Minutes": "Verify NIN · 2 minutes",
   "isMoreThanYourRemaining": "{p0} is more than your remaining {p1}. ",
@@ -1977,10 +2000,24 @@
       }
     }
   },
-  "yourRegisteredBusinessBadgeIsLive": "Your “Registered business” badge is live on your storefront and payment links. Account limit: ₦20m.",
+  "yourRegisteredBusinessBadgeIsLive": "Your “Registered business” badge is live on your storefront and payment links. Account limit: {p0}.",
+  "@yourRegisteredBusinessBadgeIsLive": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "underReview": "Under review",
   "businessVerified": "Business verified",
-  "showARegisteredBusinessBadgeOn": "Show a “Registered business” badge on your storefront and links, raise your account limit to ₦20m and receive payouts to a business account.",
+  "showARegisteredBusinessBadgeOn": "Show a “Registered business” badge on your storefront and links, raise your account limit to {p0} and receive payouts to a business account.",
+  "@showARegisteredBusinessBadgeOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "sellAsARegisteredBusiness": "Sell as a registered business",
   "businessVerification": "Business verification",
   "submitForReview": "Submit for review",
@@ -2069,8 +2106,22 @@
   },
   "theUsualRuleForAnyNew": "The usual rule for any new payout bank, so a takeover can’t drain it.",
   "t24hHoldOnYourFirstPayout": "1 hour hold on your first payout",
-  "addCacBusinessRegistrationToRaise": "Add CAC business registration to raise it to ₦20m.",
-  "t1mAccountLimit": "₦1m account limit",
+  "addCacBusinessRegistrationToRaise": "The same daily limit as accounts in Nigeria (CBN rules). Add CAC business registration to raise it to {p0}.",
+  "@addCacBusinessRegistrationToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "t1mAccountLimit": "{p0} a day with your NIN or BVN",
+  "@t1mAccountLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "neverSmsFaceIdCoversLog": "Never SMS. Face ID covers log-in and releases.",
   "codesBy": "Codes by {p0}",
   "@codesBy": {
@@ -2629,7 +2680,7 @@
   "paidOutTo": "Paid out to",
   "paidWith": "Paid with",
   "t0FreeForNow": "₦0 · free for now",
-  "gatewayFee2": "Payment fee (2%)",
+  "gatewayFee2": "Cleer fee",
   "inMilestones": "In milestones",
   "payment": "Payment",
   "buyer": "Buyer",
@@ -3530,6 +3581,188 @@
   },
   "reviewTitle": "Review",
   "logInWithYourPhoneNumberOrEmail": "Log in with your phone number or email.",
+  "home2WhatToDo": "What do you want to do?",
+  "home2GetPaid": "Get paid",
+  "home2GetPaidSub": "The buyer pays first. Then you send.",
+  "home2PaySeller": "Pay a seller",
+  "home2PaySellerSub": "Your money is held until you receive it.",
+  "home2WhatsApp": "Use Cleer in WhatsApp · your buyer needs no app",
+  "home2WhatsAppHello": "Hi Cleer",
+  "onbUseWhatsApp": "Use WhatsApp instead",
+  "onbLookAround": "Look around",
+  "waIdTitle": "Confirm who you are",
+  "waIdSub": "Once only. It takes about 2 minutes and keeps anyone else from using your name.",
+  "waIdNin": "NIN",
+  "waIdBvn": "BVN",
+  "waIdNinLabel": "National Identification Number (NIN)",
+  "waIdBvnLabel": "Bank Verification Number (BVN)",
+  "waIdNinHelp": "11 digits. Don’t know it? Dial *346# from the phone linked to your NIN.",
+  "waIdBvnHelp": "11 digits. Don’t know it? Dial *565*0# from the phone linked to your bank.",
+  "waIdConsentNin": "I agree that Cleer can check my NIN and selfie with NIMC to confirm my name, date of birth and photo.",
+  "waIdConsentBvn": "I agree that Cleer can check my BVN and selfie with my bank’s records to confirm my name, date of birth and photo.",
+  "waIdTakeSelfie": "Take my selfie",
+  "waIdSelfieTitle": "Now a quick selfie",
+  "waIdSelfieSub": "We compare it with the photo on your ID record. Face the light, look straight, nothing covering your face.",
+  "waIdChecking": "Checking with the ID register…",
+  "waIdCheckingSub": "Keep this page open. It can take up to a minute.",
+  "waIdChange": "Change the number",
+  "waIdNoCamera": "We couldn’t open your camera. Allow camera access for this page, then try again.",
+  "waIdTooLarge": "That photo is too large to send. Take it again.",
+  "waIdDoneBody": "Your legal name is now on your Cleer account, and payouts go only to a bank account in this name.",
+  "waIdLegalName": "Legal name",
+  "waIdReviewTitle": "A person at Cleer is checking this",
+  "waIdReviewBody": "Nothing more to do here. We’ll message you in WhatsApp as soon as it is confirmed.",
+  "waIdNeverAsk": "Cleer never asks for your NIN, BVN or selfie in chat, by phone or by text. Only on this page.",
+  "waIdStep1": "Your ID number",
+  "waIdStep2": "Selfie",
+  "waIdStep3": "Verified",
+  "waIdDoneTitle": "You are verified, {p0}",
+  "@waIdDoneTitle": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "waIdLimit": "You can pay and be paid up to {p0} a day.",
+  "@waIdLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "waIdAttempts": "Tries left today: {p0}",
+  "@waIdAttempts": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "home2Unnamed": "Welcome",
+  "perishableSub": "Food, cakes, flowers or fresh produce. Delivered the same day. After giving the delivery code the buyer has {p0} to report a problem; without a code, {p1}.",
+  "@perishableSub": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownNotSubscription": "Payment fees shown here apply to this transaction, not a monthly subscription.",
+  "gdTitle": "How Cleer works",
+  "gdSub": "Pick what you are doing. Each guide is four short steps.",
+  "gdBuy": "I’m buying",
+  "gdBuySub": "Pay safely and get what you paid for",
+  "gdSell": "I’m selling",
+  "gdSellSub": "Get paid without chasing anyone",
+  "gdRide": "I’m delivering",
+  "gdRideSub": "Pick up, drop off, get paid",
+  "gdSkip": "Skip for now",
+  "gdNext": "Next",
+  "gdGotIt": "Got it",
+  "gdBack": "Back",
+  "gdOther": "Other guides",
+  "gdBuying": "Buying",
+  "gdSelling": "Selling",
+  "gdDelivering": "Delivering",
+  "gdYou": "You",
+  "gdSeller": "Seller",
+  "gdBuyer": "Buyer",
+  "gdB1t": "Pay through Cleer, not the seller",
+  "gdB1s": "Your money is locked. The seller can see it is there but cannot touch it.",
+  "gdB2t": "The seller sends your item",
+  "gdB2s": "You can follow the delivery. Your money stays locked the whole time.",
+  "gdB3t": "Check it, then give your code",
+  "gdB3s": "When the item is in your hands and looks right, give the rider your 4-digit code. Never share the code before that.",
+  "gdB4s": "Something wrong? Tap Report before then and your money stays locked while Cleer checks.",
+  "gdS1t": "Send your buyer a deal",
+  "gdS1s": "Add the item and price, then share the link on WhatsApp. Your buyer needs no app.",
+  "gdS2t": "The buyer pays through Cleer",
+  "gdS2s": "You see “Funds secured”. The bank confirms it, never a screenshot. That is your signal to send.",
+  "gdS3t": "Pack it and hand it over",
+  "gdS3s": "Take a packing photo. Give your rider the pickup code only when the parcel is in their hands.",
+  "gdS4t": "You are paid",
+  "gdR1t": "The job comes by WhatsApp or SMS",
+  "gdR1s": "Tap the link. There is no app to download and no password.",
+  "gdR2t": "Collect with the seller’s code",
+  "gdR2s": "At the seller, type the 4-digit pickup code they give you and take a photo of the parcel.",
+  "gdR3t": "Deliver and get the buyer’s code",
+  "gdR3s": "Let the buyer check the parcel. Type their 4-digit code. Do not leave it without the code.",
+  "gdR4t": "You are paid",
+  "gdR4s": "Once the buyer’s code matches, your pay is sent to your bank. Trouble on the way? Tap “I have a problem”.",
+  "home2Guide": "How Cleer works",
+  "home2GuideSub": "Buying, selling or delivering: four short steps each",
+  "gdB4t": "The seller is paid {p0} later",
+  "@gdB4t": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "gdB4food": "Food has {p0}.",
+  "@gdB4food": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "gdS4s": "The money goes to your bank {p0} after the buyer gives their code.",
+  "@gdS4s": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "gdStepOf": "{p0} · step {p1} of {p2}",
+  "@gdStepOf": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "gdHours": "{n, plural, =1{1 hour} other{{n} hours}}",
+  "@gdHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gdMinutes": "{n, plural, =1{1 minute} other{{n} minutes}}",
+  "@gdMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "signupKicker": "Create your account",
+  "signupEncrypted": "Encrypted",
+  "signupNeverShown": "Never shown in full",
+  "signupNoSpam": "No spam",
+  "signupAbroadTitle": "Live outside Nigeria?",
+  "signupAbroadSub": "Use your UK, US, Canada or other number",
+  "home2Help": "Need help? Chat with Cleer",
+  "home2HelpSub": "Cleer never asks for your PIN or a code.",
+  "home2More": "More",
+  "home2MoreSub": "Search, payment links, referrals, your level and limit",
+  "home2AllDeals": "All deals",
+  "home2Limit": "Account limit",
+  "loginOneAccount": "One account for buying and selling. You choose your role on each transaction.",
   "newToCleer": "New to Cleer?",
   "orWord": "or",
   "howMuchAreYouSending": "How much are you paying?",
@@ -3538,7 +3771,7 @@
   "electronicsFashion": "Electronics, fashion…",
   "servicesWorkLabel": "Services & work",
   "freelanceRepairs": "Freelance, repairs…",
-  "gatewayFeeTwoPercent": "Payment fee 2% · {p0}",
+  "gatewayFeeTwoPercent": "Cleer fee · {p0}",
   "@gatewayFeeTwoPercent": {
     "placeholders": {
       "p0": {}
@@ -4970,7 +5203,7 @@
   "profileVerifyALink": "Verify a link",
   "profileTrustSafety": "Trust & safety",
   "profileMoneySub": "Held by Flutterwave until release",
-  "profileFeesSub": "2% payment fee · no hidden charges",
+  "profileFeesSub": "2.5% + ₦150, never more than ₦5,000 · no hidden charges",
   "profileScamShieldSub": "Check a link or a person before you pay",
   "profileComplaintSub": "Cleer first, then the regulator",
   "profileBusinessTools": "Business tools · Autopilot",
@@ -4996,7 +5229,7 @@
   "trustSplit": "Split",
   "trustSeller": "Seller",
   "trustFeeItemPrice": "Item price",
-  "trustFeePayment": "Payment fee (2%)",
+  "trustFeePayment": "Cleer fee",
   "trustFeeCleer": "Cleer service fee",
   "trustFeeFree": "Free",
   "trustFeeBuyerPays": "Buyer pays",
@@ -6232,7 +6465,7 @@
   "payToBankAccount": "Pay to a bank account",
   "bankDealAcceptWindow": "The recipient has 48 hours to accept. If they don’t, your money goes back to you.",
   "breakdownItem": "Item",
-  "breakdownPaymentFeeRate": "Payment fee (2%)",
+  "breakdownPaymentFeeRate": "Cleer fee",
   "breakdownSellerFeeShare": "The seller pays {amount} of the payment fee.",
   "@breakdownSellerFeeShare": {
     "placeholders": {
@@ -8168,7 +8401,9 @@
     }
   },
   "limitContactSupportToContinue": "Contact Cleer Support to continue",
-  "limitExceededAmounts": "Your account can transact {limit} in total and has {left} left. {next}.",
+  "limitExceededAmounts": "Your account can pay or be paid {limit} a day and has {left} left today. {next}.",
+  "limitAddBvnOrTomorrow": "Add your BVN to raise it, or try again tomorrow",
+  "limitTryAgainTomorrow": "Try again tomorrow, or contact Cleer Support to raise it",
   "@limitExceededAmounts": {
     "placeholders": {
       "limit": {
@@ -8494,7 +8729,7 @@
     }
   },
   "cleerReference": "Cleer reference",
-  "paymentFeeChip": "Payment fee (2%): {amount}",
+  "paymentFeeChip": "Cleer fee: {amount}",
   "@paymentFeeChip": {
     "placeholders": {
       "amount": {
@@ -8685,6 +8920,12 @@
   "waPinLocked": "Too many wrong PINs. Wait before trying again, or contact Cleer Support.",
   "waPinDoneTitle": "Payment released",
   "waPinDoneBody": "Cleer is now paying the seller. We’ve sent the details to your WhatsApp.",
+  "waBankTitle": "Add this bank account",
+  "waBankOnlyIf": "Money from your new sales will be paid into this account. Check every digit.",
+  "waBankWarning": "Only continue if you asked for this in your Cleer WhatsApp chat. If someone else told you to add this account, stop and reply AGENT in the chat.",
+  "waBankButton": "Add this account",
+  "waBankDoneTitle": "Bank account added",
+  "waBankDoneBody": "New sales are paid into this account. We’ve sent the details to your WhatsApp.",
   "waPinBackToWhatsApp": "Back to WhatsApp",
   "waPinCloseHint": "You can close this page and go back to WhatsApp.",
   "waPinNeverAsk": "Cleer will never ask for your PIN or password, or ask you to release a payment, in chat, by phone or by text.",
@@ -9214,7 +9455,9 @@
       }
     }
   },
-  "splashTagline": "Payment held safely until delivery",
+  "splashTagline": "Your money is held until the deal is done.",
+  "splashPay": "Pay safely.",
+  "splashGetPaid": "Get paid safely.",
   "splashPaymentsBy": "Payments by Flutterwave",
   "trustMoneyWhatHappens": "What happens to it",
   "otpCodeNotArriving": "Code not arriving?",
@@ -13366,7 +13609,7 @@
     }
   },
   "buy2LimitRaise": "Raise my limit",
-  "buy2LimitLifetime": "Your limit counts every deal you’ve done on Cleer, not just open ones, so finishing a deal doesn’t free it up.",
+  "buy2LimitLifetime": "Your limit is for one day. It starts again at midnight, Lagos time.",
   "buy2ReorderTitle": "Order again",
   "buy2ReorderHeading": "Order again?",
   "buy2ReorderEntry": "Order this again",
@@ -13646,7 +13889,7 @@
   "idUnderageWrongDob": "My date of birth is wrong",
   "verifyIdToStart": "Verify your ID to start",
   "verifyIdToStartBody": "Cleer checks who you are before any money moves. It takes about 2 minutes.",
-  "verifyIdToStartAllows": "After that you can transact up to {amount} in total.",
+  "verifyIdToStartAllows": "After that you can pay or be paid up to {amount} a day.",
   "@verifyIdToStartAllows": {
     "placeholders": {
       "amount": {
@@ -13654,7 +13897,7 @@
       }
     }
   },
-  "unverifiedAccountsBelow": "Unverified accounts can transact below {amount} in total. Verification is required before reaching {amount}.",
+  "unverifiedAccountsBelow": "Unverified accounts can transact below {amount} a day. Verification is required before reaching {amount}.",
   "@unverifiedAccountsBelow": {
     "placeholders": {
       "amount": {
@@ -13665,7 +13908,7 @@
   "kycTierPhoneNeeds": "Phone number confirmed",
   "kycTierNinNeeds": "NIN or BVN + selfie",
   "kycVerifyLaterRequired": "Verify later · needed before your first transaction",
-  "kycVerifyLaterBelow": "Verify later · transact below {amount} in total",
+  "kycVerifyLaterBelow": "Verify later · transact below {amount} a day",
   "@kycVerifyLaterBelow": {
     "placeholders": {
       "amount": {

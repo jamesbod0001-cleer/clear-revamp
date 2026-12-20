@@ -1,3 +1,4 @@
+import { deploymentPublicWebBase } from '../shared/public-web-base';
 import { defineFunction, secret } from '@aws-amplify/backend';
 
 /**
@@ -12,7 +13,7 @@ export const waCard = defineFunction({
   timeoutSeconds: 10,
   memoryMB: 512,
   environment: {
-    PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com',
+    PUBLIC_WEB_BASE: deploymentPublicWebBase(),
     WA_CARD_KEY: process.env.WHATSAPP_DEAL_CARDS === 'true' ? secret('WA_CARD_KEY') : '',
   },
 });

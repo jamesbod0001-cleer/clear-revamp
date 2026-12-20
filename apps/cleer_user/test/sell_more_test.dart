@@ -28,8 +28,11 @@ class _Shop extends Fake implements StorefrontRepository {
 void main() {
   testWidgets('Fee-1-Plan shows the fee charged today, from the rules', (tester) async {
     await pumpScreen(tester, const FeePlanScreen(), size: _tall, overrides: _guest);
-    expect(find.text('Every deal'), findsOneWidget);
-    expect(find.text('2%'), findsOneWidget);
+    expect(find.text('Your first deal'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text('Everything else'), findsOneWidget);
+    expect(find.text('2.5% + ₦150'), findsOneWidget);
+    expect(find.text('Never more than ₦5,000 on one deal'), findsOneWidget);
     expect(find.text('Bank charge'), findsOneWidget);
     expect(find.text('What the fee pays for'), findsOneWidget);
   });

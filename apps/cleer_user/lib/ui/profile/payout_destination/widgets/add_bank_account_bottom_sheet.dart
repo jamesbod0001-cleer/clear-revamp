@@ -299,6 +299,38 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                 },
               ),
               Gap(Dimens.spacing.sp32),
+              // Every newly added account waits before money goes to it (the server's new-bank rule). Say so before the
+              // person adds it, not when a payout is late.
+              ...[
+                Container(
+                  key: const ValueKey('add-bank-wait-warning'),
+                  padding: .all(Dimens.padding.p8),
+                  decoration: BoxDecoration(
+                    color: context.color.grayComponent,
+                    borderRadius: BorderRadius.circular(Dimens.radius.r8),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(top: Dimens.padding.p3),
+                        child: PhosphorIcon(PhosphorIconsRegular.warning, color: context.color.grey800),
+                      ),
+                      Gap(Dimens.spacing.sp12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: .start,
+                          children: [
+                            Text(l10n.addBankWaitWarningTitle, style: context.typo.titleSmall.copyWith(color: context.color.grey800)),
+                            Text(l10n.addBankWaitWarningBody, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Gap(Dimens.spacing.sp12),
+              ],
               Container(
                 padding: .all(Dimens.padding.p8),
                 decoration: BoxDecoration(

@@ -20,7 +20,7 @@ const AGREEMENT_ID = 'abcd1234-ffff';
 const REF = 'abcd1234-ref';
 const past = new Date(Date.now() - 60_000).toISOString();
 
-const realCharge = { id: 'chg_1', status: 'succeeded', amount: 1020, currency: 'NGN', reference: REF, meta: { cleer_agreement_id: AGREEMENT_ID } };
+const realCharge = { id: 'chg_1', status: 'succeeded', amount: 1250, currency: 'NGN', reference: REF, meta: { cleer_agreement_id: AGREEMENT_ID } };
 
 function seed(agreement: Record<string, unknown> = {}, tx: Record<string, unknown> = {}) {
   db.tables.clear();
@@ -28,7 +28,7 @@ function seed(agreement: Record<string, unknown> = {}, tx: Record<string, unknow
     id: AGREEMENT_ID, amount: 1000, currency: 'NGN', status: 'PROCESSING_RELEASE', releaseEligibleAt: past, senderId: 'buyer', recipientId: 'seller',
     initiatorRole: 'SENDER', initiatorId: 'buyer', participants: ['buyer', 'seller'], recipientAccountNumber: '0123456789', recipientBankCode: '058', disbursementType: 'ONE_TIME', ...agreement,
   });
-  db.seed('Transaction', { id: 't1', agreementId: AGREEMENT_ID, reference: REF, flutterwaveId: 'chg_1', status: 'SUCCESSFUL', amount: 1020, owner: 'buyer', ...tx });
+  db.seed('Transaction', { id: 't1', agreementId: AGREEMENT_ID, reference: REF, flutterwaveId: 'chg_1', status: 'SUCCESSFUL', amount: 1250, owner: 'buyer', ...tx });
   db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
   db.seed('User', { id: 'buyer', firstName: 'Buyer', lastName: 'Person', phoneNumber: '+234' });
   db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', accountName: 'Seller Person', userId: 'seller', currency: 'NGN' });
@@ -118,9 +118,9 @@ test('a seller with an open row from an earlier deal is paid the agreed amount l
   db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 890, status: 'OPEN' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
   await payouts({});
-  // ₦1,000 less the ₦20 seller fee. Nothing of the ₦890 is taken, and no remainder row is made.
+  // ₦1,000 less the ₦250 seller fee. Nothing of the ₦890 is taken, and no remainder row is made.
   assert.equal(flw.transfers.length, 1);
-  assert.equal(flw.transfers[0].payment_instruction.amount.value, 980);
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 750);
   assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['fee1', 'OPEN', 890, undefined]]);
 });
 
@@ -129,8 +129,8 @@ test('a deduction this payout recorded before the rule changed comes off after t
   db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, status: 'RECOVERED', recoveredOnAgreementId: AGREEMENT_ID, recoveredOnPayoutId: `AGREEMENT:${AGREEMENT_ID}` });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
   await payouts({});
-  // ₦1,000 less the ₦20 seller fee, less the ₦100 already recorded against this payout.
-  assert.equal(flw.transfers[0].payment_instruction.amount.value, 880);
+  // ₦1,000 less the ₦250 seller fee, less the ₦100 already recorded against this payout.
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 650);
   assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount]), [['fee1', 'RECOVERED', 100]]);
 });
 
@@ -212,9 +212,9 @@ test('a buyer-wins refund returns the charge less the payment fee once, and the 
   await refunds(stream(a, cancelled), {} as any, () => {});
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.equal(flw.refunds.length, 1);
-  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,020 less the 20 payment fee');
+  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,250 less the 250 fee');
   assert.equal(db.rows('FeeRecovery').length, 0);
-  assert.equal(db.rows('Refund')[0].feeKept, 20);
+  assert.equal(db.rows('Refund')[0].feeKept, 250);
   assert.equal(db.rows('Refund')[0].feeRefunded, false);
 });
 
@@ -226,7 +226,7 @@ test('a paid order that sold out is refunded less the payment fee once, and the 
   await refunds(stream(a, cancelled), {} as any, () => {});
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.equal(flw.refunds.length, 1);
-  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,020 less the 20 payment fee');
+  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,250 less the 250 fee');
   assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
@@ -284,7 +284,7 @@ test('finance can request a late-payment refund on an already cancelled agreemen
   const requested = { ...a, cancelReason: 'ADMIN', adminFeeToBuyer: true, adminRecoverFee: true, refundRequestedAt: new Date().toISOString() };
   await refunds(stream(a, requested), {} as any, () => {});
   await refunds(stream(a, requested), {} as any, () => {});
-  assert.equal(flw.refunds.length, 1); assert.equal(flw.refunds[0].amount, 1000, 'charged 1,020 less the 20 payment fee');
+  assert.equal(flw.refunds.length, 1); assert.equal(flw.refunds[0].amount, 1000, 'charged 1,250 less the 250 fee');
   assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
@@ -311,7 +311,7 @@ test('only a reauthenticated seller can save or remove a verified collaborator a
   await assert.rejects(sellerSplitPayout(client, 'seller', { ...input, percent: 1 }, 'saveSplitPayee', authenticate), /SHARE_TOO_SMALL/);
   assert.equal(db.rows('Agreement')[0].collaboratorPayoutPlan, undefined);
   const result = await sellerSplitPayout(client, 'seller', input, 'saveSplitPayee', authenticate);
-  assert.deepEqual(result.amounts.map(p => p.amount), [735, 245]);
+  assert.deepEqual(result.amounts.map(p => p.amount), [562.5, 187.5]);
   await sellerSplitPayout(client, 'seller', { ...input, payeeId: 'partner' }, 'removeSplitPayee', authenticate);
   assert.equal(db.rows('Agreement')[0].collaboratorPayoutPlan, null);
 
@@ -352,7 +352,7 @@ test('split payout retries one bank transfer at a time and settles only when eve
   await confirm('backup');
   await payouts({});
   assert.equal(db.rows('Agreement')[0].status, 'RELEASED');
-  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [539, 245, 245, 196]);
+  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [412.5, 187.5, 187.5, 150]);
   assert.equal(new Set(flw.transfers.map(t => t.reference)).size, 4);
   assert.deepEqual(db.rows('Payout').filter(p => p.payeeId === 'partner').at(-1)?.participants, ['partner']);
 });
@@ -557,7 +557,7 @@ test('a paid, cancelled deal with no refund row yet tells the buyer a refund is 
   const status = async (sub: string) => (await cancelAction(db.client(), sub, 'refundStatus', { agreementId: AGREEMENT_ID }) as any).refundDue;
   assert.equal(await status('buyer'), true);
   assert.equal(await status('seller'), false);
-  db.seed('Refund', { id: 'r', agreementId: AGREEMENT_ID, amount: 1020, status: 'PENDING' });
+  db.seed('Refund', { id: 'r', agreementId: AGREEMENT_ID, amount: 1250, status: 'PENDING' });
   assert.equal(await status('buyer'), false, 'the refund row itself is shown instead');
   db.tables.clear();
   seed({ status: 'CANCELLED', cancelReason: 'UNPAID' }, { status: 'FAILED' });

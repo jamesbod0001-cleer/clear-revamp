@@ -56,11 +56,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Seller accepted. Check the total'), findsOneWidget);
-    // 40,000 item + 2,500 delivery, and the 2% payment fee on both: 850.
-    for (final amount in ['₦40,000', '₦2,500', '₦850', '₦43,350']) {
+    // 40,000 item + 2,500 delivery, and the Cleer fee on both (2.5% + ₦150): 1,212.50.
+    for (final amount in ['₦40,000', '₦2,500', '₦1,212.50', '₦43,712.50']) {
       expect(find.text(amount), findsOneWidget, reason: amount);
     }
-    expect(find.text('Agree and pay ₦43,350'), findsOneWidget);
+    expect(find.text('Agree and pay ₦43,712.50'), findsOneWidget);
     await snap(tester, 'check_total_buyer');
     await tester.tap(find.text('Decline delivery price'));
     await tester.pumpAndSettle();
@@ -80,7 +80,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Decline delivery price'), findsNothing);
-    expect(find.text('Pay ₦43,350'), findsOneWidget);
+    expect(find.text('Pay ₦43,712.50'), findsOneWidget);
   });
 
   testWidgets('before saving a courier the seller sees what the buyer will pay and what they receive', (tester) async {
@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('payment-breakdown')), findsOneWidget);
     expect(find.text('Buyer pays'), findsOneWidget);
-    expect(find.text('₦43,350'), findsOneWidget);
+    expect(find.text('₦43,712.50'), findsOneWidget);
     await snap(tester, 'check_total_seller');
   });
 

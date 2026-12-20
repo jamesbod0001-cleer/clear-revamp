@@ -203,7 +203,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       });
       return {
         id: bc.id, reference, amount: RULES.diaspora.bankCheckAmount,
-        account: { number: process.env.BANK_CHECK_ACCOUNT_NUMBER, bank: process.env.BANK_CHECK_BANK_NAME, name: process.env.BANK_CHECK_ACCOUNT_NAME ?? 'Cleer Verify' },
+        account: { number: process.env.BANK_CHECK_ACCOUNT_NUMBER ?? '', bank: process.env.BANK_CHECK_BANK_NAME ?? '', name: process.env.BANK_CHECK_ACCOUNT_NAME || 'Cleer Verify' },
       };
     }
     case 'bankCheckStatus': {

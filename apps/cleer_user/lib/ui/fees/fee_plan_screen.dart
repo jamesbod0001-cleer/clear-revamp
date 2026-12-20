@@ -25,7 +25,8 @@ class FeePlanScreen extends StatelessWidget {
         (
           plan.freeFirstDeals > 0 || plan.freeBelow > 0 ? tr.sellFeeEverythingElse : tr.sellFeeEveryDeal,
           plan.cap != null ? tr.sellFeeCap(naira(plan.cap!)) : tr.sellFeeNoCap,
-          _pct(plan.rate),
+          // The flat part of the fee is part of the price, so it is shown with the rate.
+          plan.flat > 0 ? '${_pct(plan.rate)} + ${naira(plan.flat)}' : _pct(plan.rate),
         ),
         (
           tr.sellFeePayouts,

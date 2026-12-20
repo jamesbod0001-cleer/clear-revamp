@@ -100,7 +100,7 @@ class SupportChatScreen extends HookConsumerWidget {
           Flexible(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s.isHuman ? tr.cleerSupport14e57('${s.agentName}') : tr.avaCleerAi, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.titleSmall),
-              Text(s.isHuman ? tr.onlineHumanAgent : tr.aiAssistantRepliesInstantly,
+              Text(s.isHuman ? 'Cleer support · replies here' : 'Cleer AI assistant',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: context.color.green700)),
             ]),
           ),

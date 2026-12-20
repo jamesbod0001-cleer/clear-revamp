@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/auth/widgets/signup_delivery_selector.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer/ui/auth/widgets/sms_consent_dialog.dart';
@@ -797,8 +798,8 @@ class SecureDeviceScreen extends HookConsumerWidget {
       ),
       (
         PhosphorIconsBold.gauge,
-        tr.t1mAccountLimit,
-        tr.addCacBusinessRegistrationToRaise,
+        tr.t1mAccountLimit(naira(CleerRules.limitId)),
+        tr.addCacBusinessRegistrationToRaise(naira(CleerRules.limitBusiness)),
       ),
       (
         PhosphorIconsBold.hourglassMedium,

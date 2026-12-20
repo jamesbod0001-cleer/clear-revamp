@@ -17,6 +17,11 @@ Future<void> main() async {
   SentryWidgetsFlutterBinding.ensureInitialized();
   GoRouter.optionURLReflectsImperativeAPIs = true;
   usePathUrlStrategy();
+  // A release build that was never told its environment must not run as live by default.
+  if (AppConfig.isMissingInRelease) {
+    runApp(const BuildNotConfiguredApp());
+    return;
+  }
   await configureAmplify();
   if (await isUpdateRequired()) {
     runApp(const UpdateRequiredApp());

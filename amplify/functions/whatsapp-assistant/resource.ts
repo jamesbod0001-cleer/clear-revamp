@@ -18,6 +18,8 @@ export const whatsappAssistant = defineFunction({
     WA_CARD_KEY: process.env.WHATSAPP_DEAL_CARDS === 'true' ? secret('WA_CARD_KEY') : '',
     // Creating a Cleer account in chat (shared/wa-bot/signup-flow.ts). Off unless set to true.
     WHATSAPP_SIGNUP_ENABLED: process.env.WHATSAPP_SIGNUP_ENABLED ?? 'false',
+    // Agree and pay by bank transfer inside the chat (shared/wa-bot/pay-flow.ts). Off unless a deploy turns it on.
+    WHATSAPP_PAY_IN_CHAT: process.env.WHATSAPP_PAY_IN_CHAT ?? 'false',
     // Money steps on the secure PIN page /w/pin/:token (shared/wa-bot/pin-page.ts). Off unless set to true.
     WHATSAPP_PIN_PAGE_ENABLED: process.env.WHATSAPP_PIN_PAGE_ENABLED ?? 'false',
     // The Cleer WhatsApp number (digits), for the PIN page's "Back to WhatsApp" button.
@@ -26,6 +28,8 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_RIDER_CHAT_ENABLED: process.env.WHATSAPP_RIDER_CHAT_ENABLED ?? 'false',
     // Svc-9: deals from voice notes (shared/wa-bot/voice-deal.ts). Off unless set to true.
     WHATSAPP_VOICE_DEALS_ENABLED: process.env.WHATSAPP_VOICE_DEALS_ENABLED ?? 'false',
+    WHATSAPP_COMMERCE_ASSISTANT_ENABLED: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED ?? 'false',
+    WHATSAPP_SELLER_TEXT_ENABLED: process.env.WHATSAPP_SELLER_TEXT_ENABLED ?? 'false',
     // The approved template that sends a chat-made deal to its customer (shared/deal-invite.ts). Empty: a text instead.
     ...(process.env.WHATSAPP_DEAL_INVITE_TEMPLATE ? { WHATSAPP_DEAL_INVITE_TEMPLATE: process.env.WHATSAPP_DEAL_INVITE_TEMPLATE } : {}),
     ...(process.env.WHATSAPP_DEAL_INVITE_LANGUAGE ? { WHATSAPP_DEAL_INVITE_LANGUAGE: process.env.WHATSAPP_DEAL_INVITE_LANGUAGE } : {}),

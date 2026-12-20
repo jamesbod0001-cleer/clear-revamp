@@ -14,10 +14,12 @@ import { verifyGuestBvn, type GuestIdDeps } from './guest-identity';
  *
  * Same limits as the deal-link code (link-otp.ts): 10 minutes, 5 tries, 3 texts an hour per number, 10 per network
  * address. Before a code is sent the number must pass guest-risk.ts (country, reports, restrictions, recent SIM swap),
- * which fails closed. The session is signed with GUEST_SESSION_KEY and lasts GUEST.sessionSec; it carries the number and nothing
+ * which fails closed. The session is signed with HANDOVER_CODE_KEY (or GUEST_SESSION_KEY when set) and lasts GUEST.sessionSec; it carries the number and nothing
  * else. Off until GUEST_CHECKOUT_ENABLED is 'true' (the checkout steps that use it ship in later pull requests).
  */
 const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
+/** The key guest sessions are signed with: GUEST_SESSION_KEY when one is set, otherwise HANDOVER_CODE_KEY (the same secret; public-lookup carries it once to stay under Lambda's 4 KB settings limit). */
+const guestSessionKey = () => process.env.GUEST_SESSION_KEY || process.env.HANDOVER_CODE_KEY;
 export const GUEST = { ttlSec: 600, maxAttempts: 5, sendsPerHour: 3, sendsPerIpHour: 10, sessionSec: 2 * 3600 } as const;
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -63,19 +65,19 @@ export async function startGuestCode(rawPhone: unknown, ip: string | null, opts:
 export type GuestTier = 'PHONE' | 'BVN';
 
 /** Signs a guest session for this number. */
-export function signGuestSession(phone: string, now = Date.now(), secret = process.env.GUEST_SESSION_KEY, tier: GuestTier = 'PHONE', firstName?: string) {
+export function signGuestSession(phone: string, now = Date.now(), secret = guestSessionKey(), tier: GuestTier = 'PHONE', firstName?: string) {
   if (!secret) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
   const body = b64(JSON.stringify({ p: phone, t: tier, ...(firstName ? { n: firstName.slice(0, 40) } : {}), exp: Math.floor(now / 1000) + GUEST.sessionSec }));
   return `${body}.${createHmac('sha256', secret!).update(`guest-session:${body}`).digest('base64url')}`;
 }
 
 /** The number a guest session is for, when it is genuine, in date and checked to at least [need]; otherwise null. */
-export function guestSessionPhone(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY, need: GuestTier = 'BVN'): string | null {
+export function guestSessionPhone(token: unknown, now = Date.now(), secret = guestSessionKey(), need: GuestTier = 'BVN'): string | null {
   const s = guestSession(token, now, secret);
   return s && (need === 'PHONE' || s.tier === 'BVN') ? s.phone : null;
 }
 
-export function guestSession(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY): { phone: string; tier: GuestTier; firstName: string } | null {
+export function guestSession(token: unknown, now = Date.now(), secret = guestSessionKey()): { phone: string; tier: GuestTier; firstName: string } | null {
   if (!secret || typeof token !== 'string' || token.length > 600) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;

@@ -1,3 +1,4 @@
+import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderTermsCard;
 import 'package:cleer/ui/core/widgets/offline_money.dart';
@@ -136,6 +137,13 @@ class _PaymentPage extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Assets.icons.cleerPrimaryLogo.svg(
+                      key: const Key('paid-logo'),
+                      height: 26,
+                      semanticsLabel: tr.cleer,
+                      colorFilter: const ColorFilter.mode(AppColors.secondary, BlendMode.srcIn),
+                    ),
+                    const SizedBox(height: 28),
                     const StatusCircleIcon(type: .secured),
                     const SizedBox(height: 24),
                     Text(
@@ -313,7 +321,7 @@ class _OrchestratorHeader extends StatelessWidget {
             Container(
               key: const ValueKey('pay-header'),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(color: AppColors.surfaceSoft, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.circular(16)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -321,8 +329,8 @@ class _OrchestratorHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tr.payAmountToPay, style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
-                        Text(amount, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.secondary, letterSpacing: -0.4)),
+                        Text(tr.payAmountToPay, style: const TextStyle(fontSize: 12, color: AppColors.onHeroSoft)),
+                        Text(amount, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.onHero, letterSpacing: -0.4)),
                       ],
                     ),
                   ),
@@ -331,13 +339,13 @@ class _OrchestratorHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(tr.payToEscrowFor, style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
+                        Text(tr.payToEscrowFor, style: const TextStyle(fontSize: 12, color: AppColors.onHeroSoft)),
                         Text(
                           itemName(agreement),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.onHero),
                         ),
                       ],
                     ),

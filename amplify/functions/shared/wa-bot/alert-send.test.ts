@@ -29,9 +29,9 @@ test('in the open chat, a deal alert comes on its card, and the numbers do what 
   const { d, sent, saved } = deps({ step: 'menu' });
   assert.equal(await sendWhatsAppAlert(TO, 'Ada', paid, d), 'card');
   assert.deepEqual(card(sent[0].url), { stage: 'funded', amount: 450000 });
-  assert.match(sent[0].caption, /^🛡️ \*Paid · held safely\*\nTunde paid \*₦450,000\* for ABCD-1234\./);
-  assert.match(sent[0].caption, /Reply \*1\* to track delivery or \*2\* to report a problem\.$/);
-  assert.deepEqual(saved, [[TO, { step: 'menu', options: ['wa_act:track:deal-1', 'wa_act:problem:deal-1'] }]]);
+  assert.match(sent[0].caption, /^🛡️ \*PAID · held safely\*\nTunde paid \*₦450,000\* for ABCD-1234, confirmed by the bank\./);
+  assert.match(sent[0].caption, /Reply \*1\* to track delivery, \*2\* if you can’t send it or \*3\* to report a problem\.$/);
+  assert.deepEqual(saved, [[TO, { step: 'menu', options: ['wa_act:track:deal-1', 'wa_act:cantsend:deal-1', 'wa_act:problem:deal-1'] }]]);
 });
 
 test('each alert has its step’s card', async () => {

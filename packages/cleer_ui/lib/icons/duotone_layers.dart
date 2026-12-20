@@ -6,52 +6,78 @@ const _p = 'phosphor_flutter';
 
 /// Primary duotone code point -> its faint background layer.
 const Map<int, IconData> duotoneLayers = {
+  0xe5d7: IconData(0xe5d6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // airplaneTilt
   0xe041: IconData(0xe040, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // arrowDownLeft
+  0xe095: IconData(0xe094, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // arrowsClockwise
   0xe099: IconData(0xe098, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // arrowsDownUp
   0xe0b5: IconData(0xe0b4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // bank
+  0xe965: IconData(0xe964, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // basket
   0xe5e9: IconData(0xe5e8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // bellRinging
   0xe0ef: IconData(0xe0ee, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // briefcase
   0xe105: IconData(0xe102, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // buildings
+  0xe781: IconData(0xe780, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // cake
+  0xe713: IconData(0xe712, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // calendarCheck
   0xe7b3: IconData(0xe7b2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // calendarDot
+  0xe7b5: IconData(0xe7b4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // calendarDots
+  0xe10f: IconData(0xe10e, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // camera
   0xe151: IconData(0xe150, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // chartBar
+  0xe16f: IconData(0xe16e, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // chatCircleText
+  0xe17b: IconData(0xe17a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // chatText
   0xe17f: IconData(0xe17e, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // chatsCircle
   0xe185: IconData(0xe184, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // checkCircle
+  0xe19b: IconData(0xe19a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // clock
   0xe1a1: IconData(0xe1a0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // clockCounterClockwise
+  0xe81b: IconData(0xe81a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // confetti
   0xe1d3: IconData(0xe1d2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // creditCard
   0xe1e1: IconData(0xe1e0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // deviceMobile
   0xe1e3: IconData(0xe1e2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // deviceMobileCamera
+  0xe7e7: IconData(0xe7e6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // doorOpen
   0xe219: IconData(0xe218, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // envelopeSimple
+  0xe221: IconData(0xe220, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // eye
+  0xe7bb: IconData(0xe7ba, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // eyeglasses
   0xe23f: IconData(0xe23e, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // fingerprint
   0xe245: IconData(0xe244, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // flag
   0xe271: IconData(0xe270, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // gear
   0xe277: IconData(0xe276, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // gift
+  0xe289: IconData(0xe288, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // globe
   0xe28d: IconData(0xe28c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // globeHemisphereWest
   0xec69: IconData(0xec68, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // grains
   0xe583: IconData(0xe582, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // handshake
   0xe2a3: IconData(0xe2a2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // hash
   0xe2a7: IconData(0xe2a6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // headphones
   0xe2b3: IconData(0xe2b2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // hourglass
+  0xe2b9: IconData(0xe2b8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // hourglassMedium
   0xe2c3: IconData(0xe2c2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // house
   0xe2c9: IconData(0xe2c8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // identificationCard
+  0xe2cb: IconData(0xe2ca, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // image
   0xe837: IconData(0xe836, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // images
   0xe2cf: IconData(0xe2ce, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // info
+  0xe2d1: IconData(0xe2d0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // instagramLogo
   0xe587: IconData(0xe586, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // laptop
+  0xe2dd: IconData(0xe2dc, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // lightbulb
   0xe2df: IconData(0xe2de, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // lightning
   0xe2e7: IconData(0xe2e6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // linkSimple
+  0xeadd: IconData(0xeadc, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // listChecks
   0xe2ff: IconData(0xe2fe, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // lockKey
+  0xe30d: IconData(0xe30c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // magnifyingGlass
   0xe321: IconData(0xe320, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // medal
   0xe325: IconData(0xe324, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // megaphone
   0xee69: IconData(0xee68, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // moneyWavy
+  0xe825: IconData(0xe824, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // moped
   0xe3c9: IconData(0xe3c8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // numpad
   0xe391: IconData(0xe390, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // package
   0xe399: IconData(0xe398, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // paperPlaneTilt
   0xe753: IconData(0xe752, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // password
   0xe39d: IconData(0xe39c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // path
+  0xe3bb: IconData(0xe3ba, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // phoneCall
   0xeb5d: IconData(0xeb5c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // plugCharging
+  0xe3dd: IconData(0xe3dc, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // printer
   0xe3df: IconData(0xe3de, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // prohibit
+  0xe3e7: IconData(0xe3e6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // qrCode
   0xe3eb: IconData(0xe3e8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // question
   0xe3f1: IconData(0xe3ec, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // receipt
   0xebb5: IconData(0xebb4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // scanSmiley
+  0xeae1: IconData(0xeae0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // scissors
   0xeb7b: IconData(0xeb7a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // scroll
   0xe607: IconData(0xe606, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // sealCheck
   0xe40f: IconData(0xe40c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // shieldCheck
@@ -59,17 +85,29 @@ const Map<int, IconData> duotoneLayers = {
   0xe414: IconData(0xe412, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // shieldWarning
   0xecfb: IconData(0xecfa, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // shootingStar
   0xe42b: IconData(0xe42a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // signOut
+  0xe665: IconData(0xe664, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // simCard
+  0xe8ed: IconData(0xe8ec, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // stairs
+  0xea49: IconData(0xea48, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // stamp
+  0xe46b: IconData(0xe46a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // star
   0xe471: IconData(0xe470, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // storefront
+  0xe473: IconData(0xe472, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // sun
   0xe493: IconData(0xe492, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // timer
   0xe4a3: IconData(0xe4a2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // translate
   0xe4a7: IconData(0xe4a6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // trash
   0xe4b5: IconData(0xe4b4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // truck
+  0xe4c3: IconData(0xe4c2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // user
   0xe6fd: IconData(0xe6fc, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // userFocus
   0xe4cf: IconData(0xe4ce, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // userMinus
+  0xe4d7: IconData(0xe4d6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // users
+  0xe68f: IconData(0xe68e, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // usersThree
+  0xe4db: IconData(0xe4da, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // videoCamera
+  0xe689: IconData(0xe688, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // wall
   0xe68b: IconData(0xe68a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // wallet
   0xe4e1: IconData(0xe4e0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // warning
+  0xe4e5: IconData(0xe4e4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // warningOctagon
+  0xe5d1: IconData(0xe5d0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // whatsappLogo
   0xe4f9: IconData(0xe4f8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // xCircle
 };
 
 /// Icons covered by [duotoneLayers]; a test fails if the apps use one that is missing.
-const duotoneIconNames = <String>{'arrowDownLeft', 'arrowsDownUp', 'bank', 'bellRinging', 'briefcase', 'buildings', 'calendarDot', 'chartBar', 'chatsCircle', 'checkCircle', 'clockCounterClockwise', 'creditCard', 'deviceMobile', 'deviceMobileCamera', 'envelopeSimple', 'fingerprint', 'flag', 'gear', 'gift', 'globeHemisphereWest', 'grains', 'handshake', 'hash', 'headphones', 'hourglass', 'house', 'identificationCard', 'images', 'info', 'laptop', 'lightning', 'linkSimple', 'lockKey', 'medal', 'megaphone', 'moneyWavy', 'numpad', 'package', 'paperPlaneTilt', 'password', 'path', 'plugCharging', 'prohibit', 'question', 'receipt', 'scanSmiley', 'scroll', 'sealCheck', 'shieldCheck', 'shieldStar', 'shieldWarning', 'shootingStar', 'signOut', 'storefront', 'timer', 'translate', 'trash', 'truck', 'userFocus', 'userMinus', 'wallet', 'warning', 'xCircle'};
+const duotoneIconNames = <String>{'airplaneTilt', 'arrowDownLeft', 'arrowsClockwise', 'arrowsDownUp', 'bank', 'basket', 'bellRinging', 'briefcase', 'buildings', 'cake', 'calendarCheck', 'calendarDot', 'calendarDots', 'camera', 'chartBar', 'chatCircleText', 'chatText', 'chatsCircle', 'checkCircle', 'clock', 'clockCounterClockwise', 'confetti', 'creditCard', 'deviceMobile', 'deviceMobileCamera', 'doorOpen', 'envelopeSimple', 'eye', 'eyeglasses', 'fingerprint', 'flag', 'gear', 'gift', 'globe', 'globeHemisphereWest', 'grains', 'handshake', 'hash', 'headphones', 'hourglass', 'hourglassMedium', 'house', 'identificationCard', 'image', 'images', 'info', 'instagramLogo', 'laptop', 'lightbulb', 'lightning', 'linkSimple', 'listChecks', 'lockKey', 'magnifyingGlass', 'medal', 'megaphone', 'moneyWavy', 'moped', 'numpad', 'package', 'paperPlaneTilt', 'password', 'path', 'phoneCall', 'plugCharging', 'printer', 'prohibit', 'qrCode', 'question', 'receipt', 'scanSmiley', 'scissors', 'scroll', 'sealCheck', 'shieldCheck', 'shieldStar', 'shieldWarning', 'shootingStar', 'signOut', 'simCard', 'stairs', 'stamp', 'star', 'storefront', 'sun', 'timer', 'translate', 'trash', 'truck', 'user', 'userFocus', 'userMinus', 'users', 'usersThree', 'videoCamera', 'wall', 'wallet', 'warning', 'warningOctagon', 'whatsappLogo', 'xCircle'};

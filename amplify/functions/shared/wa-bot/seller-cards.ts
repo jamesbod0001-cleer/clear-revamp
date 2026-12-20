@@ -35,10 +35,10 @@ const KINDS: Record<string, { kind: DealAlertKind; side: 'seller' | 'buyer' }> =
 
 const ACTIONS: Record<DealAlertKind, DealAction[]> = {
   newDeal: ['accept', 'decline'],
-  paid: ['track', 'problem'],
+  paid: ['track', 'cantsend', 'problem'],
   released: ['receipt'],
   payoutSent: ['receipt'],
-  buyerPaid: ['track', 'problem'],
+  buyerPaid: ['track', 'askcancel', 'problem'],
   onItsWay: ['track'],
   delivered: ['release', 'problem'],
 };
@@ -65,7 +65,7 @@ type Activity = { userId?: unknown; heading?: unknown; supportingText?: unknown;
  */
 export type AlertContext = {
   deal?: { shortCode?: unknown; description?: unknown; amount?: unknown; senderId?: unknown; recipientId?: unknown;
-    recipientAccountNumber?: unknown; recipientBankCode?: unknown } | null;
+    recipientAccountNumber?: unknown; recipientBankCode?: unknown; inspectionWindowSec?: unknown } | null;
   otherName?: string;
 };
 
@@ -102,18 +102,24 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
   const last4 = /^\d{10}$/.test(String(deal?.recipientAccountNumber ?? '')) ? String(deal!.recipientAccountNumber).slice(-4) : '';
   const bank = bankName && last4 ? `${bankName} •••• ${last4}` : 'your bank account';
   const line = [code, item].filter(Boolean).join(' · ');
+  // How long the buyer has to check, in words, when the deal carries it (1 hour after a delivery code, 30 minutes for food).
+  const secs = Number(deal?.inspectionWindowSec);
+  const windowWords = secs >= 60 ? (secs % 3600 === 0 ? `${secs / 3600} hour${secs === 3600 ? '' : 's'}` : `${Math.round(secs / 60)} minutes`) : '';
   const body = {
     newDeal: [`⏳ *New deal${tag}*`, `${other || 'A buyer'} wants to pay you${amount ? ` *${amount}*` : ''}${forItem}.`,
       'Don’t send anything until the money is held safely.'],
-    paid: ['🛡️ *Paid · held safely*', `${otherFirst || 'The buyer'} paid${amount ? ` *${amount}*` : ''}${code ? ` for ${code}` : forItem}. It’s held for you.`,
-      `Send the item now. You’re paid when ${otherFirst || 'the buyer'} confirms.`],
-    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`],
+    // Prototype v2 ("Seller · pack and hand over"): PAID in capitals, confirmed by the bank, and never a screenshot.
+    paid: ['🛡️ *PAID · held safely*', `${otherFirst || 'The buyer'} paid${amount ? ` *${amount}*` : ''}${code ? ` for ${code}` : forItem}, confirmed by the bank. It’s locked for you.`,
+      `Trust this message, never a screenshot. Pack it and send it now; you’re paid when ${otherFirst || 'the buyer'} confirms.`],
+    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`, 'Send *SELL* for your next sale.'],
     payoutSent: [`💸 *Payout sent${tag}*`, one(activity.supportingText, 300) || `${amount} is on its way to your bank.`],
     buyerPaid: ['🛡️ *Paid · held safely*', ...(line ? [line] : []),
       `We’re holding${amount ? ` ${amount}` : ' your payment'}. ${otherFirst || 'The seller'} can see it’s paid and will send the item. Nothing is released until you confirm delivery.`],
-    onItsWay: ['🚚 *On its way*', [code, one(activity.supportingText, 200)].filter(Boolean).join(' · '), 'Check it when it arrives, then confirm.'],
+    // Prototype v2 ("Buyer · receive, check and release"): the code only when the parcel is in your hands.
+    onItsWay: ['🚚 *On its way*', [code, one(activity.supportingText, 200)].filter(Boolean).join(' · '),
+      'Give your delivery code only when the parcel is in your hands. Then check it and confirm.'],
     delivered: [`📦 *Delivered${tag}*`, one(activity.supportingText, 300) || 'Your item has been delivered.',
-      'Check it, then confirm to release the payment. Something wrong? Don’t release. Tap *Report a problem*.'],
+      `Check it now.${windowWords ? ` You have ${windowWords}; after that the seller is paid automatically.` : ''} All good? Confirm to pay the seller. Something wrong? Don’t release. Tap *Report a problem*.`],
   }[kind].filter(Boolean).join('\n');
   const options = ACTIONS[kind].map(a => ({ id: `wa_act:${a}:${dealId}`, title: ACTION_TITLES[a] }));
   if (kind === 'newDeal') options.push({ id: 'wa_menu', title: 'Main menu' });
@@ -121,7 +127,7 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
 }
 export const sellerAlertCard = (activity: Activity, ctx: AlertContext = {}) => dealAlertCard(activity, ctx);
 
-const REPLY_WORDS: Record<string, string> = { accept: 'to accept the deal', decline: 'to decline it', track: 'to track delivery',
+const REPLY_WORDS: Record<string, string> = { accept: 'to accept the deal', decline: 'to decline it', track: 'to track delivery', cantsend: 'if you can’t send it', askcancel: 'to cancel your order',
   problem: 'to report a problem', release: 'to confirm and release', receipt: 'for the receipt' };
 
 /**

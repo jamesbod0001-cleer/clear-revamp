@@ -65,8 +65,8 @@ void main() {
     final (id, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([id, action, payload['shortCode']], ['-', 'prequote', 'GOOD-0001']);
     expect(payload.containsKey('listingId'), isFalse);
-    // Item 8,000 + delivery 2,500, with the 2% fee on both.
-    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
+    // Item 8,000 + delivery 2,500, with the Cleer fee (2.5% + ₦150) on both.
+    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,912.50');
   });
   testWidgets('making a deal: the buyer picks a courier to the address already given and sees the whole total', (tester) async {
     final repo = _Couriers();
@@ -84,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
     final (_, action, payload) = repo.calls.where((c) => c.$2 != 'myDropoff').single;
     expect([action, payload['recipientPhone'], payload['dropoff']], ['prequote', '+2348030000000', home]);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,912.50');
     await snap(tester, 'create-courier-buyer');
   });
 }

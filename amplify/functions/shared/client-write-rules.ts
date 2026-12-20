@@ -31,10 +31,12 @@ const RELEASE_COOL_OFF_MS = RULES.release.coolOffMs;
  * Fields written for an agreement update. Release time is the server's, never the phone's clock. `coolOffMs` is how
  * long the buyer's release waits; the release path passes a longer one after a password reset (password-reset-guard.ts).
  */
-export function agreementPatch(input: Row, stored: Row, nowMs: number, coolOffMs = RELEASE_COOL_OFF_MS): Row {
+export function agreementPatch(input: Row, stored: Row, nowMs: number, coolOffMs = RELEASE_COOL_OFF_MS, floorMs = RELEASE_COOL_OFF_MS): Row {
     const patch: Row = {};
     if (input.physicalDeliveryContext) patch.physicalDeliveryContext = input.physicalDeliveryContext;
-    if (input.status === 'PROCESSING_RELEASE' && stored.status !== 'PROCESSING_RELEASE') patch.releaseEligibleAt = new Date(nowMs + Math.max(coolOffMs, RELEASE_COOL_OFF_MS)).toISOString();
+    // `floorMs` is the least the release may wait. Only the release path lowers it, and only for a deal whose delivery
+    // was confirmed with the buyer's handover code (RULES.release.coolOffCodeMs).
+    if (input.status === 'PROCESSING_RELEASE' && stored.status !== 'PROCESSING_RELEASE') patch.releaseEligibleAt = new Date(nowMs + Math.max(coolOffMs, floorMs)).toISOString();
     return patch;
 }
 

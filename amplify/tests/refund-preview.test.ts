@@ -12,11 +12,11 @@ function setup(gatewayFee: number | null) {
 }
 
 test('the refund preview keeps the same payment fee the refund itself will keep', async () => {
-  // The provider reported a fee below the standard rate (or none): the refund still keeps the standard fee.
+  // The refund keeps the fee recorded when the deal was paid; with none on record it keeps today's fee.
   for (const stored of [0, 50, null, 200, 350]) {
     const { client, agreement } = setup(stored);
     const fee = refundGatewayFee(stored, agreement.amount);
-    assert.equal(fee, Math.max(stored ?? 0, gatewayFeeFor(agreement.amount)));
+    assert.equal(fee, stored ? stored : gatewayFeeFor(agreement.amount));
     const real = refundBreakdown({ paid: 10200, gatewayFee: fee, reason: 'MUTUAL' });
     const shown = (await cancelOptions(client, agreement, 'buyer')).refundPreview.MUTUAL!;
     assert.equal(shown.refund, real.refund, `stored fee ${stored}`);

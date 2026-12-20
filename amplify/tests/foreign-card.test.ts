@@ -19,12 +19,12 @@ const send = async (data: any) => {
   return handler({ body, headers: { 'Flutterwave-Signature': createHmac('sha256', 'hash').update(body).digest('base64') } }, {} as any, () => {}) as any;
 };
 const id = 'abcd1234-ffff', reference = 'abcd1234-ref';
-// ₦100,000 deal, buyer pays the fee: ₦102,000 with a Nigerian card, ₦103,800 with a foreign one.
+// ₦100,000 deal, buyer pays the fee: ₦102,650 with a Nigerian card, ₦104,800 with a foreign one.
 const charge = (amount: number, country?: string, shape: 'v3' | 'v4' = 'v4') => ({ id: 'chg_1', amount, currency: 'NGN', reference, status: 'succeeded', meta: { cleer_agreement_id: id },
   ...(country === undefined ? {} : shape === 'v3' ? { card: { country } } : { payment_method_details: { type: 'card', card: { country } } }) });
 const seed = (status = 'AWAITING_FUNDING') => {
   db.seed('Agreement', { id, status, amount: 100000, currency: 'NGN', feeBearer: 'SENDER', senderId: 'buyer', recipientId: 'seller', initiatorRole: 'RECIPIENT', acceptedAt: '2026-01-01T00:00:00Z', disbursementType: 'ONE_TIME', description: 'Wig' });
-  db.seed('Transaction', { id: 'tx', agreementId: id, reference, amount: 102000, status: 'PENDING', flutterwaveId: 'chg_1' });
+  db.seed('Transaction', { id: 'tx', agreementId: id, reference, amount: 102650, status: 'PENDING', flutterwaveId: 'chg_1' });
 };
 const pay = async (c: any) => { installFlutterwave({ charges: { chg_1: c } }); return send(c); };
 beforeEach(() => { db.tables.clear(); seed(); });
@@ -45,13 +45,13 @@ test('the card’s country is read from the hosted and the direct charge, and ne
 
 test('the foreign card total is the one figure the checkout asks for and the funding check requires', () => {
   const a = { amount: 100000, feeBearer: 'SENDER', status: 'AWAITING_FUNDING' };
-  assert.equal(foreignCardExtra(100000), 2800);
-  assert.equal(collectTotal(a), 102000);
+  assert.equal(foreignCardExtra(100000), 2150);
+  assert.equal(collectTotal(a), 102650);
   assert.equal(foreignCardTotal(a), 104800);
   assert.equal(foreignCardFundingTarget(a), 104800);
   // Whoever carries the normal fee, the buyer pays the whole foreign extra.
-  assert.equal(foreignCardTotal({ amount: 100000, feeBearer: 'RECIPIENT' }), 102800);
-  assert.equal(foreignCardTotal({ amount: 100000, feeBearer: 'SPLIT' }), 103800);
+  assert.equal(foreignCardTotal({ amount: 100000, feeBearer: 'RECIPIENT' }), 102150);
+  assert.equal(foreignCardTotal({ amount: 100000, feeBearer: 'SPLIT' }), 103475);
   // A deal already funded is never held to the higher total.
   assert.equal(foreignCardFundingTarget({ ...a, status: 'FUNDED' }), fundingTarget({ ...a, status: 'FUNDED' }));
   assert.equal(foreignCardFundingTarget({ ...a, status: 'FUNDED' }), 100000);
@@ -60,13 +60,13 @@ test('the foreign card total is the one figure the checkout asks for and the fun
 test('evaluateCharge: only a card known to be foreign must cover the higher total', () => {
   const a = { id, amount: 100000, currency: 'NGN', feeBearer: 'SENDER', status: 'AWAITING_FUNDING' };
   const check = (c: any, deal: any = a) => evaluateCharge(c, deal, reference, fundingTarget(deal), foreignCardFundingTarget(deal));
-  assert.equal(check(charge(102000, 'NG')).ok, true);
-  assert.equal(check(charge(102000, 'NIGERIA NG', 'v3')).ok, true);
-  assert.deepEqual(check(charge(102000, 'US')), { ok: false, reason: 'FOREIGN_CARD_UNDERPAID' });
+  assert.equal(check(charge(102650, 'NG')).ok, true);
+  assert.equal(check(charge(102650, 'NIGERIA NG', 'v3')).ok, true);
+  assert.deepEqual(check(charge(102650, 'US')), { ok: false, reason: 'FOREIGN_CARD_UNDERPAID' });
   assert.deepEqual(check(charge(103799.99, 'UNITED STATES US', 'v3')), { ok: false, reason: 'FOREIGN_CARD_UNDERPAID' });
   assert.equal(check(charge(104800, 'US')).ok, true);
-  assert.equal(check(charge(102000)).ok, true, 'unknown country: as before');
-  assert.equal(check(charge(102000, 'somewhere')).ok, true, 'unreadable country: as before');
+  assert.equal(check(charge(102650)).ok, true, 'unknown country: as before');
+  assert.equal(check(charge(102650, 'somewhere')).ok, true, 'unreadable country: as before');
   assert.deepEqual(check(charge(101000, 'US')), { ok: false, reason: 'UNDERPAID' }, 'short of even the normal total stays UNDERPAID');
   const funded = { ...a, status: 'IN_PROGRESS' };
   assert.equal(check(charge(100000, 'US'), funded).ok, true, 'a funded deal still verifies');
@@ -74,14 +74,14 @@ test('evaluateCharge: only a card known to be foreign must cover the higher tota
 });
 
 test('a Nigerian card at the normal total funds the deal', async () => {
-  assert.equal((await pay(charge(102000, 'NG'))).statusCode, 200);
+  assert.equal((await pay(charge(102650, 'NG'))).statusCode, 200);
   assert.equal(db.table('Transaction').get('tx')!.status, 'SUCCESSFUL');
   assert.notEqual(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
   assert.equal(db.rows('ExceptionCase').length, 0);
 });
 
 test('a foreign card at the normal total is refunded, not funded: one refund review and one message to the buyer', async () => {
-  const foreign = charge(102000, 'US');
+  const foreign = charge(102650, 'US');
   assert.equal((await pay(foreign)).statusCode, 200);
   await send(foreign);
   assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
@@ -104,13 +104,13 @@ test('a foreign card at the foreign card total funds the deal', async () => {
 });
 
 test('a charge that does not say where the card is from funds as before', async () => {
-  assert.equal((await pay(charge(102000))).statusCode, 200);
+  assert.equal((await pay(charge(102650))).statusCode, 200);
   assert.equal(db.table('Transaction').get('tx')!.status, 'SUCCESSFUL');
   assert.equal(db.rows('ExceptionCase').length, 0);
 });
 
 test('the payment check that polls treats a foreign card the same way as the webhook', async () => {
-  installFlutterwave({ charges: { chg_1: charge(102000, 'GB') } });
+  installFlutterwave({ charges: { chg_1: charge(102650, 'GB') } });
   await refreshCollection(client, 'tx', 'token', 'sandbox');
   await refreshCollection(client, 'tx', 'token', 'sandbox');
   assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');

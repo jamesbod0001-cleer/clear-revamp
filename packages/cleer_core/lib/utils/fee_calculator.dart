@@ -2,8 +2,8 @@ import '../config/cleer_rules.dart';
 
 /// Utility class for calculating transaction and platform fees.
 abstract class FeeCalculator {
-  /// Standard Flutterwave payment processing fee rate (2% flat).
-  static const double flutterwaveFeeRate = 0.02;
+  /// The percentage part of the Cleer fee. The whole fee is [CleerRules.feeFor].
+  static const double flutterwaveFeeRate = CleerRules.gatewayFeeRate;
 
   /// Cleer platform service fee rate (0% for now, configurable for future charges).
   static const double cleerFeeRate = 0.0;
@@ -20,10 +20,10 @@ abstract class FeeCalculator {
     return agreementAmount + calculateCleerFee(agreementAmount);
   }
 
-  /// Calculates the Flutterwave gateway processing fee (2% of chargeAmount).
+  /// The Cleer fee on [chargeAmount]: a rate plus a flat part, with a floor and a cap.
   static double calculateGatewayFee(double chargeAmount) {
     if (chargeAmount <= 0) return 0.0;
-    return chargeAmount * flutterwaveFeeRate;
+    return CleerRules.feeFor(chargeAmount);
   }
 
   /// Calculates the total combined fee (Cleer Fee + Gateway Fee).
@@ -57,7 +57,7 @@ class PaymentBreakdown {
     if (feeWaived) {
       return PaymentBreakdown._(item: safeItem, delivery: safeDelivery, buyerFee: 0, sellerFee: 0, feeWaived: true, feeBearerCode: feeBearer);
     }
-    final fee = _kobo((safeItem + safeDelivery) * FeeCalculator.flutterwaveFeeRate);
+    final fee = CleerRules.feeFor(safeItem + safeDelivery);
     final (buyer, seller) = switch (feeBearer) {
       'RECIPIENT' => (0.0, fee),
       'SPLIT' => (_kobo(fee / 2), _kobo(fee - _kobo(fee / 2))),

@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
@@ -113,7 +114,7 @@ class AccountLimitCard extends ConsumerWidget {
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: l.usedFraction, minHeight: 6, color: AppColors.brandDeep, backgroundColor: context.color.grayComponent)),
               if (l.nextTier != null) ...[
                 const Gap(10),
-                Text(l.idRequired ? tr.verifyIdToStart : l.nextTier == KycTier.nin ? tr.verifyYourNinToRaiseYour : tr.addYourCacBusinessToRaise,
+                Text(l.idRequired ? tr.verifyIdToStart : l.nextTier == KycTier.nin ? tr.verifyYourNinToRaiseYour(naira(CleerRules.limitId)) : tr.addYourCacBusinessToRaise(naira(CleerRules.limitBusiness)),
                     style: context.typo.bodySmall.copyWith(color: context.color.secondary, fontWeight: FontWeight.w600)),
               ],
             ]),

@@ -1,3 +1,5 @@
+import 'package:cleer/ui/core/format/span.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +29,7 @@ class PerishableToggleTile extends StatelessWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr.perishableItem, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
             SizedBox(height: 1),
-            Text(tr.foodCakesFlowersOrFreshProduce,
+            Text(tr.perishableSub(spanWords(CleerRules.inspectionCodePerishable), spanWords(CleerRules.inspectionPerishable)),
                 style: TextStyle(fontSize: 12, height: 1.35, color: AppColors.grey600)),
           ])),
           const SizedBox(width: 8),

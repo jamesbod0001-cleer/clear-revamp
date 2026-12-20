@@ -1,10 +1,10 @@
 import { deliveryPaymentBlock } from '../payment-eligibility';
 import { isGreeting, isMenuWord } from './greeting';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
 import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATUSES, roleOf, STATUS_WORDS, type DealAction } from './deals';
-import type { WaSession, WaStore } from './store';
-import { createStep, prompt as createPrompt, startCreate, type CreateDeps, type Step } from './create-flow';
+import { ID_TOKEN_TTL_SEC, type WaSession, type WaStore } from './store';
+import { createStep, prompt as createPrompt, startCreate, type CreateDeps, type Step, type Draft } from './create-flow';
 import { dealFromWords, draftFromVoice, heardMessage, maskedPhone, missing, type VoiceAudio, type VoiceDeps } from './voice-deal';
 import { inviteLine, type InviteChannel } from '../deal-invite';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
@@ -12,7 +12,12 @@ import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
 import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
+import { bankStart, bankStep, type BankDeps } from './bank-flow';
+import { saleStart, saleStep } from './sale-flow';
+import { payInChat, type PayDeps } from './pay-flow';
 import { cardFile, type CardSpec } from '../wa-card';
+import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
+import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
 import { FIND_HINT, findRequest, findTurn, WA_FIND, type FindDeps } from './find-flow';
 import { plainAnswer, SHOP_REPLIES, shopReplyTurn, shopStopTurn, type PendingAsk, type ShopAskDeps } from '../shop-ask';
 
@@ -23,11 +28,11 @@ type Row = Record<string, any>;
  * `image` is a branded card from WHATSAPP_MEDIA_BASE, sent with the text as its caption: a file there, or a deal stage's
  * card with the deal's amount drawn in (shared/wa-card.ts).
  */
-export type Outgoing = { text: string; interactive?: WhatsAppInteractive; image?: string | CardSpec };
+export type Outgoing = { text: string; interactive?: WhatsAppInteractive; /** The card may lead a reply of more than one message (the first-contact welcome, CEO 19 Dec 2026). */ lead?: boolean; image?: string | CardSpec };
 export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio };
 
 export interface AssistantDeps {
-  store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken'>>;
+  store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken' | 'setQuiet'>>;
   threads: {
     thread(id: string): Promise<Row | undefined>;
     reply(input: { threadId: string; requestId: string; text: string; actor: string; name: string; resolve: boolean; interactive?: WhatsAppInteractive | WhatsAppImage }): Promise<unknown>;
@@ -36,12 +41,14 @@ export interface AssistantDeps {
   deals(userId: string): Promise<Row[]>;
   deal(id: string): Promise<Row | null>;
   /** Existing Cleer actions, run as the linked customer. They throw "CODE|message" on refusal, as in the app. */
-  act(userId: string, action: 'accept' | 'decline' | 'remind', deal: Row): Promise<string>;
+  act(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel' | 'cantsend', deal: Row): Promise<string>;
   limit(name: string, subject: string, max: number, windowSec: number): Promise<boolean>;
   /** The public Cleer site (shared/public-web-base.ts). Empty: links can't be built, but greetings and menus still answer. */
   webBase: string;
   /** Starting deals in chat. Without it, "Start a deal" sends a link to the app instead. */
   create?: Pick<CreateDeps, 'payouts' | 'banks' | 'lookup' | 'create'>;
+  /** Adding the seller's bank account in chat (bank-flow.ts). Without it, the chat points to the app. */
+  bank?: BankDeps;
   /** The customer's first name on Cleer (their WhatsApp profile name can be anything). */
   firstName?(userId: string): Promise<string>;
   /** Creating a Cleer account in chat (WHATSAPP_SIGNUP_ENABLED). Without it, new numbers get the connect link. */
@@ -64,8 +71,18 @@ export interface AssistantDeps {
    * and the seller's checkout page sent back. Only an open code answers; anything else gets the same "not found".
    */
   payCode?(code: string): Promise<{ title: string; seller: string; url: string } | null>;
+  /**
+   * A deal a seller is offering by link, looked up by its code for a buyer who is not on it yet (prototype v2, "Buyer ·
+   * agree and pay, no account"). Null unless it is open to anyone with the link and still waiting for its buyer.
+   */
+  dealOffer?(code: string): Promise<{ item: string; amount: number; seller: string; verified: boolean; url: string } | null>;
+  /** Agree and pay by bank transfer inside the chat, for a buyer with a Cleer account (pay-flow.ts). */
+  pay?: Omit<PayDeps, 'limit' | 'webBase' | 'now'>;
   /** Svc-9: starting a deal from a voice note (WHATSAPP_VOICE_DEALS_ENABLED). Needs [create] too. */
   voice?: VoiceDeps;
+  /** Optional seller text-to-draft, using the same metered and redacted extraction as voice. */
+  sellerText?: (text: string, today: string) => ReturnType<typeof dealFromWords>;
+  commerce?: (request: CommerceRequest, userId: string | null) => Promise<CommerceReply>;
   /** Sends a deal made in chat to the other person (shared/deal-invite.ts). Without it, the seller shares the link. */
   invite?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
   /**
@@ -85,8 +102,19 @@ const JOIN_WORDS = /^(join|sign ?up|register|create (an |my )?account)[.! ]*$/i;
 /** A shop that was asked a question and has no Cleer account only leaves that conversation by asking for the menu. */
 const ASK_FOR_MENU = /^(menu|start|home|send funds)[.! ]*$/i;
 const AGENT_WORDS = /^(agent|human|person|talk to (a )?(person|human|agent)|help me)[.! ]*$/i;
+/** What the webhook writes in place of a photo, file or sticker (whatsapp-support.ts, termii-whatsapp.ts). */
+const ATTACHMENT = /^\[(?:[a-z_]{1,30} message|Message without text) received\. /i;
+const SCREENSHOT_REPLY = ['*I can’t open photos or files in this chat.*',
+  'If that is a payment screenshot: I never confirm a payment from a screenshot. I only trust the bank, and I’ll tell you here the moment money arrives.',
+  '', 'Need to show us something? Reply *AGENT* and a person at Cleer will help. Cleer never asks for your PIN or a code in chat.'].join('\n');
 const STOP_WORDS = /^(stop|unlink|disconnect|unsubscribe)[.! ]*$/i;
 const CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)\b/i;
+/** STOP as the prototype has it: offers and reminders off, deal messages kept. DISCONNECT is the separate, complete exit. */
+const QUIET_WORDS = /^(stop|unsubscribe|stop messages)[.! ]*$/i;
+const UNQUIET_WORDS = /^start[.! ]*$/i;
+const QUIET_ON = ['*Offers and reminders are off.*', 'I’ll still message you here about a deal you are in. Send *START* to turn them back on.', '',
+  'To disconnect this number from Cleer completely, send *DISCONNECT*. Cleer never asks for your PIN or a code in chat.'].join('\n');
+const QUIET_OFF = '*Offers and reminders are back on.* Send *STOP* at any time to turn them off.';
 const DISCONNECTED = '*WhatsApp disconnected*\nThis number is no longer connected to your Cleer account, and we won’t send updates here.\n\nSend *hi* any time to connect again.';
 
 /** Plain-text form of a menu: used as the inbox record and for anyone who types a number instead of tapping. */
@@ -116,7 +144,7 @@ export class WhatsAppAssistant {
   private rich(o: Outgoing, last: boolean) {
     if (o.interactive) return o.interactive;
     const base = this.d.mediaBase?.replace(/\/+$/, '');
-    if (!last || !o.image || !base || !/^https:\/\//.test(base) || o.text.length > 1024) return undefined;
+    if ((!last && !o.lead) || !o.image || !base || !/^https:\/\//.test(base) || o.text.length > 1024) return undefined;
     let file: string;
     try { file = typeof o.image === 'string' ? o.image : cardFile(o.image, this.d.cardKey ?? ''); } catch { return undefined; }
     return { kind: 'image' as const, url: `${base}/${file}` };
@@ -154,17 +182,26 @@ export class WhatsAppAssistant {
     const link = await this.d.store.link(m.number);
     const out: Outgoing[] = [];
     let session: WaSession | null = await this.d.store.session(m.number);
+    if (!this.d.commerce && session?.step === 'shop_scope') session = null;
     let handoff = false;
     let linkedNow: string | undefined;
 
     // Questions Cleer sent this number for buyers and that it has not answered yet (none for nearly everyone).
     const asks: PendingAsk[] = this.d.shop && !m.choiceId && !session ? await this.d.shop.store.pending(m.number).catch(() => []) : [];
 
-    const payCode = !m.choiceId && this.d.payCode && !session ? normalizePayCode(text) : '';
+    const commerce = this.d.commerce && !m.choiceId && !m.audio && (!session || ['menu','shop_scope'].includes(session.step)) ? commerceRequest(text, session) : null;
+    const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
     if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
-      out.push({ text: await this.payCodeReply(m.number, payCode) });
+      out.push({ text: await this.payCodeReply(m.number, payCode) }); session = null;
+    } else if (link && this.d.store.setQuiet && !m.choiceId && (QUIET_WORDS.test(text) || UNQUIET_WORDS.test(text))) {
+      const on = QUIET_WORDS.test(text);
+      await this.d.store.setQuiet(m.number, on);
+      // A shop that says STOP is also never sent a buyer's question again.
+      if (on && this.d.shop && asks.length) await shopStopTurn(m.number, this.d.shop);
+      out.push({ text: on ? QUIET_ON : QUIET_OFF });
     } else if (STOP_WORDS.test(text) || m.choiceId === 'wa_unlink_yes') {
       if (link) await this.d.store.unlinkNumber(m.number);
+      session = null;
       // A number with no Cleer account that says STOP is never sent a buyer's question again.
       const shopStop = !!this.d.shop && STOP_WORDS.test(text) && (!link || asks.length > 0);
       if (shopStop) await shopStopTurn(m.number, this.d.shop!);
@@ -172,13 +209,25 @@ export class WhatsAppAssistant {
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
       handoff = true;
       out.push({ text: '*A Cleer team member will reply here*\nTell us what you need help with, and include the deal code if you have one.' });
+    } else if (!m.choiceId && !m.audio && ATTACHMENT.test(text)) {
+      // A photo or file. Cleer can't open it here, and a picture of a transfer is never proof of payment (prototype v2,
+      // "Menu, help and staying safe"). With the team (a reported problem) this is never reached: staff see the chat.
+      out.push({ text: SCREENSHOT_REPLY });
     } else if (this.d.rider && await this.riderTurn(m.number, text, m.choiceId, session, !!link)) {
       const r = await riderChat(m.number, text, m.choiceId, session, this.d.rider);
       out.push(...r.out); session = r.session; handoff = r.handoff;
+    } else if (commerce) {
+      if (!(await this.d.limit('waCommerce', m.number, 40, 3600))) out.push({ text: 'Too many requests just now. Try again later or reply AGENT.' });
+      else { const result = await this.d.commerce!(commerce, link?.userId ?? null); out.push({ text: result.text }); session = result.session; }
     } else if (asks.length && !JOIN_WORDS.test(text) && (plainAnswer(text) !== null || (link ? !isGreeting(text) : !ASK_FOR_MENU.test(text)))) {
       // A shop answering a buyer's question: read here, never met with the "connect your account" card.
       for (const line of await shopReplyTurn(m.number, text, asks, this.d.shop!)) out.push({ text: line });
-    } else if (!link && this.d.signup && (JOIN_WORDS.test(text) || m.choiceId?.startsWith('wa_s_') || (session?.step?.startsWith('s_') && !isMenuWord(text)))) {
+    } else if (!link && this.d.dealOffer && CODE.test(text) && text.trim().length <= 200) {
+      // A buyer with no account sends the seller's code (or the ready-made message carrying it): the deal, and where to pay.
+      out.push({ text: await this.dealOfferReply(m.number, CODE.exec(text)![1].toUpperCase(), !!this.d.pay) }); session = null;
+    } else if (!link && this.d.signup) {
+      // Prototype v2: with sign-up in chat on, a new number's first message ("Hi Cleer") gets the welcome and its three
+      // choices, not a link to go and connect an account.
       const r = await this.signup(m, text, session);
       out.push(...r.out); session = r.session; linkedNow = r.userId;
     } else if (!link) {
@@ -351,8 +400,35 @@ export class WhatsAppAssistant {
     return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held by Cleer until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
   }
 
+  /** What a buyer is told about a seller's deal before paying, and the one place to pay. */
+  private async dealOfferReply(number: string, code: string, canJoin = false): Promise<string> {
+    const none = `We couldn’t find an open deal *${code}*. Check the code with the seller. Only ever pay on ${this.d.webBase.replace(/^https:\/\//, '')}.`;
+    if (!(await this.d.limit('waDealOffer', number, 10, 3600))) return 'Too many lookups just now. Try again later, or reply *AGENT*.';
+    const offer = await this.d.dealOffer!(code).catch(() => null);
+    const site = /^https:\/\/[^/]+$/.test(this.d.webBase) ? this.d.webBase : '';
+    if (!offer || !site || !offer.url.startsWith(`${site}/`)) return none;
+    return [`*Hi, this is ${WA.brand}.*`,
+      `${offer.seller || 'The seller'}${offer.verified ? ' (ID verified)' : ''} is selling: *${offer.item}* · ${naira(offer.amount)}.`,
+      'You see it before the seller is paid: your money is held until you receive it and check it.', '',
+      '*Agree and pay safely here:*', offer.url, '',
+      '_No app needed. You do not need to send a screenshot: the bank tells us when you pay. We never ask for your PIN or a code in chat._',
+      ...(canJoin ? ['', 'Rather pay right here in WhatsApp? Send *hi* to join Cleer (once, about 2 minutes), then send this code again.'] : [])].join('\n');
+  }
+
+  /** For a buyer with a Cleer account: the same offer with one button, *Agree and pay*, that stays in the chat. */
+  private async dealOfferCard(number: string, code: string): Promise<Outgoing> {
+    const text = await this.dealOfferReply(number, code);
+    if (!this.d.pay || !text.startsWith('*Hi, this is')) return { text };
+    const body = [...text.split('\n').slice(1, 3), '', 'Tap *Agree and pay* for a bank account number right here. Card or USSD: tap *Pay on Cleer*.'].join('\n');
+    const card: WhatsAppInteractive = { kind: 'buttons', header: HEADER, body, footer: FOOTER,
+      options: [{ id: `wa_offer:${code}`, title: 'Agree and pay' }, { id: `wa_offerlink:${code}`, title: 'Pay on Cleer' }, { id: 'wa_menu', title: 'Not now' }] };
+    return { text: menuText(card), interactive: card };
+  }
+
   private async signup(m: Incoming, text: string, session: WaSession | null): Promise<{ out: Outgoing[]; session: WaSession | null; userId?: string }> {
-    const choice = m.choiceId;
+    // A typed number picks from the buttons last shown, for anyone who can't or doesn't tap.
+    const typed = /^\d$/.test(text.trim()) && session?.step !== 's_code' ? session?.options?.[Number(text.trim()) - 1] : undefined;
+    const choice = m.choiceId ?? typed;
     const inFlow = session?.step?.startsWith('s_') && (!choice || choice.startsWith('wa_s_')) && !(isMenuWord(text) && !choice) && !JOIN_WORDS.test(text);
     const deps: SignupDeps = { ...this.d.signup!, webBase: this.d.webBase, phone: m.number };
     let r;
@@ -371,15 +447,62 @@ export class WhatsAppAssistant {
     if (r.connect) out.push(await this.connectMessage(m));
     if (r.userId) {
       await this.d.store.linkNumber(m.number, r.userId);
-      const hello = this.d.firstName ? firstName(await this.d.firstName(r.userId).catch(() => '')) : '';
-      const menu: WhatsAppInteractive = { ...this.menu(''), body: [`✅ *Your Cleer account is ready${hello ? `, ${hello}` : ''}*`,
-        'This WhatsApp number is now connected to it.', '', 'What would you like to do?', '',
-        '🔒 _The first time you pay or release money, we’ll ask you to set a Cleer PIN on a secure page. We never ask for it in chat._'].join('\n') };
+      // Prototype v2: the number is confirmed, and the next thing is the ID check. The NIN or BVN and the face check
+      // go on Cleer's own page (never in chat); until then the account can look around but cannot pay or be paid.
+      const forWhat = r.want === 'sell' ? 'before you can sell' : r.want === 'pay' ? 'before you can pay a seller' : 'before any money moves';
+      const menu: WhatsAppInteractive = { ...this.menu(''), body: ['✅ *Number confirmed*',
+        'Your Cleer account is on this WhatsApp number.', '',
+        `*Next: confirm who you are*, ${forWhat}. Once only, about 2 minutes.`,
+        ...(await this.idLines(m.number, r.userId)), '',
+        '🔒 _We never ask for your NIN, BVN, PIN or card details in chat._'].join('\n') };
       out.push({ text: menuText(menu), interactive: menu });
       return { out, session: { step: 'menu', options: optionIds(menu) }, userId: r.userId };
     }
     const last = r.replies.at(-1)?.interactive;
     return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null };
+  }
+
+  /** The lines that lead to the ID check: a one-time link to Cleer's ID page, or the app when that page is off. */
+  private async idLines(number: string, userId: string): Promise<string[]> {
+    if (this.d.pinPage && this.d.store.newPinToken && await this.d.limit('waIdLink', number, 5, 3600)) {
+      const token = await this.d.store.newPinToken(number, userId, 'identity', '', ID_TOKEN_TTL_SEC);
+      return ['Your NIN or BVN and a quick face check go on Cleer’s secure page, never in this chat:', this.link(`/w/pin/${token}`),
+        '_This link is yours alone and works for 30 minutes. Reply *ID* for a new one._'];
+    }
+    return ['Your NIN or BVN and a quick face check go on Cleer’s secure page, never in this chat:', this.link('/login'),
+      'There, tap *Forgot password* to set a password for this number, then *Verify your identity*.'];
+  }
+
+  /** The ID page confirmed who this is: say so in the chat and show the menu (prototype: "Matched. You are verified, Tunde."). */
+  /** After the secure page added another bank account: say so in the chat, where the link was sent. */
+  async bankAdded(threadId: string, number: string, account: { bankName: string; accountNumber: string }, at = Date.now()) {
+    const thread = await this.d.threads.thread(threadId);
+    if (!thread || thread.channelAddress !== number) return 'no-thread';
+    await this.d.threads.reply({ threadId, requestId: createHash('sha256').update(`bank:${number}:${account.accountNumber}:${Math.floor(at / 60000)}`).digest('hex').slice(0, 32),
+      text: [`✅ *Bank account added: ${account.bankName} · ending ${account.accountNumber.slice(-4)}*`, 'New sales you create here are paid into it. Sales already created keep the account they were made with.', '',
+        'Send *SELL* to sell, or *MENU*.'].join('\n'),
+      actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+    return 'told';
+  }
+
+  async verified(threadId: string, number: string, name: string, at = Date.now()) {
+    const thread = await this.d.threads.thread(threadId);
+    if (!thread || thread.channelAddress !== number) return 'no-thread';
+    const hello = firstName(name);
+    const head = [`✅ *Matched. You are verified${hello ? `, ${hello}` : ''}.*`, `You can pay and be paid up to ₦${RULES.limits.NIN.toLocaleString('en-NG')} a day.`];
+    const id = createHash('sha256').update(`verified:${number}:${Math.floor(at / 60000)}`).digest('hex').slice(0, 32);
+    // Prototype v2: straight on to where a seller is paid. Anyone who only wants to buy sends MENU.
+    if (this.d.bank) {
+      const ask = bankStart('*Next: where should I pay you?*');
+      await this.d.store.saveSession(number, { step: ask.next!.step, draft: ask.next!.draft });
+      await this.d.threads.reply({ threadId, requestId: id, text: [...head, '', ask.replies[0].text.replace('Reply CANCEL to stop.', 'Only buying? Send MENU.')].join('\n'),
+        actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+      return 'told';
+    }
+    const menu: WhatsAppInteractive = { ...this.menu(''), body: [...head, '', 'What would you like to do?'].join('\n') };
+    await this.d.store.saveSession(number, { step: 'menu', options: optionIds(menu) });
+    await this.d.threads.reply({ threadId, requestId: id, text: menuText(menu), interactive: menu, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+    return 'told';
   }
 
   private async connectMessage(m: Incoming): Promise<Outgoing> {
@@ -403,27 +526,51 @@ export class WhatsAppAssistant {
   }
   private more(): WhatsAppInteractive {
     return { kind: 'list', body: '*More options*\nChoose what you need.', button: 'See options', footer: FOOTER, sections: [{ title: WA.brand, options: [
+      ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Item and price in one message' }] : []),
+      ...(this.d.bank ? [{ id: 'wa_bank', title: 'Bank account', description: 'Where Cleer pays you' }] : []),
       { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely into Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
       { id: 'wa_pick:problem', title: 'Report a problem', description: 'We pause the payment and help' }, { id: 'wa_pick:receipt', title: 'Receipts', description: 'Get a receipt for a deal' },
       ...(this.d.find ? [{ id: 'wa_find', title: 'Find a product', description: 'Search shops on Cleer' }] : []),
+      ...(this.d.commerce ? [{ id: 'wa_business', title: 'Business assistant', description: 'Your shop, links and reports' }] : []),
       { id: 'wa_agent', title: 'Talk to the Cleer team', description: 'A person replies here' }, { id: 'wa_unlink', title: 'Disconnect WhatsApp', description: 'Stop using Cleer on this number' } ] }] };
   }
 
   private async linked(m: Incoming, userId: string, text: string, session: WaSession | null) {
+    if (session?.draft?.textDraftOwner && (session.draft.textDraftOwner !== userId || !this.d.sellerText)) session = null;
     const out: Outgoing[] = [];
     let next: WaSession | null = null, handoff = false;
     const show = (i: WhatsAppInteractive, extra: Partial<WaSession> = {}) => { out.push({ text: menuText(i), interactive: i }); next = { step: 'menu', options: optionIds(i), ...extra }; };
     // A typed number picks from the last menu, for anyone who can't or doesn't tap.
     let choice = m.choiceId;
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
+    const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
+    // A seller's offer the buyer was just shown: agree and pay by transfer in the chat, or the link to Cleer's page.
+    const offered = /^wa_offer(link)?:([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)$/.exec(choice ?? '');
+    if (offered && offered[1]) return { out: [{ text: `Pay by card, USSD or transfer on Cleer:\n${this.d.webBase}/a/${offered[2]}` }], session: null, handoff: false };
+    if (offered && this.d.pay) {
+      return { out: await payInChat(userId, offered[2], { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now }), session: null, handoff: false };
+    }
+    if (!choice && idle && this.d.sellerText) choice = transactionMenuRequest(text);
+    if (!choice && idle && /^(cancel (my )?order|i want to cancel|cancel (my )?deal)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:askcancel';
+    if (!choice && idle && /^(i can(no|’|')?t send( it| this)?|can(no|’|')?t send)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:cantsend';
     const typedCode = !choice ? CODE.exec(text)?.[1]?.toUpperCase() : undefined;
 
     if (!choice && typedCode) {
       const deal = (await this.d.deals(userId)).find(a => a.shortCode === typedCode);
       if (deal) choice = `wa_deal:${deal.id}`;
+      // Not one of their own deals: a seller's code someone forwarded to them.
+      else if (idle && this.d.dealOffer) {
+        const card = await this.dealOfferCard(m.number, typedCode);
+        return { out: [card], session: card.interactive ? { step: 'menu', options: optionIds(card.interactive) } : session, handoff: false };
+      }
     }
     // In the middle of "Start a deal" the person is typing answers, so only the short exact words leave it.
     const answering = !!session?.step?.startsWith('c_');
+    // "ID" (or VERIFY) at any quiet moment: a fresh one-time link to the ID page.
+    if (!choice && !answering && /^(id|verify|verify me|verify my id)[.! ]*$/i.test(text.trim())) {
+      return { out: [{ text: ['*Confirm who you are*', 'Once only, about 2 minutes. Have your NIN ready. No NIN? Use your BVN.', '',
+        ...(await this.idLines(m.number, userId)), '', '🔒 _We never ask for your NIN, BVN, PIN or card details in chat._'].join('\n') }], session, handoff: false };
+    }
     const greeting = !choice && (answering ? isMenuWord(text) : isGreeting(text));
     if (greeting) choice = 'wa_menu';
 
@@ -432,10 +579,66 @@ export class WhatsAppAssistant {
       return this.voiceTurn(m, userId, session, choice);
     }
 
+    // A plain-language sale makes a draft, never a payment. Explicit category, fee, delivery and final review
+    // stay in the existing conversation, and the server still creates the agreement as the linked customer.
+    if (idle && !choice && this.d.sellerText && this.d.create && sellerOrderRequest(text)) {
+      if (!(await this.d.limit('waSellerDraft', m.number, 20, 3600))) return {
+        out: [{ text: 'You’ve started many drafts. Reply MENU to use the regular deal form, or try again later.' }], session: null, handoff: false };
+      const now = this.d.now ?? Date.now;
+      const today = new Date(now() + 3_600_000).toISOString().slice(0, 10);
+      let fields: Awaited<ReturnType<typeof dealFromWords>> | undefined;
+      try { fields = await this.d.sellerText(text, today); } catch { /* guided flow below */ }
+      const draft: Draft = { role: 'seller', textDraftId: randomBytes(12).toString('hex'), textDraftOwner: userId,
+        description: fields?.description ?? undefined, amount: fields?.amount ?? undefined,
+        phone: fields?.phone && fields.phone !== m.number ? fields.phone : undefined,
+        customerName: fields?.customerName ?? undefined };
+      const deps: CreateDeps = { ...this.d.create, webBase: this.d.webBase, ownNumber: m.number, now };
+      const r = createPrompt(draft.description ? 'c_cat' : 'c_desc', draft, deps);
+      const detail = [draft.description, draft.amount ? naira(draft.amount) : undefined,
+        draft.phone ? `Buyer: ${maskedPhone(draft.phone)}` : undefined].filter(Boolean).join(' · ');
+      out.push({ text: `*New seller deal draft*\n${detail || 'Let’s fill in the details.'}\nNothing has been created or paid. Check the draft and confirm the final review before sending. Delivery cost, if separate, must be agreed in Cleer.` });
+      out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
+      const last = r.replies.at(-1)?.interactive;
+      return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
+    }
+
+    // The seller's bank account, in chat: "BANK", or an answer inside it. Any menu choice leaves it.
+    const banking = !!session?.step?.startsWith('b_') && (!choice || choice.startsWith('wa_b_'));
+    if (this.d.bank && (banking || choice === 'wa_bank' || (!choice && idle && /^(bank|add (my )?bank|my bank|change (my )?bank)[.! ]*$/i.test(text.trim())))) {
+      const r = banking ? await bankStep(session!.step, session!.draft ?? {}, text, choice, userId, this.d.bank, m.number) : bankStart();
+      out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
+      const last = r.replies.at(-1)?.interactive;
+      if (r.saved && this.d.create) { const ask = saleStart(); out.push(...ask.replies); return { out, session: { step: ask.next!.step, draft: ask.next!.draft }, handoff }; }
+      if (r.saved) { const menu = this.menu(''); out.push({ text: menuText(menu), interactive: menu }); return { out, session: { step: 'menu', options: optionIds(menu) }, handoff }; }
+      return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
+    }
+
+    // A sale in one message (sale-flow.ts): "SELL", or an answer inside it. Any menu choice leaves it.
+    const selling = !!session?.step?.startsWith('q_') && (!choice || choice.startsWith('wa_q_'));
+    if (this.d.create && (selling || choice === 'wa_sell' || (!choice && idle && /^(sell|sell something|sell again|new sale)[.! ]*$/i.test(text.trim())))) {
+      const deps: CreateDeps = { ...this.d.create, webBase: this.d.webBase, ownNumber: m.number, now: this.d.now ?? Date.now };
+      const r = selling ? await saleStep(session!.step, session!.draft ?? {}, text, choice, userId, deps) : saleStart();
+      if (r.needsBank && this.d.bank) {
+        const ask = bankStart('*First, where should I pay you?*');
+        return { out: ask.replies, session: { step: ask.next!.step, draft: ask.next!.draft }, handoff };
+      }
+      if (r.needsBank) return { out: [{ text: `*Add your bank account first*\nSave it in Cleer, then send *SELL* again:\n${this.link('/profile')}` }], session: null, handoff };
+      out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
+      const last = r.replies.at(-1)?.interactive;
+      return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
+    }
+
     // Inside "Start a deal": answers and its own options go to the create flow; any other menu choice leaves it.
     const creating = session?.step?.startsWith('c_') && (!choice || choice.startsWith('wa_c_'));
     if ((creating || choice === 'wa_start') && this.d.create) {
       const deps: CreateDeps = { ...this.d.create, webBase: this.d.webBase, ownNumber: m.number, now: this.d.now ?? Date.now };
+      // The nonce is included in the final review button. A stale button cannot confirm a different draft.
+      // A distinct, atomic claim prevents duplicate confirmations, even with two different inbound message IDs.
+      if (creating && session?.step === 'c_confirm' && session.draft?.textDraftId &&
+          choice === `wa_c_create:${session.draft.textDraftId}`) {
+        if (!(await this.d.store.claim(`seller-draft:${userId}:${session.draft.textDraftId}`))) return {
+          out: [{ text: 'This confirmation was already received. Check My deals before starting again.' }], session: null, handoff: false };
+      }
       const r = creating ? await createStep({ step: session!.step, draft: session!.draft ?? {} } as Step, text, choice, userId, deps) : startCreate();
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
@@ -463,6 +666,7 @@ export class WhatsAppAssistant {
     switch (kind) {
       case 'wa_menu': show(this.menu(greeting && this.d.firstName ? await this.d.firstName(userId).catch(() => '') : '')); break;
       case 'wa_more': show(this.more()); break;
+      case 'wa_business': if (this.d.commerce) { const r = await this.d.commerce({ kind: 'help' },userId); out.push({ text: r.text }); break; } show(this.menu('')); break;
       case 'wa_start':
         out.push({ text: `*Start a new deal*\nChoose buying or selling, the amount and the other person in Cleer:\n${this.link('/agreements/create_agreement/send')}` });
         break;
@@ -472,6 +676,8 @@ export class WhatsAppAssistant {
           release: a => a.status === 'READY_FOR_RELEASE' && roleOf(a, userId) === 'buyer',
           problem: a => ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status),
           receipt: a => RECEIPT_STATUSES.has(a.status),
+          askcancel: a => nextActions(a, roleOf(a, userId)!).includes('askcancel'),
+          cantsend: a => nextActions(a, roleOf(a, userId)!).includes('cantsend'),
         };
         const all = await this.d.deals(userId);
         const list = kind === 'wa_pick' && want[arg] ? all.filter(want[arg]) : all;
@@ -535,6 +741,18 @@ export class WhatsAppAssistant {
         else if (action === 'receipt') out.push({ text: `*Receipt · ${deal.shortCode}*\n${this.link(`${page}?action=receipt`)}` });
         else if (action === 'problem' || action === 'agent') { handoff = true; out.push(await this.problem(userId, deal)); } else if (action === 'decline') {
           show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Decline this deal?*\nThis can’t be undone.', options: [{ id: `wa_do:decline:${deal.id}`, title: 'Yes, decline' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'cantsend' || action === 'askcancel') {
+          // After payment nobody cancels alone: one side asks, the other agrees (or Cleer decides after 24 hours).
+          // A seller who has not sent anything cancels alone (CEO, 20 Dec 2026); a buyer asks and the seller answers.
+          const body = action === 'cantsend'
+            ? '*Can’t send this?*\nThe sale ends now and the buyer’s payment is refunded. This can’t be undone.'
+            : '*Cancel this order?*\nIt has not been sent yet. If the seller agrees, you get your money back. The Cleer fee is not refunded, because you chose to cancel.';
+          show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body, options: [{ id: `wa_do:${action}:${deal.id}`, title: action === 'cantsend' ? 'Yes, cancel the sale' : 'Yes, ask to cancel' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'agreecancel') {
+          show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Agree to cancel?*\nThe deal ends and any refund goes back to the account that paid. This can’t be undone.',
+            options: [{ id: `wa_do:agreecancel:${deal.id}`, title: 'Yes, cancel the deal' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'refusecancel') {
+          out.push(...await this.run(userId, 'refusecancel', deal));
         } else out.push(...await this.run(userId, action as 'accept' | 'remind', deal));
         // Remember which deal this was about, so a typed PROBLEM after it (as the release message invites) reaches it.
         if (!next) next = { step: 'menu', options: session?.options, dealId: deal.id };
@@ -543,6 +761,8 @@ export class WhatsAppAssistant {
       case 'wa_do': {
         const deal = await this.ownDeal(id, userId);
         if (deal && arg === 'decline' && nextActions(deal, roleOf(deal, userId)!).includes('decline')) out.push(...await this.run(userId, 'decline', deal));
+        else if (deal && (arg === 'cantsend' || arg === 'askcancel') && nextActions(deal, roleOf(deal, userId)!).includes(arg)) out.push(...await this.run(userId, arg, deal));
+        else if (deal && arg === 'agreecancel' && nextActions(deal, roleOf(deal, userId)!).includes('agreecancel')) out.push(...await this.run(userId, 'agreecancel', deal));
         else { out.push({ text: 'That isn’t available any more.' }); show(this.menu('')); }
         break;
       }
@@ -562,7 +782,7 @@ export class WhatsAppAssistant {
           out.push(deal ? await this.problem(userId, deal) : { text: '*We’re on it*\nA Cleer team member will reply here. Please tell us the deal code and what happened.' });
           break;
         }
-        out.push({ text: `Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.${this.d.find ? `\n\n${FIND_HINT}` : ''}` });
+        out.push({ text: `Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.${this.d.sellerText ? '\n\nSelling? Try: I sold shoes for 35k to 0803…' : ''}${this.d.find ? `\n\n${FIND_HINT}` : ''}` });
         show(this.menu(''));
     }
     return { out, session: next as WaSession | null, handoff };
@@ -576,8 +796,10 @@ export class WhatsAppAssistant {
       // If the pause can't be placed, staff still get the chat; the message just doesn't promise a pause.
       try { await this.d.hold(userId, deal); paused = true; } catch { paused = false; }
     }
-    return { text: ['*We’re on it*', `A Cleer team member will reply here about *${deal.shortCode}*. Please tell us what happened.`, '',
-      paused ? 'We’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.' : 'Until it’s sorted, don’t release the payment.'].join('\n') };
+    // Prototype v2 ("Buyer · report a problem"): say sorry, say the money is locked, ask what is wrong and for photos.
+    return { text: ['*Sorry about that. We’re on it.*', `A person at Cleer will review *${deal.shortCode}* and reply here.`,
+      'Tell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.', '',
+      paused ? 'We’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.' : 'Until it’s sorted, don’t release the payment.'].join('\n') };
   }
 
   private async ownDeal(id: string | undefined, userId: string) {
@@ -586,7 +808,7 @@ export class WhatsAppAssistant {
     return deal && roleOf(deal, userId) ? deal : null;
   }
 
-  private async run(userId: string, action: 'accept' | 'decline' | 'remind', deal: Row): Promise<Outgoing[]> {
+  private async run(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel' | 'cantsend', deal: Row): Promise<Outgoing[]> {
     try {
       return [{ text: await this.d.act(userId, action, deal) }];
     } catch (e: any) {

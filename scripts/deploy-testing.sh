@@ -179,14 +179,18 @@ web() {
   local MAP_TILE_URL="${MAP_TILE_URL:-$stadia_tiles}"
   local MAP_ATTRIBUTION="${MAP_ATTRIBUTION:-© Stadia Maps © OpenMapTiles © OpenStreetMap}"
   (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" \
-    --dart-define=MAP_TILE_URL="$MAP_TILE_URL" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION")
+    --dart-define=MAP_TILE_URL="$MAP_TILE_URL" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION" \
+    --dart-define=CLEER_VENDOR_AI="${CLEER_VENDOR_AI:-false}") # the seller's WhatsApp business assistant screen; only with VENDOR_AI_ENABLED=true on the backend
   # Flutter keeps ~90% of the ligature-carrying icon fonts; trim them to the icons the code uses (~1 MB less per first load).
   local ft="${TMPDIR:-/tmp}/cleer-fonttools"
   [[ -x "$ft/bin/python" ]] || { python3 -m venv "$ft" && "$ft/bin/pip" install -q fonttools==4.60.1; }
   "$ft/bin/python" scripts/trim-icon-fonts.py apps/cleer_user/build/web apps/cleer_user/lib packages/cleer_ui/lib
   # The host compresses files only up to 10 MB. Above that the app script goes out at full size (5 times the download).
   local main_bytes; main_bytes=$(wc -c < apps/cleer_user/build/web/main.dart.js)
-  if (( main_bytes >= 9800000 )); then
+  # The margin can be narrowed for one deploy with CLEER_MAIN_JS_MAX (never to 10 MB or more).
+  local main_max="${CLEER_MAIN_JS_MAX:-9800000}"
+  if (( main_max >= 10000000 )); then echo "CLEER_MAIN_JS_MAX must stay under 10 MB" >&2; exit 1; fi
+  if (( main_bytes >= main_max )); then
     echo "main.dart.js is $main_bytes bytes: too close to the 10 MB compression limit. Move more code into deferred imports." >&2
     exit 1
   fi

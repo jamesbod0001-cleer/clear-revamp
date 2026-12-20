@@ -64,7 +64,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await moveRiderShipment(client, s, 'DELIVERED', { deliveredAt: now });
       await appendDeliveryEvent(client, s, { type: 'CODE_CONFIRMED', source, actorId: actor, note: 'Buyer’s 6-digit code accepted' });
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
-      if (ag) await startInspection(client, ag, actor, { deliveryMethod: s.method }); // v6 shared rules
+      if (ag) await startInspection(client, ag, actor, { deliveryMethod: s.method, codeUsed: true }); // the buyer's code was just accepted
       // A fee still waiting for a bank: the rider is told how much is theirs and where to add it (the link comes by SMS).
       const fee = s.riderFeeAgreementId ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
       if (source !== 'RIDER_WEB' && source !== 'RIDER_WHATSAPP' && needsRiderBank(fee)) return `Delivered. Thank you. Add your bank to get your ₦${Number(fee.amount).toLocaleString('en-NG')}. We’ll text you the link.`;

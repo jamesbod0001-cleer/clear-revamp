@@ -7,23 +7,23 @@ abstract class _Palette {
   static const Color transparent = Colors.transparent;
 
   // Brand Colors (Functional)
-  static const Color background = Color(0xFFF5F8FE); // functional bg color
+  static const Color background = Color(0xFFF3F6FB); // functional bg color
   static const Color primary = Color(0xFF60E491); // functional Light Green (main buttons)
   static const Color primaryBlue = Color(0xFF62AFFF); // functional Light Blue
   static const Color primaryBlueLight = Color(
     0xFFC0DFFF,
   ); // functional Light Blue 200
   static const Color secondary = Color(0xFF030551); // functional Deep Blue
-  static const Color outline = Color(0xFFD9E2F0); // functional outline 100
+  static const Color outline = Color(0xFFE1E6EF); // functional outline 100
   static const Color grayComponent = Color(
-    0xFFEEF3FB,
+    0xFFEAEEF5,
   ); // functional gray component
   static const Color navbarBg = Color(
     0xFFFFFFFF,
   ); // functional Navbar Background
 
-  static const Color brandDeep = Color(0xFF1D4ED8); // theme colour on white: links, selected, icons
-  static const Color brandTint = Color(0xFFE8EEFF); // selected fill
+  static const Color brandDeep = Color(0xFF030551); // theme colour on white: links, selected, icons
+  static const Color brandTint = Color(0xFFEAEEF5); // selected fill
   static const Color disabledFill = Color(0xFFDCE4F0);
 
   // Semantic Colors (State & Feedback)

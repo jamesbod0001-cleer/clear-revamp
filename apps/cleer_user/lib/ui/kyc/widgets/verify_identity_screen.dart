@@ -1814,7 +1814,7 @@ class _Intro extends StatelessWidget {
         const Gap(12),
         OutlinedButton(
           onPressed: () => BusinessVerificationRoute().push(context),
-          child: Text(tr.addYourBusinessCac20mLimit),
+          child: Text(tr.addYourBusinessCac20mLimit(naira(CleerRules.limitBusiness))),
         ),
       ],
     ],

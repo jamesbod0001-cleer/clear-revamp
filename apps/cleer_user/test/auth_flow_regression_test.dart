@@ -205,8 +205,8 @@ void main() {
       await tester.enterText(find.byType(TextField).first, '4695550123');
       await tester.enterText(find.byType(TextField).last, 'incorrect-password');
       await settle(tester);
-      await tester.ensureVisible(find.text('Login'));
-      await tester.tap(find.text('Login'));
+      await tester.ensureVisible(find.text('Log in'));
+      await tester.tap(find.text('Log in'));
       await settle(tester);
       expect(auth.logins.single.identifier, '+14695550123');
       expect(find.text('US +1'), findsOneWidget);

@@ -1,3 +1,4 @@
+import { disputeTriage } from '../shared/dispute-triage';
 import { requireBookingNoShowClaim, bookingNoShowReason } from '../shared/booking-no-show';
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { randomUUID, createHash } from 'node:crypto';
@@ -106,7 +107,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     const shipment = a.activeShipmentId ? (await client.models.Shipment.get({ id: a.activeShipmentId })).data : null;
     const input = { ...pending, status: 'OPEN', stage: 'AWAITING_RESPONSE',
       respondBy: new Date(Date.now() + RESPOND_HOURS * 3_600_000).toISOString(),
-      priority: late || a.amount >= 500_000 ? 'HIGH' : 'NORMAL', lastUpdatedBy: sub };
+      priority: disputeTriage(pending.reason,a.amount,late,shipment).priority as 'HIGH'|'NORMAL', lastUpdatedBy: sub };
     const created = await client.models.Dispute.create(input as any);
     // Dispute has field-level rules (raisedBy is private), so AppSync returns only the fields that carry their own
     // rule from a create; the rest come back null. Answer with what was saved, filled in by what came back.

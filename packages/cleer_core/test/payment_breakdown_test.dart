@@ -38,11 +38,11 @@ void main() {
 
   test('what the seller receives is the transfer: the item less their fee share and the bank transfer charge', () {
     final b = PaymentBreakdown.of(item: 10000, feeBearer: 'RECIPIENT');
-    expect(b.sellerBeforeSendCost, 9800);
+    expect(b.sellerBeforeSendCost, 9600); // the fee on ₦10,000 is 2.5% + ₦150 = ₦400
     expect(b.sendCost, 25);
-    expect(b.sellerReceives, 9775);
+    expect(b.sellerReceives, 9575);
     // The buyer's side is untouched by the seller's bank transfer charge.
-    expect(PaymentBreakdown.of(item: 10000).buyerTotal, 10200);
+    expect(PaymentBreakdown.of(item: 10000).buyerTotal, 10400);
     // A payout that does not cover the charge shows as nothing, never below zero.
     expect(PaymentBreakdown.of(item: 8).sellerReceives, 0);
   });
@@ -52,11 +52,11 @@ void main() {
     expect(b.item, 10000);
     expect(b.delivery, 2500);
     expect(b.escrow, 12500);
-    expect(b.fee, 250); // 2% of item plus delivery
-    expect(b.buyerFee, 125);
-    expect(b.buyerTotal, 12625);
-    expect(b.sellerBeforeSendCost, 9875); // item less the seller's half of the fee; delivery goes to the courier
-    expect(b.sellerReceives, 9850); // less the ₦25 bank transfer charge
+    expect(b.fee, 462.5); // 2.5% of item plus delivery, plus ₦150
+    expect(b.buyerFee, 231.25);
+    expect(b.buyerTotal, 12731.25);
+    expect(b.sellerBeforeSendCost, 9768.75); // item less the seller's half of the fee; delivery goes to the courier
+    expect(b.sellerReceives, 9743.75); // less the ₦25 bank transfer charge
   });
 
   test('money in equals money out, with nothing left for Cleer to cover', () {

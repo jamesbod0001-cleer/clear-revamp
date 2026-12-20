@@ -172,16 +172,9 @@ class AuthUseCase extends _$AuthUseCase {
       _secureStorageService.savePassport(identity);
     }
 
-    Sentry.configureScope(
-      (scope) => scope.setUser(
-        SentryUser(
-          id: identity.userId,
-          email: identity.email,
-          username: "${identity.firstName} ${identity.lastName}",
-          data: {'phone': identity.phoneNumber},
-        ),
-      ),
-    );
+    // Error reports carry the account's opaque id only. Never the email, name or phone: main.dart turns
+    // sendDefaultPii off, but that does not cover details set here by hand.
+    Sentry.configureScope((scope) => scope.setUser(SentryUser(id: identity.userId)));
     return AuthState.signedIn(
       identity: identity,
       isRegistrationComplete: !isCompilingRegistration,
@@ -645,6 +638,8 @@ class AuthUseCase extends _$AuthUseCase {
 
   Future<ResultDart<void, AuthFailure>> signOut() async {
     _log.info('Attempting to sign out user');
+    // Later error reports on this phone must not be filed under the account that just left.
+    Sentry.configureScope((scope) => scope.setUser(null));
     final previous = state;
     final authState = previous.value;
     ref.invalidate(sessionUnlockedProvider); // the next account starts locked

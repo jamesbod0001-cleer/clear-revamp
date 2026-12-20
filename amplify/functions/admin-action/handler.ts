@@ -1,3 +1,4 @@
+import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 import { returnChargeReference, returnInfo } from '../shared/return-shipping';
 import { commitVerifiedIdentity } from '../shared/identity-commit';
 import { moneyUpdate } from '../shared/payment-settlement';
@@ -217,6 +218,20 @@ async function limitedAmount(action: string, p: any): Promise<number | null> {
 }
 
 const ACTIONS: Record<string, Def> = {
+  'vendorAi.operate': { perm: 'team.manage', sensitive: true, run: async c => {
+    if (c.role !== 'SUPER_ADMIN' || !can(c.role, 'team.manage', c.permanent)) fail('FORBIDDEN');
+    const op = c.p.operation;
+    if (!['monitor','inspect','activate','pause','approve','switch','campaignMetrics'].includes(op)) fail('INVALID_OPERATION');
+    const target = process.env.VENDOR_AI_FUNCTION;
+    if (!target) fail('VENDOR_AI_DISABLED');
+    const result = await new LambdaClient({}).send(new InvokeCommand({ FunctionName: target, InvocationType: 'RequestResponse',
+      Payload: Buffer.from(JSON.stringify({mode:'vendor-ai-operator',action:op,payload:{
+        ownerId:c.p.ownerId,id:c.p.id,enabled:c.p.enabled,reason:c.reason,
+      }})) }));
+    if (result.FunctionError || !result.Payload) fail('VENDOR_AI_OPERATION_FAILED','The operation could not be confirmed. Refresh its status before trying again.');
+    const data = JSON.parse(Buffer.from(result.Payload).toString('utf8'));
+    return {message:'Vendor assistant operation completed.',data,target:['VendorAI',String(c.p.ownerId??'global')],after:{operation:op,campaignId:c.p.id??null}};
+  } },
   // Pay codes (console → Pay codes): approve, ask for a new live photo, or reject and flag.
   'payCode.decide': { perm: 'risk.manage', sensitive: true, run: async c => {
     const r = await decidePayCode(client, { id: c.sub, name: c.name }, c.p,

@@ -110,10 +110,11 @@ String levelName(SellerProfile p) {
 
 /// Navy shop header: initials, name, place, link and the trust badges.
 class StoreHeader extends StatelessWidget {
-  const StoreHeader({super.key, required this.store, required this.profile, this.trailing, this.onEditPicture});
+  const StoreHeader({super.key, required this.store, required this.profile, this.trailing, this.onEditPicture, this.lowData = false});
 
   /// The owner's shop: tapping the picture opens Edit shop.
   final VoidCallback? onEditPicture;
+  final bool lowData;
   final Storefront store;
   final SellerProfile profile;
   final Widget? trailing;
@@ -132,7 +133,7 @@ class StoreHeader extends StatelessWidget {
       decoration: HeroCard.decoration(radius: 20),
       child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ShopAvatar(name: store.name, logoKey: store.logoKey, size: 52, radius: 16, background: AppColors.onHeroTile, foreground: AppColors.onHero, onEdit: onEditPicture),
+          ShopAvatar(name: store.name, logoKey: lowData ? null : store.logoKey, size: 52, radius: 16, background: AppColors.onHeroTile, foreground: AppColors.onHero, onEdit: onEditPicture),
           const Gap(12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
