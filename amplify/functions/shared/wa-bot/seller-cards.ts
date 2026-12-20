@@ -105,9 +105,10 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
   const body = {
     newDeal: [`⏳ *New deal${tag}*`, `${other || 'A buyer'} wants to pay you${amount ? ` *${amount}*` : ''}${forItem}.`,
       'Don’t send anything until the money is held safely.'],
-    paid: ['🛡️ *Paid · held safely*', `${otherFirst || 'The buyer'} paid${amount ? ` *${amount}*` : ''}${code ? ` for ${code}` : forItem}. It’s held for you.`,
-      `Send the item now. You’re paid when ${otherFirst || 'the buyer'} confirms.`],
-    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`],
+    // Prototype v2 ("Seller · pack and hand over"): PAID in capitals, confirmed by the bank, and never a screenshot.
+    paid: ['🛡️ *PAID · held safely*', `${otherFirst || 'The buyer'} paid${amount ? ` *${amount}*` : ''}${code ? ` for ${code}` : forItem}, confirmed by the bank. It’s locked for you.`,
+      `Trust this message, never a screenshot. Pack it and send it now; you’re paid when ${otherFirst || 'the buyer'} confirms.`],
+    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`, 'Send *SELL* for your next sale.'],
     payoutSent: [`💸 *Payout sent${tag}*`, one(activity.supportingText, 300) || `${amount} is on its way to your bank.`],
     buyerPaid: ['🛡️ *Paid · held safely*', ...(line ? [line] : []),
       `We’re holding${amount ? ` ${amount}` : ' your payment'}. ${otherFirst || 'The seller'} can see it’s paid and will send the item. Nothing is released until you confirm delivery.`],

@@ -397,13 +397,13 @@ test('07 what the seller gets · New deal → Accept / Decline / Main menu, Paid
   // Paid: Track delivery / Report a problem.
   db.seed('Agreement', { ...deal(offer.id), status: 'FUNDED' });
   const paid = dealAlertCard({ userId: ADAEZE, heading: 'Check your payment in Cleer', entityId: offer.id }, { deal: deal(offer.id), otherName: 'Tunde Adeyemi' })!;
-  assert.equal(paid.body, `🛡️ *Paid · held safely*\nTunde paid *${naira(offer.amount)}* for ${offer.shortCode}. It’s held for you.\nSend the item now. You’re paid when Tunde confirms.`);
+  assert.equal(paid.body, `🛡️ *PAID · held safely*\nTunde paid *${naira(offer.amount)}* for ${offer.shortCode}, confirmed by the bank. It’s locked for you.\nTrust this message, never a screenshot. Pack it and send it now; you’re paid when Tunde confirms.`);
   assert.match(words(await tap(ADAEZE_WA, `wa_act:track:${offer.id}`, 'Track delivery')), /\?tab=delivery$/);
 
   // Paid out: the alert goes out when the buyer releases (PROCESSING_RELEASE); its Get receipt must work then.
   db.seed('Agreement', { ...deal(offer.id), status: 'PROCESSING_RELEASE' });
   const out = dealAlertCard({ userId: ADAEZE, heading: 'Item Received', entityId: offer.id }, { deal: deal(offer.id), otherName: 'Tunde Adeyemi' })!;
-  assert.equal(out.body, `🎉 *You’ve been paid · ${offer.shortCode}*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7731.`);
+  assert.equal(out.body, `🎉 *You’ve been paid · ${offer.shortCode}*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7731.\nSend *SELL* for your next sale.`);
   const receipt = words(await tap(ADAEZE_WA, `wa_act:receipt:${offer.id}`, 'Get receipt'));
   assert.equal(receipt, `*Receipt · ${offer.shortCode}*\n${WEB}/agreements/details/${offer.id}?action=receipt`);
   db.seed('Agreement', { ...deal(offer.id), status: 'RELEASED' });

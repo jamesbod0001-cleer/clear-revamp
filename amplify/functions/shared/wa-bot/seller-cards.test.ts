@@ -22,10 +22,10 @@ test('with the deal at hand, the seller’s alerts read like the design: code, b
   assert.equal(fresh?.kind === 'buttons' && fresh.header, 'Deal 7KQ2-M4PD');
   assert.equal(body(fresh), '⏳ *New deal · 7KQ2-M4PD*\nTunde Adeyemi wants to pay you *₦450,000* for iPhone 13, 128GB.\nDon’t send anything until the money is held safely.');
   const paid = dealAlertCard({ userId: 'seller', heading: 'Check your payment in Cleer', entityId: 'd1' }, ctx);
-  assert.equal(body(paid), '🛡️ *Paid · held safely*\nTunde paid *₦450,000* for 7KQ2-M4PD. It’s held for you.\nSend the item now. You’re paid when Tunde confirms.');
+  assert.equal(body(paid), '🛡️ *PAID · held safely*\nTunde paid *₦450,000* for 7KQ2-M4PD, confirmed by the bank. It’s locked for you.\nTrust this message, never a screenshot. Pack it and send it now; you’re paid when Tunde confirms.');
   assert.deepEqual(ids(paid), ['wa_act:track:d1', 'wa_act:problem:d1']);
   const done = dealAlertCard({ userId: 'seller', heading: 'Item Received', entityId: 'd1' }, ctx);
-  assert.equal(body(done), '🎉 *You’ve been paid · 7KQ2-M4PD*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7730.');
+  assert.equal(body(done), '🎉 *You’ve been paid · 7KQ2-M4PD*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7730.\nSend *SELL* for your next sale.');
   assert.deepEqual(ids(done), ['wa_act:receipt:d1']);
 });
 
