@@ -458,6 +458,7 @@ function assistantFor() {
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     bank: bankDeps,
+    rate: async (userId, dealId, stars) => { await asUser(userId, 'submitRating', { agreementId: dealId, stars, tags: [] }); },
     // Off unless this environment's deploy turned it on (WHATSAPP_PAY_IN_CHAT).
     pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' ? payDeps : undefined,
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
