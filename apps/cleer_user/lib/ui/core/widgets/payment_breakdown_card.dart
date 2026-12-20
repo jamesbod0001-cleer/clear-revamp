@@ -26,7 +26,8 @@ class PaymentBreakdownCard extends StatelessWidget {
   /// Shown under the delivery line when there is no courier fee in the total, such as "You pay the rider separately".
   final String? deliveryNote;
 
-  static const _ink = AppColors.grey1000, _muted = AppColors.grey600, _line = AppColors.surfaceSoft, _navy = AppColors.secondary, _green = AppColors.green700;
+  // Prototype v2: the money card is navy everywhere, with the total in white.
+  static const _ink = AppColors.onHero, _muted = AppColors.onHeroSoft, _line = AppColors.onHeroFaint, _navy = AppColors.onHero, _green = AppColors.primary;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +68,7 @@ class PaymentBreakdownCard extends StatelessWidget {
     return Container(
       key: const ValueKey('payment-breakdown'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ...rows,
         const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Divider(height: 1, thickness: 1, color: _line)),
@@ -78,7 +79,7 @@ class PaymentBreakdownCard extends StatelessWidget {
               key: const ValueKey('payment-breakdown-total'),
               style: const TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w600, color: _navy)),
         ]),
-        const Padding(padding: EdgeInsets.only(top: 8), child: Text('Payment fees shown here apply to this transaction, not a monthly subscription.', style: TextStyle(fontSize: 12, color: _muted))),
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.breakdownNotSubscription, style: const TextStyle(fontSize: 12, color: _muted))),
       ]),
     );
   }
