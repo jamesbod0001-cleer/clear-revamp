@@ -6,6 +6,8 @@
 	<string>Cleer uses the camera for your NIN selfie and delivery proof photos.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cleer uses location for delivery and meetup proof, or to find nearby shops when you ask.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Cleer uses location in the background when needed to support active delivery and meetup proof.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock Cleer quickly with Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -72,6 +74,8 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

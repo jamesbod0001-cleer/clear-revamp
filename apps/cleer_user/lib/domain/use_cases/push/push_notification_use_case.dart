@@ -38,8 +38,19 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
       _log.info('Running on Web. Skipping Push Notification setup.');
       return;
     }
+    // A backend without push (testing) never adds the push plugin (amplify_setup.dart), and every Push call then
+    // throws a PluginError. Thrown here, it failed MainApp's build, and the iPhone app opened to a blank screen.
+    if (!_pushReady) {
+      _log.info('Push notifications are not set up for this backend. Skipping.');
+      return;
+    }
 
-    _setupListeners();
+    try {
+      _setupListeners();
+    } catch (e) {
+      _log.error('Failed to set up push listeners: $e');
+      return;
+    }
     _checkLaunchNotification();
 
     // Listen for user profile changes to sync token if we have one
@@ -68,6 +79,10 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
     });
   }
 
+
+  /// True when the push plugin was added, which happens only on a phone against a backend with push.
+  bool get _pushReady =>
+      !kIsWeb && Amplify.Notifications.Push.plugins.isNotEmpty;
 
   void _setupListeners() {
     _tokenSub = _repository.onTokenReceived.listen((token) {
@@ -129,8 +144,8 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
 
   Future<void> requestPermissions() async {
     // 🛑 Guard against UI calls on Web
-    if (kIsWeb) {
-      _log.info('Web detected: skipping permission request.');
+    if (!_pushReady) {
+      _log.info('Push not available here: skipping permission request.');
       return;
     }
 
@@ -140,7 +155,7 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
 
   Future<PushNotificationPermissionStatus> getPermissionStatus() async {
     // 🛑 Return a safe default for Web to avoid triggering the native repository
-    if (kIsWeb) {
+    if (!_pushReady) {
       return PushNotificationPermissionStatus.denied;
     }
 
@@ -148,8 +163,8 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
   }
 
   Future<bool> shouldShowNudge() async {
-    // Don't nudge on Web
-    if (kIsWeb) return false;
+    // Don't nudge on Web, or where push isn't set up (testing): turning it on there could do nothing.
+    if (!_pushReady) return false;
 
     // Check current status
     final status = await getPermissionStatus();
