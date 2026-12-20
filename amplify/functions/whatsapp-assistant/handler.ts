@@ -163,9 +163,9 @@ const s3 = new S3Client({});
  * (backend.ts, WA_PEERS) because this function's settings are at Lambda's 4 KB cap. A setting of the old name, where
  * one is present (tests, an older deploy), is used first.
  */
-type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'growth' | 'vault';
+type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'vault';
 const PEER_SETTING: Record<Peer, string> = { verify: 'VERIFY_IDENTITY_FUNCTION', join: 'JOIN_AGREEMENT_FUNCTION', pay: 'PAYMENT_PROXY_FUNCTION',
-  delivery: 'DELIVERY_ACTION_FUNCTION', growth: 'GROWTH_ACTION_FUNCTION', vault: 'VAULT_BUCKET' };
+  delivery: 'DELIVERY_ACTION_FUNCTION', vault: 'VAULT_BUCKET' };
 let peersRead: Promise<Record<string, unknown>> | undefined;
 async function peer(which: Peer): Promise<string | undefined> {
   const set = process.env[PEER_SETTING[which]];
@@ -458,7 +458,6 @@ function assistantFor() {
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     bank: bankDeps,
-    rate: async (userId, dealId, stars) => { await invokeAs(await peer('growth'), userId, { action: 'submitRating', payload: JSON.stringify({ agreementId: dealId, stars, tags: [] }) }); },
     // Off unless this environment's deploy turned it on (WHATSAPP_PAY_IN_CHAT).
     pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' ? payDeps : undefined,
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),

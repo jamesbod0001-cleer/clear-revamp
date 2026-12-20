@@ -460,8 +460,6 @@ backend.joinAgreement.resources.lambda.grantInvoke(backend.whatsappAssistant.res
 backend.flutterwaveProxy.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 // Delivery in the chat: courier prices and the buyer's choice go through delivery-action, as that buyer.
 backend.deliveryAction.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
-// Rating a finished deal from the chat ("RATE 5") goes through the app's own rating action, as that customer.
-backend.growthAction.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 // A function's settings are capped at 4 KB and the assistant's are full (a deploy on 20 Dec 2026 was refused at 4,326
 // bytes). So the names of the functions it calls, and the vault bucket, are kept in one stored parameter that it
 // reads when it starts; only the parameter's name is in its settings. Add new ones here, not as settings.
@@ -472,7 +470,8 @@ backend.growthAction.resources.lambda.grantInvoke(backend.whatsappAssistant.reso
     stringValue: waStack.toJsonString({
       verify: backend.verifyIdentity.resources.lambda.functionName, join: backend.joinAgreement.resources.lambda.functionName,
       pay: backend.flutterwaveProxy.resources.lambda.functionName, delivery: backend.deliveryAction.resources.lambda.functionName,
-      growth: backend.growthAction.resources.lambda.functionName, vault: bucket.bucketName,
+      // Not growth-action: it depends on the WhatsApp webhook, which depends on the assistant, so naming it here is a circle.
+      vault: bucket.bucketName,
     }),
   });
   waPeers.grantRead(backend.whatsappAssistant.resources.lambda);
