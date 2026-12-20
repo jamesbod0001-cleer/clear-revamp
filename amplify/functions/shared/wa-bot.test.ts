@@ -964,3 +964,13 @@ test('a buyer with no account sends the seller’s deal code: the deal, the veri
   await fake.say('7Q2K-ABCD-EFGH');
   assert.match(fake.sent.at(-1).text, /^We couldn’t find an open deal/);
 });
+
+test('a photo or file is never taken as proof of payment: the bank is the only proof, and a person is one word away', async () => {
+  const h = harness();
+  for (const said of ['[image message received. Ask the customer to describe it in text; attachments are not imported.]',
+    '[Message without text received. Ask the customer to describe it in text; attachments are not imported.]']) {
+    await h.say(said);
+    assert.match(h.sent.at(-1).text, /^\*I can’t open photos or files in this chat\.\*\nIf that is a payment screenshot: I never confirm a payment from a screenshot\. I only trust the bank/);
+    assert.match(h.sent.at(-1).text, /Reply \*AGENT\*/);
+  }
+});

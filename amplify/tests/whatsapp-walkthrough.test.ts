@@ -356,7 +356,7 @@ test('06 pay, then held · the buyer’s pay link and total come from the deal; 
   assert.equal(deal(a.id).status, 'AWAITING_FUNDING', 'paying in chat moves nothing: it is a link');
   // More → Pay for a deal lists only deals waiting for this buyer's payment.
   await tap(TUNDE_WA, 'wa_more');
-  const pick = last(await say(TUNDE_WA, '1'));
+  const pick = last(await say(TUNDE_WA, '3'));
   assert.deepEqual(ids(pick), [`wa_act:pay:${a.id}`]);
 
   // The payment lands (FUNDED). The buyer's "Paid · held safely" alert, then its buttons.
@@ -499,7 +499,11 @@ test('11 more options · every row leads to its screen; Disconnect asks first, K
   const more = last(await tap(TUNDE_WA, 'wa_more', 'More'));
   assert.equal(more.kind, 'list'); assert.equal(more.button, 'See options');
   assert.match(more.text, /^\*More options\*\nChoose what you need\./);
-  assert.deepEqual(titles(more), ['Pay for a deal', 'Confirm delivery', 'Report a problem', 'Receipts', 'Find a product', 'Talk to the Cleer team', 'Disconnect WhatsApp']);
+  assert.deepEqual(titles(more), ['Sell something', 'Bank account', 'Pay for a deal', 'Confirm delivery', 'Report a problem', 'Receipts', 'Find a product', 'Talk to the Cleer team', 'Disconnect WhatsApp']);
+  // Sell something and Bank account open the same chats as typing SELL and BANK.
+  assert.match(words(await tap(TUNDE_WA, 'wa_sell', 'Sell something')), /sell|price/i);
+  assert.match(words(await tap(TUNDE_WA, 'wa_bank', 'Bank account')), /account number/i);
+  await tap(TUNDE_WA, 'wa_menu');
   // Pay for a deal → only the deal waiting for his payment → the pay link.
   const pay = last(await tap(TUNDE_WA, 'wa_pick:pay'));
   assert.deepEqual(ids(pay), ['wa_act:pay:deal-buy-000008']);

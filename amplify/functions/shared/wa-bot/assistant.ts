@@ -99,6 +99,11 @@ const JOIN_WORDS = /^(join|sign ?up|register|create (an |my )?account)[.! ]*$/i;
 /** A shop that was asked a question and has no Cleer account only leaves that conversation by asking for the menu. */
 const ASK_FOR_MENU = /^(menu|start|home|send funds)[.! ]*$/i;
 const AGENT_WORDS = /^(agent|human|person|talk to (a )?(person|human|agent)|help me)[.! ]*$/i;
+/** What the webhook writes in place of a photo, file or sticker (whatsapp-support.ts, termii-whatsapp.ts). */
+const ATTACHMENT = /^\[(?:[a-z_]{1,30} message|Message without text) received\. /i;
+const SCREENSHOT_REPLY = ['*I can’t open photos or files in this chat.*',
+  'If that is a payment screenshot: I never confirm a payment from a screenshot. I only trust the bank, and I’ll tell you here the moment money arrives.',
+  '', 'Need to show us something? Reply *AGENT* and a person at Cleer will help. Cleer never asks for your PIN or a code in chat.'].join('\n');
 const STOP_WORDS = /^(stop|unlink|disconnect|unsubscribe)[.! ]*$/i;
 const CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)\b/i;
 const DISCONNECTED = '*WhatsApp disconnected*\nThis number is no longer connected to your Cleer account, and we won’t send updates here.\n\nSend *hi* any time to connect again.';
@@ -189,6 +194,10 @@ export class WhatsAppAssistant {
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
       handoff = true;
       out.push({ text: '*A Cleer team member will reply here*\nTell us what you need help with, and include the deal code if you have one.' });
+    } else if (!m.choiceId && !m.audio && ATTACHMENT.test(text)) {
+      // A photo or file. Cleer can't open it here, and a picture of a transfer is never proof of payment (prototype v2,
+      // "Menu, help and staying safe"). With the team (a reported problem) this is never reached: staff see the chat.
+      out.push({ text: SCREENSHOT_REPLY });
     } else if (this.d.rider && await this.riderTurn(m.number, text, m.choiceId, session, !!link)) {
       const r = await riderChat(m.number, text, m.choiceId, session, this.d.rider);
       out.push(...r.out); session = r.session; handoff = r.handoff;
@@ -480,6 +489,8 @@ export class WhatsAppAssistant {
   }
   private more(): WhatsAppInteractive {
     return { kind: 'list', body: '*More options*\nChoose what you need.', button: 'See options', footer: FOOTER, sections: [{ title: WA.brand, options: [
+      ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Item and price in one message' }] : []),
+      ...(this.d.bank ? [{ id: 'wa_bank', title: 'Bank account', description: 'Where Cleer pays you' }] : []),
       { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely into Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
       { id: 'wa_pick:problem', title: 'Report a problem', description: 'We pause the payment and help' }, { id: 'wa_pick:receipt', title: 'Receipts', description: 'Get a receipt for a deal' },
       ...(this.d.find ? [{ id: 'wa_find', title: 'Find a product', description: 'Search shops on Cleer' }] : []),
@@ -547,7 +558,7 @@ export class WhatsAppAssistant {
 
     // The seller's bank account, in chat: "BANK", or an answer inside it. Any menu choice leaves it.
     const banking = !!session?.step?.startsWith('b_') && (!choice || choice.startsWith('wa_b_'));
-    if (this.d.bank && (banking || (!choice && idle && /^(bank|add (my )?bank|my bank)[.! ]*$/i.test(text.trim())))) {
+    if (this.d.bank && (banking || choice === 'wa_bank' || (!choice && idle && /^(bank|add (my )?bank|my bank|change (my )?bank)[.! ]*$/i.test(text.trim())))) {
       const r = banking ? await bankStep(session!.step, session!.draft ?? {}, text, choice, userId, this.d.bank) : bankStart();
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
@@ -558,7 +569,7 @@ export class WhatsAppAssistant {
 
     // A sale in one message (sale-flow.ts): "SELL", or an answer inside it. Any menu choice leaves it.
     const selling = !!session?.step?.startsWith('q_') && (!choice || choice.startsWith('wa_q_'));
-    if (this.d.create && (selling || (!choice && idle && /^(sell|sell something|sell again|new sale)[.! ]*$/i.test(text.trim())))) {
+    if (this.d.create && (selling || choice === 'wa_sell' || (!choice && idle && /^(sell|sell something|sell again|new sale)[.! ]*$/i.test(text.trim())))) {
       const deps: CreateDeps = { ...this.d.create, webBase: this.d.webBase, ownNumber: m.number, now: this.d.now ?? Date.now };
       const r = selling ? await saleStep(session!.step, session!.draft ?? {}, text, choice, userId, deps) : saleStart();
       if (r.needsBank && this.d.bank) {
