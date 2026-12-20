@@ -61,7 +61,7 @@ export async function sweepJobReminders(client: any, now = Date.now()) {
         if (!last || DONE.has(last.status)) continue;
         await once(client, idFor('late-buyer', a, ready), { userId: a.senderId, entityId: a.id, createdAt: at,
           heading: `${item} is late`,
-          supportingText: `It was due ${prettyDay(ready)}. Your money for the rest of the job stays held by Cleer until you confirm. Message the seller in Cleer, or report a problem if you need help.` });
+          supportingText: `It was due ${prettyDay(ready)}. Your money for the rest of the job stays held safely until you confirm. Message the seller in Cleer, or report a problem if you need help.` });
         await once(client, idFor('late-seller', a, ready), { userId: a.recipientId, entityId: a.id, createdAt: at,
           heading: `${item} is past its ready date`,
           supportingText: `It was due ${prettyDay(ready)}, and we’ve told the customer. Message them with a new date in the chat.` });

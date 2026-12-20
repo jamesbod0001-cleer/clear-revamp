@@ -36,7 +36,7 @@ const one = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** The text message for someone without WhatsApp from Cleer, under one SMS page where it can be. */
 export function inviteSms(seller: string, item: string, link: string) {
-  return `Cleer: ${one(seller, 20)} sent you a deal for ${one(item, 40)}. Cleer holds your payment until you have it. Open: ${link}`;
+  return `Cleer: ${one(seller, 20)} sent you a deal for ${one(item, 40)}. Your payment is held safely until you have it. Open: ${link}`;
 }
 
 export async function inviteToDeal(deps: InviteDeps, input: { senderId: string; phone: string; seller: string; item: string; link: string; card?: string }): Promise<InviteChannel> {

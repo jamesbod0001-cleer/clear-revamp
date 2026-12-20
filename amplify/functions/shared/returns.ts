@@ -28,8 +28,8 @@ export function returnCaseAction(payer: ReturnPayer, hours: number) {
 export type ReturnEnd = 'KEEP' | 'BACK' | 'SCAN' | 'UNPAID';
 const WORDS: Record<ReturnEnd, { note: string; buyer: [string, string]; seller?: [string, string] }> = {
   KEEP: { note: 'Seller let the buyer keep the item', buyer: ['You can keep the item', 'The seller let you keep it, so nothing goes back. Your refund is on its way.'] },
-  BACK: { note: 'Seller confirmed the item is back', buyer: ['The seller has the item back', 'Your refund is on its way from the money Cleer was holding.'] },
-  SCAN: { note: 'The courier delivered the return to the seller', buyer: ['The item is back with the seller', 'The courier delivered it back. Your refund is on its way from the money Cleer was holding.'],
+  BACK: { note: 'Seller confirmed the item is back', buyer: ['The seller has the item back', 'Your refund is on its way from the money that was held.'] },
+  SCAN: { note: 'The courier delivered the return to the seller', buyer: ['The item is back with the seller', 'The courier delivered it back. Your refund is on its way from the money that was held.'],
     seller: ['The returned item reached you', 'The courier delivered it back to you, so Cleer has refunded the buyer from the money it was holding.'] },
   UNPAID: { note: 'The return courier wasn’t paid in time: the buyer keeps the item', buyer: ['You can keep the item', 'The seller didn’t pay for the return courier in time, so you keep the item. Your refund is on its way.'],
     seller: ['The buyer keeps the item', `The return courier wasn’t paid within ${RULES.returns.sellerPayMs / 3_600_000} hours, so the buyer keeps the item and is refunded.`] },

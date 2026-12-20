@@ -3544,6 +3544,7 @@
   "changePasswordLabel": "Change password",
   "signedInDevices": "Signed-in devices",
   "manageYourDevices": "Manage the phones signed in to your account",
+  "signUpToManageDevices": "Sign up to manage devices",
   "notificationsLabel": "Notifications",
   "pushSmsAndEmail": "Push, SMS and email",
   "dataPrivacyLabel": "Data & privacy",
@@ -11441,7 +11442,7 @@
   "sellPaidTitle": "Getting paid",
   "sellPayoutAmount": "Amount",
   "sellPayoutAskedRecently": "You asked us to try again recently. You can try again in a few hours.",
-  "sellPayoutBody": "{bank} ••••{last4} rejected the transfer of {amount}. Your money is held safely by Cleer. It has not gone back to the buyer.",
+  "sellPayoutBody": "{bank} ••••{last4} rejected the transfer of {amount}. Your money is held safely. It has not gone back to the buyer.",
   "@sellPayoutBody": {
     "placeholders": {
       "bank": {
@@ -11958,7 +11959,7 @@
   "xtraProtectNobody1": "Ask you to pay outside Cleer, pay customs duty in a chat, or share a PIN or code",
   "xtraProtectOutcome": "If it never arrives, the money stays held and you can ask for it back. If it arrives wrong or faulty, it stays held while Cleer decides.",
   "xtraProtectStart": "Start a deal from abroad",
-  "xtraCleerHoldsIt": "Cleer holds it",
+  "xtraCleerHoldsIt": "Held safely",
   "xtraBothTimes": "{local} yours · {lagos} Lagos",
   "@xtraBothTimes": {
     "placeholders": {
@@ -13261,7 +13262,7 @@
   "buyReturnStep3": "Cleer checks it’s back with the seller",
   "buyReturnStep3Body": "The money stays held until then.",
   "buyReturnStep4": "You’re refunded",
-  "buyReturnStep4Body": "From the money Cleer is holding.",
+  "buyReturnStep4Body": "From the money being held.",
   "buyLinkHiddenInline": "[link hidden]",
   "buyLinkHidden": "Link hidden: it doesn’t go to Cleer",
   "buyLinkHiddenBody": "Pages like this can be made to look like Cleer to steal a password or card.",
@@ -14013,8 +14014,8 @@
   "idRecoveredLogIn": "Log in",
   "firstBuyer": "Buyer",
   "firstSeller": "Seller",
-  "firstCleerHolds": "Cleer holds it",
-  "firstHoldCaption": "Cleer holds the money in the middle until the buyer says the item is right.",
+  "firstCleerHolds": "Held safely",
+  "firstHoldCaption": "The money is held safely in the middle until the buyer says the item is right.",
   "firstFourSteps": "Every deal, in four steps",
   "firstHow1": "Agree the deal",
   "firstHow1Body": "The item, the price and the delivery date. Both of you see the same thing.",
@@ -14153,7 +14154,7 @@
       }
     }
   },
-  "guideWaitAcceptBuyerBody": "Nothing to pay yet. When {name} accepts, you pay and Cleer holds the money.",
+  "guideWaitAcceptBuyerBody": "Nothing to pay yet. When {name} accepts, you pay and the money is held safely.",
   "@guideWaitAcceptBuyerBody": {
     "placeholders": {
       "name": {
@@ -14161,7 +14162,7 @@
       }
     }
   },
-  "guideWaitAcceptSellerBody": "Nothing to send yet. When {name} accepts and pays, Cleer holds the money for you.",
+  "guideWaitAcceptSellerBody": "Nothing to send yet. When {name} accepts and pays, the money is held safely for you.",
   "@guideWaitAcceptSellerBody": {
     "placeholders": {
       "name": {
@@ -14170,7 +14171,7 @@
     }
   },
   "guideAcceptTitle": "Read the deal, then accept it",
-  "guideAcceptBuyerBody": "Check the item, the price and the delivery. If it’s right, accept and pay. Cleer holds your money until you’ve checked what you get.",
+  "guideAcceptBuyerBody": "Check the item, the price and the delivery. If it’s right, accept and pay. Your money is held safely until you’ve checked what you get.",
   "guideAcceptSellerBody": "Check the item, the price and the delivery. If it’s right, accept. {name} then pays into Cleer.",
   "@guideAcceptSellerBody": {
     "placeholders": {
@@ -14187,7 +14188,7 @@
       }
     }
   },
-  "guidePayBody": "Your money goes to Cleer, not to {name}. {name} is paid only after you check what you get.",
+  "guidePayBody": "Your money is held safely, not sent to {name}. {name} is paid only after you check what you get.",
   "@guidePayBody": {
     "placeholders": {
       "name": {
@@ -14233,7 +14234,7 @@
       }
     }
   },
-  "guideWorkSellerBody": "{name}’s money is held by Cleer. Mark the work as done when you finish.",
+  "guideWorkSellerBody": "{name}’s money is held safely. Mark the work as done when you finish.",
   "@guideWorkSellerBody": {
     "placeholders": {
       "name": {
@@ -14466,7 +14467,7 @@
     }
   },
   "refLandTitleAnon": "You’re invited to Cleer",
-  "refLandBody": "Buy and sell with anyone, safely. Cleer holds the payment until the buyer confirms delivery.",
+  "refLandBody": "Buy and sell with anyone, safely. The payment is held safely until the buyer confirms delivery.",
   "refLandRecord": "Trust {score} · {count, plural, =1{1 completed deal} other{{count} completed deals}}",
   "@refLandRecord": {
     "placeholders": {
@@ -15506,7 +15507,7 @@
   "guestDeliveryTitle": "2 · Delivery",
   "guestCollect": "I’ll collect it myself",
   "guestYouPay": "You pay",
-  "guestHeldNote": "Your money is held by Cleer, not sent to the seller, until you confirm you got it.",
+  "guestHeldNote": "Your money is held safely, not sent to the seller, until you confirm you got it.",
   "guestPay": "Pay {amount}",
   "@guestPay": {
     "placeholders": {
@@ -15599,7 +15600,7 @@
   },
   "guestNotMe": "This wasn’t me",
   "guestNotMeSub": "If you didn’t make this order, tell us. We stop it and keep the money safe.",
-  "guestNotMeConfirm": "Stop this order? Cleer holds the money and a person checks it. If it was paid, it goes back only to the card or account that paid.",
+  "guestNotMeConfirm": "Stop this order? The money stays held and a person checks it. If it was paid, it goes back only to the card or account that paid.",
   "guestNotMeDone": "Thank you. The order is stopped and a person at Cleer will check it.",
   "guestOrderLinkBad": "This tracking link isn’t valid. Use the link in your latest text from Cleer.",
   "guestRiderEta": "{name} · about {hours} hours",
@@ -16026,7 +16027,7 @@
     }
   },
   "sellPayoutUseAnotherBank": "Use another bank account",
-  "buyLineCancelAskedOfMe": "{amount} stays held by Cleer until you reply or Cleer decides.",
+  "buyLineCancelAskedOfMe": "{amount} stays held safely until you reply or Cleer decides.",
   "@buyLineCancelAskedOfMe": {
     "placeholders": {
       "amount": {
@@ -16034,7 +16035,7 @@
       }
     }
   },
-  "buyLineCancelAskedByMe": "{amount} stays held by Cleer until {name} replies or Cleer decides.",
+  "buyLineCancelAskedByMe": "{amount} stays held safely until {name} replies or Cleer decides.",
   "@buyLineCancelAskedByMe": {
     "placeholders": {
       "amount": {
@@ -16061,7 +16062,7 @@
       }
     }
   },
-  "buyLineCancelCheckBuyer": "{amount} is still held by Cleer. It returns to you once the check passes.",
+  "buyLineCancelCheckBuyer": "{amount} is still held safely. It returns to you once the check passes.",
   "@buyLineCancelCheckBuyer": {
     "placeholders": {
       "amount": {
@@ -16069,7 +16070,7 @@
       }
     }
   },
-  "buyLineCancelCheckSeller": "{amount} is still held by Cleer. It goes back to {name} once the check passes.",
+  "buyLineCancelCheckSeller": "{amount} is still held safely. It goes back to {name} once the check passes.",
   "@buyLineCancelCheckSeller": {
     "placeholders": {
       "amount": {
@@ -16617,8 +16618,8 @@
   },
   "chatSentPhoto": "Sent a photo",
   "firstHintSetupTitle": "Your first deal: say what it is",
-  "firstHintSetupBuyer": "Enter the amount and who you are paying. Nothing is paid yet. When you do pay, Cleer holds the money, not the seller.",
-  "firstHintSetupSeller": "Enter the amount and what you are selling. The buyer pays Cleer, not you directly, and Cleer holds the money until they have it.",
+  "firstHintSetupBuyer": "Enter the amount and who you are paying. Nothing is paid yet. When you do pay, the money is held safely, not sent to the seller.",
+  "firstHintSetupSeller": "Enter the amount and what you are selling. The buyer pays through Cleer, not you directly, and the money is held safely until they have it.",
   "firstHintDetailsTitle": "Next: where it goes and when",
   "firstHintDetailsBuyer": "Say where it should go and when you expect it. The seller sees only the area until you have paid.",
   "firstHintDetailsSeller": "Say when the buyer will have it. That date is what you are promising, so pick one you can keep.",
