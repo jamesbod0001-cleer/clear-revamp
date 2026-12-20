@@ -545,7 +545,7 @@ test('garbled text, out-of-range numbers, someone else’s deal and stale button
   assert.equal(words(await tap(TUNDE_WA, 'wa_deal:deal-other-0005')).split('\n')[0], 'We couldn’t find that deal on your account.');
   assert.equal(words(await tap(TUNDE_WA, 'wa_act:release:deal-other-0005')).split('\n')[0], 'I couldn’t find that deal on your account.');
   assert.equal(words(await tap(TUNDE_WA, 'wa_do:decline:deal-other-0005')).split('\n')[0], 'That isn’t available any more.');
-  assert.match(words(await say(TUNDE_WA, 'ZZZZ-1111')), /didn’t understand/);
+  assert.match(words(await say(TUNDE_WA, 'ZZZZ-1111')), /^We couldn’t find an open deal \*ZZZZ-1111\*\. Check the code with the seller\./, 'a code that is nobody’s open offer says so plainly, with no link');
   assert.equal([...tbl('kv').keys()].filter(k => k.startsWith('WAPIN#')).length, 0);
   assert.equal(deal('deal-other-0005').status, 'READY_FOR_RELEASE');
   // A made-up or malformed id.
