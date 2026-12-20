@@ -1867,7 +1867,14 @@
     }
   },
   "verifyWithNinOrBvn": "Verify with NIN or BVN",
-  "addYourBusinessCac20mLimit": "Add your business (CAC) · ₦20m limit",
+  "addYourBusinessCac20mLimit": "Add your business (CAC) · {p0} limit",
+  "@addYourBusinessCac20mLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "startAbout2Minutes": "Start · about 2 minutes",
   "nigerianLawRequiresUsToVerify": "Nigerian law requires us to check who is sending and receiving money. We check your NIN with NIMC or your BVN with NIBSS and never show it to anyone. We keep only the last 4 digits.",
   "whyWeAsk": "Why we ask",
@@ -1884,8 +1891,22 @@
   },
   "idVerified": "ID verified",
   "verifyYourId": "Verify your ID",
-  "addYourCacBusinessToRaise": "Add your CAC business to raise it to ₦20,000,000 →",
-  "verifyYourNinToRaiseYour": "Verify your NIN to raise your limit to ₦50,000 a day →",
+  "addYourCacBusinessToRaise": "Add your CAC business to raise it to {p0} →",
+  "@addYourCacBusinessToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyYourNinToRaiseYour": "Verify your NIN to raise your limit to {p0} a day →",
+  "@verifyYourNinToRaiseYour": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "verifyBusiness": "Verify business",
   "verifyNin2Minutes": "Verify NIN · 2 minutes",
   "isMoreThanYourRemaining": "{p0} is more than your remaining {p1}. ",
@@ -1979,10 +2000,24 @@
       }
     }
   },
-  "yourRegisteredBusinessBadgeIsLive": "Your “Registered business” badge is live on your storefront and payment links. Account limit: ₦20m.",
+  "yourRegisteredBusinessBadgeIsLive": "Your “Registered business” badge is live on your storefront and payment links. Account limit: {p0}.",
+  "@yourRegisteredBusinessBadgeIsLive": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "underReview": "Under review",
   "businessVerified": "Business verified",
-  "showARegisteredBusinessBadgeOn": "Show a “Registered business” badge on your storefront and links, raise your account limit to ₦20m and receive payouts to a business account.",
+  "showARegisteredBusinessBadgeOn": "Show a “Registered business” badge on your storefront and links, raise your account limit to {p0} and receive payouts to a business account.",
+  "@showARegisteredBusinessBadgeOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "sellAsARegisteredBusiness": "Sell as a registered business",
   "businessVerification": "Business verification",
   "submitForReview": "Submit for review",
@@ -2071,8 +2106,22 @@
   },
   "theUsualRuleForAnyNew": "The usual rule for any new payout bank, so a takeover can’t drain it.",
   "t24hHoldOnYourFirstPayout": "1 hour hold on your first payout",
-  "addCacBusinessRegistrationToRaise": "Add CAC business registration to raise it to ₦20m.",
-  "t1mAccountLimit": "₦1m account limit",
+  "addCacBusinessRegistrationToRaise": "Add CAC business registration to raise it to {p0}.",
+  "@addCacBusinessRegistrationToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "t1mAccountLimit": "{p0} account limit",
+  "@t1mAccountLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "neverSmsFaceIdCoversLog": "Never SMS. Face ID covers log-in and releases.",
   "codesBy": "Codes by {p0}",
   "@codesBy": {
@@ -3538,6 +3587,7 @@
   "home2PaySeller": "Pay a seller",
   "home2PaySellerSub": "Your money is held until you receive it.",
   "home2WhatsApp": "Use Cleer in WhatsApp · your buyer needs no app",
+  "home2WhatsAppHello": "Hi Cleer",
   "home2Help": "Need help? Chat with Cleer",
   "home2HelpSub": "Cleer never asks for your PIN or a code.",
   "home2More": "More",

@@ -962,15 +962,36 @@
   "fromNimc": "Daga NIMC",
   "useWhicheverYouPreferYourLegal": "Ku yi amfani da wanda kuka fi so. Sunanku na hukuma yana zuwa daga {p0}, don haka babu wanda zai iya yin kamar shi ne ku.",
   "verifyWithNinOrBvn": "Tantance da NIN ko BVN",
-  "addYourBusinessCac20mLimit": "Ƙara kasuwancinku (CAC) · iyaka ₦20m",
+  "addYourBusinessCac20mLimit": "Ƙara kasuwancinku (CAC) · iyaka {p0}",
+  "@addYourBusinessCac20mLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "startAbout2Minutes": "Fara · kimanin minti 2",
   "nigerianLawRequiresUsToVerify": "Dokar Najeriya ta buƙaci mu duba wanda yake tura kuɗi da wanda yake karɓa. Muna duba NIN ɗinku a NIMC ko BVN ɗinku a NIBSS, kuma ba ma nuna wa kowa. Lambobi 4 na ƙarshe kawai muke ajiyewa.",
   "whyWeAsk": "Dalilin da ya sa muke tambaya",
   "yourLegalNameIsLockedTo": "An kulle sunanku na hukuma a kan {p0} {p1}. Dole kuɗin da za ku karɓa ya tafi asusun banki mai wannan sunan.",
   "idVerified": "An tantance ID",
   "verifyYourId": "Tantance ID ɗinku",
-  "addYourCacBusinessToRaise": "Ƙara kasuwancinku na CAC don ɗaga ta zuwa ₦20,000,000 →",
-  "verifyYourNinToRaiseYour": "Tantance NIN ɗinku don ɗaga iyakarku zuwa ₦50,000 →",
+  "addYourCacBusinessToRaise": "Ƙara kasuwancinku na CAC don ɗaga ta zuwa {p0} →",
+  "@addYourCacBusinessToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyYourNinToRaiseYour": "Tantance NIN ɗinku don ɗaga iyakarku zuwa {p0} →",
+  "@verifyYourNinToRaiseYour": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "verifyBusiness": "Tantance kasuwanci",
   "verifyNin2Minutes": "Tantance NIN · minti 2",
   "isMoreThanYourRemaining": "{p0} ya fi {p1} da ya rage muku. ",
@@ -1022,10 +1043,24 @@
   "verifyYourNinFirst": "Ku fara tantance NIN ɗinku",
   "viewMyStorefront": "Duba shagona",
   "ourComplianceTeamIsCheckingAgainst": "Sashenmu na bin ƙa’ida yana duba {p0} a rajistar CAC. Yawanci yana ɗaukar ranar aiki 1.",
-  "yourRegisteredBusinessBadgeIsLive": "Alamar “Kasuwanci mai rajista” tana nan a shagonku da hanyoyin haɗin biyanku. Iyakar asusu: ₦20m.",
+  "yourRegisteredBusinessBadgeIsLive": "Alamar “Kasuwanci mai rajista” tana nan a shagonku da hanyoyin haɗin biyanku. Iyakar asusu: {p0}.",
+  "@yourRegisteredBusinessBadgeIsLive": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "underReview": "Ana dubawa",
   "businessVerified": "An tantance kasuwanci",
-  "showARegisteredBusinessBadgeOn": "Ku nuna alamar “Kasuwanci mai rajista” a shagonku da hanyoyin haɗinku, ku ɗaga iyakar asusunku zuwa ₦20m, ku kuma karɓi kuɗinku a asusun kasuwanci.",
+  "showARegisteredBusinessBadgeOn": "Ku nuna alamar “Kasuwanci mai rajista” a shagonku da hanyoyin haɗinku, ku ɗaga iyakar asusunku zuwa {p0}, ku kuma karɓi kuɗinku a asusun kasuwanci.",
+  "@showARegisteredBusinessBadgeOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "sellAsARegisteredBusiness": "Sayar a matsayin kasuwanci mai rajista",
   "businessVerification": "Tantance kasuwanci",
   "submitForReview": "Aika don a duba",
@@ -1076,8 +1111,22 @@
   "logInsFromAreNormalFor": "Shiga daga {p0} abu ne da kuka saba",
   "theUsualRuleForAnyNew": "Ƙa’idar da aka saba ga kowane sabon bankin karɓar kuɗi, don kada wanda ya ƙwace asusu ya kwashe kuɗin.",
   "t24hHoldOnYourFirstPayout": "Jinkirin awa 1 a karɓar kuɗinku na farko",
-  "addCacBusinessRegistrationToRaise": "Ƙara rajistar kasuwanci ta CAC don ɗaga ta zuwa ₦20m.",
-  "t1mAccountLimit": "Iyakar asusu ₦1m",
+  "addCacBusinessRegistrationToRaise": "Ƙara rajistar kasuwanci ta CAC don ɗaga ta zuwa {p0}.",
+  "@addCacBusinessRegistrationToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "t1mAccountLimit": "Iyakar asusu {p0}",
+  "@t1mAccountLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "neverSmsFaceIdCoversLog": "Ba SMS ko kaɗan. Face ID ne ake amfani da shi wajen shiga da sakin kuɗi.",
   "codesBy": "Lambobi ta {p0}",
   "faceIdOrFingerprintIsNeeded": "Ana buƙatar Face ID ko zanen yatsa don ci gaba",

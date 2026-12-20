@@ -1,3 +1,4 @@
+import 'package:cleer/ui/storefront/share/phone_numbers.dart';
 import 'package:cleer/ui/first_deal/first_deal_screens.dart';
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
@@ -511,7 +512,7 @@ class _WhatsAppBanner extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.green200)),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => launchUrl(Uri.https('wa.me', '/$number', {'text': 'hi'}), mode: LaunchMode.externalApplication),
+          onTap: () => launchUrl(waLink(number, tr.home2WhatsAppHello), mode: LaunchMode.externalApplication),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(children: [

@@ -1938,7 +1938,14 @@
     }
   },
   "verifyWithNinOrBvn": "Jiri NIN ma ọ bụ BVN kwado",
-  "addYourBusinessCac20mLimit": "Tinye achụmnta ego gị (CAC) · oke ₦20m",
+  "addYourBusinessCac20mLimit": "Tinye achụmnta ego gị (CAC) · oke {p0}",
+  "@addYourBusinessCac20mLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "startAbout2Minutes": "Malite · ihe dị ka nkeji 2",
   "nigerianLawRequiresUsToVerify": "Iwu Naịjirịa chọrọ ka anyị lelee onye na-eziga ego na onye na-anata ya. Anyị na-eji NIMC elele NIN gị ma ọ bụ jiri NIBSS lelee BVN gị, anyị anaghịkwa egosi ya onye ọ bụla. Anyị na-edebe naanị ọnụọgụ 4 ikpeazụ.",
   "whyWeAsk": "Ihe mere anyị ji ajụ",
@@ -1955,8 +1962,22 @@
   },
   "idVerified": "E kwadoro ID",
   "verifyYourId": "Kwado ID gị",
-  "addYourCacBusinessToRaise": "Tinye achụmnta ego CAC gị ka i bulie ya ruo ₦20,000,000 →",
-  "verifyYourNinToRaiseYour": "Kwado NIN gị ka i bulie oke gị ruo ₦50,000 →",
+  "addYourCacBusinessToRaise": "Tinye achụmnta ego CAC gị ka i bulie ya ruo {p0} →",
+  "@addYourCacBusinessToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyYourNinToRaiseYour": "Kwado NIN gị ka i bulie oke gị ruo {p0} →",
+  "@verifyYourNinToRaiseYour": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "verifyBusiness": "Kwado achụmnta ego",
   "verifyNin2Minutes": "Kwado NIN · nkeji 2",
   "isMoreThanYourRemaining": "{p0} karịrị {p1} fọdụụrụ gị. ",
@@ -2049,10 +2070,24 @@
       }
     }
   },
-  "yourRegisteredBusinessBadgeIsLive": "Baajị “Achụmnta ego e debanyere aha” gị na-apụta ugbu a n’ụlọ ahịa gị na njikọ ịkwụ ụgwọ gị. Oke akaụntụ: ₦20m.",
+  "yourRegisteredBusinessBadgeIsLive": "Baajị “Achụmnta ego e debanyere aha” gị na-apụta ugbu a n’ụlọ ahịa gị na njikọ ịkwụ ụgwọ gị. Oke akaụntụ: {p0}.",
+  "@yourRegisteredBusinessBadgeIsLive": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "underReview": "A na-elele ya",
   "businessVerified": "E kwadoro achụmnta ego",
-  "showARegisteredBusinessBadgeOn": "Gosi baajị “Achụmnta ego e debanyere aha” n’ụlọ ahịa gị na njikọ gị, bulie oke akaụntụ gị ruo ₦20m ma nata ego gị n’akaụntụ achụmnta ego.",
+  "showARegisteredBusinessBadgeOn": "Gosi baajị “Achụmnta ego e debanyere aha” n’ụlọ ahịa gị na njikọ gị, bulie oke akaụntụ gị ruo {p0} ma nata ego gị n’akaụntụ achụmnta ego.",
+  "@showARegisteredBusinessBadgeOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "sellAsARegisteredBusiness": "Ree dịka achụmnta ego e debanyere aha",
   "businessVerification": "Nkwado achụmnta ego",
   "submitForReview": "Zipụ ka e lelee ya",
@@ -2141,8 +2176,22 @@
   },
   "theUsualRuleForAnyNew": "Iwu a na-agbaso maka ụlọ akụ nnata ego ọhụrụ ọ bụla, ka onye weghaara akaụntụ gị ghara inwe ike ibupụ ego dị na ya.",
   "t24hHoldOnYourFirstPayout": "Nchere awa 1 n’ego mbụ ị ga-anata",
-  "addCacBusinessRegistrationToRaise": "Tinye ndebanye aha achụmnta ego CAC ka i bulie ya ruo ₦20m.",
-  "t1mAccountLimit": "Oke akaụntụ ₦1m",
+  "addCacBusinessRegistrationToRaise": "Tinye ndebanye aha achụmnta ego CAC ka i bulie ya ruo {p0}.",
+  "@addCacBusinessRegistrationToRaise": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "t1mAccountLimit": "Oke akaụntụ {p0}",
+  "@t1mAccountLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "neverSmsFaceIdCoversLog": "Ọ dịghị SMS ma ọlị. Face ID na-ahụ maka mbanye na nhapụ ego.",
   "codesBy": "Koodu site na {p0}",
   "@codesBy": {
