@@ -187,7 +187,10 @@ web() {
   "$ft/bin/python" scripts/trim-icon-fonts.py apps/cleer_user/build/web apps/cleer_user/lib packages/cleer_ui/lib
   # The host compresses files only up to 10 MB. Above that the app script goes out at full size (5 times the download).
   local main_bytes; main_bytes=$(wc -c < apps/cleer_user/build/web/main.dart.js)
-  if (( main_bytes >= 9800000 )); then
+  # The margin can be narrowed for one deploy with CLEER_MAIN_JS_MAX (never to 10 MB or more).
+  local main_max="${CLEER_MAIN_JS_MAX:-9800000}"
+  if (( main_max >= 10000000 )); then echo "CLEER_MAIN_JS_MAX must stay under 10 MB" >&2; exit 1; fi
+  if (( main_bytes >= main_max )); then
     echo "main.dart.js is $main_bytes bytes: too close to the 10 MB compression limit. Move more code into deferred imports." >&2
     exit 1
   fi
