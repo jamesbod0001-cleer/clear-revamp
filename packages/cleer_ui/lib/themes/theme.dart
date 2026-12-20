@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/tokens/color_extension.dart';
 import 'package:cleer_ui/themes/tokens/typography_extensions.dart';
@@ -208,8 +209,16 @@ abstract class AppTheme {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Dimens.radius.r8),
       ),
-    ),
+    ).copyWith(backgroundBuilder: _gloss),
   );
+
+  /// Gloss on every filled button, whatever its colour or corner: a light fade over the top, drawn inside the
+  /// button's own shape. A button that is off stays flat.
+  static Widget _gloss(BuildContext context, Set<WidgetState> states, Widget? child) {
+    if (states.contains(WidgetState.disabled)) return child ?? const SizedBox.shrink();
+    final shape = context.findAncestorWidgetOfExactType<Material>()?.shape ?? const RoundedRectangleBorder();
+    return DecoratedBox(decoration: ShapeDecoration(shape: shape, gradient: AppColors.buttonGlossGradient), child: child);
+  }
 
   static final _outlinedButtonTheme = OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(

@@ -41,6 +41,9 @@ abstract final class AppColors {
   static const Color splashTileLine = Color(0x24FAFAFA);
   /// The soft shadow under a hero card.
   static const Color heroShadow = Color(0x33030551);
+  /// The light that sits on the top half of every filled button (prototype v2 gloss), fading to nothing.
+  static const Color buttonGloss = Color(0x47FFFFFF);
+  static const LinearGradient buttonGlossGradient = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [buttonGloss, Color(0x00FFFFFF)]);
   static const LinearGradient heroGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [heroTop, heroBottom]);
   static const Color amberBright = Color(0xFFE8A317);
   static const Color amberStrong = Color(0xFFB86E00);
