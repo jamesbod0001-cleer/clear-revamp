@@ -985,3 +985,24 @@ test('a photo or file is never taken as proof of payment: the bank is the only p
     assert.match(h.sent.at(-1).text, /Reply \*AGENT\*/);
   }
 });
+
+test('a buyer with an account sends a seller’s code: Agree and pay stays in the chat with a bank account number', async () => {
+  const offer = { item: 'Ankara dress', amount: 25000, seller: 'Tunde B.', verified: true, url: 'https://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH' };
+  const deal = { id: 'deal-0001-abcd', senderId: USER, status: 'AWAITING_FUNDING', amount: 25000, description: 'Ankara dress', deliveryChoice: 'SELF' };
+  const joined: string[] = [];
+  const h = harness({ dealOffer: async () => offer, pay: {
+    join: async (userId: string, code: string) => { joined.push(`${userId}:${code}`); return deal.id; }, deal: async () => deal, total: () => 25200,
+    customer: async () => 'cus_1', account: async () => ({ accountNumber: '9912345678', bankName: 'Wema Bank', amount: 25200 }) } });
+  await h.say('I want to pay for Ankara dress (7q2k-abcd-efgh)');
+  const card = h.sent.at(-1);
+  assert.deepEqual(card.interactive.options.map((o: { id: string }) => o.id), ['wa_offer:7Q2K-ABCD-EFGH', 'wa_offerlink:7Q2K-ABCD-EFGH', 'wa_menu']);
+  assert.match(card.interactive.body, /^Tunde B\. \(ID verified\) is selling: \*Ankara dress\* · ₦25,000\./);
+  assert.deepEqual(joined, [], 'nothing is agreed until the tap');
+  await h.say('1');
+  assert.deepEqual(joined, [`${USER}:7Q2K-ABCD-EFGH`]);
+  assert.deepEqual(h.sent.slice(-3).map((s: { text: string }) => s.text.split('\n')[0]), ['*Agreed. Pay ₦25,200 by bank transfer*', '9912345678',
+    'Send exactly *₦25,200*, fees included. I’ll confirm here the moment the bank tells us. No screenshot needed.']);
+  // The other button is the page, for card or USSD.
+  await h.say('Pay on Cleer', 'wa_offerlink:7Q2K-ABCD-EFGH');
+  assert.equal(h.sent.at(-1).text, 'Pay by card, USSD or transfer on Cleer:\nhttps://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH');
+});

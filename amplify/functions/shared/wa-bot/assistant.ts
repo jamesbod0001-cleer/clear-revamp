@@ -14,6 +14,7 @@ import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
 import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { saleStart, saleStep } from './sale-flow';
+import { payInChat, type PayDeps } from './pay-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
@@ -75,6 +76,8 @@ export interface AssistantDeps {
    * agree and pay, no account"). Null unless it is open to anyone with the link and still waiting for its buyer.
    */
   dealOffer?(code: string): Promise<{ item: string; amount: number; seller: string; verified: boolean; url: string } | null>;
+  /** Agree and pay by bank transfer inside the chat, for a buyer with a Cleer account (pay-flow.ts). */
+  pay?: Omit<PayDeps, 'limit' | 'webBase' | 'now'>;
   /** Svc-9: starting a deal from a voice note (WHATSAPP_VOICE_DEALS_ENABLED). Needs [create] too. */
   voice?: VoiceDeps;
   /** Optional seller text-to-draft, using the same metered and redacted extraction as voice. */
@@ -221,7 +224,7 @@ export class WhatsAppAssistant {
       for (const line of await shopReplyTurn(m.number, text, asks, this.d.shop!)) out.push({ text: line });
     } else if (!link && this.d.dealOffer && CODE.test(text) && text.trim().length <= 200) {
       // A buyer with no account sends the seller's code (or the ready-made message carrying it): the deal, and where to pay.
-      out.push({ text: await this.dealOfferReply(m.number, CODE.exec(text)![1].toUpperCase()) }); session = null;
+      out.push({ text: await this.dealOfferReply(m.number, CODE.exec(text)![1].toUpperCase(), !!this.d.pay) }); session = null;
     } else if (!link && this.d.signup) {
       // Prototype v2: with sign-up in chat on, a new number's first message ("Hi Cleer") gets the welcome and its three
       // choices, not a link to go and connect an account.
@@ -398,7 +401,7 @@ export class WhatsAppAssistant {
   }
 
   /** What a buyer is told about a seller's deal before paying, and the one place to pay. */
-  private async dealOfferReply(number: string, code: string): Promise<string> {
+  private async dealOfferReply(number: string, code: string, canJoin = false): Promise<string> {
     const none = `We couldn’t find an open deal *${code}*. Check the code with the seller. Only ever pay on ${this.d.webBase.replace(/^https:\/\//, '')}.`;
     if (!(await this.d.limit('waDealOffer', number, 10, 3600))) return 'Too many lookups just now. Try again later, or reply *AGENT*.';
     const offer = await this.d.dealOffer!(code).catch(() => null);
@@ -408,7 +411,18 @@ export class WhatsAppAssistant {
       `${offer.seller || 'The seller'}${offer.verified ? ' (ID verified)' : ''} is selling: *${offer.item}* · ${naira(offer.amount)}.`,
       'You see it before the seller is paid: your money is held until you receive it and check it.', '',
       '*Agree and pay safely here:*', offer.url, '',
-      '_No app needed. You do not need to send a screenshot: the bank tells us when you pay. We never ask for your PIN or a code in chat._'].join('\n');
+      '_No app needed. You do not need to send a screenshot: the bank tells us when you pay. We never ask for your PIN or a code in chat._',
+      ...(canJoin ? ['', 'Rather pay right here in WhatsApp? Send *hi* to join Cleer (once, about 2 minutes), then send this code again.'] : [])].join('\n');
+  }
+
+  /** For a buyer with a Cleer account: the same offer with one button, *Agree and pay*, that stays in the chat. */
+  private async dealOfferCard(number: string, code: string): Promise<Outgoing> {
+    const text = await this.dealOfferReply(number, code);
+    if (!this.d.pay || !text.startsWith('*Hi, this is')) return { text };
+    const body = [...text.split('\n').slice(1, 3), '', 'Tap *Agree and pay* for a bank account number right here. Card or USSD: tap *Pay on Cleer*.'].join('\n');
+    const card: WhatsAppInteractive = { kind: 'buttons', header: HEADER, body, footer: FOOTER,
+      options: [{ id: `wa_offer:${code}`, title: 'Agree and pay' }, { id: `wa_offerlink:${code}`, title: 'Pay on Cleer' }, { id: 'wa_menu', title: 'Not now' }] };
+    return { text: menuText(card), interactive: card };
   }
 
   private async signup(m: Incoming, text: string, session: WaSession | null): Promise<{ out: Outgoing[]; session: WaSession | null; userId?: string }> {
@@ -530,6 +544,12 @@ export class WhatsAppAssistant {
     let choice = m.choiceId;
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
     const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
+    // A seller's offer the buyer was just shown: agree and pay by transfer in the chat, or the link to Cleer's page.
+    const offered = /^wa_offer(link)?:([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)$/.exec(choice ?? '');
+    if (offered && offered[1]) return { out: [{ text: `Pay by card, USSD or transfer on Cleer:\n${this.d.webBase}/a/${offered[2]}` }], session: null, handoff: false };
+    if (offered && this.d.pay) {
+      return { out: await payInChat(userId, offered[2], { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now }), session: null, handoff: false };
+    }
     if (!choice && idle && this.d.sellerText) choice = transactionMenuRequest(text);
     if (!choice && idle && /^(cancel (my )?order|i want to cancel|cancel (my )?deal)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:askcancel';
     if (!choice && idle && /^(i can(no|’|')?t send( it| this)?|can(no|’|')?t send)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:cantsend';
@@ -539,7 +559,10 @@ export class WhatsAppAssistant {
       const deal = (await this.d.deals(userId)).find(a => a.shortCode === typedCode);
       if (deal) choice = `wa_deal:${deal.id}`;
       // Not one of their own deals: a seller's code someone forwarded to them.
-      else if (idle && this.d.dealOffer) return { out: [{ text: await this.dealOfferReply(m.number, typedCode) }], session, handoff: false };
+      else if (idle && this.d.dealOffer) {
+        const card = await this.dealOfferCard(m.number, typedCode);
+        return { out: [card], session: card.interactive ? { step: 'menu', options: optionIds(card.interactive) } : session, handoff: false };
+      }
     }
     // In the middle of "Start a deal" the person is typing answers, so only the short exact words leave it.
     const answering = !!session?.step?.startsWith('c_');

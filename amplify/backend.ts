@@ -26,6 +26,7 @@ import { Rule, Schedule, RuleTargetInput } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import { Duration, RemovalPolicy } from 'aws-cdk-lib/core';
 import { previewAgreement } from './functions/preview-agreement/resource';
+import { joinAgreement } from './functions/join-agreement/resource';
 import { logAgreementStatus } from './functions/log-agreement-status/resource';
 import { logMilestoneStatus } from './functions/log-milestone-status/resource';
 import { logDisputeStatus } from './functions/log-dispute-status/resource';
@@ -79,7 +80,7 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway, linkPreview, waCard,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation,
+  monthlyStatements, flutterwaveProxy, joinAgreement, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation,
 });
 
 if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
@@ -454,6 +455,12 @@ s3Read(backend.verifyBusiness, ['kyb/']);
 backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [`${bucket.bucketArn}/kyc/wa/*`] }));
 (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('VERIFY_IDENTITY_FUNCTION', backend.verifyIdentity.resources.lambda.functionName);
 backend.verifyIdentity.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+// Agree and pay in the chat (shared/wa-bot/pay-flow.ts): the assistant joins the deal and asks for the one-time bank
+// account through the app's own two functions, as that buyer, so every payment rule stays where it is.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('JOIN_AGREEMENT_FUNCTION', backend.joinAgreement.resources.lambda.functionName);
+backend.joinAgreement.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('PAYMENT_PROXY_FUNCTION', backend.flutterwaveProxy.resources.lambda.functionName);
+backend.flutterwaveProxy.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);

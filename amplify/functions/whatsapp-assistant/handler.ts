@@ -28,6 +28,8 @@ import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { waIdAction } from '../shared/wa-bot/id-page';
 import { waBankAction } from '../shared/wa-bot/bank-page';
+import type { PayDeps } from '../shared/wa-bot/pay-flow';
+import { collectTotal } from '../shared/level-perks';
 import type { BankDeps } from '../shared/wa-bot/bank-flow';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { randomBytes } from 'node:crypto';
@@ -155,6 +157,20 @@ async function verifyIdentityAs(sub: string, input: { nin: string; idType: 'NIN'
 }
 const s3 = new S3Client({});
 
+/** Another Cleer function, run as this customer. Refusals come back as the app's own "CODE|message". */
+async function invokeAs(fn: string | undefined, sub: string, args: Record<string, unknown>) {
+  if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse',
+    Payload: Buffer.from(JSON.stringify({ arguments: args, identity: { sub, claims: { sub }, groups: [] }, source: 'whatsapp-assistant' })) }));
+  const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
+  if (r.FunctionError) throw new Error(typeof body?.errorMessage === 'string' ? body.errorMessage : 'TRY_AGAIN|That didn’t go through. Try again.');
+  if (typeof body !== 'string') return body;
+  try { return JSON.parse(body); } catch { return body; }
+}
+/** The payment provider, only through the app's own proxy and its checks (flutterwave-proxy), as this customer. */
+const paymentAs = (sub: string, method: string, endpoint: string, payload: Record<string, unknown>, headers?: Record<string, string>) =>
+  invokeAs(process.env.PAYMENT_PROXY_FUNCTION, sub, { method, endpoint, payload: JSON.stringify(payload), headers: headers ? JSON.stringify(headers) : null });
+
 async function clientWrite(payload: Record<string, any>) {
   const fn = process.env.CLIENT_WRITE_FUNCTION;
   if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
@@ -215,6 +231,37 @@ async function asUser(userId: string, action: string, input: Record<string, unkn
     info: { fieldName: 'clientWrite' }, source: 'whatsapp-assistant' });
 }
 /** Adding the seller's own bank account in chat (shared/wa-bot/bank-flow.ts): the app's name rule, then the saved account. */
+/** Agree and pay in the chat (shared/wa-bot/pay-flow.ts). The same calls, with the same bodies, as the app's bank-transfer checkout. */
+const payDeps: Omit<PayDeps, 'limit' | 'webBase' | 'now'> = {
+  join: async (userId, shortCode) => String(await invokeAs(process.env.JOIN_AGREEMENT_FUNCTION, userId, { shortCode }) ?? ''),
+  deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
+  total: deal => collectTotal(deal as any),
+  customer: async userId => {
+    const r: any = await asUser(userId, 'paymentCustomer', {});
+    const have = (typeof r === 'string' ? JSON.parse(r) : r)?.id;
+    if (typeof have === 'string' && have) return have;
+    const u: any = (await client.models.User.get({ id: userId })).data;
+    const digits = String(u?.phoneNumber ?? '').replace(/\D/g, '');
+    // Chat numbers are Nigerian; any other number keeps its own country code, as the app splits it.
+    const code = digits.startsWith('234') ? 3 : digits.startsWith('1') || digits.startsWith('7') ? 1 : 3;
+    if (digits.length < 8) throw new Error('NO_PHONE|There’s no phone number on your Cleer account. Reply AGENT.');
+    const made: any = await paymentAs(userId, 'POST', '/customers', {
+      email: `${userId}@cleerpayments.com`,
+      name: { first: String(u?.legalFirstName ?? u?.firstName ?? ''), last: String(u?.legalLastName ?? u?.lastName ?? '') },
+      phone: { country_code: digits.slice(0, code), number: digits.slice(code).replace(/^0/, '') }, meta: { cleer_id: userId },
+    }, { 'X-Idempotency-Key': randomBytes(16).toString('hex') });
+    const id = made?.data?.id;
+    if (typeof id !== 'string' || !id) throw new Error('PAYMENT_PROFILE_MISSING');
+    return id;
+  },
+  account: async (userId, deal, customerId, total, reference) => {
+    const r: any = await paymentAs(userId, 'POST', '/virtual-accounts', { reference, customer_id: customerId, amount: total, currency: 'NGN', account_type: 'dynamic', meta: { cleer_agreement_id: deal.id } });
+    const v = r?.data ?? {};
+    if (!/^\d{10}$/.test(String(v.account_number ?? ''))) throw new Error('PAYMENT_ACCOUNT_MISSING');
+    return { accountNumber: String(v.account_number), bankName: String(v.account_bank_name ?? '').slice(0, 60),
+      ...(typeof v.account_expiration_datetime === 'string' ? { expiresAt: v.account_expiration_datetime } : {}), ...(Number.isFinite(Number(v.amount)) ? { amount: Number(v.amount) } : {}) };
+  },
+};
 const bankDeps: BankDeps = {
   banks: () => nigerianBanks(),
   check: async (userId, accountNumber, bankCode) => {
@@ -379,6 +426,8 @@ function assistantFor() {
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     bank: bankDeps,
+    // Off unless this environment's deploy turned it on (WHATSAPP_PAY_IN_CHAT).
+    pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' && process.env.PAYMENT_PROXY_FUNCTION && process.env.JOIN_AGREEMENT_FUNCTION ? payDeps : undefined,
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
     mediaBase: cardBase(),
