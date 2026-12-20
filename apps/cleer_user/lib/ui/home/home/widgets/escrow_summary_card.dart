@@ -94,9 +94,10 @@ class EscrowSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    const divider = AppColors.border;
-    const label = AppColors.grey700;
-    const ink = AppColors.secondary;
+    // The whole card is navy (prototype v2): its lines, labels and figures are the on-hero colours.
+    const divider = AppColors.onHeroFaint;
+    const label = AppColors.onHeroSoft;
+    const ink = AppColors.onHero;
     final openDeals = stageCounts.values.fold(0, (total, count) => total + count);
     final limitUsed = limitUsedFraction?.clamp(0.0, 1.0).toDouble();
 
@@ -139,7 +140,7 @@ class EscrowSummaryCard extends StatelessWidget {
                         style: context.typo.bodyMedium.copyWith(color: ink, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
                   ]),
                 ),
-                const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey600),
+                const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.onHeroSoft),
               ]),
             ),
           ),
@@ -148,9 +149,11 @@ class EscrowSummaryCard extends StatelessWidget {
     return Skeletonizer(
       enabled: isLoading && !hasError,
       child: Material(
-        color: Colors.white,
+        color: AppColors.heroBottom,
+        elevation: 6,
+        shadowColor: AppColors.heroShadow,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.brandLine)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Container(
             decoration: const BoxDecoration(gradient: AppColors.heroGradient),
@@ -238,9 +241,9 @@ class EscrowSummaryCard extends StatelessWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: divider))),
               child: IntrinsicHeight(
                 child: Row(children: [
-                  stat('$needsActionCount', tr.needsYourActionTitle, AppColors.brandDeep, onNeedsActionTap, PhosphorIconsFill.bellRinging),
+                  stat('$needsActionCount', tr.needsYourActionTitle, AppColors.primary, onNeedsActionTap, PhosphorIconsFill.bellRinging),
                   const VerticalDivider(width: 1, thickness: 1, color: divider),
-                  stat('$awaitingOtherPartyCount', tr.awaitingOthers, AppColors.amberStrong, onAwaitingTap, PhosphorIconsFill.hourglassMedium),
+                  stat('$awaitingOtherPartyCount', tr.awaitingOthers, AppColors.primaryBlue, onAwaitingTap, PhosphorIconsFill.hourglassMedium),
                 ]),
               ),
             ),
@@ -261,14 +264,14 @@ class EscrowSummaryCard extends StatelessWidget {
                         key: const ValueKey('home-all-deals'),
                         onTap: onAllDealsTap,
                         child: Text(tr.homeAllDeals,
-                            style: context.typo.bodySmall.copyWith(color: AppColors.brandDeep, fontSize: 11, fontWeight: FontWeight.w600, height: 1.3)),
+                            style: context.typo.bodySmall.copyWith(color: AppColors.onHero, fontSize: 11, fontWeight: FontWeight.w600, height: 1.3)),
                       ),
                     ]),
                   ),
                   Row(children: [
                     stagePill(HomeDealStage.agreed, tr.homeStageAgreed(stageCounts[HomeDealStage.agreed] ?? 0), AppColors.amberTint, AppColors.amberText),
                     const Gap(6),
-                    stagePill(HomeDealStage.held, tr.homeStageHeld(stageCounts[HomeDealStage.held] ?? 0), AppColors.brandTint, ink),
+                    stagePill(HomeDealStage.held, tr.homeStageHeld(stageCounts[HomeDealStage.held] ?? 0), AppColors.brandTint, AppColors.secondary),
                     const Gap(6),
                     stagePill(HomeDealStage.toCheck, tr.homeStageToCheck(stageCounts[HomeDealStage.toCheck] ?? 0), AppColors.successLight, AppColors.success),
                     const Gap(6),
@@ -282,7 +285,7 @@ class EscrowSummaryCard extends StatelessWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: divider))),
               child: IntrinsicHeight(
                 child: Row(children: [
-                  if (levelName != null) stat(levelName!, tr.cleerLevel, AppColors.brandDeep, onLevelTap, PhosphorIconsFill.medal),
+                  if (levelName != null) stat(levelName!, tr.cleerLevel, AppColors.primary, onLevelTap, PhosphorIconsFill.medal),
                   if (levelName != null && limitUsed != null) const VerticalDivider(width: 1, thickness: 1, color: divider),
                   if (limitUsed != null)
                     Expanded(
@@ -292,7 +295,7 @@ class EscrowSummaryCard extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Row(children: [
-                            const PhosphorIcon(PhosphorIconsFill.gauge, size: 18, color: AppColors.brandDeep),
+                            const PhosphorIcon(PhosphorIconsFill.gauge, size: 18, color: AppColors.primary),
                             const Gap(8),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -305,14 +308,14 @@ class EscrowSummaryCard extends StatelessWidget {
                                   label: limitUsedLabel,
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(5),
-                                    child: LinearProgressIndicator(value: limitUsed, minHeight: 5, color: AppColors.brandDeep, backgroundColor: AppColors.surfaceSoft),
+                                    child: LinearProgressIndicator(value: limitUsed, minHeight: 5, color: AppColors.primary, backgroundColor: AppColors.onHeroFaint),
                                   ),
                                 ),
                               ]),
                             ),
                             if (onLimitTap != null) ...[
                               const Gap(8),
-                              const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey600),
+                              const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.onHeroSoft),
                             ],
                           ]),
                         ),
@@ -322,10 +325,10 @@ class EscrowSummaryCard extends StatelessWidget {
               ),
             ),
           Container(
-            decoration: const BoxDecoration(color: AppColors.surfaceMuted, border: Border(top: BorderSide(color: divider))),
+            decoration: const BoxDecoration(color: AppColors.blackA20, border: Border(top: BorderSide(color: divider))),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(children: [
-              const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 11, color: AppColors.success),
+              const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 11, color: AppColors.primary),
               const Gap(6),
               Expanded(
                 child: FittedBox(

@@ -40,6 +40,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Home, laid out like the prototype: greeting header, protected-funds card,
 /// start-a-transaction, needs-your-action, then setup checklist or recent activity.
@@ -81,6 +82,7 @@ class HomeScreen extends HookConsumerWidget {
     final summary = protectedState.value ?? const HomeDealSummary();
     final limit = ref.watch(accountLimitProvider).value;
     final activityState = ref.watch(userActivitiesProvider);
+    final whatsAppChat = guest ? null : ref.watch(paymentConfigurationProvider).value?['whatsAppChat'] as String?;
     final activities = activityState.value?.items ?? const <Activity>[];
     final eligibility = ref.watch(storefrontEligibilityProvider).value;
     final completed = eligibility?.completedCount ?? 0;
@@ -146,54 +148,12 @@ class HomeScreen extends HookConsumerWidget {
                         onProfile: () => ProfileRoute().go(context),
                       ),
                       const Gap(20),
-                      const FindProductBar(),
-                      const Gap(20),
+                      // Prototype v2 order: what needs you first, then the two actions, then the balance card.
                       // Shops the buyer asked on Find a product, while any request is open.
                       const ProductRequestsHomeCard(),
                       if (legacyGate) ...[
                         LegacyNinBanner(firstTime: (limit?.idRequired ?? false) && limit?.used == 0),
                         const Gap(20),
-                      ],
-                      EscrowSummaryCard(
-                        currentlyProtectedAmount: summary.paidByYou,
-                        paidDealCount: summary.paidDealCount,
-                        comingToYouAmount: summary.comingToYou,
-                        onComingToYouTap: () => openAgreements(OngoingAgreementFilter.receiving),
-                        stageCounts: summary.stages,
-                        onStageTap: (stage) => openAgreements(stage == HomeDealStage.dispute ? OngoingAgreementFilter.disputed : OngoingAgreementFilter.all),
-                        onAllDealsTap: () => openAgreements(OngoingAgreementFilter.all),
-                        // A new account has used none of its limit, so the bar would only add an empty row.
-                        limitUsedFraction: isNewUser ? null : limit?.usedFraction,
-                        // With no allowance yet there is nothing used to show: the line says what to do instead.
-                        limitUsedLabel: limit == null || amountsHidden ? null : limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
-                        amountsHidden: amountsHidden,
-                        onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
-                        // Verifying is what raises a limit, so the bar leads there: ID first, then the business check.
-                        onLimitTap: limit == null || limit.tier == KycTier.business
-                            ? null
-                            : () => limit.tier == KycTier.phone ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context),
-                        trustScore: score,
-                        needsActionCount: needsAction.length,
-                        awaitingOtherPartyCount: awaiting.length,
-                        isNewAccount: isNewUser,
-                        isLoading: isLoading,
-                        hasError: (ongoingState.hasError && !ongoingState.hasValue) || (protectedState.hasError && !protectedState.hasValue),
-                        onRetry: refresh,
-                        levelName: isNewUser ? null : level?.name,
-                        onNeedsActionTap: () => openAgreements(OngoingAgreementFilter.needsAction),
-                        onAwaitingTap: () => openAgreements(OngoingAgreementFilter.awaitingOtherParty),
-                        onTrustScoreTap: openTrust,
-                        onWalletTap: () => WalletRoute().push(context),
-                        onLevelTap: () => LevelsRoute().push(context),
-                      ),
-                      const Gap(20),
-                      // For someone who has used Cleer before: the next level, shop orders to repeat, and what is
-                      // coming up. Each shows only when it has something to say.
-                      if (!isNewUser && !isLoading) ...[
-                        HomeLevelProgress(current: currentLevel, completed: completed),
-                        const HomeBuyAgain(),
-                        const HomeComingUp(),
-                        const Gap(8),
                       ],
                       if (needsAction.isNotEmpty) ...[
                         _SectionTitle(
@@ -212,6 +172,34 @@ class HomeScreen extends HookConsumerWidget {
                       const ServiceNoticeBanner(),
                       const QuickActionsSection(),
                       const Gap(20),
+                      // The balance card carries the held amount and the two counts only. Deal stages, level and
+                      // limit are under "More".
+                      EscrowSummaryCard(
+                        currentlyProtectedAmount: summary.paidByYou,
+                        paidDealCount: summary.paidDealCount,
+                        comingToYouAmount: summary.comingToYou,
+                        onComingToYouTap: () => openAgreements(OngoingAgreementFilter.receiving),
+                        amountsHidden: amountsHidden,
+                        onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
+                        trustScore: score,
+                        needsActionCount: needsAction.length,
+                        awaitingOtherPartyCount: awaiting.length,
+                        isNewAccount: isNewUser,
+                        isLoading: isLoading,
+                        hasError: (ongoingState.hasError && !ongoingState.hasValue) || (protectedState.hasError && !protectedState.hasValue),
+                        onRetry: refresh,
+                        onNeedsActionTap: () => openAgreements(OngoingAgreementFilter.needsAction),
+                        onAwaitingTap: () => openAgreements(OngoingAgreementFilter.awaitingOtherParty),
+                        onTrustScoreTap: openTrust,
+                        onWalletTap: () => WalletRoute().push(context),
+                      ),
+                      const Gap(12),
+                      // Only while Cleer answers on WhatsApp (the number comes with the payment settings).
+                      if (whatsAppChat != null) ...[
+                        _WhatsAppBanner(number: whatsAppChat),
+                        const Gap(12),
+                      ],
+                      const Gap(8),
                       if (isNewUser) ...[
                         // Someone with no deals yet is offered the guided first deal.
                         FirstDealCard(firstName: guest ? null : user?.firstName),
@@ -236,6 +224,45 @@ class HomeScreen extends HookConsumerWidget {
                               _ActivityRow(activity: a, onTap: a.id == null ? null : () => ActivityDetailRoute(id: a.id!).push(context)),
                           ]),
                       ],
+                      const Gap(12),
+                      _LinkRow(
+                        key: const Key('home-help'),
+                        icon: PhosphorIconsBold.headset,
+                        title: tr.home2Help,
+                        subtitle: tr.home2HelpSub,
+                        onTap: () => HelpSupportRoute().push(context),
+                      ),
+                      const Gap(12),
+                      _More(children: [
+                        const FindProductBar(),
+                        const Gap(12),
+                        const HomeToolLinks(),
+                        const Gap(12),
+                        _Card(children: [
+                          _MoreTile(icon: PhosphorIconsBold.handshake, title: tr.home2AllDeals, onTap: () => openAgreements(OngoingAgreementFilter.all)),
+                          if (!isNewUser && level != null)
+                            _MoreTile(icon: PhosphorIconsBold.medal, title: tr.cleerLevel, value: level.name, onTap: () => LevelsRoute().push(context)),
+                          if (limit != null && !amountsHidden)
+                            _MoreTile(
+                              key: const Key('home-limit-used'),
+                              icon: PhosphorIconsBold.gauge,
+                              title: tr.home2Limit,
+                              value: limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+                              // Verifying is what raises a limit, so the row leads there: ID first, then the business check.
+                              onTap: limit.tier == KycTier.business
+                                  ? null
+                                  : () => limit.tier == KycTier.phone ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context),
+                            ),
+                        ]),
+                        // For someone who has used Cleer before: the next level, shop orders to repeat, and what is
+                        // coming up. Each shows only when it has something to say.
+                        if (!isNewUser && !isLoading) ...[
+                          const Gap(12),
+                          HomeLevelProgress(current: currentLevel, completed: completed),
+                          const HomeBuyAgain(),
+                          const HomeComingUp(),
+                        ],
+                      ]),
                       const Gap(20),
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: AppColors.green700),
@@ -387,8 +414,8 @@ class _AlertRow extends StatelessWidget {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(15)),
-            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: AppColors.secondary, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
+            decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.circular(15)),
+            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: AppColors.onHero, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
           ),
         ]),
       ),
@@ -468,5 +495,135 @@ class _NoActivity extends StatelessWidget {
           Text(tr.yourFirstTransactionWillShowUpHere,
               textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
         ]),
+      );
+}
+
+
+/// "Use Cleer in WhatsApp": opens a chat with Cleer's own number.
+class _WhatsAppBanner extends StatelessWidget {
+  const _WhatsAppBanner({required this.number});
+  final String number;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        key: const Key('home-whatsapp'),
+        color: AppColors.successLight,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.green200)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => launchUrl(Uri.https('wa.me', '/$number', {'text': 'hi'}), mode: LaunchMode.externalApplication),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
+                child: const Center(child: PhosphorIcon(PhosphorIconsFill.whatsappLogo, size: 22, color: AppColors.secondary)),
+              ),
+              const Gap(12),
+              Expanded(
+                child: Text(tr.home2WhatsApp,
+                    style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+              ),
+              const Gap(8),
+              const PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.success),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// A white row that leads somewhere: an icon, a title, a line under it and an arrow.
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.trailing});
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: context.color.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              PhosphorIcon(icon, size: 22, color: AppColors.secondary),
+              const Gap(12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+                  const Gap(2),
+                  Text(subtitle, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
+                ]),
+              ),
+              const Gap(8),
+              trailing ?? const PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.secondary),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// "More": closed until tapped, so Home opens on what to do next. Search, the tool links, deals, level and limit.
+class _More extends StatefulWidget {
+  const _More({required this.children});
+  final List<Widget> children;
+
+  @override
+  State<_More> createState() => _MoreState();
+}
+
+class _MoreState extends State<_More> {
+  bool open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _LinkRow(
+          key: const Key('home-more'),
+          icon: PhosphorIconsBold.squaresFour,
+          title: tr.home2More,
+          subtitle: tr.home2MoreSub,
+          onTap: () => setState(() => open = !open),
+          trailing: PhosphorIcon(open ? PhosphorIconsBold.caretUp : PhosphorIconsBold.caretDown, size: 14, color: AppColors.secondary),
+        ),
+        if (open) ...[const Gap(12), ...widget.children],
+      ]);
+}
+
+/// One line under "More": what it is, its current value when there is one, and an arrow when it leads somewhere.
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({super.key, required this.icon, required this.title, this.value, this.onTap});
+  final IconData icon;
+  final String title;
+  final String? value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            PhosphorIcon(icon, size: 18, color: AppColors.secondary),
+            const Gap(12),
+            Expanded(child: Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: AppColors.grey1000))),
+            if (value != null) ...[
+              const Gap(8),
+              Flexible(
+                child: Text(value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
+              ),
+            ],
+            if (onTap != null) ...[const Gap(8), const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey600)],
+          ]),
+        ),
       );
 }
