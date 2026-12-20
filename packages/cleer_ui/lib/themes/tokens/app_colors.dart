@@ -7,12 +7,17 @@ abstract final class AppColors {
   // theme colour: hero cards, links, selected states and icons on white. Mint ([primary]) fills main buttons only.
   // Navy ([secondary]) is the ink on white and never a large fill. Green otherwise means success.
   // Change the theme here, not in screens. (Names that say "mint", such as OnMint, mean the hero colour.)
-  static const Color brand = Color(0xFF1D4ED8);
-  static const Color brandDeep = Color(0xFF1D4ED8);
-  static const Color brandTint = Color(0xFFE8EEFF);
-  static const Color brandLine = Color(0xFFB4C6F5);
-  static const Color heroTop = Color(0xFF2453DD);
-  static const Color heroBottom = Color(0xFF1D4ED8);
+  //
+  // Owner, 19 Dec 2026 (prototype v2 approved, "rebuild to match this design exactly"): the theme colour is now the
+  // navy ink (#030551) instead of royal blue, on one faint-blue page colour (#F3F6FB) with fields #EAEEF5 and lines
+  // #E1E6EF. Navy panels and main buttons carry a light gloss (a gradient and a soft shadow, no pictures, no blur).
+  // This reverses "navy is never a large fill" above.
+  static const Color brand = Color(0xFF030551);
+  static const Color brandDeep = Color(0xFF030551);
+  static const Color brandTint = Color(0xFFEAEEF5);
+  static const Color brandLine = Color(0xFFC5CCE0);
+  static const Color heroTop = Color(0xFF151A7C);
+  static const Color heroBottom = Color(0xFF030551);
   /// White, see-through: chips and inner tiles on a royal-blue hero card.
   static const Color onHeroTile = Color(0x29FFFFFF);
   /// Second-line text on a royal-blue hero (white, softer).
@@ -30,7 +35,7 @@ abstract final class AppColors {
   static const Color onSplashSoft = Color(0xCCFFFFFF);
   static const Color onSplashFaint = Color(0x99FFFFFF);
   /// The soft shadow under a hero card.
-  static const Color heroShadow = Color(0x331D4ED8);
+  static const Color heroShadow = Color(0x33030551);
   static const LinearGradient heroGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [heroTop, heroBottom]);
   static const Color amberBright = Color(0xFFE8A317);
   static const Color amberStrong = Color(0xFFB86E00);
@@ -42,7 +47,7 @@ abstract final class AppColors {
   static const Color blue700 = Color(0xFF365287);
   static const Color blue800 = Color(0xFF1D3B75);
   static const Color blueWash = Color(0xFFF1F4FF);
-  static const Color border = Color(0xFFDDE5F2);
+  static const Color border = Color(0xFFE1E6EF);
   static const Color c0D0C0C0D = Color(0x0D0C0C0D);
   static const Color c1E050857 = Color(0x1E050857);
   static const Color cFF007443 = Color(0xFF007443);
@@ -71,7 +76,7 @@ abstract final class AppColors {
   static const Color errorLight = Color(0xFFFBEEF2);
   static const Color goldText = Color(0xFF7A5A00);
   static const Color goldTint = Color(0xFFFBE7B0);
-  static const Color grayComponent = Color(0xFFEEF3FB);
+  static const Color grayComponent = Color(0xFFEAEEF5);
   static const Color green1000 = Color(0xFF04190C);
   static const Color green200 = Color(0xFFBFF5D3);
   static const Color green700 = Color(0xFF3B935C);
@@ -88,7 +93,7 @@ abstract final class AppColors {
   static const Color grey900 = Color(0xFF2E342E);
   static const Color info = Color(0xFF0144CD);
   static const Color infoLight = Color(0xFFEBF1FC);
-  static const Color outline = Color(0xFFD9E2F0);
+  static const Color outline = Color(0xFFE1E6EF);
   static const Color primary = Color(0xFF60E491);
   static const Color primaryBlueLight = Color(0xFFC0DFFF);
   static const Color redBorder = Color(0xFFEED8D8);
@@ -102,7 +107,7 @@ abstract final class AppColors {
   static const Color warningLight = Color(0xFFEBDBC7);
   static const Color white = Color(0xFFFFFFFF);
   static const Color black = Color(0xFF000000);
-  static const Color background = Color(0xFFF5F8FE);
+  static const Color background = Color(0xFFF3F6FB);
   static const Color primaryBlue = Color(0xFF62AFFF);
   static const Color green050 = Color(0xFFEFFCF4);
   static const Color green100 = Color(0xFFDFFAE9);

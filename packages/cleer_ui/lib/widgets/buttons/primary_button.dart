@@ -63,6 +63,8 @@ class PrimaryButton extends StatelessWidget {
               clipBehavior: .antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Dimens.radius.r8),
+                // Gloss (owner, 19 Dec 2026): a soft shadow in the button's own colour. No pictures and no blur.
+                boxShadow: isDisabled ? null : [BoxShadow(color: resolvedFallbackBg.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 5))],
               ),
 
               child: Stack(
@@ -73,8 +75,19 @@ class PrimaryButton extends StatelessWidget {
                   else ...[
                     // The brand colour sits under the picture, so the button is never see-through
                     // while the picture loads or if it fails to load.
-                    Positioned.fill(child: ColoredBox(color: resolvedFallbackBg)),
-                    // The glass picture is drawn for the red button only: the main button is the plain theme blue.
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color.lerp(resolvedFallbackBg, Colors.white, 0.28)!, resolvedFallbackBg],
+                            stops: const [0, 0.62],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // The glass picture is drawn for the red button only: the main button has the gradient above.
                     if (isError) resolvedAssetPath.image(
                       fit: .none,
                       width: double.infinity,
