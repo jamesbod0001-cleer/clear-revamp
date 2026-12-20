@@ -71,14 +71,14 @@ test('a carrier price the seller entered but never shipped with goes back to the
   assert.ok(flw.transfers.every(t => t.payment_instruction.amount.value <= 700), 'the seller never gets the unspent fee');
 });
 
-test('a cancelled deal with a seller-entered carrier price the seller never used refunds that price, less only the payment fee', async () => {
+test('a deal the seller cancelled, with a carrier price the seller entered but never used, refunds everything paid', async () => {
   const { refundBreakdown, deliverySpentOf } = await import('../functions/shared/rules');
   const a = { amount: 1000, deliveryFee: 300, deliveryFeeState: 'SELLER_SHIPS' };
   assert.equal(deliverySpentOf(a), 0);
   const r = refundBreakdown({ paid: 1000, gatewayFee: 20, reason: 'SELLER_CANCEL', deliverySpent: deliverySpentOf(a) });
-  assert.equal(r.refund, 980, 'paid 1,000 less the 20 payment fee; none of the 300 carrier price is kept');
+  assert.equal(r.refund, 1000, 'everything paid: none of the 300 carrier price is kept, and the seller cancelled so the fee goes back too');
   assert.equal(r.deliveryKept, 0);
-  assert.equal(r.feeKept, 20);
+  assert.equal(r.feeKept, 0);
   assert.equal(r.recoverFromSeller, 0);
 });
 

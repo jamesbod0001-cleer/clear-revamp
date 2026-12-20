@@ -48,6 +48,7 @@ import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
 import { refuseWhileLocked } from '../shared/takeover-lock';
+import { submitDealRating } from '../shared/deal-rating';
 import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
@@ -230,6 +231,9 @@ export const handler = async (event: any): Promise<string> => {
     case 'confirmIdentity':
       // Asked by a phone set to "ask again before money moves" when it has no fingerprint or face to check.
       return JSON.stringify(await confirmIdentity(sub, input));
+    case 'submitRating':
+      // A rating sent from WhatsApp ("RATE 5"): the app's own rule (shared/deal-rating.ts).
+      return JSON.stringify(await submitDealRating(client, sub, input, new Date().toISOString()));
     case 'confirmWithPin':
       // The Cleer PIN (or, for an account with no PIN yet, its password) checked on its own, with the PIN's own lock.
       // Asked before a second bank account is added from WhatsApp (shared/wa-bot/bank-page.ts).

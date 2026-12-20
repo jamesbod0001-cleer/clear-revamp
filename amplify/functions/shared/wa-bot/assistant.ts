@@ -14,7 +14,7 @@ import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
 import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { saleStart, saleStep } from './sale-flow';
-import { payInChat, type PayDeps } from './pay-flow';
+import { payInChat, payStep, type PayDeps, type PayResult } from './pay-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
@@ -76,6 +76,8 @@ export interface AssistantDeps {
    * agree and pay, no account"). Null unless it is open to anyone with the link and still waiting for its buyer.
    */
   dealOffer?(code: string): Promise<{ item: string; amount: number; seller: string; verified: boolean; url: string } | null>;
+  /** "RATE 5": the app's own rating of a finished deal (growth-action submitRating), as that customer. Throws "CODE|message". */
+  rate?(userId: string, dealId: string, stars: number): Promise<void>;
   /** Agree and pay by bank transfer inside the chat, for a buyer with a Cleer account (pay-flow.ts). */
   pay?: Omit<PayDeps, 'limit' | 'webBase' | 'now'>;
   /** Svc-9: starting a deal from a voice note (WHATSAPP_VOICE_DEALS_ENABLED). Needs [create] too. */
@@ -370,7 +372,8 @@ export class WhatsAppAssistant {
     const thread = await this.d.threads.thread(threadId);
     if (!thread || thread.channelAddress !== number) return 'no-thread';
     const said = [`✅ *Payment released · ${deal.shortCode}*`,
-      `You confirmed delivery, so Cleer is now paying the seller ${naira(deal.amount)}. Thanks for using Cleer.`];
+      `You confirmed delivery, so Cleer is now paying the seller ${naira(deal.amount)}. Thanks for using Cleer.`,
+      ...(this.d.rate ? ['How was it? Once the seller is paid, reply *RATE* and a number from 1 to 5, like *RATE 5*.'] : [])];
     const requestId = createHash('sha256').update(`released:${deal.id}`).digest('hex').slice(0, 32);
     const main = this.menu('');
     const choices = main.kind === 'buttons' ? main.options : [];
@@ -544,11 +547,34 @@ export class WhatsAppAssistant {
     let choice = m.choiceId;
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
     const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
+    // "RATE 5" (prototype v2: "How was it, 1 to 5?"): the newest finished deal, rated with the app's own rule.
+    const stars = !choice && idle && this.d.rate ? /^(?:rate\s*([1-5])|([1-5])\s*stars?)[.! ]*$/i.exec(text.trim()) : null;
+    if (stars) {
+      const n = Number(stars[1] ?? stars[2]);
+      const done = (await this.d.deals(userId)).filter(a => a.status === 'RELEASED' || a.status === 'PROCESSING_RELEASE')
+        .sort((x, y) => String(y.updatedAt ?? y.createdAt).localeCompare(String(x.updatedAt ?? x.createdAt)))[0];
+      if (!done) return { out: [{ text: 'You have no finished deal to rate yet. You can rate a deal once it is delivered and the seller is paid.' }], session, handoff: false };
+      try {
+        await this.d.rate!(userId, done.id, n);
+        return { out: [{ text: `⭐ *Thank you.* You gave ${n} out of 5 for *${done.shortCode}*. Ratings help everyone on Cleer choose who to deal with.` }], session, handoff: false };
+      } catch (e: any) {
+        const m = /^([A-Z_]+)\|(.{1,200})$/s.exec(String(e?.message ?? ''));
+        const said = m && done.status === 'PROCESSING_RELEASE' && m[1] === 'NOT_ALLOWED' ? `Nearly there: the seller is being paid for *${done.shortCode}* right now. Send *RATE ${n}* again in a few minutes.`
+          : m ? m[2] : 'I couldn’t save your rating just now. Try again in a minute.';
+        return { out: [{ text: said }], session, handoff: false };
+      }
+    }
     // A seller's offer the buyer was just shown: agree and pay by transfer in the chat, or the link to Cleer's page.
     const offered = /^wa_offer(link)?:([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)$/.exec(choice ?? '');
     if (offered && offered[1]) return { out: [{ text: `Pay by card, USSD or transfer on Cleer:\n${this.d.webBase}/a/${offered[2]}` }], session: null, handoff: false };
-    if (offered && this.d.pay) {
-      return { out: await payInChat(userId, offered[2], { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now }), session: null, handoff: false };
+    // Agree and pay (pay-flow.ts): the tap, then the buyer's delivery address and courier where the sale needs them.
+    const paying = !!session?.step?.startsWith('p_') && (!choice || choice.startsWith('wa_p_'));
+    if (this.d.pay && ((offered && !offered[1]) || paying)) {
+      const deps: PayDeps = { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now };
+      const r: PayResult = paying ? await payStep(session!.step, session!.draft ?? {}, text, choice, userId, m.number, deps) : await payInChat(userId, offered![2], deps);
+      const last = r.replies.at(-1)?.interactive;
+      return { out: r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x),
+        session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff: false };
     }
     if (!choice && idle && this.d.sellerText) choice = transactionMenuRequest(text);
     if (!choice && idle && /^(cancel (my )?order|i want to cancel|cancel (my )?deal)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:askcancel';

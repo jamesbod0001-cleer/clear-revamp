@@ -1006,3 +1006,25 @@ test('a buyer with an account sends a seller’s code: Agree and pay stays in th
   await h.say('Pay on Cleer', 'wa_offerlink:7Q2K-ABCD-EFGH');
   assert.equal(h.sent.at(-1).text, 'Pay by card, USSD or transfer on Cleer:\nhttps://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH');
 });
+
+test('RATE 5 rates the newest finished deal with the app’s own rule; refusals are said in its words', async () => {
+  const rated: string[] = [];
+  let refuse = '';
+  const finished = { id: 'deal-0009-done', shortCode: '9DN4-E5FG', status: 'RELEASED', amount: 25000, senderId: USER, recipientId: 'seller', participants: [USER, 'seller'], updatedAt: '2026-12-20T10:00:00Z' };
+  const h = harness({ deals: async () => [finished], rate: async (userId: string, dealId: string, stars: number) => { if (refuse) throw new Error(refuse); rated.push(`${userId}:${dealId}:${stars}`); } });
+  await h.say('rate 5');
+  assert.deepEqual(rated, [`${USER}:deal-0009-done:5`]);
+  assert.match(h.sent.at(-1).text, /^⭐ \*Thank you\.\* You gave 5 out of 5 for \*9DN4-E5FG\*\./);
+  await h.say('4 stars');
+  assert.equal(rated.at(-1), `${USER}:deal-0009-done:4`);
+  refuse = 'ALREADY_RATED|You already rated this deal.';
+  await h.say('RATE 3');
+  assert.equal(h.sent.at(-1).text, 'You already rated this deal.');
+  // A bare number is still a menu choice, never a rating; 6 is not a rating at all.
+  const before = rated.length;
+  await h.say('rate 6'); await h.say('5');
+  assert.equal(rated.length, before);
+  const none = harness({ deals: async () => [], rate: async () => { throw new Error('never'); } });
+  await none.say('rate 5');
+  assert.match(none.sent.at(-1).text, /^You have no finished deal to rate yet\./);
+});

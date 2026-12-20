@@ -70,6 +70,7 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { CfnOutput, Stack } from 'aws-cdk-lib';
+import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { pinpointAppId, pushEnabled } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
@@ -451,16 +452,31 @@ s3Read(backend.verifyIdentity, ['kyc/'], true);
 s3Read(backend.verifyBusiness, ['kyb/']);
 // The WhatsApp ID page (shared/wa-bot/id-page.ts): the assistant saves the selfie under kyc/wa/ and asks verify-identity
 // to run the app's own check as that customer. It can write there and nowhere else, and cannot read it back.
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('VAULT_BUCKET', bucket.bucketName);
 backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [`${bucket.bucketArn}/kyc/wa/*`] }));
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('VERIFY_IDENTITY_FUNCTION', backend.verifyIdentity.resources.lambda.functionName);
 backend.verifyIdentity.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 // Agree and pay in the chat (shared/wa-bot/pay-flow.ts): the assistant joins the deal and asks for the one-time bank
 // account through the app's own two functions, as that buyer, so every payment rule stays where it is.
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('JOIN_AGREEMENT_FUNCTION', backend.joinAgreement.resources.lambda.functionName);
 backend.joinAgreement.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('PAYMENT_PROXY_FUNCTION', backend.flutterwaveProxy.resources.lambda.functionName);
 backend.flutterwaveProxy.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+// Delivery in the chat: courier prices and the buyer's choice go through delivery-action, as that buyer.
+backend.deliveryAction.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+// A function's settings are capped at 4 KB and the assistant's are full (a deploy on 20 Dec 2026 was refused at 4,326
+// bytes). So the names of the functions it calls, and the vault bucket, are kept in one stored parameter that it
+// reads when it starts; only the parameter's name is in its settings. Add new ones here, not as settings.
+{
+  const waStack = Stack.of(backend.whatsappAssistant.resources.lambda);
+  const waPeers = new StringParameter(waStack, 'WhatsAppAssistantPeers', {
+    description: 'Functions and bucket the WhatsApp assistant calls (kept out of its settings: Lambda 4 KB cap).',
+    stringValue: waStack.toJsonString({
+      verify: backend.verifyIdentity.resources.lambda.functionName, join: backend.joinAgreement.resources.lambda.functionName,
+      pay: backend.flutterwaveProxy.resources.lambda.functionName, delivery: backend.deliveryAction.resources.lambda.functionName,
+      // Not growth-action: it depends on the WhatsApp webhook, which depends on the assistant, so naming it here is a circle.
+      vault: bucket.bucketName,
+    }),
+  });
+  waPeers.grantRead(backend.whatsappAssistant.resources.lambda);
+  (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('WA_PEERS', waPeers.parameterName);
+}
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);
