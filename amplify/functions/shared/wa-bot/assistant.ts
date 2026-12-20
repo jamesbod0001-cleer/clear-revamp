@@ -714,8 +714,10 @@ export class WhatsAppAssistant {
       // If the pause can't be placed, staff still get the chat; the message just doesn't promise a pause.
       try { await this.d.hold(userId, deal); paused = true; } catch { paused = false; }
     }
-    return { text: ['*We’re on it*', `A Cleer team member will reply here about *${deal.shortCode}*. Please tell us what happened.`, '',
-      paused ? 'We’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.' : 'Until it’s sorted, don’t release the payment.'].join('\n') };
+    // Prototype v2 ("Buyer · report a problem"): say sorry, say the money is locked, ask what is wrong and for photos.
+    return { text: ['*Sorry about that. We’re on it.*', `A person at Cleer will review *${deal.shortCode}* and reply here.`,
+      'Tell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.', '',
+      paused ? 'We’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.' : 'Until it’s sorted, don’t release the payment.'].join('\n') };
   }
 
   private async ownDeal(id: string | undefined, userId: string) {

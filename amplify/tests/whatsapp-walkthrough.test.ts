@@ -279,7 +279,7 @@ test('04 my deals and one deal · the list and the deal card come from the recor
   assert.match(track, /^\*Delivery · 4RW9-K2NF\*\nStatus: Paid · in progress\n\n\*Live tracking:\*\nhttps:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-logo-00003\?tab=delivery$/);
   const shoe = last(await tap(TUNDE_WA, 'wa_deal:deal-shoe-00004'));
   assert.deepEqual(ids(shoe), ['wa_act:agent:deal-shoe-00004', 'wa_menu']);
-  assert.match(words(await tap(TUNDE_WA, 'wa_act:agent:deal-shoe-00004', 'Talk to the team')), /A Cleer team member will reply here about \*2LD6-V9QD\*/);
+  assert.match(words(await tap(TUNDE_WA, 'wa_act:agent:deal-shoe-00004', 'Talk to the team')), /A person at Cleer will review \*2LD6-V9QD\* and reply here/);
   assert.equal(threadOf(TUNDE_WA).status, 'WAITING_HUMAN');
 });
 
@@ -368,8 +368,8 @@ test('06 pay, then held · the buyer’s pay link and total come from the deal; 
   // "Cancel my order" asks first: nobody cancels alone after paying, and the fee is not refunded.
   assert.match(words(await tap(TUNDE_WA, cancelId, 'Cancel my order')), /^\*Cancel this order\?\*\nIt has not been sent yet\. If the seller agrees, you get your money back\. The Cleer fee is not refunded/);
   const prob = words(await tap(TUNDE_WA, problemId, 'Report a problem'));
-  assert.match(prob, new RegExp(`about \\*${a.shortCode}\\*`));
-  assert.match(prob, /We’ve paused the payment while we look into it\./);
+  assert.match(prob, new RegExp(`review \\*${a.shortCode}\\*`));
+  assert.match(prob, /We’ve paused the payment while we look into it, so the seller cannot receive it\./);
   assert.equal(deal(a.id).autoReleaseBlocked, true);
   // "On its way" alert: one Track button.
   const way = dealAlertCard({ userId: TUNDE, heading: 'Courier collected the parcel', supportingText: 'GIG Logistics has collected the item from the seller.', entityId: a.id }, { deal: deal(a.id) })!;
@@ -465,7 +465,7 @@ test('10 report a problem · PROBLEM after the release message pauses that deal;
   const a = deal('deal-phone-0001');
   await tap(TUNDE_WA, `wa_act:release:${a.id}`, 'Confirm & release');
   const out = await say(TUNDE_WA, 'PROBLEM');
-  assert.equal(words(out), `*We’re on it*\nA Cleer team member will reply here about *${a.shortCode}*. Please tell us what happened.\n\nWe’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.`);
+  assert.equal(words(out), `*Sorry about that. We’re on it.*\nA person at Cleer will review *${a.shortCode}* and reply here.\nTell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.\n\nWe’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.`);
   assert.equal(deal(a.id).autoReleaseBlocked, true);
   assert.equal(threadOf(TUNDE_WA).status, 'WAITING_HUMAN');
   // The customer's own words go to staff, unanswered by the bot. A greeting is never met with silence: it gets the
@@ -489,7 +489,7 @@ test('10 report a problem · PROBLEM after the release message pauses that deal;
   const which = last(await tap(ADAEZE_WA, 'wa_pick:problem', 'Report a problem'));
   assert.match(which.text, /^\*Which deal\?\*/);
   assert.ok(ids(which).includes('wa_act:problem:deal-logo-00003'));
-  assert.match(words(await say(ADAEZE_WA, String(ids(which).indexOf('wa_act:problem:deal-logo-00003') + 1))), /about \*4RW9-K2NF\*/);
+  assert.match(words(await say(ADAEZE_WA, String(ids(which).indexOf('wa_act:problem:deal-logo-00003') + 1))), /review \*4RW9-K2NF\*/);
 });
 
 test('11 more options · every row leads to its screen; Disconnect asks first, Keep connected keeps it', async () => {

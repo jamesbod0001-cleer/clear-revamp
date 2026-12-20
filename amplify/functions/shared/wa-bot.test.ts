@@ -141,8 +141,8 @@ test('PROBLEM typed after a deal message reports that deal and pauses its releas
   assert.match(h.sent.at(-1).text, /Reply \*PROBLEM\* instead/);
   await h.say('PROBLEM');
   assert.deepEqual(holds, [[USER, ready.id]]);
-  assert.equal(h.sent.at(-1).text, '*We’re on it*\nA Cleer team member will reply here about *ABCD-1234*. Please tell us what happened.\n\n'
-    + 'We’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.');
+  assert.equal(h.sent.at(-1).text, '*Sorry about that. We’re on it.*\nA person at Cleer will review *ABCD-1234* and reply here.\nTell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.\n\n'
+    + 'We’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.');
   assert.equal(h.states.at(-1)[1], 'WAITING_HUMAN');
 });
 
