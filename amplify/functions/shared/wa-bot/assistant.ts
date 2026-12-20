@@ -13,6 +13,7 @@ import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-
 import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
 import { bankStart, bankStep, type BankDeps } from './bank-flow';
+import { saleStart, saleStep } from './sale-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
@@ -524,7 +525,23 @@ export class WhatsAppAssistant {
       const r = banking ? await bankStep(session!.step, session!.draft ?? {}, text, choice, userId, this.d.bank) : bankStart();
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
+      if (r.saved && this.d.create) { const ask = saleStart(); out.push(...ask.replies); return { out, session: { step: ask.next!.step, draft: ask.next!.draft }, handoff }; }
       if (r.saved) { const menu = this.menu(''); out.push({ text: menuText(menu), interactive: menu }); return { out, session: { step: 'menu', options: optionIds(menu) }, handoff }; }
+      return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
+    }
+
+    // A sale in one message (sale-flow.ts): "SELL", or an answer inside it. Any menu choice leaves it.
+    const selling = !!session?.step?.startsWith('q_') && (!choice || choice.startsWith('wa_q_'));
+    if (this.d.create && (selling || (!choice && idle && /^(sell|sell something|sell again|new sale)[.! ]*$/i.test(text.trim())))) {
+      const deps: CreateDeps = { ...this.d.create, webBase: this.d.webBase, ownNumber: m.number, now: this.d.now ?? Date.now };
+      const r = selling ? await saleStep(session!.step, session!.draft ?? {}, text, choice, userId, deps) : saleStart();
+      if (r.needsBank && this.d.bank) {
+        const ask = bankStart('*First, where should I pay you?*');
+        return { out: ask.replies, session: { step: ask.next!.step, draft: ask.next!.draft }, handoff };
+      }
+      if (r.needsBank) return { out: [{ text: `*Add your bank account first*\nSave it in Cleer, then send *SELL* again:\n${this.link('/profile')}` }], session: null, handoff };
+      out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
+      const last = r.replies.at(-1)?.interactive;
       return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
     }
 

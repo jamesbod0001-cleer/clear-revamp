@@ -29,7 +29,7 @@ test('one message adds the account: number and bank, the name checked against th
   const asked = await bankStep('b_ask', {}, '0123456789 GTBank', undefined, 'user-1', d);
   assert.deepEqual(calls[0], ['check', 'user-1', '0123456789', '058']);
   assert.match(asked.replies[0].text, /^\*Guaranty Trust Bank\* · 0123456789\nTUNDE ADEWALE BAKARE\n\nThe name matches your ID\. Pay you here\?$/);
-  assert.deepEqual(asked.replies[0].interactive!.kind === 'buttons' && asked.replies[0].interactive.options.map(o => o.title), ['Yes, pay me here', 'Use another account', 'Cancel']);
+  assert.deepEqual((asked.replies[0].interactive as any).options.map((o: any) => o.title), ['Yes, pay me here', 'Use another account', 'Cancel']);
   const done = await bankStep(asked.next!.step, asked.next!.draft, '', 'wa_b_yes', 'user-1', d);
   assert.equal(done.saved, true); assert.equal(done.next, null);
   assert.match(done.replies[0].text, /All set\. You can sell now\./);
