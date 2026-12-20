@@ -9281,7 +9281,9 @@
       }
     }
   },
-  "splashTagline": "Payment held safely until delivery",
+  "splashTagline": "Your money is held until the deal is done.",
+  "splashPay": "Pay safely.",
+  "splashGetPaid": "Get paid safely.",
   "splashPaymentsBy": "Payments by Flutterwave",
   "trustMoneyWhatHappens": "What happens to it",
   "otpCodeNotArriving": "Code not arriving?",

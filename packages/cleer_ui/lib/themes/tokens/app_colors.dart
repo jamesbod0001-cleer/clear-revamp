@@ -34,6 +34,11 @@ abstract final class AppColors {
   static const Color splashRing = Color(0x1262AFFF);
   static const Color onSplashSoft = Color(0xCCFFFFFF);
   static const Color onSplashFaint = Color(0x99FFFFFF);
+  // Splash (prototype v2): a blue glow behind the mark fading to navy, and the glass tile the mark sits on.
+  static const Color splashGlow = Color(0xFF0B1FA8);
+  static const Color splashEdge = Color(0xFF02033A);
+  static const Color splashTile = Color(0x0FFAFAFA);
+  static const Color splashTileLine = Color(0x24FAFAFA);
   /// The soft shadow under a hero card.
   static const Color heroShadow = Color(0x33030551);
   static const LinearGradient heroGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [heroTop, heroBottom]);

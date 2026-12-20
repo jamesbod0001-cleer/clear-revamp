@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/providers/network/network_provider.dart';
@@ -88,13 +89,16 @@ Future<void> _openLateCode(WidgetTester tester) async {
 
 void main() {
   group('opening screen', () {
-    testWidgets('shows the mark, the name, the promise and who handles payments', (tester) async {
+    testWidgets('shows the mark, the two-part promise, the line under it and the Cleer address', (tester) async {
       await pumpScreen(tester, const SplashScreen(), overrides: [authUseCaseProvider.overrideWith(_Starting.new)]);
+      await tester.pump(const Duration(seconds: 2));
+      await snap(tester, 'splash');
       expect(find.byKey(const Key('splash-wordmark')), findsOneWidget);
-      expect(find.text('Cleer'), findsOneWidget);
-      expect(find.text('Payment held safely until delivery'), findsOneWidget);
-      expect(find.text('Payments by Flutterwave'), findsOneWidget);
-      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('${tr.splashPay} ${tr.splashGetPaid}'), findsOneWidget);
+      expect(find.text(tr.splashTagline), findsOneWidget);
+      expect(find.text(AppConfig.brandDomain), findsOneWidget);
+      // Who holds the money is not claimed on the opening screen.
+      expect(find.textContaining('Flutterwave'), findsNothing);
       // Still checking the sign-in, so nothing to act on yet.
       expect(find.text(tr.tryAgain), findsNothing);
       // The design draws no spinner here.
@@ -104,7 +108,7 @@ void main() {
 
     testWidgets('fits a short phone without overflowing', (tester) async {
       await pumpScreen(tester, const SplashScreen(), size: const Size(320, 568), overrides: [authUseCaseProvider.overrideWith(_Starting.new)]);
-      expect(find.text('Payments by Flutterwave'), findsOneWidget);
+      expect(find.text(AppConfig.brandDomain), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

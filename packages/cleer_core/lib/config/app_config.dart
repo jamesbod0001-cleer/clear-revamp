@@ -14,6 +14,9 @@ class AppConfig {
   static bool get isLive => environment == 'main';
 
   /// Host used in links people share. Testing links must lead back to the testing site.
+  /// Cleer's one public address, as shown to people (never a test host).
+  static const String brandDomain = 'cleerpayments.com';
+
   static String get publicHost => environment == 'main' ? 'cleerpayments.com' : environment == 'testing' ? 'testing.cleerpayments.com' : 'staging.cleerpayments.com';
   static String get publicBaseUrl => 'https://$publicHost';
 

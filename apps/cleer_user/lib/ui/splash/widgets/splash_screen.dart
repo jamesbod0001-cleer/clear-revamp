@@ -3,6 +3,8 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_core/config/app_config.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -47,44 +49,72 @@ class SplashScreen extends ConsumerWidget {
     final startup = ref.watch(authUseCaseProvider);
     final failed = startup.hasError && !startup.isLoading;
 
+    // Prototype v2: the mark on a glass tile, the two-part promise, one line under it and a short progress bar.
     final brand = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Assets.images.cleerAppTile.image(width: 112, height: 112, semanticLabel: tr.cleer),
-        ),
-        const Gap(18),
-        Text(
-          tr.cleer,
+        Container(
           key: const Key('splash-wordmark'),
-          style: context.typo.headlineLarge.copyWith(fontSize: 34, height: 1.1, letterSpacing: -0.5, fontWeight: FontWeight.w700, color: AppColors.onHero),
+          width: 104,
+          height: 104,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.splashTile,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: AppColors.splashTileLine),
+          ),
+          child: Assets.icons.cleerPrimaryLogo.svg(
+            width: 68,
+            semanticsLabel: tr.cleer,
+            colorFilter: const ColorFilter.mode(AppColors.onHero, BlendMode.srcIn),
+          ),
         ),
         const Gap(18),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: '${tr.splashPay} '),
+            TextSpan(text: tr.splashGetPaid, style: const TextStyle(color: AppColors.primary)),
+          ]),
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall.copyWith(fontSize: 24, height: 1.25, letterSpacing: -0.24, fontWeight: FontWeight.w600, color: AppColors.onHero),
+        ),
+        const Gap(6),
         Text(
           tr.splashTagline,
           textAlign: TextAlign.center,
-          style: context.typo.bodyMedium.copyWith(fontSize: 15, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.onSplashSoft),
+          style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.onSplashSoft),
+        ),
+        const Gap(32),
+        const _Progress(),
+      ],
+    );
+    final footer = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 14, color: AppColors.primary),
+        const Gap(8),
+        Text(
+          AppConfig.brandDomain,
+          style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w400, color: AppColors.onSplashFaint),
         ),
       ],
     );
-    final footer = Text(
-      tr.splashPaymentsBy,
-      textAlign: TextAlign.center,
-      style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w400, color: AppColors.onSplashFaint),
-    );
 
     return Scaffold(
-      backgroundColor: AppColors.splashBottom,
+      backgroundColor: AppColors.secondary,
       body: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.splashTop, AppColors.splashBottom]),
+          gradient: RadialGradient(
+            center: Alignment(0, -0.24),
+            radius: 1.5,
+            colors: [AppColors.splashGlow, AppColors.secondary, AppColors.splashEdge],
+            stops: [0, 0.58, 1],
+          ),
         ),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const Positioned(left: -300, top: -260, child: _Ring(560)),
-            const Positioned(left: 60, bottom: -420, child: _Ring(640)),
             if (!failed) ...[
               Center(child: brand),
               Positioned(left: 24, right: 24, bottom: 44, child: footer),
@@ -137,17 +167,24 @@ class SplashScreen extends ConsumerWidget {
   }
 }
 
-/// One of the two faint rings behind the mark.
-class _Ring extends StatelessWidget {
-  const _Ring(this.size);
-  final double size;
+/// The short bar under the promise: fills once while the app starts.
+class _Progress extends StatelessWidget {
+  const _Progress();
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.splashRing, width: 48)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            width: 72,
+            height: 3,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.15, end: 1),
+              duration: const Duration(milliseconds: 1400),
+              curve: Curves.easeOut,
+              builder: (context, v, _) => LinearProgressIndicator(value: v, backgroundColor: AppColors.onHeroFaint, color: AppColors.primary),
+            ),
+          ),
         ),
       );
 }
