@@ -189,7 +189,9 @@ export class WhatsAppAssistant {
     } else if (asks.length && !JOIN_WORDS.test(text) && (plainAnswer(text) !== null || (link ? !isGreeting(text) : !ASK_FOR_MENU.test(text)))) {
       // A shop answering a buyer's question: read here, never met with the "connect your account" card.
       for (const line of await shopReplyTurn(m.number, text, asks, this.d.shop!)) out.push({ text: line });
-    } else if (!link && this.d.signup && (JOIN_WORDS.test(text) || m.choiceId?.startsWith('wa_s_') || (session?.step?.startsWith('s_') && !isMenuWord(text)))) {
+    } else if (!link && this.d.signup) {
+      // Prototype v2: with sign-up in chat on, a new number's first message ("Hi Cleer") gets the welcome and its three
+      // choices, not a link to go and connect an account.
       const r = await this.signup(m, text, session);
       out.push(...r.out); session = r.session; linkedNow = r.userId;
     } else if (!link) {
@@ -363,7 +365,9 @@ export class WhatsAppAssistant {
   }
 
   private async signup(m: Incoming, text: string, session: WaSession | null): Promise<{ out: Outgoing[]; session: WaSession | null; userId?: string }> {
-    const choice = m.choiceId;
+    // A typed number picks from the buttons last shown, for anyone who can't or doesn't tap.
+    const typed = /^\d$/.test(text.trim()) && session?.step !== 's_code' ? session?.options?.[Number(text.trim()) - 1] : undefined;
+    const choice = m.choiceId ?? typed;
     const inFlow = session?.step?.startsWith('s_') && (!choice || choice.startsWith('wa_s_')) && !(isMenuWord(text) && !choice) && !JOIN_WORDS.test(text);
     const deps: SignupDeps = { ...this.d.signup!, webBase: this.d.webBase, phone: m.number };
     let r;
@@ -382,10 +386,15 @@ export class WhatsAppAssistant {
     if (r.connect) out.push(await this.connectMessage(m));
     if (r.userId) {
       await this.d.store.linkNumber(m.number, r.userId);
-      const hello = this.d.firstName ? firstName(await this.d.firstName(r.userId).catch(() => '')) : '';
-      const menu: WhatsAppInteractive = { ...this.menu(''), body: [`✅ *Your Cleer account is ready${hello ? `, ${hello}` : ''}*`,
-        'This WhatsApp number is now connected to it.', '', 'What would you like to do?', '',
-        '🔒 _The first time you pay or release money, we’ll ask you to set a Cleer PIN on a secure page. We never ask for it in chat._'].join('\n') };
+      // Prototype v2: the number is confirmed, and the next thing is the ID check. The NIN or BVN and the face check
+      // go on Cleer's own page (never in chat); until then the account can look around but cannot pay or be paid.
+      const forWhat = r.want === 'sell' ? 'before you can sell' : r.want === 'pay' ? 'before you can pay a seller' : 'before any money moves';
+      const menu: WhatsAppInteractive = { ...this.menu(''), body: ['✅ *Number confirmed*',
+        'Your Cleer account is on this WhatsApp number.', '',
+        `*Next: confirm who you are*, ${forWhat}. Once only, about 2 minutes.`,
+        'Your NIN or BVN and a quick face check go on Cleer’s secure page, never in this chat:', this.link('/login'),
+        'There, tap *Forgot password* to set a password for this number, then *Verify your identity*.', '',
+        '🔒 _We never ask for your NIN, BVN, PIN or card details in chat._'].join('\n') };
       out.push({ text: menuText(menu), interactive: menu });
       return { out, session: { step: 'menu', options: optionIds(menu) }, userId: r.userId };
     }
