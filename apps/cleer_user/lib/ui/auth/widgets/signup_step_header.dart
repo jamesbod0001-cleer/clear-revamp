@@ -1,3 +1,4 @@
+import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
@@ -16,11 +17,23 @@ class SignupStepHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Back, the Cleer mark in the middle, and the step count (prototype v2).
+          Stack(
+            alignment: Alignment.center,
             children: [
-              AppBackButton(onPressed: onBack),
-              Text(tr.stepOf('$step', '$total'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppBackButton(onPressed: onBack),
+                  Text(tr.stepOf('$step', '$total'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                ],
+              ),
+              Assets.icons.cleerPrimaryLogo.svg(
+                key: const Key('signup-logo'),
+                height: 24,
+                semanticsLabel: tr.cleer,
+                colorFilter: const ColorFilter.mode(AppColors.secondary, BlendMode.srcIn),
+              ),
             ],
           ),
           const Gap(10),

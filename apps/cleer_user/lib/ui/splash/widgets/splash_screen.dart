@@ -105,12 +105,7 @@ class SplashScreen extends ConsumerWidget {
       backgroundColor: AppColors.secondary,
       body: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.24),
-            radius: 1.5,
-            colors: [AppColors.splashGlow, AppColors.secondary, AppColors.splashEdge],
-            stops: [0, 0.58, 1],
-          ),
+          gradient: AppColors.splashGradient,
         ),
         child: Stack(
           fit: StackFit.expand,

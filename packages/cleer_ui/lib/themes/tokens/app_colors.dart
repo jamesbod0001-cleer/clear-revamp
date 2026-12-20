@@ -37,6 +37,8 @@ abstract final class AppColors {
   // Splash (prototype v2): a blue glow behind the mark fading to navy, and the glass tile the mark sits on.
   static const Color splashGlow = Color(0xFF0B1FA8);
   static const Color splashEdge = Color(0xFF02033A);
+  /// The navy entry background (splash, welcome slides, look-around): a blue glow fading to navy.
+  static const RadialGradient splashGradient = RadialGradient(center: Alignment(0, -0.24), radius: 1.5, colors: [splashGlow, secondary, splashEdge], stops: [0, 0.58, 1]);
   static const Color splashTile = Color(0x0FFAFAFA);
   static const Color splashTileLine = Color(0x24FAFAFA);
   /// The soft shadow under a hero card.

@@ -24,7 +24,7 @@ class PreviewIntroScreen extends ConsumerWidget {
     ];
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.heroTop, AppColors.surfaceMuted])),
+        decoration: const BoxDecoration(gradient: AppColors.splashGradient),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
@@ -50,8 +50,8 @@ class PreviewIntroScreen extends ConsumerWidget {
               const Gap(28),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.brandLine),
+                  color: AppColors.onHeroTile,
+                  border: Border.all(color: AppColors.onHeroFaint),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Column(children: [
@@ -59,7 +59,7 @@ class PreviewIntroScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
-                        border: i == 0 ? null : Border(top: BorderSide(color: AppColors.surfaceSoft)),
+                        border: i == 0 ? null : Border(top: BorderSide(color: AppColors.onHeroFaint)),
                       ),
                       child: Row(children: [
                         Container(
@@ -71,9 +71,9 @@ class PreviewIntroScreen extends ConsumerWidget {
                         const Gap(14),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(p.$2, style: context.typo.titleSmall.copyWith(color: AppColors.secondary)),
+                            Text(p.$2, style: context.typo.titleSmall.copyWith(color: AppColors.onHero)),
                             const Gap(2),
-                            Text(p.$3, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+                            Text(p.$3, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
                           ]),
                         ),
                       ]),
@@ -91,12 +91,12 @@ class PreviewIntroScreen extends ConsumerWidget {
               ),
               const Gap(10),
               OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.secondary, side: const BorderSide(color: AppColors.secondaryA55)),
+                style: OutlinedButton.styleFrom(foregroundColor: AppColors.onHero, side: const BorderSide(color: AppColors.whiteA53)),
                 onPressed: () => CreateAccountRoute().go(context),
                 child: Text(tr.createAnAccount),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: AppColors.brandDeep),
+                style: TextButton.styleFrom(foregroundColor: AppColors.onHero),
                 onPressed: () => LoginRoute().go(context),
                 child: Text(tr.alreadyOnCleerLogIn),
               ),
