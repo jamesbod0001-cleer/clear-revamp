@@ -21,8 +21,9 @@ export const publicLookup = defineFunction({
     // Texting the in-page code that unlocks a shared link (link-otp.ts).
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock', ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME), MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer', ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL), MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     // Pay without an account (shared/guest-session.ts): dark until the checkout steps ship. Signed with the existing
-    // HANDOVER_CODE_KEY under its own label ("guest-session:"), so no new secret has to be set before a deploy.
-    GUEST_CHECKOUT_ENABLED: process.env.GUEST_CHECKOUT_ENABLED ?? 'false', GUEST_SESSION_KEY: secret('HANDOVER_CODE_KEY'),
+    // HANDOVER_CODE_KEY (set below) under its own label ("guest-session:"), so no new secret has to be set before a deploy.
+    // The key is not repeated here as GUEST_SESSION_KEY: a second copy took about 220 bytes of the 4 KB settings limit.
+    GUEST_CHECKOUT_ENABLED: process.env.GUEST_CHECKOUT_ENABLED ?? 'false',
     // SIM-swap provider (guest-risk.ts). Until both are set every guest code is refused. Move the key to a secret
     // (secret('SIM_SWAP_KEY')) once the account exists, so it isn't kept in the build settings.
     ...only('SIM_SWAP_URL', process.env.SIM_SWAP_URL), ...only('SIM_SWAP_KEY', process.env.SIM_SWAP_KEY),

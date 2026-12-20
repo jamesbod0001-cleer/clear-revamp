@@ -179,7 +179,8 @@ web() {
   local MAP_TILE_URL="${MAP_TILE_URL:-$stadia_tiles}"
   local MAP_ATTRIBUTION="${MAP_ATTRIBUTION:-© Stadia Maps © OpenMapTiles © OpenStreetMap}"
   (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" \
-    --dart-define=MAP_TILE_URL="$MAP_TILE_URL" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION")
+    --dart-define=MAP_TILE_URL="$MAP_TILE_URL" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION" \
+    --dart-define=CLEER_VENDOR_AI="${CLEER_VENDOR_AI:-false}") # the seller's WhatsApp business assistant screen; only with VENDOR_AI_ENABLED=true on the backend
   # Flutter keeps ~90% of the ligature-carrying icon fonts; trim them to the icons the code uses (~1 MB less per first load).
   local ft="${TMPDIR:-/tmp}/cleer-fonttools"
   [[ -x "$ft/bin/python" ]] || { python3 -m venv "$ft" && "$ft/bin/pip" install -q fonttools==4.60.1; }
