@@ -448,6 +448,12 @@ const s3Read = (fn: any, prefixes: string[], write = false) => {
 // Write: the register's photo is saved beside the selfie when the automatic face comparison fails (for a reviewer).
 s3Read(backend.verifyIdentity, ['kyc/'], true);
 s3Read(backend.verifyBusiness, ['kyb/']);
+// The WhatsApp ID page (shared/wa-bot/id-page.ts): the assistant saves the selfie under kyc/wa/ and asks verify-identity
+// to run the app's own check as that customer. It can write there and nowhere else, and cannot read it back.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('VAULT_BUCKET', bucket.bucketName);
+backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [`${bucket.bucketArn}/kyc/wa/*`] }));
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('VERIFY_IDENTITY_FUNCTION', backend.verifyIdentity.resources.lambda.functionName);
+backend.verifyIdentity.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);

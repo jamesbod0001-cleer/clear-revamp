@@ -4,6 +4,7 @@ import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/dead_end.dart';
+import 'package:cleer/ui/whatsapp/whatsapp_id_view.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -132,6 +133,9 @@ class WhatsAppPinScreen extends HookWidget {
             label: Text(tr.waPinBackToWhatsApp),
             style: TextButton.styleFrom(foregroundColor: AppColors.green700, minimumSize: const Size(48, 48)),
           );
+
+    // An ID link from the chat opens the ID page instead (same one-time-link route, different step).
+    if (v?['action'] == 'identity') return WhatsAppIdView(token: token, api: api, first: v!);
 
     Widget body;
     if (v == null) {

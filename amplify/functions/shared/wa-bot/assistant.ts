@@ -3,7 +3,7 @@ import { isGreeting, isMenuWord } from './greeting';
 import { createHash, randomBytes } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
 import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATUSES, roleOf, STATUS_WORDS, type DealAction } from './deals';
-import type { WaSession, WaStore } from './store';
+import { ID_TOKEN_TTL_SEC, type WaSession, type WaStore } from './store';
 import { createStep, prompt as createPrompt, startCreate, type CreateDeps, type Step, type Draft } from './create-flow';
 import { dealFromWords, draftFromVoice, heardMessage, maskedPhone, missing, type VoiceAudio, type VoiceDeps } from './voice-deal';
 import { inviteLine, type InviteChannel } from '../deal-invite';
@@ -392,14 +392,38 @@ export class WhatsAppAssistant {
       const menu: WhatsAppInteractive = { ...this.menu(''), body: ['✅ *Number confirmed*',
         'Your Cleer account is on this WhatsApp number.', '',
         `*Next: confirm who you are*, ${forWhat}. Once only, about 2 minutes.`,
-        'Your NIN or BVN and a quick face check go on Cleer’s secure page, never in this chat:', this.link('/login'),
-        'There, tap *Forgot password* to set a password for this number, then *Verify your identity*.', '',
+        ...(await this.idLines(m.number, r.userId)), '',
         '🔒 _We never ask for your NIN, BVN, PIN or card details in chat._'].join('\n') };
       out.push({ text: menuText(menu), interactive: menu });
       return { out, session: { step: 'menu', options: optionIds(menu) }, userId: r.userId };
     }
     const last = r.replies.at(-1)?.interactive;
     return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null };
+  }
+
+  /** The lines that lead to the ID check: a one-time link to Cleer's ID page, or the app when that page is off. */
+  private async idLines(number: string, userId: string): Promise<string[]> {
+    if (this.d.pinPage && this.d.store.newPinToken && await this.d.limit('waIdLink', number, 5, 3600)) {
+      const token = await this.d.store.newPinToken(number, userId, 'identity', '', ID_TOKEN_TTL_SEC);
+      return ['Your NIN or BVN and a quick face check go on Cleer’s secure page, never in this chat:', this.link(`/w/pin/${token}`),
+        '_This link is yours alone and works for 30 minutes. Reply *ID* for a new one._'];
+    }
+    return ['Your NIN or BVN and a quick face check go on Cleer’s secure page, never in this chat:', this.link('/login'),
+      'There, tap *Forgot password* to set a password for this number, then *Verify your identity*.'];
+  }
+
+  /** The ID page confirmed who this is: say so in the chat and show the menu (prototype: "Matched. You are verified, Tunde."). */
+  async verified(threadId: string, number: string, name: string, at = Date.now()) {
+    const thread = await this.d.threads.thread(threadId);
+    if (!thread || thread.channelAddress !== number) return 'no-thread';
+    const hello = firstName(name);
+    const menu: WhatsAppInteractive = { ...this.menu(''), body: [`✅ *Matched. You are verified${hello ? `, ${hello}` : ''}.*`,
+      `You can pay and be paid up to ₦${RULES.limits.NIN.toLocaleString('en-NG')} a day.`, '',
+      'What would you like to do?'].join('\n') };
+    await this.d.store.saveSession(number, { step: 'menu', options: optionIds(menu) });
+    await this.d.threads.reply({ threadId, requestId: createHash('sha256').update(`verified:${number}:${Math.floor(at / 60000)}`).digest('hex').slice(0, 32),
+      text: menuText(menu), interactive: menu, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+    return 'told';
   }
 
   private async connectMessage(m: Incoming): Promise<Outgoing> {
@@ -448,6 +472,11 @@ export class WhatsAppAssistant {
     }
     // In the middle of "Start a deal" the person is typing answers, so only the short exact words leave it.
     const answering = !!session?.step?.startsWith('c_');
+    // "ID" (or VERIFY) at any quiet moment: a fresh one-time link to the ID page.
+    if (!choice && !answering && /^(id|verify|verify me|verify my id)[.! ]*$/i.test(text.trim())) {
+      return { out: [{ text: ['*Confirm who you are*', 'Once only, about 2 minutes. Have your NIN ready. No NIN? Use your BVN.', '',
+        ...(await this.idLines(m.number, userId)), '', '🔒 _We never ask for your NIN, BVN, PIN or card details in chat._'].join('\n') }], session, handoff: false };
+    }
     const greeting = !choice && (answering ? isMenuWord(text) : isGreeting(text));
     if (greeting) choice = 'wa_menu';
 

@@ -21,7 +21,10 @@ export const PIN_TOKEN_TTL_SEC = 10 * 60;
 export const PIN_TOKEN_TRIES = 5;
 export const PIN_CODE_TTL_SEC = 10 * 60;
 export const PIN_CODE_TRIES = 5;
-export type PinAction = 'release';
+/** release: the PIN page for a payment. identity: the ID page (id-page.ts), not tied to a deal. */
+export type PinAction = 'release' | 'identity';
+/** An ID link lasts longer than a PIN link: finding the NIN and taking a good selfie takes a few minutes. */
+export const ID_TOKEN_TTL_SEC = 30 * 60;
 export type PinToken = { number: string; userId: string; action: PinAction; dealId: string; tries: number };
 
 /** `dealId`: the deal the last message was about, so a typed PROBLEM reaches the right deal. */
@@ -106,10 +109,10 @@ export class WaStore {
   }
 
   /** A one-time link to the secure PIN page, bound to this number, account, step and deal. Only the hash is stored. */
-  async newPinToken(number: string, userId: string, action: PinAction, dealId: string) {
+  async newPinToken(number: string, userId: string, action: PinAction, dealId: string, ttlSec = PIN_TOKEN_TTL_SEC) {
     const token = randomBytes(18).toString('base64url');
     await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WAPIN#${sha(token)}`, number, userId, action, dealId, tries: 0,
-      expiresAt: this.now() + PIN_TOKEN_TTL_SEC } }));
+      expiresAt: this.now() + ttlSec } }));
     return token;
   }
   /** The step a valid, unused PIN-page link is for. */

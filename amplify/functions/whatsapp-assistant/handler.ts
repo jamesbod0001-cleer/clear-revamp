@@ -26,6 +26,9 @@ import { bankRecipientLookup } from '../shared/bank-recipient';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
+import { waIdAction } from '../shared/wa-bot/id-page';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { randomBytes } from 'node:crypto';
 import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
 import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
@@ -120,6 +123,17 @@ const lambda = new LambdaClient({});
  * Runs the app's own createAgreement (client-write) as the linked customer, so every rule is the app's. Only this
  * action is ever sent; the customer was proved by the one-time connect link (shared/wa-bot/link-actions.ts).
  */
+/** The app's identity check, run by verify-identity as this customer (a trusted call: see its handler). */
+async function verifyIdentityAs(sub: string, input: { nin: string; idType: 'NIN' | 'BVN'; selfieKey: string }) {
+  const fn = process.env.VERIFY_IDENTITY_FUNCTION;
+  if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify({ waIdentity: { sub, ...input } })) }));
+  const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
+  if (r.FunctionError) throw new Error(typeof body?.errorMessage === 'string' ? body.errorMessage : 'TRY_AGAIN|That didn’t go through. Try again.');
+  return typeof body === 'string' ? JSON.parse(body) : body;
+}
+const s3 = new S3Client({});
+
 async function clientWrite(payload: Record<string, any>) {
   const fn = process.env.CLIENT_WRITE_FUNCTION;
   if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
@@ -192,6 +206,36 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
     const { token, action, payload } = (event as PinEvent).arguments;
     let p: any = payload;
     if (typeof p === 'string') { try { p = JSON.parse(p); } catch { p = {}; } }
+    // Never the internals on a public page: only "CODE|message" refusals written for the customer get through.
+    const forPage = (what: string) => (e: any) => {
+      const message = String(e?.message ?? '');
+      if (/^[A-Z_]+\|.{1,200}$/.test(message)) throw e;
+      console.error(`WhatsApp ${what} page failed`, { reason: message.split('|')[0].slice(0, 80) });
+      throw new Error('TRY_AGAIN|That didn’t go through. Try again.');
+    };
+    // The ID page (shared/wa-bot/id-page.ts) shares this operation; its actions start with "id".
+    // The page asks "view" before it knows which kind of link it has.
+    const forId = /^id[A-Z]/.test(String(action ?? '')) || (action === 'view' && (await store.pinToken(String(token ?? '')))?.action === 'identity');
+    if (forId) {
+      const view = await waIdAction(String(token ?? ''), action === 'view' ? 'idView' : String(action), p ?? {}, {
+        store, limit: withinRateLimit, chatNumber: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+        verifiedName: async userId => {
+          const r = await client.models.User.get({ id: userId });
+          if (r.errors?.length) throw new Error('PROFILE_LOOKUP_FAILED');
+          const u: any = r.data;
+          return u && (u.kycTier === 'NIN' || u.kycTier === 'BUSINESS') ? { first: String(u.legalFirstName ?? u.firstName ?? ''), last: String(u.legalLastName ?? u.lastName ?? '') } : null;
+        },
+        saveSelfie: async (userId, jpeg) => {
+          if (!process.env.VAULT_BUCKET) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+          const key = `kyc/wa/${userId}/${Date.now()}-${randomBytes(6).toString('hex')}.jpg`;
+          await s3.send(new PutObjectCommand({ Bucket: process.env.VAULT_BUCKET, Key: key, Body: jpeg, ContentType: 'image/jpeg' }));
+          return key;
+        },
+        verify: verifyIdentityAs,
+        done: async (number, _userId, first) => { await assistantFor().verified(threadOf(number), number, first); },
+      }).catch(forPage('ID'));
+      return JSON.stringify(view);
+    }
     const result = await waPinAction(String(token ?? ''), String(action ?? ''), p ?? {}, {
       store, deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
       pin: userId => pinStatus(client, userId), asUser, limit: withinRateLimit, webBase: webBase(),

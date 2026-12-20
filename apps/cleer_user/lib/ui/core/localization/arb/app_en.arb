@@ -3590,6 +3590,56 @@
   "home2WhatsAppHello": "Hi Cleer",
   "onbUseWhatsApp": "Use WhatsApp instead",
   "onbLookAround": "Look around",
+  "waIdTitle": "Confirm who you are",
+  "waIdSub": "Once only. It takes about 2 minutes and keeps anyone else from using your name.",
+  "waIdNin": "NIN",
+  "waIdBvn": "BVN",
+  "waIdNinLabel": "National Identification Number (NIN)",
+  "waIdBvnLabel": "Bank Verification Number (BVN)",
+  "waIdNinHelp": "11 digits. Don’t know it? Dial *346# from the phone linked to your NIN.",
+  "waIdBvnHelp": "11 digits. Don’t know it? Dial *565*0# from the phone linked to your bank.",
+  "waIdConsentNin": "I agree that Cleer can check my NIN and selfie with NIMC to confirm my name, date of birth and photo.",
+  "waIdConsentBvn": "I agree that Cleer can check my BVN and selfie with my bank’s records to confirm my name, date of birth and photo.",
+  "waIdTakeSelfie": "Take my selfie",
+  "waIdSelfieTitle": "Now a quick selfie",
+  "waIdSelfieSub": "We compare it with the photo on your ID record. Face the light, look straight, nothing covering your face.",
+  "waIdChecking": "Checking with the ID register…",
+  "waIdCheckingSub": "Keep this page open. It can take up to a minute.",
+  "waIdChange": "Change the number",
+  "waIdNoCamera": "We couldn’t open your camera. Allow camera access for this page, then try again.",
+  "waIdTooLarge": "That photo is too large to send. Take it again.",
+  "waIdDoneBody": "Your legal name is now on your Cleer account, and payouts go only to a bank account in this name.",
+  "waIdLegalName": "Legal name",
+  "waIdReviewTitle": "A person at Cleer is checking this",
+  "waIdReviewBody": "Nothing more to do here. We’ll message you in WhatsApp as soon as it is confirmed.",
+  "waIdNeverAsk": "Cleer never asks for your NIN, BVN or selfie in chat, by phone or by text. Only on this page.",
+  "waIdStep1": "Your ID number",
+  "waIdStep2": "Selfie",
+  "waIdStep3": "Verified",
+  "waIdDoneTitle": "You are verified, {p0}",
+  "@waIdDoneTitle": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "waIdLimit": "You can pay and be paid up to {p0} a day.",
+  "@waIdLimit": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "waIdAttempts": "Tries left today: {p0}",
+  "@waIdAttempts": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "home2Unnamed": "Welcome",
   "perishableSub": "Food, cakes, flowers or fresh produce. Delivered the same day. After giving the delivery code the buyer has {p0} to report a problem; without a code, {p1}.",
   "@perishableSub": {
