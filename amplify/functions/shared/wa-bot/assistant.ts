@@ -12,6 +12,7 @@ import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
 import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
+import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
@@ -44,6 +45,8 @@ export interface AssistantDeps {
   webBase: string;
   /** Starting deals in chat. Without it, "Start a deal" sends a link to the app instead. */
   create?: Pick<CreateDeps, 'payouts' | 'banks' | 'lookup' | 'create'>;
+  /** Adding the seller's bank account in chat (bank-flow.ts). Without it, the chat points to the app. */
+  bank?: BankDeps;
   /** The customer's first name on Cleer (their WhatsApp profile name can be anything). */
   firstName?(userId: string): Promise<string>;
   /** Creating a Cleer account in chat (WHATSAPP_SIGNUP_ENABLED). Without it, new numbers get the connect link. */
@@ -417,12 +420,19 @@ export class WhatsAppAssistant {
     const thread = await this.d.threads.thread(threadId);
     if (!thread || thread.channelAddress !== number) return 'no-thread';
     const hello = firstName(name);
-    const menu: WhatsAppInteractive = { ...this.menu(''), body: [`✅ *Matched. You are verified${hello ? `, ${hello}` : ''}.*`,
-      `You can pay and be paid up to ₦${RULES.limits.NIN.toLocaleString('en-NG')} a day.`, '',
-      'What would you like to do?'].join('\n') };
+    const head = [`✅ *Matched. You are verified${hello ? `, ${hello}` : ''}.*`, `You can pay and be paid up to ₦${RULES.limits.NIN.toLocaleString('en-NG')} a day.`];
+    const id = createHash('sha256').update(`verified:${number}:${Math.floor(at / 60000)}`).digest('hex').slice(0, 32);
+    // Prototype v2: straight on to where a seller is paid. Anyone who only wants to buy sends MENU.
+    if (this.d.bank) {
+      const ask = bankStart('*Next: where should I pay you?*');
+      await this.d.store.saveSession(number, { step: ask.next!.step, draft: ask.next!.draft });
+      await this.d.threads.reply({ threadId, requestId: id, text: [...head, '', ask.replies[0].text.replace('Reply CANCEL to stop.', 'Only buying? Send MENU.')].join('\n'),
+        actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+      return 'told';
+    }
+    const menu: WhatsAppInteractive = { ...this.menu(''), body: [...head, '', 'What would you like to do?'].join('\n') };
     await this.d.store.saveSession(number, { step: 'menu', options: optionIds(menu) });
-    await this.d.threads.reply({ threadId, requestId: createHash('sha256').update(`verified:${number}:${Math.floor(at / 60000)}`).digest('hex').slice(0, 32),
-      text: menuText(menu), interactive: menu, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+    await this.d.threads.reply({ threadId, requestId: id, text: menuText(menu), interactive: menu, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
     return 'told';
   }
 
@@ -505,6 +515,16 @@ export class WhatsAppAssistant {
       out.push({ text: `*New seller deal draft*\n${detail || 'Let’s fill in the details.'}\nNothing has been created or paid. Check the draft and confirm the final review before sending. Delivery cost, if separate, must be agreed in Cleer.` });
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
+      return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
+    }
+
+    // The seller's bank account, in chat: "BANK", or an answer inside it. Any menu choice leaves it.
+    const banking = !!session?.step?.startsWith('b_') && (!choice || choice.startsWith('wa_b_'));
+    if (this.d.bank && (banking || (!choice && idle && /^(bank|add (my )?bank|my bank)[.! ]*$/i.test(text.trim())))) {
+      const r = banking ? await bankStep(session!.step, session!.draft ?? {}, text, choice, userId, this.d.bank) : bankStart();
+      out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
+      const last = r.replies.at(-1)?.interactive;
+      if (r.saved) { const menu = this.menu(''); out.push({ text: menuText(menu), interactive: menu }); return { out, session: { step: 'menu', options: optionIds(menu) }, handoff }; }
       return { out, session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff };
     }
 

@@ -97,7 +97,7 @@ export function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payou
     case 'c_payout': {
       const list = payouts ?? [];
       if (!list.length) {
-        return { replies: [{ text: `*Add your bank account first*\nTo get paid, save your bank account in Cleer (we check it’s in your name), then send *hi* here to continue.\n\n*Add bank account:*\n${new URL('/profile', deps.webBase).href}` }], next: null };
+        return { replies: [{ text: '*Add your bank account first*\nTo get paid, send *BANK* and add your account right here (we check it’s in your name). Then start the deal again.' }], next: null };
       }
       return ask(step, d, { text: 'Which account should the money be paid into?', interactive: { kind: 'list', body: `${n}*Where should we pay you?*\nChoose the account for this deal.`, button: 'Choose account',
         sections: [{ title: 'Your accounts', options: list.slice(0, 9).map((p, i) => ({ id: `wa_c_payout:${i}`, title: `${p.bankName}`.slice(0, 24), description: `•••• ${p.accountNumber.slice(-4)} · ${p.accountName}`.slice(0, 72) })) }] } });

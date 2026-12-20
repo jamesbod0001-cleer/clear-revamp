@@ -27,6 +27,7 @@ import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-
 import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { waIdAction } from '../shared/wa-bot/id-page';
+import type { BankDeps } from '../shared/wa-bot/bank-flow';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { randomBytes } from 'node:crypto';
 import { pinStatus } from '../shared/pin';
@@ -193,6 +194,21 @@ async function asUser(userId: string, action: string, input: Record<string, unkn
   return clientWrite({ identity: { sub: userId, claims: { sub: userId }, groups: [] }, arguments: { action, input: JSON.stringify(input) },
     info: { fieldName: 'clientWrite' }, source: 'whatsapp-assistant' });
 }
+/** Adding the seller's own bank account in chat (shared/wa-bot/bank-flow.ts): the app's name rule, then the saved account. */
+const bankDeps: BankDeps = {
+  banks: () => nigerianBanks(),
+  check: async (userId, accountNumber, bankCode) => {
+    const r: any = await asUser(userId, 'checkPayoutAccount', { accountNumber, bankCode });
+    const o = typeof r === 'string' ? JSON.parse(r) : r;
+    return { ok: o?.ok === true, name: typeof o?.bankName === 'string' ? o.bankName : null };
+  },
+  save: async (userId, a) => {
+    const have = await create.payouts(userId);
+    if (have.some((p: any) => p.accountNumber === a.accountNumber && p.bankCode === a.bankCode)) return;
+    const made = await client.models.PayoutDestination.create({ accountNumber: a.accountNumber, bankCode: a.bankCode, currency: 'NGN', userId, bankName: a.bankName, accountName: a.accountName } as any);
+    if (made.errors?.length || !made.data) throw new Error('TRY_AGAIN|We couldn’t save that account just now. Try again.');
+  },
+};
 type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; fieldName?: string; info?: { fieldName?: string } };
 const threadOf = (number: string) => waThreadId(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '', process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', number);
 
@@ -317,6 +333,7 @@ function assistantFor() {
     act, limit: withinRateLimit, webBase: publicWebBase(), create,
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
+    bank: bankDeps,
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
     mediaBase: cardBase(),
