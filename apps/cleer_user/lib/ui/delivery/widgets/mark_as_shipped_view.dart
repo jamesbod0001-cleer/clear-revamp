@@ -135,15 +135,16 @@ class MarkAsShippedView extends HookConsumerWidget {
           BuyerAddressCard(place: to),
         ],
         const Gap(16),
-        for (var row = 0; row < 2; row++) ...[
-          Row(children: [
-            for (final (i, t) in tiles.sublist(row * 2, row * 2 + 2).indexed) ...[
-              if (i > 0) const Gap(8),
-              Expanded(child: _ModeTile(icon: t.$2, title: t.$3, subtitle: t.$4, selected: mode.value == t.$1, onTap: () => mode.value = t.$1)),
-            ],
-          ]),
-          const Gap(8),
-        ],
+        // Prototype v2: the four ways in one row; what each means is read out and shown under the row for the one picked.
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final (i, t) in tiles.indexed) ...[
+            if (i > 0) const Gap(8),
+            Expanded(child: _ModeTile(icon: t.$2, title: t.$3, subtitle: t.$4, selected: mode.value == t.$1, onTap: () => mode.value = t.$1)),
+          ],
+        ]),
+        const Gap(6),
+        Text(tiles.firstWhere((t) => t.$1 == mode.value).$4, style: const TextStyle(fontSize: 12, height: 1.3, color: AppColors.grey600)),
+        const Gap(8),
         const Gap(8),
         switch (mode.value) {
           ShipMode.courier => _CourierForm(key: const ValueKey('courier'), agreementId: agreementId, asStaff: asStaff, packing: packing.value, packingTile: packingTile, run: run),
@@ -192,6 +193,7 @@ class _ModeTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: true,
         selected: selected,
+        hint: subtitle,
         child: Material(
           color: selected ? AppColors.brandTint : Colors.white,
           shape: RoundedRectangleBorder(
@@ -202,13 +204,11 @@ class _ModeTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
               child: Column(children: [
                 PhosphorIcon(icon, size: 24, color: AppColors.secondary),
                 const Gap(6),
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
-                const Gap(6),
-                Text(subtitle, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 10, height: 1.3, color: AppColors.grey600)),
+                Text(title, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
               ]),
             ),
           ),

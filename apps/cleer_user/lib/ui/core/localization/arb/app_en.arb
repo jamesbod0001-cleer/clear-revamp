@@ -2106,7 +2106,7 @@
   },
   "theUsualRuleForAnyNew": "The usual rule for any new payout bank, so a takeover can’t drain it.",
   "t24hHoldOnYourFirstPayout": "1 hour hold on your first payout",
-  "addCacBusinessRegistrationToRaise": "Add CAC business registration to raise it to {p0}.",
+  "addCacBusinessRegistrationToRaise": "The same daily limit as accounts in Nigeria (CBN rules). Add CAC business registration to raise it to {p0}.",
   "@addCacBusinessRegistrationToRaise": {
     "placeholders": {
       "p0": {
@@ -2114,7 +2114,7 @@
       }
     }
   },
-  "t1mAccountLimit": "{p0} account limit",
+  "t1mAccountLimit": "{p0} a day with your NIN or BVN",
   "@t1mAccountLimit": {
     "placeholders": {
       "p0": {
