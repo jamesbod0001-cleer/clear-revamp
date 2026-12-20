@@ -184,7 +184,7 @@ async function alertContext(activity: any, userId: string): Promise<AlertContext
     if (!table || typeof activity.entityId !== 'string' || !activity.entityId) return {};
     try {
         const got = await ddbClient.send(new GetItemCommand({ TableName: table, Key: { id: { S: activity.entityId } },
-            ProjectionExpression: '#f0, #f1, #f2, #f3, #f4, #f5, #f6', ExpressionAttributeNames: { '#f0': 'shortCode', '#f1': 'description', '#f2': 'amount', '#f3': 'senderId', '#f4': 'recipientId', '#f5': 'recipientAccountNumber', '#f6': 'recipientBankCode' } }));
+            ProjectionExpression: '#f0, #f1, #f2, #f3, #f4, #f5, #f6, #f7', ExpressionAttributeNames: { '#f0': 'shortCode', '#f1': 'description', '#f2': 'amount', '#f3': 'senderId', '#f4': 'recipientId', '#f5': 'recipientAccountNumber', '#f6': 'recipientBankCode', '#f7': 'inspectionWindowSec' } }));
         const deal = got.Item ? unmarshall(got.Item) : null;
         if (!deal || (deal.senderId !== userId && deal.recipientId !== userId)) return {};
         // The account number is only ever shown, as its last four digits, to the seller it belongs to.
