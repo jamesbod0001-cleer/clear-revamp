@@ -10,7 +10,7 @@ function page(over: Partial<{ action: string; verified: boolean; result: any; li
   let name: { first: string; last: string } | null = over.verified ? { first: 'TUNDE', last: 'BAKARE' } : null;
   const deps: IdPageDeps = {
     store: {
-      pinToken: async t => t === TOKEN ? { number: '2348021234567', userId: 'user-1', action: (over.action ?? 'identity') as any, dealId: '', tries: 0 } : null,
+      pinToken: async (t: string) => t === TOKEN ? { number: '2348021234567', userId: 'user-1', action: (over.action ?? 'identity') as any, dealId: '', tries: 0 } : null,
       pinTokenTry: async () => { calls.push(['try']); },
       usePinToken: async () => { calls.push(['used']); return true as any; },
     } as any,
