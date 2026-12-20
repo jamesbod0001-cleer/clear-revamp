@@ -13,7 +13,7 @@ test('buyer-created: cannot pay before the seller accepts', () => {
   throwsCode(() => actions.pay(a), 'NOT_PAYABLE');
   const b = actions.accept(a);
   assert.equal(cancelOptions(b, 'buyer').canPay, true);
-  assert.equal(actions.pay(b).paid, 40_800);
+  assert.equal(actions.pay(b).paid, 41_000);
 });
 
 test('cancel before payment: instant, no refund', () => {
@@ -31,13 +31,13 @@ test('after payment: request → 24h → dispute, never an automatic refund', ()
 test('mutual under ₦50k: refund = paid − fee', () => {
   let s = actions.requestCancel(actions.pay(actions.accept(mk())), 'seller', 'Out of stock');
   s = actions.respond(s, 'buyer', true);
-  assert.equal(s.cancelReason, 'SELLER_CANCEL'); assert.equal(s.refund.refund, 40_800); assert.equal(s.refund.feeKept, 0); assert.equal(s.recovery.amount, 800); // seller asked → buyer made whole
+  assert.equal(s.cancelReason, 'SELLER_CANCEL'); assert.equal(s.refund.refund, 41_000); assert.equal(s.refund.feeKept, 0); assert.equal(s.recovery.amount, 1_000); // seller asked → buyer made whole
 });
 
 test('buyer asks to cancel, seller agrees → fee kept (buyer’s choice)', () => {
   let s = actions.requestCancel(actions.pay(actions.accept(mk())), 'buyer', 'I no longer need it');
   s = actions.respond(s, 'seller', true);
-  assert.equal(s.cancelReason, 'MUTUAL'); assert.equal(s.refund.refund, 40_000); assert.equal(s.refund.feeKept, 800); assert.equal(s.recovery, null);
+  assert.equal(s.cancelReason, 'MUTUAL'); assert.equal(s.refund.refund, 40_000); assert.equal(s.refund.feeKept, 1_000); assert.equal(s.recovery, null);
 });
 
 test('mutual over ₦50k goes to review first', () => {
@@ -59,9 +59,9 @@ test('non-delivery: full refund incl. fee, recovered from the seller’s next pa
   let s = SCENARIOS.find(x => x[0] === 'overdue')[2](mk());
   assert.equal(cancelOptions(s, 'buyer').canNoDelivery, true);
   s = actions.noDelivery(s);
-  assert.equal(s.refund.refund, 40_800); assert.equal(s.recovery.amount, 800);
+  assert.equal(s.refund.refund, 41_000); assert.equal(s.recovery.amount, 1_000);
   s = actions.nextSellerPayout(s, 50_000);
-  assert.equal(s.sellerPayout.net, 49_200); assert.equal(s.recovery.status, 'RECOVERED');
+  assert.equal(s.sellerPayout.net, 49_000); assert.equal(s.recovery.status, 'RECOVERED');
 });
 
 test('not early: non-delivery cancel blocked before deliverBy + 48h', () => {
@@ -76,11 +76,11 @@ test('deadlines: pay 48h and accept 72h expire with no money moved', () => {
 
 test('dispute for buyer: full refund + recovery', () => {
   const s = actions.disputeForBuyer(actions.ship(actions.pay(actions.accept(mk()))));
-  assert.equal(s.refund.refund, 40_800); assert.equal(s.recovery.amount, 800);
+  assert.equal(s.refund.refund, 41_000); assert.equal(s.recovery.amount, 1_000);
 });
 
 test('seller pays the fee: buyer-choice refund deducts it from what they paid', () => {
   let s = actions.requestCancel(actions.pay(actions.accept(mk(40_000, { feeBearer: 'RECIPIENT' }))), 'buyer', 'Changed my mind');
   s = actions.respond(s, 'seller', true);
-  assert.equal(s.refund.refund, 39_200);
+  assert.equal(s.refund.refund, 39_000);
 });
