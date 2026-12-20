@@ -33,7 +33,7 @@ test('the buyer gets Paid, On its way and Delivered alerts with their buttons', 
   const ctx = { deal, otherName: 'Adaeze Okafor' };
   const paid = dealAlertCard({ userId: 'buyer', heading: 'Funds Secured', entityId: 'd1' }, ctx);
   assert.equal(body(paid), '🛡️ *Paid · held safely*\n7KQ2-M4PD · iPhone 13, 128GB\nWe’re holding ₦450,000. Adaeze can see it’s paid and will send the item. Nothing is released until you confirm delivery.');
-  assert.deepEqual(ids(paid), ['wa_act:track:d1', 'wa_act:problem:d1']);
+  assert.deepEqual(ids(paid), ['wa_act:track:d1', 'wa_act:askcancel:d1', 'wa_act:problem:d1']);
   const way = dealAlertCard({ userId: 'buyer', heading: 'Courier collected the parcel', supportingText: 'GIG Logistics has collected the item from the seller.', entityId: 'd1' }, ctx);
   assert.equal(body(way), '🚚 *On its way*\n7KQ2-M4PD · GIG Logistics has collected the item from the seller.\nCheck it when it arrives, then confirm.');
   assert.deepEqual(ids(way), ['wa_act:track:d1']);

@@ -40,7 +40,7 @@ export interface AssistantDeps {
   deals(userId: string): Promise<Row[]>;
   deal(id: string): Promise<Row | null>;
   /** Existing Cleer actions, run as the linked customer. They throw "CODE|message" on refusal, as in the app. */
-  act(userId: string, action: 'accept' | 'decline' | 'remind', deal: Row): Promise<string>;
+  act(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel', deal: Row): Promise<string>;
   limit(name: string, subject: string, max: number, windowSec: number): Promise<boolean>;
   /** The public Cleer site (shared/public-web-base.ts). Empty: links can't be built, but greetings and menus still answer. */
   webBase: string;
@@ -475,6 +475,8 @@ export class WhatsAppAssistant {
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
     const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
     if (!choice && idle && this.d.sellerText) choice = transactionMenuRequest(text);
+    if (!choice && idle && /^(cancel (my )?order|i want to cancel|cancel (my )?deal)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:askcancel';
+    if (!choice && idle && /^(i can(no|’|')?t send( it| this)?|can(no|’|')?t send)[.! ]*$/i.test(text.trim())) choice = 'wa_pick:cantsend';
     const typedCode = !choice ? CODE.exec(text)?.[1]?.toUpperCase() : undefined;
 
     if (!choice && typedCode) {
@@ -593,6 +595,8 @@ export class WhatsAppAssistant {
           release: a => a.status === 'READY_FOR_RELEASE' && roleOf(a, userId) === 'buyer',
           problem: a => ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status),
           receipt: a => RECEIPT_STATUSES.has(a.status),
+          askcancel: a => nextActions(a, roleOf(a, userId)!).includes('askcancel'),
+          cantsend: a => nextActions(a, roleOf(a, userId)!).includes('cantsend'),
         };
         const all = await this.d.deals(userId);
         const list = kind === 'wa_pick' && want[arg] ? all.filter(want[arg]) : all;
@@ -656,9 +660,17 @@ export class WhatsAppAssistant {
         else if (action === 'receipt') out.push({ text: `*Receipt · ${deal.shortCode}*\n${this.link(`${page}?action=receipt`)}` });
         else if (action === 'problem' || action === 'agent') { handoff = true; out.push(await this.problem(userId, deal)); } else if (action === 'decline') {
           show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Decline this deal?*\nThis can’t be undone.', options: [{ id: `wa_do:decline:${deal.id}`, title: 'Yes, decline' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
-        } else if (action === 'cantsend') {
-          show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Can’t send this?*\nThe sale ends and the buyer gets a full refund. This can’t be undone.',
-            options: [{ id: `wa_do:cantsend:${deal.id}`, title: 'Yes, refund the buyer' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'cantsend' || action === 'askcancel') {
+          // After payment nobody cancels alone: one side asks, the other agrees (or Cleer decides after 24 hours).
+          const body = action === 'cantsend'
+            ? '*Can’t send this?*\nI’ll ask the buyer to agree. When they do, the sale ends and they are refunded in full. If they don’t answer in 24 hours, a person at Cleer decides.'
+            : '*Cancel this order?*\nIt has not been sent yet. If the seller agrees, you get your money back. The Cleer fee is not refunded, because you chose to cancel.';
+          show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body, options: [{ id: `wa_do:${action}:${deal.id}`, title: 'Yes, ask to cancel' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'agreecancel') {
+          show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Agree to cancel?*\nThe deal ends and any refund goes back to the account that paid. This can’t be undone.',
+            options: [{ id: `wa_do:agreecancel:${deal.id}`, title: 'Yes, cancel the deal' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'refusecancel') {
+          out.push(...await this.run(userId, 'refusecancel', deal));
         } else out.push(...await this.run(userId, action as 'accept' | 'remind', deal));
         // Remember which deal this was about, so a typed PROBLEM after it (as the release message invites) reaches it.
         if (!next) next = { step: 'menu', options: session?.options, dealId: deal.id };
@@ -667,7 +679,8 @@ export class WhatsAppAssistant {
       case 'wa_do': {
         const deal = await this.ownDeal(id, userId);
         if (deal && arg === 'decline' && nextActions(deal, roleOf(deal, userId)!).includes('decline')) out.push(...await this.run(userId, 'decline', deal));
-        else if (deal && arg === 'cantsend' && nextActions(deal, roleOf(deal, userId)!).includes('cantsend')) out.push(...await this.run(userId, 'decline', deal));
+        else if (deal && (arg === 'cantsend' || arg === 'askcancel') && nextActions(deal, roleOf(deal, userId)!).includes(arg)) out.push(...await this.run(userId, 'askcancel', deal));
+        else if (deal && arg === 'agreecancel' && nextActions(deal, roleOf(deal, userId)!).includes('agreecancel')) out.push(...await this.run(userId, 'agreecancel', deal));
         else { out.push({ text: 'That isn’t available any more.' }); show(this.menu('')); }
         break;
       }
@@ -711,7 +724,7 @@ export class WhatsAppAssistant {
     return deal && roleOf(deal, userId) ? deal : null;
   }
 
-  private async run(userId: string, action: 'accept' | 'decline' | 'remind', deal: Row): Promise<Outgoing[]> {
+  private async run(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel', deal: Row): Promise<Outgoing[]> {
     try {
       return [{ text: await this.d.act(userId, action, deal) }];
     } catch (e: any) {

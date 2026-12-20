@@ -363,8 +363,10 @@ test('06 pay, then held · the buyer’s pay link and total come from the deal; 
   db.seed('Agreement', { ...a, status: 'FUNDED' });
   const alert = dealAlertCard({ userId: TUNDE, heading: 'Funds Secured', entityId: a.id }, { deal: deal(a.id), otherName: 'Adaeze Okafor' })!;
   assert.equal(alert.body, `🛡️ *Paid · held safely*\n${a.shortCode} · ${a.description}\nWe’re holding ${naira(a.amount)}. Adaeze can see it’s paid and will send the item. Nothing is released until you confirm delivery.`);
-  const [trackId, problemId] = alert.kind === 'buttons' ? alert.options.map(o => o.id) : [];
+  const [trackId, cancelId, problemId] = alert.kind === 'buttons' ? alert.options.map(o => o.id) : [];
   assert.match(words(await tap(TUNDE_WA, trackId, 'Track delivery')), new RegExp(`\\?tab=delivery$`));
+  // "Cancel my order" asks first: nobody cancels alone after paying, and the fee is not refunded.
+  assert.match(words(await tap(TUNDE_WA, cancelId, 'Cancel my order')), /^\*Cancel this order\?\*\nIt has not been sent yet\. If the seller agrees, you get your money back\. The Cleer fee is not refunded/);
   const prob = words(await tap(TUNDE_WA, problemId, 'Report a problem'));
   assert.match(prob, new RegExp(`about \\*${a.shortCode}\\*`));
   assert.match(prob, /We’ve paused the payment while we look into it\./);

@@ -63,8 +63,22 @@ const webBase = () => {
 };
 
 /** Exported for tests only (amplify/tests/whatsapp-decline.test.ts). */
-export async function act(userId: string, action: 'accept' | 'decline' | 'remind', deal: any) {
+export async function act(userId: string, action: 'accept' | 'decline' | 'remind' | 'askcancel' | 'agreecancel' | 'refusecancel', deal: any) {
   const role = roleOf(deal, userId);
+  // After payment and before sending: one side asks to cancel, the other answers (shared/cancel.ts decides everything).
+  if (action === 'askcancel') {
+    await cancelAction(client, userId, 'cancelRequest', { agreementId: deal.id, reason: role === 'seller' ? 'The seller can’t send this order (asked on WhatsApp).' : 'The buyer asked to cancel this order (on WhatsApp).' });
+    return role === 'seller'
+      ? `I’ve asked the buyer to cancel ${deal.shortCode}. When they agree, the sale ends and they are refunded in full. If they don’t answer in 24 hours, a person at Cleer decides. Don’t send the item.`
+      : `I’ve asked the seller to cancel ${deal.shortCode}. If they agree, your money comes back, less the Cleer fee. If they don’t answer in 24 hours, a person at Cleer decides.`;
+  }
+  if (action === 'agreecancel' || action === 'refusecancel') {
+    const r: any = await cancelAction(client, userId, 'cancelRespond', { agreementId: deal.id, accept: action === 'agreecancel' });
+    if (action === 'refusecancel') return `Deal ${deal.shortCode} continues. If something is wrong, tap Report a problem.`;
+    return r?.status === 'REVIEW'
+      ? `Both of you agreed to cancel ${deal.shortCode}. Cleer checks larger cancellations first, usually within 1 working day. The money stays locked until then.`
+      : `Deal ${deal.shortCode} is cancelled. Any refund goes back to the account that paid.`;
+  }
   if (action === 'accept') {
     if (role === 'seller') await cancelAction(client, userId, 'acceptAsSeller', { agreementId: deal.id });
     else await cancelAction(client, userId, 'acceptBuyerInvitation', { shortCode: deal.shortCode });

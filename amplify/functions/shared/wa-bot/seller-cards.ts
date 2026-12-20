@@ -38,7 +38,7 @@ const ACTIONS: Record<DealAlertKind, DealAction[]> = {
   paid: ['track', 'cantsend', 'problem'],
   released: ['receipt'],
   payoutSent: ['receipt'],
-  buyerPaid: ['track', 'problem'],
+  buyerPaid: ['track', 'askcancel', 'problem'],
   onItsWay: ['track'],
   delivered: ['release', 'problem'],
 };
@@ -122,7 +122,7 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
 }
 export const sellerAlertCard = (activity: Activity, ctx: AlertContext = {}) => dealAlertCard(activity, ctx);
 
-const REPLY_WORDS: Record<string, string> = { accept: 'to accept the deal', decline: 'to decline it', track: 'to track delivery', cantsend: 'if you can’t send it',
+const REPLY_WORDS: Record<string, string> = { accept: 'to accept the deal', decline: 'to decline it', track: 'to track delivery', cantsend: 'if you can’t send it', askcancel: 'to cancel your order',
   problem: 'to report a problem', release: 'to confirm and release', receipt: 'for the receipt' };
 
 /**
