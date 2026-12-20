@@ -290,7 +290,8 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   BUYER_BEFORE_ACCEPT: { feeToBuyer: false, recoverFromSeller: false, label: 'You cancelled before the seller accepted' },
   SELLER_DECLINED:     { feeToBuyer: false, recoverFromSeller: false, label: 'Seller declined' },
   MUTUAL:              { feeToBuyer: false, recoverFromSeller: false, label: 'Cancelled by agreement' },
-  SELLER_CANCEL:       { feeToBuyer: false, recoverFromSeller: false, label: 'Seller cancelled' },
+  // CEO, 20 Dec 2026: the seller's choice, so the buyer gets the fee back too. Cleer absorbs it; nothing is taken from the seller.
+  SELLER_CANCEL:       { feeToBuyer: true,  recoverFromSeller: false, label: 'Seller cancelled' },
   SELLER_NO_DELIVERY:  { feeToBuyer: false, recoverFromSeller: false, label: 'Seller didn’t deliver' },
   DISPUTE_BUYER:       { feeToBuyer: false, recoverFromSeller: false, label: 'Dispute decided for the buyer' },
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
@@ -325,6 +326,8 @@ export function deliverySpentOf(a: DeliveryMoney): number {
 /**
  * Refund maths, shared by process-refund, the app preview and the admin console. One rule for every reason:
  * refund = paid − payment fee − courier money already spent − courier charges put on the buyer, never below zero.
+ * The one exception is a reason whose FEE_POLICY says the fee goes back to the buyer (a seller's own cancellation):
+ * there the fee is not kept back, Cleer absorbs it, and nothing is recovered from the seller.
  * `deliverySpent` is courier money already used: it is no longer held, so it cannot be handed back.
  * `feeWaived` is only still set on a deal paid under a retired fee-free promo: no fee was collected from anyone, so
  * none is kept back, and the buyer gets what they paid.
@@ -332,7 +335,9 @@ export function deliverySpentOf(a: DeliveryMoney): number {
  */
 export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: CancelReason; feeWaived?: boolean | null; adminFeeToBuyer?: boolean | null; adminRecover?: boolean | null; deliverySpent?: number | null; buyerCharges?: number | null; creditedBack?: number | null }) {
   const pol = FEE_POLICY[p.reason];
-  const fee = p.feeWaived ? 0 : Math.max(0, Math.round(p.gatewayFee * 100) / 100);
+  const collected = p.feeWaived ? 0 : Math.max(0, Math.round(p.gatewayFee * 100) / 100);
+  const feeToBuyer = pol.feeToBuyer && collected > 0;
+  const fee = feeToBuyer ? 0 : collected;
   const deliveryKept = Math.max(0, kobo2(Number(p.deliverySpent ?? 0)));
   // Courier charges staff already put on the buyer (a second attempt, a return) come out of what goes back to them.
   // `creditedBack` is money already handed back outside a refund: on a deal paid under a retired fee-free promo, what
@@ -341,7 +346,7 @@ export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: C
   const beforeCharges = Math.max(0, kobo2(p.paid - fee - deliveryKept - creditedBack));
   const chargesKept = Math.min(beforeCharges, Math.max(0, kobo2(Number(p.buyerCharges ?? 0))));
   const refund = kobo2(beforeCharges - chargesKept);
-  return { refund, feeKept: fee, feeToBuyer: false, deliveryKept, chargesKept, recoverFromSeller: 0, label: pol.label };
+  return { refund, feeKept: fee, feeToBuyer, deliveryKept, chargesKept, recoverFromSeller: 0, label: pol.label };
 }
 
 /** The Cleer fee on a deal of `amount` (item plus delivery), to the kobo: a rate plus a flat part, with a floor and a cap. */

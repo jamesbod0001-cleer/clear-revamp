@@ -105,7 +105,7 @@ test('seller at fault after the courier collected: the payment fee and the deliv
   assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
-test('seller cancels a paid deal with a courier already booked: the refund is paid less the fee and the courier money, and no debt is recorded', async () => {
+test('seller cancels a paid deal with a courier already booked: the refund is paid less only the courier money, the fee goes back, and no debt is recorded', async () => {
   const a = seed({ status: 'IN_PROGRESS', deliveryFeeState: 'BOOKED' });
   assert.equal(deliverySpentOf(a as any), DELIVERY, 'a booked courier counts as money already spent');
   const flw = installFlutterwave({ charges: { chg_1: charge } });
@@ -113,10 +113,10 @@ test('seller cancels a paid deal with a courier already booked: the refund is pa
   await refunds(stream(a, cancelled), {} as any, () => {});
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.equal(flw.refunds.length, 1);
-  assert.equal(refunded(flw), 10000, 'paid 12,750 less the 250 payment fee and the 2,500 courier fee');
+  assert.equal(refunded(flw), PAID - DELIVERY, 'everything paid less the 2,500 already spent on the courier; the payment fee goes back');
   assert.equal(db.rows('FeeRecovery').length, 0);
   const row = db.rows('Refund')[0];
-  assert.deepEqual([row.amount, row.feeKept, row.feeRefunded, row.cancelReason], [10000, FEE, false, 'SELLER_CANCEL']);
+  assert.deepEqual([row.amount, row.feeKept, row.feeRefunded, row.cancelReason], [PAID - DELIVERY, 0, true, 'SELLER_CANCEL']);
 });
 
 test('a seller with an open row from an earlier deal is paid in full, and the row stays open', async () => {
@@ -130,7 +130,7 @@ test('a seller with an open row from an earlier deal is paid in full, and the ro
   assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['FEE-older-deal', 'OPEN', 400, undefined]]);
 });
 
-test('every reason a paid deal can be cancelled for gives the same refund from the same inputs, and the seller never owes', async () => {
+test('every reason a paid deal can be cancelled for gives the same refund from the same inputs, and the seller never owes; only a seller’s own cancellation hands the fee back', async () => {
   const { FEE_POLICY } = await import('../functions/shared/rules');
   // UNPAID and PAY_EXPIRED describe a deal that was never paid, so they are left out as reasons for a paid deal.
   const paidReasons = (Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]).filter(r => r !== 'UNPAID' && r !== 'PAY_EXPIRED');
@@ -146,14 +146,16 @@ test('every reason a paid deal can be cancelled for gives the same refund from t
   for (const c of cases) for (const reason of paidReasons) {
     const b = refundBreakdown({ ...c.in, reason });
     const what = `${reason} ${JSON.stringify(c.in)}`;
-    assert.equal(b.refund, c.refund, what);
+    // CEO, 20 Dec 2026: when the seller cancels, the buyer gets the fee back and Cleer absorbs it.
+    const feeBack = reason === 'SELLER_CANCEL';
+    assert.equal(b.refund, feeBack ? Math.max(0, c.refund + (c.refund > 0 || c.in.paid > (c.in.deliverySpent ?? 0) ? c.in.gatewayFee : 0)) : c.refund, what);
     assert.equal(b.recoverFromSeller, 0, what);
-    assert.equal(b.feeToBuyer, false, what);
-    assert.equal(b.feeKept, c.in.gatewayFee, what);
+    assert.equal(b.feeToBuyer, feeBack, what);
+    assert.equal(b.feeKept, feeBack ? 0 : c.in.gatewayFee, what);
     assert.equal(b.deliveryKept, c.in.deliverySpent ?? 0, what);
   }
   for (const reason of Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]) {
-    assert.deepEqual([FEE_POLICY[reason].feeToBuyer, FEE_POLICY[reason].recoverFromSeller], [false, false], reason);
+    assert.deepEqual([FEE_POLICY[reason].feeToBuyer, FEE_POLICY[reason].recoverFromSeller], [reason === 'SELLER_CANCEL', false], reason);
   }
 });
 

@@ -295,7 +295,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
         ].map(unchanged)] });
         if (!moved) fail('CHANGED', 'This booking changed. Open it again before you cancel.');
         await notify(client, otherParty(a, sub), a, Number.isFinite(Date.parse(a.bookingStartsAt)) ? 'Booking cancelled' : 'Seller cancelled', sellerCancelled
-          ? 'The seller cancelled. Your payment will be refunded. The payment fee isn’t refundable.'
+          ? 'The seller cancelled. Your payment will be refunded, including the payment fee.'
           : 'The buyer cancelled close to the booking time. Cleer will process the agreed 30% booking deposit.', 'PAYMENT');
         return { ok: true, reason: o.cancelNowReason };
       }

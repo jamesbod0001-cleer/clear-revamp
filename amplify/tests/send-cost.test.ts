@@ -200,12 +200,13 @@ test('unused money smaller than the charge for sending it is not sent', async ()
 
 // ---------------------------------------------------------------- 3 · the payment fee on a refund (no debts)
 
-test('the payment fee stays out of every refund, whatever the reason; the seller never owes it and Cleer never pays it', () => {
+test('the payment fee stays out of every refund except a seller’s own cancellation, where Cleer absorbs it; the seller never owes it', () => {
   const b = (reason: any) => { const r = refundBreakdown({ paid: 5_275, gatewayFee: 275, reason }); return [r.refund, r.feeKept, r.recoverFromSeller]; };
   // The seller's doing: the fee is still not returned, and nothing is taken from the seller's later payouts.
   assert.deepEqual(b('SELLER_DECLINED'), [5_000, 275, 0]);
   assert.deepEqual(b('STOCK_UNAVAILABLE'), [5_000, 275, 0]);
-  assert.deepEqual(b('SELLER_CANCEL'), [5_000, 275, 0]);
+  // CEO, 20 Dec 2026: the seller chose to cancel, so the buyer gets everything back.
+  assert.deepEqual(b('SELLER_CANCEL'), [5_275, 0, 0]);
   assert.deepEqual(b('SELLER_NO_DELIVERY'), [5_000, 275, 0]);
   assert.deepEqual(b('DISPUTE_BUYER'), [5_000, 275, 0]);
   assert.deepEqual(b('PROHIBITED'), [5_000, 275, 0]);
@@ -219,7 +220,7 @@ test('the payment fee stays out of every refund, whatever the reason; the seller
   const admin = refundBreakdown({ paid: 5_275, gatewayFee: 275, reason: 'ADMIN', adminFeeToBuyer: true, adminRecover: true });
   assert.deepEqual([admin.refund, admin.feeKept, admin.feeToBuyer, admin.recoverFromSeller], [5_000, 275, false, 0]);
   // No reason hands the fee back to the buyer, and none leaves it owed by the seller.
-  for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [false, false], reason);
+  for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [reason === 'SELLER_CANCEL', false], reason);
   // A deal paid under a retired fee-free promo had no fee collected, so there is none to keep or to recover.
   const waived = refundBreakdown({ paid: 5_000, gatewayFee: 100, reason: 'NOT_ACCEPTED', feeWaived: true });
   assert.deepEqual([waived.refund, waived.feeKept, waived.recoverFromSeller], [5_000, 0, 0]);
@@ -248,7 +249,7 @@ test('the cancel preview shows the same figures the refund is worked out with', 
   const options: any = await cancelAction(db.client(), 'buyer', 'cancelOptions', { agreementId: ID });
   for (const reason of ['MUTUAL', 'SELLER_CANCEL', 'SELLER_NO_DELIVERY', 'BUYER_BEFORE_ACCEPT', 'SELLER_DECLINED'] as const) {
     assert.deepEqual(options.refundPreview[reason], refundBreakdown({ paid: 5_275, gatewayFee: 275, reason, feeWaived: undefined, deliverySpent: 0, buyerCharges: 0, creditedBack: 0 }), reason);
-    assert.deepEqual([options.refundPreview[reason].refund, options.refundPreview[reason].feeKept, options.refundPreview[reason].recoverFromSeller], [5_000, 275, 0], reason);
+    assert.deepEqual([options.refundPreview[reason].refund, options.refundPreview[reason].feeKept, options.refundPreview[reason].recoverFromSeller], reason === 'SELLER_CANCEL' ? [5_275, 0, 0] : [5_000, 275, 0], reason);
   }
 });
 
@@ -256,7 +257,7 @@ test('the cancel preview for a deal with a courier already booked matches the re
   const { a, flw } = seed(12_500, { status: 'IN_PROGRESS', deliveryFee: 2_500, deliveryFeeState: 'BOOKED', category: 'physical_goods' });
   const options: any = await cancelAction(db.client(), 'seller', 'cancelOptions', { agreementId: ID });
   assert.deepEqual([options.refundPreview.SELLER_CANCEL.refund, options.refundPreview.SELLER_CANCEL.feeKept, options.refundPreview.SELLER_CANCEL.deliveryKept, options.refundPreview.SELLER_CANCEL.recoverFromSeller],
-    [10_000, 462.5, 2_500, 0], 'paid 12,962.50 less the 462.50 fee and the 2,500 courier fee');
+    [10_462.5, 0, 2_500, 0], 'paid 12,962.50 less the 2,500 courier fee; the seller cancelled, so the 462.50 fee goes back');
   process.env.REFUND_SEND_COST_NGN = '0';
   const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'SELLER_CANCEL' };
   await refunds(stream(a, cancelled), {} as any, () => {});
