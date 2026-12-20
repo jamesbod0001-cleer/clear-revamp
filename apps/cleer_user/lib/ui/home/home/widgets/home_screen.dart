@@ -42,6 +42,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cleer/ui/guide/guide_screen.dart';
 
 /// Home, laid out like the prototype: greeting header, protected-funds card,
 /// start-a-transaction, needs-your-action, then setup checklist or recent activity.
@@ -203,6 +204,14 @@ class HomeScreen extends HookConsumerWidget {
                       const Gap(8),
                       if (isNewUser) ...[
                         // Someone with no deals yet is offered the guided first deal.
+                        _LinkRow(
+                          key: const Key('home-guide'),
+                          icon: PhosphorIconsBold.compass,
+                          title: tr.home2Guide,
+                          subtitle: tr.home2GuideSub,
+                          onTap: () => openGuides(context),
+                        ),
+                        const Gap(12),
                         FirstDealCard(firstName: guest ? null : user?.firstName),
                         const Gap(12),
                         const SetupChecklistCard(),

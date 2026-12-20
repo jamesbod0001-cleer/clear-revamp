@@ -3590,6 +3590,109 @@
   "home2WhatsAppHello": "Hi Cleer",
   "onbUseWhatsApp": "Use WhatsApp instead",
   "onbLookAround": "Look around",
+  "gdTitle": "How Cleer works",
+  "gdSub": "Pick what you are doing. Each guide is four short steps.",
+  "gdBuy": "I’m buying",
+  "gdBuySub": "Pay safely and get what you paid for",
+  "gdSell": "I’m selling",
+  "gdSellSub": "Get paid without chasing anyone",
+  "gdRide": "I’m delivering",
+  "gdRideSub": "Pick up, drop off, get paid",
+  "gdSkip": "Skip for now",
+  "gdNext": "Next",
+  "gdGotIt": "Got it",
+  "gdBack": "Back",
+  "gdOther": "Other guides",
+  "gdBuying": "Buying",
+  "gdSelling": "Selling",
+  "gdDelivering": "Delivering",
+  "gdYou": "You",
+  "gdSeller": "Seller",
+  "gdBuyer": "Buyer",
+  "gdB1t": "Pay through Cleer, not the seller",
+  "gdB1s": "Your money is locked. The seller can see it is there but cannot touch it.",
+  "gdB2t": "The seller sends your item",
+  "gdB2s": "You can follow the delivery. Your money stays locked the whole time.",
+  "gdB3t": "Check it, then give your code",
+  "gdB3s": "When the item is in your hands and looks right, give the rider your 4-digit code. Never share the code before that.",
+  "gdB4s": "Something wrong? Tap Report before then and your money stays locked while Cleer checks.",
+  "gdS1t": "Send your buyer a deal",
+  "gdS1s": "Add the item and price, then share the link on WhatsApp. Your buyer needs no app.",
+  "gdS2t": "The buyer pays through Cleer",
+  "gdS2s": "You see “Funds secured”. The bank confirms it, never a screenshot. That is your signal to send.",
+  "gdS3t": "Pack it and hand it over",
+  "gdS3s": "Take a packing photo. Give your rider the pickup code only when the parcel is in their hands.",
+  "gdS4t": "You are paid",
+  "gdR1t": "The job comes by WhatsApp or SMS",
+  "gdR1s": "Tap the link. There is no app to download and no password.",
+  "gdR2t": "Collect with the seller’s code",
+  "gdR2s": "At the seller, type the 4-digit pickup code they give you and take a photo of the parcel.",
+  "gdR3t": "Deliver and get the buyer’s code",
+  "gdR3s": "Let the buyer check the parcel. Type their 4-digit code. Do not leave it without the code.",
+  "gdR4t": "You are paid",
+  "gdR4s": "Once the buyer’s code matches, your pay is sent to your bank. Trouble on the way? Tap “I have a problem”.",
+  "home2Guide": "How Cleer works",
+  "home2GuideSub": "Buying, selling or delivering: four short steps each",
+  "gdB4t": "The seller is paid {p0} later",
+  "@gdB4t": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "gdB4food": "Food has {p0}.",
+  "@gdB4food": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "gdS4s": "The money goes to your bank {p0} after the buyer gives their code.",
+  "@gdS4s": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "gdStepOf": "{p0} · step {p1} of {p2}",
+  "@gdStepOf": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "gdHours": "{n, plural, =1{1 hour} other{{n} hours}}",
+  "@gdHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gdMinutes": "{n, plural, =1{1 minute} other{{n} minutes}}",
+  "@gdMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "signupKicker": "Create your account",
+  "signupEncrypted": "Encrypted",
+  "signupNeverShown": "Never shown in full",
+  "signupNoSpam": "No spam",
+  "signupAbroadTitle": "Live outside Nigeria?",
+  "signupAbroadSub": "Use your UK, US, Canada or other number",
   "home2Help": "Need help? Chat with Cleer",
   "home2HelpSub": "Cleer never asks for your PIN or a code.",
   "home2More": "More",

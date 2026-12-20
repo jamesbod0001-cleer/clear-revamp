@@ -102,6 +102,9 @@ abstract final class CleerRules {
   static const Duration inspectionStandard = Duration(hours: 24);
   static const Duration inspectionPerishable = Duration(hours: 2);
   static const Duration inspectionGold = Duration(hours: 12);
+  // After the buyer gives the delivery code (RULES.inspection.codeMs / codePerishableMs in rules.ts).
+  static const Duration inspectionCode = Duration(hours: 1);
+  static const Duration inspectionCodePerishable = Duration(minutes: 30);
   static const Duration milestoneSilence = Duration(hours: 72);
 
   // When a payment goes wrong (rules.ts RULES.paymentIssues). An underpaid transfer is held this long for the rest; a
