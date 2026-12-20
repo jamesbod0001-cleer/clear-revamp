@@ -656,6 +656,9 @@ export class WhatsAppAssistant {
         else if (action === 'receipt') out.push({ text: `*Receipt · ${deal.shortCode}*\n${this.link(`${page}?action=receipt`)}` });
         else if (action === 'problem' || action === 'agent') { handoff = true; out.push(await this.problem(userId, deal)); } else if (action === 'decline') {
           show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Decline this deal?*\nThis can’t be undone.', options: [{ id: `wa_do:decline:${deal.id}`, title: 'Yes, decline' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
+        } else if (action === 'cantsend') {
+          show({ kind: 'buttons', header: `Deal ${deal.shortCode}`, body: '*Can’t send this?*\nThe sale ends and the buyer gets a full refund. This can’t be undone.',
+            options: [{ id: `wa_do:cantsend:${deal.id}`, title: 'Yes, refund the buyer' }, { id: `wa_deal:${deal.id}`, title: 'No, go back' }] });
         } else out.push(...await this.run(userId, action as 'accept' | 'remind', deal));
         // Remember which deal this was about, so a typed PROBLEM after it (as the release message invites) reaches it.
         if (!next) next = { step: 'menu', options: session?.options, dealId: deal.id };
@@ -664,6 +667,7 @@ export class WhatsAppAssistant {
       case 'wa_do': {
         const deal = await this.ownDeal(id, userId);
         if (deal && arg === 'decline' && nextActions(deal, roleOf(deal, userId)!).includes('decline')) out.push(...await this.run(userId, 'decline', deal));
+        else if (deal && arg === 'cantsend' && nextActions(deal, roleOf(deal, userId)!).includes('cantsend')) out.push(...await this.run(userId, 'decline', deal));
         else { out.push({ text: 'That isn’t available any more.' }); show(this.menu('')); }
         break;
       }
