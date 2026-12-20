@@ -19,6 +19,15 @@ void guestGuard(BuildContext context, WidgetRef ref, VoidCallback action) {
   CustomBottomSheet.show(context: context, scrollable: true, child: const _SignUpSheet());
 }
 
+/// [guestGuard] for places with no WidgetRef, such as a sheet's static `show`. In look-around mode it shows the
+/// sign-up sheet and returns true, so the caller stops: a guest never reaches a real release, payment or cancel, which
+/// would only fail at the server.
+bool blockedInPreview(BuildContext context) {
+  if (!ProviderScope.containerOf(context, listen: false).read(guestModeProvider)) return false;
+  CustomBottomSheet.show(context: context, scrollable: true, child: const _SignUpSheet());
+  return true;
+}
+
 /// Like [guestGuard], and also for a signed-out visitor on a public page (a shop, a listing): they are asked to
 /// create an account or log in, and come back to [redirectTo] (the page they are on when not given) after.
 void accountGuard(BuildContext context, WidgetRef ref, VoidCallback action, {String? redirectTo}) {

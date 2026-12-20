@@ -1,3 +1,4 @@
+import 'package:cleer/ui/preview/guest_gate.dart' show blockedInPreview;
 import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer/domain/providers/milestone/milestone_provider.dart';
 import 'release_auth_dialog.dart';
@@ -22,8 +23,11 @@ class ReleaseFundsBottomSheet extends HookConsumerWidget {
 
   final Agreement agreement;
 
-  static Future<void> show(BuildContext context, {required Agreement agreement}) =>
-      CustomBottomSheet.show(context: context, scrollable: true, child: ReleaseFundsBottomSheet(agreement: agreement));
+  static Future<void> show(BuildContext context, {required Agreement agreement}) async {
+    // Look-around mode: the sign-up sheet instead, as for every money action in the preview.
+    if (blockedInPreview(context)) return;
+    await CustomBottomSheet.show(context: context, scrollable: true, child: ReleaseFundsBottomSheet(agreement: agreement));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

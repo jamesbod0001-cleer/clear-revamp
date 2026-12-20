@@ -10,6 +10,7 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -49,15 +50,18 @@ class ProfileScreen extends ConsumerWidget {
     final guest = ref.watch(guestModeProvider);
     final userState = ref.watch(userProfileProvider);
     final user = userState.value;
-    final stats =
-        ref.watch(userPerformanceStatsProvider).value ?? (0, 0.0, 0.0);
+    // A guest is a new preview account, as in the prototype: no deals of their own, no trust score yet, and a sample
+    // payout bank. The sample deals on Home and Transactions are there to look at, not counted as theirs.
+    final stats = guest
+        ? (0, 0.0, 0.0)
+        : ref.watch(userPerformanceStatsProvider).value ?? (0, 0.0, 0.0);
     final eligibility = ref.watch(storefrontEligibilityProvider).value;
     final tier = ref.watch(accountLimitProvider).value?.tier;
     final idVerified = tier != null && tier != KycTier.phone;
     final banks =
         ref.watch(userPayoutDestinationsProvider).value ??
         const <PayoutDestination>[];
-    final bank = latestPayoutDestination(banks);
+    final bank = guest ? SampleData.payoutBank : latestPayoutDestination(banks);
     final bioOn = ref.watch(biometricEnabledProvider).value ?? false;
     final emailOk = user?.isEmailVerified == true;
     final phoneOk =
@@ -72,7 +76,7 @@ class ProfileScreen extends ConsumerWidget {
         (ref.watch(userOngoingAgreementsProvider).value?.isEmpty ?? true);
     final idRequired = ref.watch(accountLimitProvider).value?.idRequired ?? false;
     final legacyGate = !guest && tier == KycTier.phone && (!isNew || idRequired);
-    final score = eligibility?.trustScore;
+    final score = guest ? null : eligibility?.trustScore;
     final myHistory = guest ? null : ref.watch(trustHistoryProvider).value;
     final myRating = myHistory?.rating;
     final myRatings = myHistory?.ratings ?? 0;
@@ -301,7 +305,7 @@ class ProfileScreen extends ConsumerWidget {
           _Item(
             PhosphorIconsDuotone.deviceMobile,
             tr.signedInDevices,
-            tr.manageYourDevices,
+            guest ? tr.signUpToManageDevices : tr.manageYourDevices,
             AppColors.brandTint,
             c.secondary,
             () => guestGuard(
