@@ -260,6 +260,8 @@ test('STOP is answered even while the chat is waiting for staff', async () => {
   const h = harness();
   h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(Date.now() - 60_000).toISOString();
   assert.equal(await h.say('Stop'), 'handled');
+  assert.match(h.sent.at(-1).text, /^\*Offers and reminders are off\.\*/);
+  assert.equal(await h.say('Disconnect'), 'handled');
   assert.equal(await h.store.link(NUMBER), null);
   assert.match(h.sent.at(-1).text, /no longer connected/);
 });
@@ -289,12 +291,21 @@ test('when the assistant cannot answer, the chat is queued for staff and the cus
   assert.equal(h.sent.length, 1);
 });
 
-test('AGENT hands the chat to staff; STOP disconnects the number', async () => {
+test('AGENT hands the chat to staff; STOP turns off offers and reminders only; START turns them on; DISCONNECT leaves', async () => {
   const h = harness();
   await h.say('agent');
   assert.equal(h.states.at(-1)[1], 'WAITING_HUMAN');
   await h.say('STOP');
+  assert.equal(h.sent.at(-1).text, ['*Offers and reminders are off.*', 'I’ll still message you here about a deal you are in. Send *START* to turn them back on.', '',
+    'To disconnect this number from Cleer completely, send *DISCONNECT*. Cleer never asks for your PIN or a code in chat.'].join('\n'));
+  assert.equal((await h.store.link(NUMBER))?.userId, USER, 'the number stays connected, so deal messages still arrive');
+  assert.equal(await h.store.quiet(NUMBER), true);
+  await h.say('start');
+  assert.match(h.sent.at(-1).text, /^\*Offers and reminders are back on\.\*/);
+  assert.equal(await h.store.quiet(NUMBER), false);
+  await h.say('STOP'); await h.say('disconnect');
   assert.equal(await h.store.link(NUMBER), null);
+  assert.equal(await h.store.quiet(NUMBER), false, 'disconnecting clears it');
   assert.match(h.sent.at(-1).text, /no longer connected/);
 });
 

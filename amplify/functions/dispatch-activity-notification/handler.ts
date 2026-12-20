@@ -66,8 +66,14 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             const channelType = isAppleToken ? 'APNS' : 'GCM';
 
             let linkedNumber: string | null | undefined;
-            const whatsappNumber = async () => linkedNumber !== undefined ? linkedNumber
-                : (linkedNumber = process.env.AI_BUDGET_TABLE ? await new WaStore().linkedNumber(userId) : null);
+            // STOP on WhatsApp (wa-bot/store.ts setQuiet) turns off everything there except notices about a deal.
+            const aboutADeal = ['DELIVERY', 'AGREEMENT', 'PAYMENT', 'DISPUTE'].includes(String(type));
+            const whatsappNumber = async () => {
+                if (linkedNumber !== undefined) return linkedNumber;
+                const store = process.env.AI_BUDGET_TABLE ? new WaStore() : null;
+                const number = store ? await store.linkedNumber(userId) : null;
+                return (linkedNumber = number && !aboutADeal && await store!.quiet(number) ? null : number);
+            };
             await dispatchNotifications(activity, user, {
                 available: notificationAvailability(),
                 whatsappNumber,

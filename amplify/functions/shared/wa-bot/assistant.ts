@@ -31,7 +31,7 @@ export type Outgoing = { text: string; interactive?: WhatsAppInteractive; /** Th
 export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio };
 
 export interface AssistantDeps {
-  store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken'>>;
+  store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken' | 'setQuiet'>>;
   threads: {
     thread(id: string): Promise<Row | undefined>;
     reply(input: { threadId: string; requestId: string; text: string; actor: string; name: string; resolve: boolean; interactive?: WhatsAppInteractive | WhatsAppImage }): Promise<unknown>;
@@ -106,6 +106,12 @@ const SCREENSHOT_REPLY = ['*I can’t open photos or files in this chat.*',
   '', 'Need to show us something? Reply *AGENT* and a person at Cleer will help. Cleer never asks for your PIN or a code in chat.'].join('\n');
 const STOP_WORDS = /^(stop|unlink|disconnect|unsubscribe)[.! ]*$/i;
 const CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)\b/i;
+/** STOP as the prototype has it: offers and reminders off, deal messages kept. DISCONNECT is the separate, complete exit. */
+const QUIET_WORDS = /^(stop|unsubscribe|stop messages)[.! ]*$/i;
+const UNQUIET_WORDS = /^start[.! ]*$/i;
+const QUIET_ON = ['*Offers and reminders are off.*', 'I’ll still message you here about a deal you are in. Send *START* to turn them back on.', '',
+  'To disconnect this number from Cleer completely, send *DISCONNECT*. Cleer never asks for your PIN or a code in chat.'].join('\n');
+const QUIET_OFF = '*Offers and reminders are back on.* Send *STOP* at any time to turn them off.';
 const DISCONNECTED = '*WhatsApp disconnected*\nThis number is no longer connected to your Cleer account, and we won’t send updates here.\n\nSend *hi* any time to connect again.';
 
 /** Plain-text form of a menu: used as the inbox record and for anyone who types a number instead of tapping. */
@@ -184,6 +190,12 @@ export class WhatsAppAssistant {
     const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
     if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
       out.push({ text: await this.payCodeReply(m.number, payCode) }); session = null;
+    } else if (link && this.d.store.setQuiet && !m.choiceId && (QUIET_WORDS.test(text) || UNQUIET_WORDS.test(text))) {
+      const on = QUIET_WORDS.test(text);
+      await this.d.store.setQuiet(m.number, on);
+      // A shop that says STOP is also never sent a buyer's question again.
+      if (on && this.d.shop && asks.length) await shopStopTurn(m.number, this.d.shop);
+      out.push({ text: on ? QUIET_ON : QUIET_OFF });
     } else if (STOP_WORDS.test(text) || m.choiceId === 'wa_unlink_yes') {
       if (link) await this.d.store.unlinkNumber(m.number);
       session = null;
@@ -448,6 +460,17 @@ export class WhatsAppAssistant {
   }
 
   /** The ID page confirmed who this is: say so in the chat and show the menu (prototype: "Matched. You are verified, Tunde."). */
+  /** After the secure page added another bank account: say so in the chat, where the link was sent. */
+  async bankAdded(threadId: string, number: string, account: { bankName: string; accountNumber: string }, at = Date.now()) {
+    const thread = await this.d.threads.thread(threadId);
+    if (!thread || thread.channelAddress !== number) return 'no-thread';
+    await this.d.threads.reply({ threadId, requestId: createHash('sha256').update(`bank:${number}:${account.accountNumber}:${Math.floor(at / 60000)}`).digest('hex').slice(0, 32),
+      text: [`✅ *Bank account added: ${account.bankName} · ending ${account.accountNumber.slice(-4)}*`, 'New sales you create here are paid into it. Sales already created keep the account they were made with.', '',
+        'Send *SELL* to sell, or *MENU*.'].join('\n'),
+      actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+    return 'told';
+  }
+
   async verified(threadId: string, number: string, name: string, at = Date.now()) {
     const thread = await this.d.threads.thread(threadId);
     if (!thread || thread.channelAddress !== number) return 'no-thread';
@@ -559,7 +582,7 @@ export class WhatsAppAssistant {
     // The seller's bank account, in chat: "BANK", or an answer inside it. Any menu choice leaves it.
     const banking = !!session?.step?.startsWith('b_') && (!choice || choice.startsWith('wa_b_'));
     if (this.d.bank && (banking || choice === 'wa_bank' || (!choice && idle && /^(bank|add (my )?bank|my bank|change (my )?bank)[.! ]*$/i.test(text.trim())))) {
-      const r = banking ? await bankStep(session!.step, session!.draft ?? {}, text, choice, userId, this.d.bank) : bankStart();
+      const r = banking ? await bankStep(session!.step, session!.draft ?? {}, text, choice, userId, this.d.bank, m.number) : bankStart();
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
       if (r.saved && this.d.create) { const ask = saleStart(); out.push(...ask.replies); return { out, session: { step: ask.next!.step, draft: ask.next!.draft }, handoff }; }

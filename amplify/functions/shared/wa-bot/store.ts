@@ -22,10 +22,10 @@ export const PIN_TOKEN_TRIES = 5;
 export const PIN_CODE_TTL_SEC = 10 * 60;
 export const PIN_CODE_TRIES = 5;
 /** release: the PIN page for a payment. identity: the ID page (id-page.ts), not tied to a deal. */
-export type PinAction = 'release' | 'identity';
+export type PinAction = 'release' | 'identity' | 'bank';
 /** An ID link lasts longer than a PIN link: finding the NIN and taking a good selfie takes a few minutes. */
 export const ID_TOKEN_TTL_SEC = 30 * 60;
-export type PinToken = { number: string; userId: string; action: PinAction; dealId: string; tries: number };
+export type PinToken = { number: string; userId: string; action: PinAction; dealId: string; tries: number; /** What the link is for, when it is not a deal (the bank account being added). */ data?: Record<string, string> };
 
 /** `dealId`: the deal the last message was about, so a typed PROBLEM reaches the right deal. */
 export type WaSession = { step: string; draft?: Record<string, any>; options?: string[]; dealIds?: string[]; dealId?: string };
@@ -100,8 +100,19 @@ export class WaStore {
       const mine = await this.get(`WALINK#USER#${row.userId}`);
       if (mine?.number === number) await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WALINK#USER#${row.userId}` } }));
     }
+    await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WAQUIET#${number}` } }));
     await this.clearSession(number);
   }
+
+  /**
+   * STOP: offers and reminders off for this number; messages about a deal the person is in still arrive. START turns
+   * them back on, and disconnecting the number clears it.
+   */
+  async setQuiet(number: string, on: boolean) {
+    if (on) await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WAQUIET#${number}`, at: new Date(this.clock()).toISOString() } }));
+    else await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WAQUIET#${number}` } }));
+  }
+  async quiet(number: string) { return !!(await this.get(`WAQUIET#${number}`)); }
   async unlinkUser(userId: string) {
     const number = await this.linkedNumber(userId);
     if (number) await this.unlinkNumber(number);
@@ -109,10 +120,10 @@ export class WaStore {
   }
 
   /** A one-time link to the secure PIN page, bound to this number, account, step and deal. Only the hash is stored. */
-  async newPinToken(number: string, userId: string, action: PinAction, dealId: string, ttlSec = PIN_TOKEN_TTL_SEC) {
+  async newPinToken(number: string, userId: string, action: PinAction, dealId: string, ttlSec = PIN_TOKEN_TTL_SEC, data?: Record<string, string>) {
     const token = randomBytes(18).toString('base64url');
     await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WAPIN#${sha(token)}`, number, userId, action, dealId, tries: 0,
-      expiresAt: this.now() + ttlSec } }));
+      ...(data ? { data } : {}), expiresAt: this.now() + ttlSec } }));
     return token;
   }
   /** The step a valid, unused PIN-page link is for. */
@@ -120,7 +131,8 @@ export class WaStore {
     if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return null;
     const row = await this.get(`WAPIN#${sha(token)}`);
     if (!row || row.usedAt || !(row.expiresAt > this.now()) || (row.tries ?? 0) >= PIN_TOKEN_TRIES) return null;
-    return { number: row.number, userId: row.userId, action: row.action, dealId: row.dealId, tries: row.tries ?? 0 };
+    return { number: row.number, userId: row.userId, action: row.action, dealId: row.dealId, tries: row.tries ?? 0,
+      ...(row.data && typeof row.data === 'object' ? { data: row.data as Record<string, string> } : {}) };
   }
   /** Counts a refused PIN on this link, atomically; after five the link stops working (the account's own PIN lock still applies). */
   async pinTokenTry(token: string) {

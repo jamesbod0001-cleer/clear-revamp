@@ -12,7 +12,7 @@ import type { Schema } from '../../data/resource';
 import { payCodeOpen } from '../shared/pay-code-guard';
 import { publicSeller, sellerMayAcceptOrders } from '../shared/public-seller';
 import { WhatsAppAssistant, type Incoming } from '../shared/wa-bot/assistant';
-import { WaStore } from '../shared/wa-bot/store';
+import { PIN_TOKEN_TTL_SEC, WaStore } from '../shared/wa-bot/store';
 import { dealsFor, roleOf } from '../shared/wa-bot/deals';
 import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
 import { waThreadId } from '../shared/whatsapp-support';
@@ -27,6 +27,7 @@ import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-
 import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { waIdAction } from '../shared/wa-bot/id-page';
+import { waBankAction } from '../shared/wa-bot/bank-page';
 import type { BankDeps } from '../shared/wa-bot/bank-flow';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { randomBytes } from 'node:crypto';
@@ -227,6 +228,15 @@ const bankDeps: BankDeps = {
     const made = await client.models.PayoutDestination.create({ accountNumber: a.accountNumber, bankCode: a.bankCode, currency: 'NGN', userId, bankName: a.bankName, accountName: a.accountName } as any);
     if (made.errors?.length || !made.data) throw new Error('TRY_AGAIN|We couldn’t save that account just now. Try again.');
   },
+  // A first account is saved in the chat. Another one is confirmed with the Cleer PIN on the secure page (bank-page.ts).
+  secure: async (userId, a, number) => {
+    if (process.env.WHATSAPP_PIN_PAGE_ENABLED !== 'true') return null;
+    const have = await create.payouts(userId);
+    if (!have.length || have.some((p: any) => p.accountNumber === a.accountNumber && p.bankCode === a.bankCode)) return null;
+    if (!(await withinRateLimit('waBankLink', userId, 5, 3600))) throw new Error('TOO_MANY|Too many tries just now. Try again in an hour, or reply AGENT.');
+    const token = await store.newPinToken(number, userId, 'bank', '', PIN_TOKEN_TTL_SEC, { accountNumber: a.accountNumber, bankCode: a.bankCode, bankName: a.bankName, accountName: a.accountName });
+    return `${webBase()}/w/pin/${token}`;
+  },
 };
 type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; fieldName?: string; info?: { fieldName?: string } };
 const threadOf = (number: string) => waThreadId(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '', process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', number);
@@ -269,6 +279,22 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
         verify: verifyIdentityAs,
         done: async (number, _userId, first) => { await assistantFor().verified(threadOf(number), number, first); },
       }).catch(forPage('ID'));
+      return JSON.stringify(view);
+    }
+    // Adding another bank account (shared/wa-bot/bank-page.ts): the link itself says which page it is.
+    if ((await store.pinToken(String(token ?? '')))?.action === 'bank') {
+      const view = await waBankAction(String(token ?? ''), action === 'view' ? 'bankView' : String(action ?? ''), p ?? {}, {
+        store, pin: userId => pinStatus(client, userId), asUser, limit: withinRateLimit, chatNumber: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+        phone: async userId => {
+          const r = await client.models.User.get({ id: userId });
+          if (r.errors?.length) throw new Error('PROFILE_LOOKUP_FAILED');
+          const n = String(r.data?.phoneNumber ?? '');
+          return /^\+[1-9]\d{9,14}$/.test(n) ? n : null;
+        },
+        sms: (to, text) => sendCodeSms(to, text),
+        save: (userId, account) => bankDeps.save(userId, account),
+        done: async (number, _userId, account) => { await assistantFor().bankAdded(threadOf(number), number, account); },
+      }).catch(forPage('bank'));
       return JSON.stringify(view);
     }
     const result = await waPinAction(String(token ?? ''), String(action ?? ''), p ?? {}, {

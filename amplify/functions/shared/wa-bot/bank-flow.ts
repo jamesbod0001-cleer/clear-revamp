@@ -15,6 +15,11 @@ export interface BankDeps {
   /** The app's name rule. `name` is the name on the account, given only when it is the customer's own. */
   check(userId: string, accountNumber: string, bankCode: string): Promise<{ ok: boolean; name: string | null }>;
   save(userId: string, account: Required<BankDraft>): Promise<void>;
+  /**
+   * For a customer who already has a bank account on Cleer: a one-time link to the secure page where this one is
+   * confirmed with the Cleer PIN (bank-page.ts). Null for a first account, which is saved straight away.
+   */
+  secure?(userId: string, account: Required<BankDraft>, number: string): Promise<string | null>;
 }
 
 const FOOTER = RULES.whatsapp.footer;
@@ -42,10 +47,15 @@ export function bankStart(lead = '*Where should I pay you?*'): BankResult {
   return ask('b_ask', {}, { text: [lead, `Type your account number and bank. ${BANK_EXAMPLE}`, '', '_It must be an account in your own name. Reply CANCEL to stop._'].join('\n') });
 }
 
-export async function bankStep(step: string, draft: BankDraft, text: string, choice: string | undefined, userId: string, d: BankDeps): Promise<BankResult> {
+export async function bankStep(step: string, draft: BankDraft, text: string, choice: string | undefined, userId: string, d: BankDeps, number = ''): Promise<BankResult> {
   const t = text.trim();
   if (choice === 'wa_b_cancel' || /^cancel[.! ]*$/i.test(t)) return { replies: [{ text: 'No bank account was added. Send *BANK* whenever you’re ready.' }], next: null };
   if (step === 'b_confirm' && choice === 'wa_b_yes' && draft.accountNumber && draft.bankCode && draft.bankName && draft.accountName) {
+    const link = d.secure && number ? await d.secure(userId, draft as Required<BankDraft>, number) : null;
+    if (link) {
+      return { replies: [{ text: ['*One more step, to keep your money safe*', `You already have a bank account on Cleer, so confirm *${draft.bankName}* · ${draft.accountNumber} with your Cleer PIN on our secure page. The link works once, for 10 minutes:`,
+        link, '', '_Never type your PIN in this chat. Cleer staff never ask for it._'].join('\n') }], next: null };
+    }
     await d.save(userId, draft as Required<BankDraft>);
     return { replies: [{ text: '✅ *All set. You can sell now.*\nSend *MENU* at any time.' }], next: null, saved: true };
   }

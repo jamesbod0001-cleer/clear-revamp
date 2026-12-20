@@ -230,6 +230,12 @@ export const handler = async (event: any): Promise<string> => {
     case 'confirmIdentity':
       // Asked by a phone set to "ask again before money moves" when it has no fingerprint or face to check.
       return JSON.stringify(await confirmIdentity(sub, input));
+    case 'confirmWithPin':
+      // The Cleer PIN (or, for an account with no PIN yet, its password) checked on its own, with the PIN's own lock.
+      // Asked before a second bank account is added from WhatsApp (shared/wa-bot/bank-page.ts).
+      await refuseWhileLocked(sub);
+      await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
+      return JSON.stringify({ ok: true });
     case 'pinStatus':
       return JSON.stringify(await pinStatus(client, sub));
     case 'setPin':
