@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/format/span.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -9,9 +10,6 @@ import 'package:gap/gap.dart';
 /// Guides for new people (prototype v2): pick buying, selling or delivering, then four short steps, each with a
 /// small moving picture of who hands what to whom. Times come from [CleerRules], not from the wording.
 enum GuideKind { buying, selling, delivering }
-
-/// How long after the code the seller is paid, in words.
-String _span(Duration d) => d.inMinutes % 60 == 0 ? tr.gdHours(d.inHours) : tr.gdMinutes(d.inMinutes);
 
 class _Step {
   const _Step(this.title, this.body, this.hot, this.token, this.from, this.to, {this.cash = false});
@@ -30,7 +28,7 @@ class _Guide {
 }
 
 _Guide _guide(GuideKind k) {
-  final paid = _span(CleerRules.inspectionCode), food = _span(CleerRules.inspectionCodePerishable);
+  final paid = spanWords(CleerRules.inspectionCode), food = spanWords(CleerRules.inspectionCodePerishable);
   return switch (k) {
     GuideKind.buying => _Guide(tr.gdBuying, [
         (PhosphorIconsFill.user, tr.gdYou),

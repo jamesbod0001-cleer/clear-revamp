@@ -43,6 +43,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer/ui/guide/guide_screen.dart';
+import 'package:cleer/ui/core/format/span.dart';
 
 /// Home, laid out like the prototype: greeting header, protected-funds card,
 /// start-a-transaction, needs-your-action, then setup checklist or recent activity.
@@ -102,8 +103,10 @@ class HomeScreen extends HookConsumerWidget {
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? tr.goodMorning : hour < 17 ? tr.goodAfternoon : tr.goodEvening;
-    final name = (user?.firstName ?? '').isEmpty ? tr.guest : user!.firstName;
-    final initials = [user?.firstName, user?.lastName]
+    // Until the ID check gives the legal name, the account carries a placeholder: greet without it.
+    final unnamed = isPlaceholderName(user?.firstName);
+    final name = unnamed ? (user == null ? tr.guest : tr.home2Unnamed) : user!.firstName;
+    final initials = (unnamed ? <String?>[] : [user?.firstName, user?.lastName])
         .where((s) => s != null && s.isNotEmpty)
         .map((s) => s![0].toUpperCase())
         .join();
@@ -212,7 +215,7 @@ class HomeScreen extends HookConsumerWidget {
                           onTap: () => openGuides(context),
                         ),
                         const Gap(12),
-                        FirstDealCard(firstName: guest ? null : user?.firstName),
+                        FirstDealCard(firstName: guest || isPlaceholderName(user?.firstName) ? null : user?.firstName),
                         const Gap(12),
                         const SetupChecklistCard(),
                         const Gap(12),

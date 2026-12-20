@@ -35,13 +35,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final TextEditingController passwordController = useTextEditingController();
     final checklistIsMet = useState(false);
-    final firstName = useTextEditingController();
-    final lastName = useTextEditingController();
-    useListenable(firstName);
-    useListenable(lastName);
-    final needsName =
-        (ref.watch(accountLimitProvider).value?.tier ?? KycTier.phone) ==
-        KycTier.phone;
+    // The legal name comes from the ID check (NIN or BVN), never typed here (CEO, 19 Dec 2026).
     useListenable(passwordController);
 
     final bool viewModelsLoading = ref
@@ -129,18 +123,6 @@ class CreatePasswordScreen extends HookConsumerWidget {
                       ),
                     ),
                     Gap(Dimens.spacing.sp32),
-                    if (needsName) ...[
-                      CustomTextFormField(
-                        controller: firstName,
-                        labelText: 'First name',
-                      ),
-                      const Gap(12),
-                      CustomTextFormField(
-                        controller: lastName,
-                        labelText: 'Last name',
-                      ),
-                      const Gap(16),
-                    ],
                     CustomTextFormField(
                       controller: passwordController,
                       labelText: tr.password,
@@ -186,19 +168,10 @@ class CreatePasswordScreen extends HookConsumerWidget {
                     Gap(Dimens.spacing.sp12),
                     PrimaryButton(
                       onPressed:
-                          checklistIsMet.value &&
-                              (!needsName ||
-                                  (firstName.text.trim().isNotEmpty &&
-                                      lastName.text.trim().isNotEmpty))
+                          checklistIsMet.value
                           ? () => ref
                                 .read(createPasswordViewModelProvider.notifier)
                                 .createPassword(
-                                  firstName: needsName
-                                      ? firstName.text.trim()
-                                      : null,
-                                  lastName: needsName
-                                      ? lastName.text.trim()
-                                      : null,
                                   phoneNumber: phoneNumber,
                                   password: passwordController.text,
                                 )

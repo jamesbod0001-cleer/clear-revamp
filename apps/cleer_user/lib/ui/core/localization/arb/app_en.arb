@@ -3590,6 +3590,18 @@
   "home2WhatsAppHello": "Hi Cleer",
   "onbUseWhatsApp": "Use WhatsApp instead",
   "onbLookAround": "Look around",
+  "home2Unnamed": "Welcome",
+  "perishableSub": "Food, cakes, flowers or fresh produce. Delivered the same day. After giving the delivery code the buyer has {p0} to report a problem; without a code, {p1}.",
+  "@perishableSub": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
   "breakdownNotSubscription": "Payment fees shown here apply to this transaction, not a monthly subscription.",
   "gdTitle": "How Cleer works",
   "gdSub": "Pick what you are doing. Each guide is four short steps.",
