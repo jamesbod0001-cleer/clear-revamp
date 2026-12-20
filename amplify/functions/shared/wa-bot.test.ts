@@ -946,3 +946,21 @@ test('without the find feature a typed request is answered as before', async () 
   assert.match(h.sent[0].text, /didn’t understand/);
   assert.doesNotMatch(h.sent[0].text, /FIND/);
 });
+
+test('a buyer with no account sends the seller’s deal code: the deal, the verified seller and the one place to pay', async () => {
+  const offers: Record<string, any> = { '7Q2K-ABCD-EFGH': { item: 'Ankara dress', amount: 25000, seller: 'Tunde B.', verified: true, url: 'https://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH' } };
+  const h = harness({ dealOffer: async (code: string) => offers[code] ?? null }, false);
+  await h.say('I want to pay for Ankara dress (7Q2K-ABCD-EFGH)');
+  assert.equal(h.sent.at(-1).text, ['*Hi, this is Cleer.*', 'Tunde B. (ID verified) is selling: *Ankara dress* · ₦25,000.',
+    'You see it before the seller is paid: your money is held until you receive it and check it.', '',
+    '*Agree and pay safely here:*', 'https://testing.cleerpayments.com/a/7Q2K-ABCD-EFGH', '',
+    '_No app needed. You do not need to send a screenshot: the bank tells us when you pay. We never ask for your PIN or a code in chat._'].join('\n'));
+  // A code that is not an open offer says so, and never a link.
+  await h.say('zzzz-zzzz-zzzz');
+  assert.match(h.sent.at(-1).text, /^We couldn’t find an open deal \*ZZZZ-ZZZZ-ZZZZ\*\./);
+  assert.doesNotMatch(h.sent.at(-1).text, /\/a\//);
+  // A link that points anywhere but this Cleer site is never passed on.
+  const fake = harness({ dealOffer: async () => ({ item: 'x', amount: 5000, seller: 'A', verified: false, url: 'https://evil.example/a/7Q2K-ABCD-EFGH' }) }, false);
+  await fake.say('7Q2K-ABCD-EFGH');
+  assert.match(fake.sent.at(-1).text, /^We couldn’t find an open deal/);
+});

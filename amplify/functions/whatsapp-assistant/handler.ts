@@ -368,6 +368,16 @@ function assistantFor() {
       },
     },
     // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).
+    dealOffer: async code => {
+      const { data } = await client.models.Agreement.listAgreementByShortCode({ shortCode: code });
+      const a: any = (data ?? []).find((x: any) => x?.shortCode === code);
+      // Only a seller's own offer that anyone with the link may take up, and that nobody has taken yet.
+      if (!a || a.initiatorRole !== 'RECIPIENT' || a.linkLocked || a.invitedPhone || a.senderId || a.status !== 'AWAITING_RECIPIENT') return null;
+      const seller = (await client.models.User.get({ id: a.initiatorId })).data;
+      if (!sellerMayAcceptOrders(seller)) return null;
+      const who = publicSeller(seller);
+      return { item: String(a.description ?? '').slice(0, 120), amount: Number(a.amount), seller: String(who?.name ?? ''), verified: who?.verified === true, url: `${webBase()}/a/${a.shortCode}` };
+    },
     payCode: async code => {
       const { data } = await client.models.PaymentLink.paymentLinkByPayCode({ payCode: code });
       const l: any = data?.[0];

@@ -70,6 +70,11 @@ export interface AssistantDeps {
    * and the seller's checkout page sent back. Only an open code answers; anything else gets the same "not found".
    */
   payCode?(code: string): Promise<{ title: string; seller: string; url: string } | null>;
+  /**
+   * A deal a seller is offering by link, looked up by its code for a buyer who is not on it yet (prototype v2, "Buyer ·
+   * agree and pay, no account"). Null unless it is open to anyone with the link and still waiting for its buyer.
+   */
+  dealOffer?(code: string): Promise<{ item: string; amount: number; seller: string; verified: boolean; url: string } | null>;
   /** Svc-9: starting a deal from a voice note (WHATSAPP_VOICE_DEALS_ENABLED). Needs [create] too. */
   voice?: VoiceDeps;
   /** Optional seller text-to-draft, using the same metered and redacted extraction as voice. */
@@ -193,6 +198,9 @@ export class WhatsAppAssistant {
     } else if (asks.length && !JOIN_WORDS.test(text) && (plainAnswer(text) !== null || (link ? !isGreeting(text) : !ASK_FOR_MENU.test(text)))) {
       // A shop answering a buyer's question: read here, never met with the "connect your account" card.
       for (const line of await shopReplyTurn(m.number, text, asks, this.d.shop!)) out.push({ text: line });
+    } else if (!link && this.d.dealOffer && CODE.test(text) && text.trim().length <= 200) {
+      // A buyer with no account sends the seller's code (or the ready-made message carrying it): the deal, and where to pay.
+      out.push({ text: await this.dealOfferReply(m.number, CODE.exec(text)![1].toUpperCase()) }); session = null;
     } else if (!link && this.d.signup) {
       // Prototype v2: with sign-up in chat on, a new number's first message ("Hi Cleer") gets the welcome and its three
       // choices, not a link to go and connect an account.
@@ -368,6 +376,20 @@ export class WhatsAppAssistant {
     return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held by Cleer until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
   }
 
+  /** What a buyer is told about a seller's deal before paying, and the one place to pay. */
+  private async dealOfferReply(number: string, code: string): Promise<string> {
+    const none = `We couldn’t find an open deal *${code}*. Check the code with the seller. Only ever pay on ${this.d.webBase.replace(/^https:\/\//, '')}.`;
+    if (!(await this.d.limit('waDealOffer', number, 10, 3600))) return 'Too many lookups just now. Try again later, or reply *AGENT*.';
+    const offer = await this.d.dealOffer!(code).catch(() => null);
+    const site = /^https:\/\/[^/]+$/.test(this.d.webBase) ? this.d.webBase : '';
+    if (!offer || !site || !offer.url.startsWith(`${site}/`)) return none;
+    return [`*Hi, this is ${WA.brand}.*`,
+      `${offer.seller || 'The seller'}${offer.verified ? ' (ID verified)' : ''} is selling: *${offer.item}* · ${naira(offer.amount)}.`,
+      'You see it before the seller is paid: your money is held until you receive it and check it.', '',
+      '*Agree and pay safely here:*', offer.url, '',
+      '_No app needed. You do not need to send a screenshot: the bank tells us when you pay. We never ask for your PIN or a code in chat._'].join('\n');
+  }
+
   private async signup(m: Incoming, text: string, session: WaSession | null): Promise<{ out: Outgoing[]; session: WaSession | null; userId?: string }> {
     // A typed number picks from the buttons last shown, for anyone who can't or doesn't tap.
     const typed = /^\d$/.test(text.trim()) && session?.step !== 's_code' ? session?.options?.[Number(text.trim()) - 1] : undefined;
@@ -482,6 +504,8 @@ export class WhatsAppAssistant {
     if (!choice && typedCode) {
       const deal = (await this.d.deals(userId)).find(a => a.shortCode === typedCode);
       if (deal) choice = `wa_deal:${deal.id}`;
+      // Not one of their own deals: a seller's code someone forwarded to them.
+      else if (idle && this.d.dealOffer) return { out: [{ text: await this.dealOfferReply(m.number, typedCode) }], session, handoff: false };
     }
     // In the middle of "Start a deal" the person is typing answers, so only the short exact words leave it.
     const answering = !!session?.step?.startsWith('c_');
