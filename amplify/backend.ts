@@ -289,11 +289,9 @@ for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
 // guest's own buyer record, after the guest's BVN check.
 (backend.publicLookup.resources.lambda as LambdaFn).addEnvironment('DELIVERY_ACTION_FUNCTION', backend.deliveryAction.resources.lambda.functionName);
 backend.deliveryAction.resources.lambda.grantInvoke(backend.publicLookup.resources.lambda);
-// The assistant creates deals through the app's own createAgreement, as the linked customer.
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('CLIENT_WRITE_FUNCTION', backend.clientWrite.resources.lambda.functionName);
+// The assistant creates deals through the app's own createAgreement, as the linked customer (its name: WA_PEERS below).
 // Riders in WhatsApp chat: the assistant asks the rider gateway (same rules as the rider page) and sends its bank link.
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('RIDER_GATEWAY_FUNCTION', backend.riderGateway.resources.lambda.functionName);
-(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
+// The gateway's name and web address are in WA_PEERS below (4 KB settings cap; a deploy on 21 Dec 2026 was refused at 4,242 bytes).
 backend.riderGateway.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 backend.clientWrite.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 // Sign-up in chat (shared/wa-signup.ts): an unverified account whose number Cognito then proves with a texted code.
@@ -474,6 +472,8 @@ backend.storefrontAction.resources.lambda.grantInvoke(backend.whatsappAssistant.
       verify: backend.verifyIdentity.resources.lambda.functionName, join: backend.joinAgreement.resources.lambda.functionName,
       pay: backend.flutterwaveProxy.resources.lambda.functionName, delivery: backend.deliveryAction.resources.lambda.functionName,
       shop: backend.storefrontAction.resources.lambda.functionName,
+      // Deals made in chat (client-write) and riders in chat (rider gateway and its page): moved here from settings, 21 Dec 2026.
+      clientWrite: backend.clientWrite.resources.lambda.functionName, riderGateway: backend.riderGateway.resources.lambda.functionName, riderUrl: riderUrl.url,
       // Not growth-action: it depends on the WhatsApp webhook, which depends on the assistant, so naming it here is a circle.
       vault: bucket.bucketName,
       // Shop items from a photo and ORDER <n> in chat run the app's own listing save and "Buy safely", as that customer.

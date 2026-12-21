@@ -171,10 +171,11 @@ const s3 = new S3Client({});
  * (backend.ts, WA_PEERS) because this function's settings are at Lambda's 4 KB cap. A setting of the old name, where
  * one is present (tests, an older deploy), is used first.
  */
-type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'vault' | 'storefront' | 'vendor' | 'sellerInviteTemplate' | 'shop';
+type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'vault' | 'storefront' | 'vendor' | 'sellerInviteTemplate' | 'shop' | 'clientWrite' | 'riderGateway' | 'riderUrl';
 const PEER_SETTING: Record<Peer, string> = { verify: 'VERIFY_IDENTITY_FUNCTION', join: 'JOIN_AGREEMENT_FUNCTION', pay: 'PAYMENT_PROXY_FUNCTION',
   delivery: 'DELIVERY_ACTION_FUNCTION', vault: 'VAULT_BUCKET', storefront: 'STOREFRONT_ACTION_FUNCTION', vendor: 'VENDOR_AI_FUNCTION',
-  sellerInviteTemplate: 'WHATSAPP_SELLER_INVITE_TEMPLATE', shop: 'STOREFRONT_ACTION_FUNCTION' };
+  sellerInviteTemplate: 'WHATSAPP_SELLER_INVITE_TEMPLATE', shop: 'STOREFRONT_ACTION_FUNCTION',
+  clientWrite: 'CLIENT_WRITE_FUNCTION', riderGateway: 'RIDER_GATEWAY_FUNCTION', riderUrl: 'RIDER_GATEWAY_URL' };
 let peersRead: Promise<Record<string, unknown>> | undefined;
 async function peer(which: Peer): Promise<string | undefined> {
   const set = process.env[PEER_SETTING[which]];
@@ -207,7 +208,7 @@ const paymentAs = async (sub: string, method: string, endpoint: string, payload:
   invokeAs(await peer('pay'), sub, { method, endpoint, payload: JSON.stringify(payload), headers: headers ? JSON.stringify(headers) : null });
 
 async function clientWrite(payload: Record<string, any>) {
-  const fn = process.env.CLIENT_WRITE_FUNCTION;
+  const fn = await peer('clientWrite');
   if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
   const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify(payload)) }));
   const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
@@ -556,7 +557,7 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
  * WhatsApp number, which must be the phone the seller assigned. Only the gateway's direct-invoke path takes these.
  */
 async function riderGateway(request: Record<string, unknown>) {
-  const fn = process.env.RIDER_GATEWAY_FUNCTION;
+  const fn = await peer('riderGateway');
   if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
   const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify({ riderChat: request })) }));
   const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
@@ -568,7 +569,7 @@ const riderDeps: RiderChatDeps = {
   act: (phone, shipmentId, action, extra) => riderGateway({ op: 'act', phone, shipmentId, action, ...extra }),
   setLang: async (phone, lang) => { await riderGateway({ op: 'lang', phone, lang }); },
   bankLink: async (phone, shipmentId) => {
-    const base = process.env.RIDER_GATEWAY_URL ?? '';
+    const base = (await peer('riderUrl')) ?? '';
     const { token } = await riderGateway({ op: 'bankLink', phone, shipmentId });
     if (!/^https:\/\//.test(base) || typeof token !== 'string') throw new Error('RIDER_CHAT_FAILED');
     // The rider page opens at the bank step, with a "Back to WhatsApp" button when the chat number is set.
