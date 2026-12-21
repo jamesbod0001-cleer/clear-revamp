@@ -1,4 +1,5 @@
 import 'package:cleer_core/config/app_config.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
@@ -114,9 +115,9 @@ class StartupLoadingApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     home: Scaffold(
-      backgroundColor: const Color(0xFF172A2C),
+      backgroundColor: AppColors.secondary,
       body: const Center(
-        child: CircularProgressIndicator(color: Color(0xFFE7C76F)),
+        child: CircularProgressIndicator(color: AppColors.primary),
       ),
     ),
   );
