@@ -51,7 +51,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
         const to = await buyerForRider(client, agreement, s, codeKey).catch(() => null);
         if (to && (to.address || to.phone)) {
           const text = riderText(s.riderLang, 'drop', { ref: s.riderRef ?? '', who: to.name ?? 'the buyer', address: to.address ? `, ${to.address.slice(0, 110)}` : '', call: to.phone ? ` Call ${to.phone}` : '' });
-          await getMessaging().sendSms(s.riderPhone, text).catch(() => undefined);
+          await quietly(() => getMessaging().sendSms(s.riderPhone, text));
         }
       }
       return 'Pickup recorded. Thank you.';
@@ -118,10 +118,10 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       const { data: b } = await client.models.User.get({ id: s.buyerId });
       // A number the buyer's account no longer holds gets no text: it would reach someone else.
       if (b?.phoneNumber && b.isPhoneVerified !== false) {
-        await getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')).catch(() => undefined);
+        await quietly(() => getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')));
         // A call too, at once: a phone on silent or a gate man shouldn't leave the rider waiting (CEO, 21 Dec 2026).
         const rider = String(s.riderPhone ?? '').replace(/^\+234/, '0').split('').join(' ');
-        await getMessaging().callWithMessage(b.phoneNumber, `This is Cleer. Your rider is at your gate with your parcel. Please come out now, or call your rider on ${rider}.`).catch(() => undefined);
+        await quietly(() => getMessaging().callWithMessage(b.phoneNumber, `This is Cleer. Your rider is at your gate with your parcel. Please come out now, or call your rider on ${rider}.`));
       }
       const wait = Math.round(RULES.deliveryReturns.doorWaitMs / 60_000);
       return `The buyer has been told and Cleer is calling them. If they don’t come out in ${wait} minutes, you can take it back.`;
@@ -202,6 +202,12 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     default: return 'Unknown option.';
   }
 }
+
+/**
+ * A text or call that must never stop the step: getMessaging() itself throws when messaging isn't set up (for example
+ * the mock provider in live payment mode), before any .catch could run.
+ */
+async function quietly(send: () => Promise<unknown>) { try { await send(); } catch { /* best effort */ } }
 
 /** What a couldn't-deliver reply starts with when Cleer is calling the buyer, so the chat and page can say so. */
 export const RIDER_CALLING_BUYER = 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.';

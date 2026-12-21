@@ -91,7 +91,8 @@ export async function movedTo(client: any, s: any, codeKey: string): Promise<any
   await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'SYSTEM', note: `${NEW_ADDRESS_NOTE} · ${dropoffArea(place)}`, ...(pinOf(place) ?? {}) }).catch(() => undefined);
   await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is going to your new address', `${s.riderName ?? 'Your rider'} has the new address.`, s.agreementId).catch(() => undefined);
   // Every rider is texted the new street, whether they use the page, WhatsApp, SMS or USSD.
-  if (s.riderPhone) await getMessaging().sendSms(s.riderPhone, riderMoveText(s, 'movePaid', place, null)).catch(() => undefined);
+  // Best effort: getMessaging() itself throws when messaging isn't set up (mock in live mode), so both are caught.
+  if (s.riderPhone) { try { await getMessaging().sendSms(s.riderPhone, riderMoveText(s, 'movePaid', place, null)); } catch { /* the rider's page and chat show it */ } }
   return place;
 }
 

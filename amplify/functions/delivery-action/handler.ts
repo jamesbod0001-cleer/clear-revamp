@@ -926,7 +926,8 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const { data: me } = await client.models.User.get({ id: c.sub });
     const place = dropoffPlace(c.p.dropoff, { abroad: false, phoneFallback: me?.phoneNumber });
     const out = await giveNewAddress(client, c.agreement, s, place, c.sub, env.HANDOVER_CODE_KEY, {
-      tell: (to, body) => getMessaging().sendSms(to, body),
+      // async, so a messaging set-up error becomes a refused promise the caller catches, not a failed request.
+      tell: async (to, body) => getMessaging().sendSms(to, body),
       locate: async (address) => { const r = await configuredPlaceSearch(address); return r.places[0] ? { lat: r.places[0].lat, lng: r.places[0].lng } : null; },
     });
     return { ok: true, ...out };
@@ -1212,7 +1213,7 @@ async function inviteAbroadRecipient(c: Ctx, shipment: any) {
     const first = String(to.name).split(' ')[0];
     const text = `${first}, a parcel is on its way to you from Nigeria (${shipment.provider ?? 'courier'} ${shipment.waybillNumber ?? ''}). Follow it and tell us when it arrives: ${link}. Import duty, if any, is paid on arrival.`;
     const sent = await bestEffortRiderWhatsApp(to.phone, to.name, '', text);
-    if (!sent) await getMessaging().sendSms(to.phone, `Cleer: ${text}`).catch(() => logger.warn('abroad receiver SMS not sent'));
+    if (!sent) { try { await getMessaging().sendSms(to.phone, `Cleer: ${text}`); } catch { logger.warn('abroad receiver SMS not sent'); } }
     if (to.email && process.env.NOTIFICATION_FROM_EMAIL) {
       const { SESv2Client, SendEmailCommand } = await import('@aws-sdk/client-sesv2');
       await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: process.env.NOTIFICATION_FROM_EMAIL, Destination: { ToAddresses: [to.email] },

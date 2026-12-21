@@ -439,3 +439,17 @@ test('after paying and before booking, the buyer changes the address once, in th
   await changeBeforeBooking(db.client(), a(), db.table('Shipment').get('s'), { ...next, address: '9 Awolowo Way, Ikeja, Lagos' } as any, 'buyer', KEY);
   assert.equal(db.table('Shipment').get('s')!.dropoff.address, '9 Awolowo Way, Ikeja, Lagos');
 });
+
+test('a rider’s steps still work when messaging isn’t set up (mock messaging in live payment mode, as on testing)', async () => {
+  const before = { p: process.env.MESSAGING_PROVIDER, e: process.env.AMPLIFY_DATA_BUSINESS_ENV };
+  process.env.MESSAGING_PROVIDER = 'mock'; process.env.AMPLIFY_DATA_BUSINESS_ENV = 'prod';
+  try {
+    const db = returning('OUT_FOR_DELIVERY');
+    db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', activeShipmentId: 's', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'] });
+    assert.match(await quiet(() => applyRiderOp(db.client(), db.table('Shipment').get('s'), '5', '', 'RIDER_WEB', KEY)), /The buyer has been told/);
+    assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'AT_DOOR'));
+  } finally {
+    if (before.p === undefined) delete process.env.MESSAGING_PROVIDER; else process.env.MESSAGING_PROVIDER = before.p;
+    if (before.e === undefined) delete process.env.AMPLIFY_DATA_BUSINESS_ENV; else process.env.AMPLIFY_DATA_BUSINESS_ENV = before.e;
+  }
+});
