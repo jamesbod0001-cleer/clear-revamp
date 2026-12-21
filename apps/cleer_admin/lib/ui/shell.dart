@@ -268,14 +268,14 @@ class _ViewAsRole extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('VIEW AS ROLE', style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7)),
+        Text(tr.shellViewAsRole, style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7)),
         const SizedBox(height: 6),
         DropdownButton<String?>(
           key: const Key('view-as-role'),
           value: current, isExpanded: true, isDense: true, dropdownColor: navy, underline: const SizedBox.shrink(),
           iconEnabledColor: Colors.white70, style: const TextStyle(color: Colors.white, fontSize: 13.5),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('Super admin (you)')),
+            DropdownMenuItem<String?>(value: null, child: Text(tr.shellSuperAdminYou)),
             for (final r in session.previewRoles.keys) DropdownMenuItem<String?>(value: r, child: Text(_roleNames[r] ?? r)),
           ],
           onChanged: (r) { ref.read(previewRoleProvider.notifier).set(r); context.go('/overview'); },
@@ -300,8 +300,8 @@ class _PreviewFrame extends ConsumerWidget {
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Row(children: [
           const Icon(Icons.visibility_outlined, size: 18, color: AppColors.amberText),
           const SizedBox(width: 8),
-          Expanded(child: Text('Previewing as ${session.roleLabel}. Read-only: nothing can be changed.', style: const TextStyle(color: AppColors.amberText, fontWeight: FontWeight.w600))),
-          TextButton(onPressed: () => ref.read(previewRoleProvider.notifier).set(null), child: const Text('Stop preview')),
+          Expanded(child: Text(tr.shellPreviewingAsReadOnlyNothing(session.roleLabel), style: const TextStyle(color: AppColors.amberText, fontWeight: FontWeight.w600))),
+          TextButton(onPressed: () => ref.read(previewRoleProvider.notifier).set(null), child: Text(tr.shellStopPreview)),
         ])),
       ),
       Expanded(child: child),

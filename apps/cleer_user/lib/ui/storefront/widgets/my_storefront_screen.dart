@@ -165,8 +165,8 @@ class MyStorefrontScreen extends HookConsumerWidget {
                   Expanded(child: _HeaderAction(icon: PhosphorIconsBold.eye, label: tr.preview, onTap: () => PublicStorefrontRoute(handle: s.handle).push(context))),
                 ]),
                 if (const bool.fromEnvironment('CLEER_VENDOR_AI', defaultValue: false))
-                  ListTile(leading: const Icon(Icons.auto_awesome), title: const Text('WhatsApp business assistant'),
-                    subtitle: const Text('Connect your line, plan campaigns and view sales insights'),
+                  ListTile(leading: Icon(Icons.auto_awesome), title: Text(tr.myStorefrontWhatsappBusinessAssistant),
+                    subtitle: Text(tr.myStorefrontConnectYourLinePlanCampaigns),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VendorAiScreen(store: s)))),
                 // What a new shop still has to do; gone once the picture, area, first product and first share are done.
                 if (setupStepsLeft(store: s, listingCount: s.listings.length, shared: ref.watch(shopSharedProvider)).isNotEmpty) ...[

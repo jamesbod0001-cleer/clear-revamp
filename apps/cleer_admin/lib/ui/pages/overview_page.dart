@@ -256,7 +256,7 @@ class _Dashboard extends ConsumerWidget {
       return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(
           key: const Key('overview-export'),
-          icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Export report'),
+          icon: Icon(Icons.download_outlined, size: 18), label: Text(tr.overviewExportReport),
           onPressed: () => _exportReport(context, ref, data, days, period),
         )),
         gap,
@@ -287,10 +287,10 @@ Future<void> _exportReport(BuildContext context, WidgetRef ref, Map<String, dyna
   if (saveTextFile(name, csv, 'text/csv')) return;
   // Not in a browser: show the report to copy.
   await showDialog<void>(context: context, builder: (d) => AlertDialog(
-    title: const Text('Overview report (CSV)'),
+    title: Text(tr.overviewOverviewReportCsv),
     content: SizedBox(width: 560, height: 360, child: SingleChildScrollView(child: SelectableText(csv, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')))),
     actions: [
-      TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: csv)), child: const Text('Copy')),
+      TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: csv)), child: Text(tr.overviewCopy)),
       FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr.close)),
     ],
   ));
@@ -678,7 +678,7 @@ class _VolumeBars extends HookWidget {
                   painter: _StackPainter([for (final r in rows) (v(r, 'released'), v(r, 'held'))], hover.value))));
             })),
       const SizedBox(height: 6),
-      const Text('Of the deals made each day: how much is already with the seller and how much is still held.', style: TextStyle(fontSize: 12, color: _muted)),
+      Text(tr.overviewOfTheDealsMadeEach, style: TextStyle(fontSize: 12, color: _muted)),
     ]);
   }
 }
@@ -770,8 +770,8 @@ class _Insights extends StatelessWidget {
           ('Free first deals (fees not charged)', naira(fees['feesWaived'])),
         ]),
         const SizedBox(height: 8),
-        Text('Fee rule: ${fees['rule']}', style: const TextStyle(fontSize: 12, color: _muted)),
-        const Text('Messages count activity texts and WhatsApp notices; sign-in code texts are not recorded yet. Free first deals are shown, not taken off: their provider charge is already counted above.',
+        Text(tr.overviewFeeRule(fees['rule']), style: const TextStyle(fontSize: 12, color: _muted)),
+        Text(tr.overviewMessagesCountActivityTextsAnd,
           style: TextStyle(fontSize: 12, color: _muted)),
       ])));
     }
@@ -787,7 +787,7 @@ class _Insights extends StatelessWidget {
         _Lines([for (final f in list(signup['failures']).take(6)) (_reason(f['name']), _count(f['count']))], empty: 'Nobody stopped at a check.'),
       ])));
     } else if (d.containsKey('signup') && d['signup'] == null && d['accountsWithoutNin'] != null) {
-      tiles.add(const _Tile(title: 'Sign-up funnel', child: Text('Not available: the sign-up directory could not be read.', style: TextStyle(color: _muted))));
+      tiles.add(_Tile(title: 'Sign-up funnel', child: Text(tr.overviewNotAvailableTheSignUp, style: TextStyle(color: _muted))));
     }
     final deliveries = list(d['deliveries']);
     tiles.add(_Tile(key: const Key('panel-deliveries'), title: 'Delivery methods and code use', note: period, child: _Lines([
@@ -874,7 +874,7 @@ class _ActivityFeed extends HookWidget {
       const SizedBox(height: 10),
       SizedBox(height: 320, child: AdminView(view: 'activityFeed', params: {if (cat.value != null) 'category': cat.value}, builder: (context, d, _) {
         final items = [for (final r in d['items'] as List? ?? []) Map<String, dynamic>.from(r)];
-        if (items.isEmpty) return const Center(child: Text('Nothing has happened here in the last 7 days.', style: TextStyle(color: _muted)));
+        if (items.isEmpty) return Center(child: Text(tr.overviewNothingHasHappenedHereIn, style: TextStyle(color: _muted)));
         return ListView.separated(
           itemCount: items.length,
           separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.grey200),

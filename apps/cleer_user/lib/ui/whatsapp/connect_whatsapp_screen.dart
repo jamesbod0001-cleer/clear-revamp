@@ -196,7 +196,7 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
           Text(tr.whatsAppConnectExplain, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
           if (p['matchesVerifiedPhone'] == false) ...[
             const SizedBox(height: 8),
-            Text('This number differs from your verified number. Connect it only if you own it.', style: TextStyle(color: theme.colorScheme.error)),
+            Text(tr.connectWhatsappThisNumberDiffersFromYour, style: TextStyle(color: theme.colorScheme.error)),
           ],
           if (error.value != null) ...[
             const SizedBox(height: 16),

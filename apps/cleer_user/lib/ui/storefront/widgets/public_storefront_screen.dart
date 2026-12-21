@@ -537,7 +537,7 @@ class _ListingCard extends HookConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (l.photoKeys.isNotEmpty && (!lowData || showPhotos.value)) ProofThumbs(keys: l.photoKeys),
-            if (l.photoKeys.isNotEmpty && lowData && !showPhotos.value) TextButton(onPressed: () => showPhotos.value = true, child: const Text('Load product photos')),
+            if (l.photoKeys.isNotEmpty && lowData && !showPhotos.value) TextButton(onPressed: () => showPhotos.value = true, child: Text(tr.publicStorefrontLoadProductPhotos)),
             const Gap(8),
             if (listingTag(l, DateTime.now()) case final tag?) ...[KitPill(tag.text, tone: tag.tone), const Gap(4)],
             Text(l.title, style: context.typo.titleMedium),
@@ -625,7 +625,7 @@ class _ListingCard extends HookConsumerWidget {
                           buying.value
                       ? null
                       : startBuy,
-                  child: pending.value != null ? const Text('Resume checkout') : l.quoteOnly
+                  child: pending.value != null ? Text(tr.publicStorefrontResumeCheckout) : l.quoteOnly
                       ? Text(tr.buy2AskForQuote)
                       : appointmentClosed
                       ? Text(tr.businessBookingClosed)

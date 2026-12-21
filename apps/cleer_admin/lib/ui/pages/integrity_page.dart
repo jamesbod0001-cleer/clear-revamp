@@ -1,3 +1,4 @@
+import 'package:cleer_admin/l10n/tr.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/widgets/bulk_select.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
@@ -54,7 +55,7 @@ class IntegrityPage extends HookConsumerWidget {
                 Expanded(flex: 3, child: Align(alignment: Alignment.centerLeft, child: Pill(_tiers['${a['tier']}'] ?? codeWords(a['tier']), tone: _tierTone(a['tier'])))),
                 Expanded(flex: 2, child: KitTable.cell(_statuses['${a['status']}'] ?? codeWords(a['status']))),
                 Expanded(flex: 3, child: KitTable.cell('Opened ${when(a['createdAt'])}', muted: true)),
-                TextButton(onPressed: () => openCustomer(a['id']), child: const Text('Open')),
+                TextButton(onPressed: () => openCustomer(a['id']), child: Text(tr.integrityOpen)),
               ]),
             );
 
@@ -82,9 +83,9 @@ class IntegrityPage extends HookConsumerWidget {
                     if (canFreeze)
                       FilledButton.tonal(onPressed: pickedDevice.isEmpty ? null : () async {
                         if (await runBulkIdentityAction(context, ref, 'user.freeze', pickedDevice, confirmText: 'Freeze ${pickedDevice.length} accounts and sign them out everywhere? Unfreezing later needs a second admin.')) { chosenDevice.value = {}; refresh(); }
-                      }, child: Text('Freeze ${pickedDevice.length} chosen'))
+                      }, child: Text(tr.integrityFreezeChosen(pickedDevice.length)))
                     else
-                      Text('Freezing needs the account actions permission.', style: TextStyle(fontSize: 12.5, color: kitMuted)),
+                      Text(tr.integrityFreezingNeedsTheAccountActions, style: TextStyle(fontSize: 12.5, color: kitMuted)),
                   ]),
               for (final (i, c) in devices.indexed)
                 Container(
@@ -93,7 +94,7 @@ class IntegrityPage extends HookConsumerWidget {
                   decoration: BoxDecoration(border: Border.all(color: kitLine), borderRadius: BorderRadius.circular(10)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text('Phone ${c['ref']}', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kitInk)),
+                      Text(tr.integrityPhone(c['ref']), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kitInk)),
                       Pill('${(c['accounts'] as List).length} accounts', tone: PillTone.warn),
                       if ((c['unverified'] ?? 0) > 0) Pill('${c['unverified']} without a verified ID', tone: PillTone.bad),
                       if ((c['frozen'] ?? 0) > 0) Pill('${c['frozen']} restricted'),
@@ -116,7 +117,7 @@ class IntegrityPage extends HookConsumerWidget {
                   actions: [
                     FilledButton.tonal(onPressed: pickedLegacy.isEmpty ? null : () async {
                       if (await runBulkIdentityAction(context, ref, 'identity.askReverify', pickedLegacy, confirmText: 'Ask ${pickedLegacy.length} customers to verify their ID? Each gets a message in the app.')) { chosenLegacy.value = {}; refresh(); }
-                    }, child: Text('Ask ${pickedLegacy.length} to verify ID')),
+                    }, child: Text(tr.integrityAskToVerifyId(pickedLegacy.length))),
                   ]),
               for (final a in legacyRows) accountRow(a, pickedLegacy, chosenLegacy),
             ]),

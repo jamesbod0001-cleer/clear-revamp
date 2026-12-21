@@ -178,8 +178,8 @@ class GuestCheckoutScreen extends HookConsumerWidget {
             autofillHints: const [AutofillHints.oneTimeCode],
           ),
           KitNote(text: tr.guestCodeNote, caution: true),
-          TextButton(onPressed: busy.value ? null : () => run(() async { sentTo.value = await api.sendCode(phone.value!); code.clear(); }), child: const Text('Resend code')),
-          TextButton(onPressed: busy.value ? null : () { code.clear(); step.value = _Step.form; }, child: const Text('Change phone or address')),
+          TextButton(onPressed: busy.value ? null : () => run(() async { sentTo.value = await api.sendCode(phone.value!); code.clear(); }), child: Text(tr.guestCheckoutResendCode)),
+          TextButton(onPressed: busy.value ? null : () { code.clear(); step.value = _Step.form; }, child: Text(tr.guestCheckoutChangePhoneOrAddress)),
         ],
         if (step.value == _Step.bvn) ...[
           FlowLabel(tr.guestBvnTitle),
@@ -201,7 +201,7 @@ class GuestCheckoutScreen extends HookConsumerWidget {
           ],
           _Choice(key: const Key('guest-collect'), on: selected.value && rider.value == null, title: tr.guestCollect, price: naira(0), onTap: () { if (attempt.value == null && !busy.value) { rider.value = null; selected.value = true; } }),
           if (quoteFailed.value)
-            TextButton(onPressed: busy.value || attempt.value != null ? null : () => run(loadQuotes), child: const Text('Delivery prices unavailable. Retry')),
+            TextButton(onPressed: busy.value || attempt.value != null ? null : () => run(loadQuotes), child: Text(tr.guestCheckoutDeliveryPricesUnavailableRetry)),
           if (link.deliveryEnabled && riders.value.isEmpty && !quoteFailed.value) ...[
             const Gap(6),
             Text(tr.guestNoRiders, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),

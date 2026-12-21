@@ -137,7 +137,7 @@ class VerificationPage extends HookConsumerWidget {
                       actions: [
                         FilledButton.tonal(onPressed: pickedLocked.isEmpty ? null : () async {
                           if (await runBulkIdentityAction(context, ref, 'identity.unlock', pickedLocked, confirmText: 'Unlock ID verification for ${pickedLocked.length} customers? A second admin must approve. Each one gets 3 new tries.')) { chosenLocked.value = {}; refresh(); }
-                        }, child: Text('Unlock ${pickedLocked.length} chosen')),
+                        }, child: Text(tr.verificationUnlockChosen(pickedLocked.length))),
                       ]),
                   KitTable(
                   columns: const ['', 'Customer', 'Locked since', 'Status', ''], flex: const [1, 4, 3, 2, 5],
@@ -172,7 +172,7 @@ class VerificationPage extends HookConsumerWidget {
                       // Approving stays one at a time: each legal name and selfie must be compared by a person.
                       FilledButton.tonal(style: FilledButton.styleFrom(foregroundColor: AppColors.error), onPressed: pickedIds.isEmpty ? null : () async {
                         if (await runBulkIdentityAction(context, ref, 'kyc.reject', pickedIds, confirmText: 'Reject ${pickedIds.length} ID checks? Each customer is told to try again.')) { chosenIds.value = {}; refresh(); }
-                      }, child: Text('Reject ${pickedIds.length} chosen')),
+                      }, child: Text(tr.verificationRejectChosen(pickedIds.length))),
                     ]),
                 for (final (i, v) in ids.indexed)
                   _Record(
@@ -194,7 +194,7 @@ class VerificationPage extends HookConsumerWidget {
                             : Text(tr.notConfirmedAs18OrOver, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.error))),
                         if (v['selfieKey'] != null) ('Selfie', Align(alignment: Alignment.centerLeft, child: FileChip(k: v['selfieKey'], label: 'Open selfie'))),
                         if (v['registerPhotoKey'] != null) ('ID photo', Align(alignment: Alignment.centerLeft, child: FileChip(k: v['registerPhotoKey'], label: 'Open ID photo'))),
-                        if (v['possibleDuplicateOf'] != null) ('Other account', Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/customers/${Uri.encodeComponent('${v['possibleDuplicateOf']}')}'), child: const Text('Open the other account')))),
+                        if (v['possibleDuplicateOf'] != null) ('Other account', Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/customers/${Uri.encodeComponent('${v['possibleDuplicateOf']}')}'), child: Text(tr.verificationOpenTheOtherAccount)))),
                         if (v['provider'] != null) ('Checked with', KitFacts.text('${v['provider']}')),
                         ('Sent in', KitFacts.text(when(v['createdAt']))),
                       ]),

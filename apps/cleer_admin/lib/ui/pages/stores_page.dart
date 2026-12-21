@@ -63,12 +63,12 @@ class StoresPage extends HookConsumerWidget {
                     else if (st['status'] == 'SUSPENDED')
                       OutlinedButton(
                         onPressed: () async { if (await runAdminAction(context, ref, 'store.restore', {'userId': st['ownerId']}, sensitive: true, confirmText: tr.restoreStorefrontConfirm)) refresh(); },
-                        child: const Text('Restore'))
+                        child: Text(tr.storesRestore))
                     else
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                         onPressed: () async { if (await runAdminAction(context, ref, 'store.suspend', {'userId': st['ownerId']}, sensitive: true, confirmText: tr.suspendStorefrontConfirm)) refresh(); },
-                        child: const Text('Suspend')),
+                        child: Text(tr.storesSuspend)),
                   ], onTap: s != null && (s.can('risk.manage') || s.can('account.actions')) ? () => context.go('/risk/user/${st['ownerId']}') : null),
               ],
             ),

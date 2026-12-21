@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:cleer_admin/ui/widgets/kit.dart';
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ class BulkBar extends StatelessWidget {
       key: const ValueKey('bulk-bar'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: const Color(0xFFF6F7F9), border: Border.all(color: kitLine), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: AppColors.surfaceMuted, border: Border.all(color: kitLine), borderRadius: BorderRadius.circular(10)),
       child: Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         TextButton(onPressed: total == 0 ? null : onToggleAll, child: Text(all ? 'Clear' : total > limit ? 'Select first $limit' : 'Select all')),
         Text(count == 0 ? 'Choose cases to decide several at once (up to $limit).' : '$count chosen${count >= limit ? ' · the most at once' : ''}',

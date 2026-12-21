@@ -2,13 +2,14 @@ import { a } from "@aws-amplify/backend"
 
 /** v5 replacement: respondent, deadlines, assignment, decision + evidence/messages. */
 export const Dispute = a.model({
-  // Required fields repeat the model's rule (Amplify needs this once raisedBy has its own rule).
-  agreementId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
+  // Required fields repeat the model's rule (Amplify needs this once raisedBy has its own rule), and staff read them too:
+  // once any field has a staff-only rule (assigneeId), Amplify requires every required field to be readable by that group.
+  agreementId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   milestoneId: a.id(),
-  raisedById: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
+  raisedById: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   respondentId: a.id(),
-  reason: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
-  description: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
+  reason: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
+  description: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   priorReleaseBlocked: a.boolean(),
   priorReleaseBlockReason: a.string(),
   priorAgreementStatus: a.string(),

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:convert';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -53,14 +54,14 @@ class _VendorAiScreenState extends State<VendorAiScreen> {
     final state=binding?['status'];
     final campaigns=(status?['campaigns'] as List? ?? const []);
     final items=widget.store.listings.where((l)=>l.active&&(l.stock==null||l.stock!>0)&&l.bundleItems.isEmpty).toList();
-    return Scaffold(appBar:AppBar(title:const Text('WhatsApp business assistant'),actions:[IconButton(onPressed:busy?null:_load,icon:const Icon(Icons.refresh))]),
+    return Scaffold(appBar:AppBar(title:Text(tr.vendorAiWhatsappBusinessAssistant),actions:[IconButton(onPressed:busy?null:_load,icon:const Icon(Icons.refresh))]),
       body:ListView(padding:const EdgeInsets.all(20),children:[
         if(busy)const LinearProgressIndicator(),
         if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
         if(notice!=null)Text(notice!),
-        Text('Your dedicated WhatsApp line',style:Theme.of(context).textTheme.titleLarge),
-        Text('Status: ${state??'Not connected'}'),
-        const Text('Cleer assists your customers using only your shop and existing secure checkout. No customer list upload or automatic payment.'),
+        Text(tr.vendorAiYourDedicatedWhatsappLine,style:Theme.of(context).textTheme.titleLarge),
+        Text(tr.vendorAiStatus(state??'Not connected')),
+        Text(tr.vendorAiCleerAssistsYourCustomersUsing),
         if(state==null||state=='REQUESTED')...[
           TextField(controller:waba,decoration:const InputDecoration(labelText:'WhatsApp Business Account ID'),keyboardType:TextInputType.number),
           TextField(controller:phone,decoration:const InputDecoration(labelText:'Meta phone number ID'),keyboardType:TextInputType.number),
@@ -69,43 +70,43 @@ class _VendorAiScreenState extends State<VendorAiScreen> {
           FilledButton(onPressed:busy?null:()=>run(()async{
             await call('requestConnection',{'accountId':waba.text.trim(),'phoneId':phone.text.trim(),'displayPhone':number.text.trim()});
             final s=await call('status');if(mounted)setState((){status=s;notice='Requested. Cleer staff will verify the registered number.';});
-          }),child:const Text('Request connection')),
-          const Text('A staff member must verify your Meta account and permissions. Never enter an access token here.'),
+          }),child:Text(tr.vendorAiRequestConnection)),
+          Text(tr.vendorAiAStaffMemberMustVerify),
         ],
         if(state=='ACTIVE')...[
-          OutlinedButton(onPressed:busy?null:()=>run(()async{await call('pause');final s=await call('status');if(mounted)setState(()=>status=s);}),child:const Text('Pause assistant')),
+          OutlinedButton(onPressed:busy?null:()=>run(()async{await call('pause');final s=await call('status');if(mounted)setState(()=>status=s);}),child:Text(tr.vendorAiPauseAssistant)),
           const Divider(),
-          Text('Create scheduled message',style:Theme.of(context).textTheme.titleLarge),
-          SwitchListTile(title:const Text('Requested unpaid-deal reminder'),subtitle:const Text('Off: product promotion to opted-in buyers'),value:reminder,onChanged:busy?null:(v)=>setState(()=>reminder=v)),
+          Text(tr.vendorAiCreateScheduledMessage,style:Theme.of(context).textTheme.titleLarge),
+          SwitchListTile(title:Text(tr.vendorAiRequestedUnpaidDealReminder),subtitle:Text(tr.vendorAiOffProductPromotionToOpted),value:reminder,onChanged:busy?null:(v)=>setState(()=>reminder=v)),
           if(reminder)TextField(controller:code,onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Unpaid deal code'))
           else DropdownButtonFormField<String>(value:listing,decoration:const InputDecoration(labelText:'Product'),items:[for(final l in items)DropdownMenuItem(value:l.id,child:Text(l.title))],onChanged:busy?null:(v)=>setState(()=>listing=v)),
           OutlinedButton(onPressed:busy?null:chooseDue,child:Text(due==null?'Select schedule (Nigeria time)':wat(due!.toIso8601String()))),
           FilledButton(onPressed:busy||due==null||(reminder?code.text.trim().isEmpty:listing==null)?null:()=>run(()async{
             final d=await call('draft',{'kind':reminder?'REMINDER':'OFFER','dueAt':due!.toIso8601String(),if(reminder)'dealCode':code.text.trim().toUpperCase() else 'listingId':listing});
             final s=await call('status');if(mounted)setState((){status=s;notice='Draft created for review. No message sent. ${d['preview']}';});
-          }),child:const Text('Create draft for approval')),
-          const Text('Only approved templates and customers who opted in are eligible. Scheduling is subject to quiet hours and send limits.'),
+          }),child:Text(tr.vendorAiCreateDraftForApproval)),
+          Text(tr.vendorAiOnlyApprovedTemplatesAndCustomers),
         ],
         const Divider(),
-        Text('Your campaigns',style:Theme.of(context).textTheme.titleLarge),
-        if(campaigns.isEmpty)const Text('No campaigns yet.'),
-        if(status?['partial']==true)const Text('Only the first 500 campaign records are shown.'),
+        Text(tr.vendorAiYourCampaigns,style:Theme.of(context).textTheme.titleLarge),
+        if(campaigns.isEmpty)Text(tr.vendorAiNoCampaignsYet),
+        if(status?['partial']==true)Text(tr.vendorAiOnlyTheFirst500Campaign),
         for(final raw in campaigns)if(raw is Map)Card(child:ListTile(
           title:Text('${raw['kind']} · ${raw['status']}'),
           subtitle:Text('${raw['preview']}\n${wat(raw['dueAt'])}'),
           trailing:PopupMenuButton<String>(enabled:!busy,onSelected:(v)=>run(()async{
             if(v=='cancel'){await call('cancel',{'id':raw['id']});final s=await call('status');if(mounted)setState(()=>status=s);}
             else{final m=await call('campaignMetrics',{'id':raw['id']});if(mounted)setState(()=>metrics=m);}
-          }),itemBuilder:(_)=>[const PopupMenuItem(value:'metrics',child:Text('Delivery results')),if(['DRAFT','APPROVED'].contains(raw['status']))const PopupMenuItem(value:'cancel',child:Text('Cancel'))]),
+          }),itemBuilder:(_)=>[PopupMenuItem(value:'metrics',child:Text(tr.vendorAiDeliveryResults)),if(['DRAFT','APPROVED'].contains(raw['status']))PopupMenuItem(value:'cancel',child:Text(tr.vendorAiCancel))]),
         )),
-        if(metrics!=null)Text('Delivery results: ${metrics!['counts']} (acceptance is not handset delivery).'),
+        if(metrics!=null)Text(tr.vendorAiDeliveryResultsAcceptanceIsNot(metrics!['counts'])),
         const Divider(),
-        FilledButton.tonal(onPressed:busy?null:()=>run(()async{final r=await call('report');if(mounted)setState(()=>report=r);}),child:const Text('Load sales insights')),
+        FilledButton.tonal(onPressed:busy?null:()=>run(()async{final r=await call('report');if(mounted)setState(()=>report=r);}),child:Text(tr.vendorAiLoadSalesInsights)),
         if(report!=null)...[
-          Text('Next 7 days, estimated funded deals: ${report!['forecastNext7DaysFundedDeals'] ?? 'Not enough complete data'}'),
+          Text(tr.vendorAiNext7DaysEstimatedFunded(report!['forecastNext7DaysFundedDeals'] ?? 'Not enough complete data')),
           Text('${report!['forecastMethod']}'),
           Text('${report!['leadActivity']}'),
-          for(final p in (report!['periods'] as List? ?? []))ListTile(title:Text(wat(p['from'])),subtitle:Text('Deals: ${p['deals']} · Funded: ${p['funded']} · Released: ${p['released']}'),trailing:Text('₦${p['releasedDealValue']}')),
+          for(final p in (report!['periods'] as List? ?? []))ListTile(title:Text(wat(p['from'])),subtitle:Text(tr.vendorAiDealsFundedReleased(p['deals'], p['funded'], p['released'])),trailing:Text(tr.vendorAi(p['releasedDealValue']))),
           Text('${report!['valueDefinition']}'),
           Text('${report!['conversionDefinition']}'),
         ],

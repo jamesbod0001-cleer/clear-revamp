@@ -283,14 +283,14 @@ class DisputeDetailPage extends ConsumerWidget {
                         final confirmed = await showDialog<bool>(
                           context: context,
                           builder: (dialog) => AlertDialog(
-                            title: const Text('Confirm the courier refund'),
+                            title: Text(tr.disputesConfirmTheCourierRefund),
                             content: TextField(
                               decoration: const InputDecoration(labelText: 'Courier refund reference'),
                               onChanged: (value) => reference = value.trim(),
                             ),
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr.cancel)),
-                              FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Request approval')),
+                              FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(tr.disputesRequestApproval)),
                             ],
                           ),
                         );
