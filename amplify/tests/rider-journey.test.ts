@@ -286,3 +286,54 @@ test('a wrong address is the buyer’s to pay for: the trip back goes to the sel
   assert.equal(tripBackDue([{ type: 'NOT_DELIVERED', note: 'Wrong address', occurredAt: at(0) }, { type: 'OUT_FOR_DELIVERY', occurredAt: at(5) }]), false, 'unless the rider went again');
   assert.equal(tripBackDue([{ type: 'NOT_DELIVERED', note: 'Buyer refused the item', occurredAt: at(0) }]), false, 'a refusal stays with staff');
 });
+
+test('the buyer gives a new address after a failed try: close by it is free and the rider is sent there; further away the buyer pays first', async () => {
+  const { giveNewAddress, newAddressSince, needsExtra } = await import('../functions/shared/rider-new-address');
+  const { openAddress } = await import('../functions/shared/courier-quote');
+  const { buyerForRider } = await import('../functions/shared/rider-web');
+  const setUp = (riderLat: number) => {
+    const db = returning('RETURNING');
+    db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', activeShipmentId: 's', senderId: 'buyer', recipientId: 'seller', amount: 28500, deliveryFee: 3500, shortCode: 'K7P2QX', participants: ['buyer', 'seller'] });
+    db.seed('Shipment', { ...db.table('Shipment').get('s')!, riderUserId: 'rider-1', dropoff: { name: 'Lagos', state: 'Lagos', lat: 6.60, lng: 3.35 } });
+    db.seed('DeliveryEvent', { id: 'nd', shipmentId: 's', agreementId: 'a', type: 'NOT_DELIVERED', source: 'RIDER_WEB', note: 'Wrong address', occurredAt: new Date(Date.now() - 20 * 60_000).toISOString() });
+    db.seed('DeliveryEvent', { id: 'loc', shipmentId: 's', agreementId: 'a', type: 'LOCATION', source: 'RIDER_WEB', lat: riderLat, lng: 3.35, occurredAt: new Date(Date.now() - 60_000).toISOString() });
+    return db;
+  };
+  const place = (lat?: number) => ({ name: 'Tunde', address: '14 Allen Avenue, Ikeja, Lagos', state: 'Lagos', phone: '+2348030000142', ...(lat ? { lat, lng: 3.35 } : {}) });
+  assert.equal(needsExtra(2.5), false);
+  assert.equal(needsExtra(4), true);
+  assert.equal(needsExtra(null), true, 'an unknown distance is asked for, and refunded if not delivered');
+
+  // About 1 km from the rider: no extra. The rider is texted and the seller told; the rider's page now shows the new street.
+  const near = setUp(6.60);
+  const texts: string[] = [];
+  const out = await giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.609) as any, 'buyer', KEY,
+    { tell: async (_to, body) => { texts.push(body); } });
+  assert.deepEqual([out.area, out.km, out.extra], ['Lagos', 1, null]);
+  assert.match(texts[0], /new address 1 km from you\. Open your Cleer link/);
+  const saved = near.table('Shipment').get('s')!;
+  assert.equal(openAddress(KEY, saved.newDropoff)?.address, '14 Allen Avenue, Ikeja, Lagos');
+  assert.deepEqual([saved.dropoff.lat, saved.dropoff.address], [6.609, undefined], 'only the pin and area are kept in the open');
+  const events = near.rows('DeliveryEvent');
+  assert.equal(newAddressSince(events)?.area, 'Lagos');
+  assert.equal((await buyerForRider(near.client(), near.table('Agreement').get('a'), saved, KEY)).address, '14 Allen Avenue, Ikeja, Lagos');
+  assert.equal(await quiet(() => applyRiderOp(near.client(), near.table('Shipment').get('s'), '7', '', 'RIDER_WEB', KEY)), 'On the way to the new address. It’s on your page with the map.');
+  assert.ok(near.rows('Activity').some((x: any) => x.userId === 'buyer' && /new address/.test(x.heading)));
+
+  // About 11 km away: the buyer is asked for the extra first, and the rider can't go until it is paid.
+  const far = setUp(6.70);
+  const res = await giveNewAddress(far.client(), far.table('Agreement').get('a'), far.table('Shipment').get('s'), place(6.60) as any, 'buyer', KEY);
+  assert.equal(res.extra, 1750);
+  assert.match(await quiet(() => applyRiderOp(far.client(), far.table('Shipment').get('s'), '7', '', 'RIDER_WEB', KEY)), /Waiting for the buyer to pay ₦1,750/);
+
+  // Not on the map: the extra is asked too, and going is blocked until it is paid, whatever the distance looks like.
+  const lost = setUp(6.60);
+  const r2 = await giveNewAddress(lost.client(), lost.table('Agreement').get('a'), lost.table('Shipment').get('s'), place() as any, 'buyer', KEY, { locate: async () => null });
+  assert.deepEqual([r2.km, r2.extra], [null, 1750]);
+  assert.match(await quiet(() => applyRiderOp(lost.client(), lost.table('Shipment').get('s'), '7', '', 'RIDER_WEB', KEY)), /Waiting for the buyer to pay/);
+
+  // After the second failed try there is nothing left to redirect.
+  const done = setUp(6.60);
+  done.seed('DeliveryEvent', { id: 'nd2', shipmentId: 's', agreementId: 'a', type: 'NOT_DELIVERED', source: 'RIDER_WEB', note: 'Wrong address', occurredAt: new Date().toISOString() });
+  await assert.rejects(giveNewAddress(done.client(), done.table('Agreement').get('a'), done.table('Shipment').get('s'), place(6.6) as any, 'buyer', KEY), /LAST_TRY/);
+});

@@ -91,6 +91,8 @@ export const Shipment = a.model({
 
   pickup: a.ref('Place'),
   dropoff: a.ref('Place'),
+  /** A new address the buyer gave after a failed try, sealed like Agreement.deliveryDropoff: only the rider's page opens it. */
+  newDropoff: a.string(),
   handoverCodeHash: a.string(), // only on shipments from before HandoverCode
   handoverCodeExpiresAt: a.datetime(),
   /** Rider pickup: HMAC-style salted hash of the seller's 4-digit code, keyed with HANDOVER_CODE_KEY (same as handoverCodeHash). Useless without the key. */

@@ -1,5 +1,6 @@
 import { moneyUpdate } from '../shared/payment-settlement';
 import { parcelBack } from '../shared/rider-return';
+import { giveNewAddress } from '../shared/rider-new-address';
 import { EXPIRED_CHECKOUT_ACTOR, CHECKOUT_EDIT_LOCK_MS } from '../shared/checkout-attempt-policy';
 import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
@@ -915,6 +916,17 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // The proof event, then the trip-back settlement when it applies, or a message to the buyer (shared/rider-return.ts).
     const tripBack = await parcelBack(client, s, c.agreement, c.sub, 'SELLER_APP', c.p.photoKeys);
     return tripBack != null ? { ok: true, tripBack } : { ok: true };
+  },
+  async newAddress(c) {
+    const s = needShipment(c);
+    if (!await withinRateLimit('rider-new-address', c.sub, 5, 3600)) fail('RATE_LIMITED', 'Too many tries. Call your rider instead.');
+    const { data: me } = await client.models.User.get({ id: c.sub });
+    const place = dropoffPlace(c.p.dropoff, { abroad: false, phoneFallback: me?.phoneNumber });
+    const out = await giveNewAddress(client, c.agreement, s, place, c.sub, env.HANDOVER_CODE_KEY, {
+      tell: (to, body) => getMessaging().sendSms(to, body),
+      locate: async (address) => { const r = await configuredPlaceSearch(address); return r.places[0] ? { lat: r.places[0].lat, lng: r.places[0].lng } : null; },
+    });
+    return { ok: true, ...out };
   },
   async notArrived(c) {
     const s = needShipment(c);

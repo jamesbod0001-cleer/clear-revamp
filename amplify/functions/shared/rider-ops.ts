@@ -3,6 +3,7 @@ import { currentExtra, extraFor, extraState, requestRiderExtra, riderKmFromBuyer
 import { atDoorSince, attemptsFailed, makeReturnCode, parcelBack, returnCodeLive, shipmentEvents } from './rider-return';
 import { RULES } from './rules';
 import { CLEER_CALLED_NOTE, UNREACHABLE_REASON, WRONG_ADDRESS_REASON } from './rider-trip-back';
+import { newAddressSince } from './rider-new-address';
 import { getMessaging } from './providers/messaging-provider';
 import { appendDeliveryEvent } from './proof-chain';
 import { checkHandoverCode, checkSellerCode } from './handover-code';
@@ -156,8 +157,9 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
         // Further than the free distance from the buyer: the buyer pays the extra first (rider-extra.ts).
         const evs = await shipmentEvents(client, s.id), buyerPin = s.dropoff ?? null;
         const km = riderKmFromBuyer(evs, buyerPin);
-        if (km != null && km > RULES.deliveryReturns.freeRedeliveryKm && agreement) {
-          const fee = await currentExtra(client, s.id), state = extraState(fee);
+        const fee = await currentExtra(client, s.id), state = extraState(fee);
+        // An extra already asked for (also for a new address the map couldn't place) must be paid whatever the distance.
+        if (state !== 'NONE' || (km != null && km > RULES.deliveryReturns.freeRedeliveryKm && agreement)) {
           const riderFee = s.riderFeeAgreementId ? Number((await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data?.amount ?? 0) : 0;
           const amount = fee?.amount ?? extraFor(agreement, riderFee);
           const money = `₦${Number(amount).toLocaleString('en-NG')}`;
@@ -170,10 +172,15 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
           if (state === 'AWAITING') return `Waiting for the buyer to pay ${money} extra. Keep heading back to the seller until they do.`;
         }
       }
-      await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
-      await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
-      await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);
-      return 'Back on the way to the buyer.';
+      {
+        // To the new address the buyer gave, if they gave one since the failed try (rider-new-address.ts).
+        const moved = newAddressSince(await shipmentEvents(client, s.id));
+        await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
+        await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: moved ? 'Going to the new address the buyer gave' : 'Going again after the buyer called' });
+        await createActivityRecord(client, s.buyerId, 'DELIVERY', moved ? 'Your rider is going to your new address' : 'Your rider is coming again',
+          `${s.riderName ?? 'Your rider'} is bringing your item ${moved ? 'to the new address you gave' : 'again'}.`, s.agreementId);
+        return moved ? 'On the way to the new address. It’s on your page with the map.' : 'Back on the way to the buyer.';
+      }
     case '8': {
       // The seller's return code proves the parcel is back. The pickup code the rider typed earlier never works here.
       if (!returnCodeLive(await shipmentEvents(client, s.id))) return 'Ask the seller to tap “Item is back with me” in Cleer.';

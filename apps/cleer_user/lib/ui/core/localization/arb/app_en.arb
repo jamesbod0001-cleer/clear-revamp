@@ -17256,5 +17256,14 @@
   "@vendorAiDealsFundedReleased": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}, "p2": {"type": "Object"}}},
   "vendorAi": "₦{p0}",
   "@vendorAi": {"placeholders": {"p0": {"type": "Object"}}},
-  "connectWhatsappThisNumberDiffersFromYour": "This number differs from your verified number. Connect it only if you own it."
+  "connectWhatsappThisNumberDiffersFromYour": "This number differs from your verified number. Connect it only if you own it.",
+  "newAddrButton": "Send the rider to a new address",
+  "newAddrTitle": "Where should the rider bring it?",
+  "newAddrBody": "The rider is on the way back to the seller. Give the right address and they can turn round. If it’s far from where the rider is now, you pay a small extra first; you get it all back if they don’t deliver. The rider can still say no.",
+  "newAddrHere": "I’m at this address now",
+  "newAddrHereSub": "Adds your phone’s location so the rider finds you and Cleer can tell how far it is.",
+  "newAddrSend": "Send to my rider",
+  "newAddrSent": "Sent to your rider. They choose whether to turn round.",
+  "newAddrSentExtra": "Sent to your rider. Pay {amount} so they can come: check your activity.",
+  "@newAddrSentExtra": {"placeholders": {"amount": {"type": "String"}}}
 }

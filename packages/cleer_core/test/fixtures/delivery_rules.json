@@ -52,6 +52,7 @@
     "myDropoff",
     "myPickup",
     "myRiders",
+    "newAddress",
     "notArrived",
     "ownCourierAddress",
     "paidCourierOptions",
@@ -428,6 +429,7 @@
     ],
     "RIDER/RETURNING/BUYER": [
       "declineTopUp",
+      "newAddress",
       "reportIssue"
     ],
     "RIDER/RETURNED/SELLER": [
