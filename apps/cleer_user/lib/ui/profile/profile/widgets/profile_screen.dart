@@ -39,6 +39,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer/ui/business/tools/real_tools.dart' show realRules, realRuleProvider;
 import 'package:intl/intl.dart';
+import 'package:cleer/ui/profile/profile/widgets/sell_free_card.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Profile, laid out like the prototype: identity card with trust ring and
@@ -1187,6 +1188,8 @@ class _Selling extends HookConsumerWidget {
         ),
         onTap: () => const BusinessToolsRoute().push(context),
       ),
+      const Gap(12),
+      const SellFreeCard(),
     ]);
   }
 }

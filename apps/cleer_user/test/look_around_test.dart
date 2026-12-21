@@ -37,6 +37,18 @@ void main() {
     expect(find.text('Sell on WhatsApp'), findsOneWidget);
     expect(find.text('Business tools'), findsOneWidget);
     expect(find.text('Autopilot'), findsOneWidget);
+    // Selling on Cleer is free (CEO, 20 Dec 2026): folded, then the promises and the free tools.
+    expect(find.text('Selling on Cleer is free'), findsOneWidget);
+    expect(find.text('Free selling tools'), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-sell-free')));
+    await tester.tap(find.byKey(const ValueKey('profile-sell-free')));
+    await tester.pump();
+    expect(find.text('You’re paid the moment your buyer gives you the code.'), findsOneWidget);
+    expect(find.text('No fake alerts. Cleer only says paid when the bank has confirmed the money.'), findsOneWidget);
+    expect(find.text('Free selling tools'), findsOneWidget);
+    expect(find.text('Ready-made posts for your WhatsApp Status'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile-sell-free')));
+    await tester.pump();
     // The banner that sat above the name card is gone: Business tools is under Selling.
     expect(find.text('Business tools · Autopilot'), findsNothing);
     double top(Finder f) => tester.getTopLeft(f).dy;

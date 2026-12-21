@@ -74,14 +74,14 @@ test('a shop that can’t open yet says why, with the chat’s own way to fix it
 // The chat, end to end: a seller opens a shop; a buyer greets the shop, picks an item and gets the bank account.
 const store = { id: 'store-1', ownerId: 'seller', handle: 'tundes-kicks', name: 'Tunde’s Kicks', status: 'LIVE' };
 const sneakers = { id: 'l1', ownerId: 'seller', storefrontId: 'store-1', title: 'White sneakers', price: 25000, stock: 3, active: true };
-function chat(userId: string) {
+function chat(userId: string, invites = false) {
   let session: WaSession | null = null;
   const sent: any[] = [], buys: string[] = [];
   const client = { models: {
     Storefront: { storefrontByHandle: async ({ handle }: any) => ({ data: handle === store.handle ? [store] : [] }), storefrontByOwner: async ({ ownerId }: any) => ({ data: ownerId === 'seller' ? [store] : [] }) },
     User: { get: async ({ id }: any) => ({ data: { id, kycTier: 'NIN', accountStatus: 'ACTIVE', completedCount: 9 } }) },
     Listing: { listingsByStorefront: async () => ({ data: [sneakers] }) } } };
-  const cd: CommerceDeps = { client, base: WEB, now: () => NOW };
+  const cd: CommerceDeps = { client, base: WEB, now: () => NOW, inviteSeller: invites };
   const deal = { id: 'deal-9', shortCode: '8M4T-ABCD', senderId: 'buyer', recipientId: 'seller', status: 'AWAITING_FUNDING', amount: 25000,
     description: 'White sneakers', disbursementType: 'ONE_TIME', category: 'physical_goods', storefrontListingId: 'l1' };
   const d: AssistantDeps = {
@@ -90,6 +90,7 @@ function chat(userId: string) {
     threads: { thread: async () => ({ status: 'AI' }), reply: async (r: any) => { sent.push(r); }, setAssistantState: async () => {} },
     deals: async () => [], deal: async () => null, act: async () => { throw Error('no'); }, limit: async () => true, webBase: WEB,
     commerce: (r, u) => commerceTurn(r, u, cd),
+    ...(invites ? { inviteCode: async (u: string) => u === 'seller' ? 'TUNDE8K2' : 'X' } : {}),
     shopFlow: { ...shopDeps().d, mine: async (u: string) => u === 'seller' ? { handle: store.handle, name: store.name, status: 'LIVE' } : null },
     shopBuy: { item: async id => id === 'l1' ? { id: 'l1', title: 'White sneakers', price: 25000, stock: 3, shop: 'Tunde’s Kicks' } : null,
       buy: async (u, id, price) => { buys.push(`${u}:${id}:${price}`); return 'deal-9'; } },
@@ -169,4 +170,16 @@ test('the greeting only opens a shop when it names one; ordinary greetings are n
   assert.deepEqual(commerceRequest('Hi Tunde’s Kicks · shop tundes-kicks', null), { kind: 'shop', handle: 'tundes-kicks', query: '', greet: true });
   assert.equal(commerceRequest('Hi', null), null);
   assert.equal(commerceRequest('Hi, I want to shop', null), null);
+});
+
+test('Invite a seller: in the shop menu when turned on; gives the person’s own link and the reward from the rules', async () => {
+  const on = chat('seller', true);
+  await on.send('SHOP');
+  const ids = on.sent.at(-1).interactive.sections[0].options.map((o: any) => o.id);
+  assert.equal(ids.at(-1), 'wa_sh_invite');
+  await on.send('', 'wa_sh_invite');
+  const [why, forward] = on.sent.slice(-2).map((x: any) => x.text);
+  assert.match(why, /^\*Invite a seller\*\nWhen a seller joins with your link and finishes their first sale of ₦10,000 or more, you get ₦1,000 and they get ₦500\./);
+  assert.match(forward, /Selling is free, I’m paid the moment my buyer gives me the code, and no more fake alerts\./);
+  assert.match(forward, /\/r\/TUNDE8K2$/);
 });

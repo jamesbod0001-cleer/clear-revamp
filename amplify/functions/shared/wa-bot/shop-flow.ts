@@ -1,6 +1,7 @@
 import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { RULES } from '../rules';
 import { naira } from './deals';
+import { sellerPromiseLines } from './seller-promise';
 
 /**
  * Opening a shop, and adding products to it, inside the Cleer chat (prototype v2, chat 12 "Seller · open a shop in
@@ -99,7 +100,7 @@ export function shopOpened(shop: { handle: string; name: string }, d: ShopDeps, 
 export async function shopStart(userId: string, d: ShopDeps): Promise<ShopResult> {
   const shop = await d.mine(userId);
   if (shop) return { replies: [{ text: `You already have a shop: *${shop.name}*.\nSend *ADD PRODUCT* to add an item, or *SHOP* for your shop menu.` }], next: null };
-  return { replies: [{ text: '*Open your shop*\nWhat is your shop called?' }], next: { step: 'o_name', draft: {} } };
+  return { replies: [{ text: ['*Open your shop*', ...sellerPromiseLines(), '', 'What is your shop called?'].join('\n') }], next: { step: 'o_name', draft: {} } };
 }
 /** "ADD PRODUCT" for a seller with a shop. */
 export async function addStart(userId: string, d: ShopDeps): Promise<ShopResult> {

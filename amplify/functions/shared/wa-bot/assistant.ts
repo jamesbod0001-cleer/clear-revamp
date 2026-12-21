@@ -19,6 +19,7 @@ import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, promoButtons, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { ADD_PRODUCT, OPEN_SHOP, addStart, openShop, shopOpened, shopStart, shopStep, type ShopDeps, type ShopResult } from './shop-flow';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
+import { inviteSellerMessages } from './seller-promise';
 import { FIND_HINT, findRequest, findTurn, WA_FIND, type FindDeps } from './find-flow';
 import { plainAnswer, SHOP_REPLIES, shopReplyTurn, shopStopTurn, type PendingAsk, type ShopAskDeps } from '../shop-ask';
 
@@ -88,6 +89,8 @@ export interface AssistantDeps {
   commerce?: (request: CommerceRequest, userId: string | null) => Promise<CommerceReply>;
   /** Opening a shop and adding products in the chat (shop-flow.ts), as the seller, through the app's shop function. */
   shopFlow?: ShopDeps;
+  /** The person's own referral code (created if missing), for "Invite a seller" (seller-promise.ts). */
+  inviteCode?: (userId: string) => Promise<string>;
   /** Buying a shop's product in the chat (prototype v2, chat 13): the app's own checkout as the buyer, then pay-flow. */
   shopBuy?: {
     item(listingId: string): Promise<{ id: string; title: string; price: number; stock: number | null; shop: string } | null>;
@@ -552,7 +555,7 @@ export class WhatsAppAssistant {
   }
   private more(): WhatsAppInteractive {
     return { kind: 'list', body: '*More options*\nChoose what you need.', button: 'See options', footer: FOOTER, sections: [{ title: WA.brand, options: [
-      ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Item and price in one message' }] : []),
+      ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Free to sell · paid on the code' }] : []),
       ...(this.d.bank ? [{ id: 'wa_bank', title: 'Bank account', description: 'Where Cleer pays you' }] : []),
       { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely through Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
       { id: 'wa_pick:problem', title: 'Report a problem', description: 'We pause the payment and help' }, { id: 'wa_pick:receipt', title: 'Receipts', description: 'Get a receipt for a deal' },
@@ -593,6 +596,11 @@ export class WhatsAppAssistant {
       const kinds = { wa_sh_low: 'stock', wa_sh_report: 'report', wa_sh_pause: 'avaPause', wa_sh_resume: 'avaResume' } as const;
       const r = await this.d.commerce({ kind: kinds[choice as keyof typeof kinds] }, userId);
       return { out: [{ text: r.text }], session: null, handoff: false };
+    }
+    if (choice === 'wa_sh_invite') {
+      if (!this.d.inviteCode) return { out: [{ text: 'Inviting sellers from the chat isn’t available yet. Open Referrals in the Cleer app for your link.' }], session: null, handoff: false };
+      const code = await this.d.inviteCode(userId);
+      return { out: inviteSellerMessages(this.link(`/r/${encodeURIComponent(code)}`)), session: null, handoff: false };
     }
     if (choice === 'wa_sh_post') return { out: [{ text: '*Write a post*\nSend *POST* and the item, for example *POST canvas bag*. I’ll write it, and you approve it before anything is shared.' }], session: null, handoff: false };
     // A drafted post: approve it (it comes as a message to forward to Status), another wording, or no.

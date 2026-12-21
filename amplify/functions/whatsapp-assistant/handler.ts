@@ -1,4 +1,5 @@
 import { commerceTurn, shopChatText, type PromoTone } from '../shared/wa-bot/commerce-assistant';
+import { ensureReferralCode } from '../shared/referral-code';
 import type { ShopDeps } from '../shared/wa-bot/shop-flow';
 import { dealFromWords } from '../shared/wa-bot/voice-deal';
 import { nearbySearch } from '../shared/nearby-search';
@@ -500,6 +501,11 @@ function assistantFor() {
     // The shop chats ride on the business assistant's switch (WHATSAPP_COMMERCE_ASSISTANT_ENABLED).
     shopFlow: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? shopFlowDeps : undefined,
     shopBuy: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? shopBuyDeps : undefined,
+    inviteCode: async userId => {
+      const { data: me } = await client.models.User.get({ id: userId });
+      if (!me) throw new Error('USER_NOT_FOUND');
+      return ensureReferralCode(client, me, userId);
+    },
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
     mediaBase: cardBase(),
@@ -534,7 +540,7 @@ function assistantFor() {
       return { title: String(l.title ?? ''), seller: String(publicSeller(seller)?.name ?? seller?.firstName ?? 'the seller'), url: `${webBase()}/p/${l.handle}/${l.slug}?c=code` };
     },
     commerce: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? (request, userId) => commerceTurn(request, userId, {
-      paused: id => store.avaPaused(id), setPaused: (id, on) => store.setAvaPaused(id, on),
+      inviteSeller: true, paused: id => store.avaPaused(id), setPaused: (id, on) => store.setAvaPaused(id, on),
       client, base: publicWebBase(), chatNumber: process.env.WHATSAPP_CHAT_NUMBER, rank: async (query, choices) => {
         const bedrock = new AnthropicBedrock({ awsRegion: process.env.AWS_REGION, timeout: 4000, maxRetries: 0 });
         const response = await meteredInference({ model: chooseAiModel('LISTING'), max_tokens: 55,

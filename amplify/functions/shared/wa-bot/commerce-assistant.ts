@@ -5,6 +5,7 @@ import { roleOf, STATUS_WORDS } from './deals';
 import type { WaSession } from './store';
 import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { RULES } from '../rules';
+import { inviteSellerOption } from './seller-promise';
 import { parseAmount } from './create-flow';
 import { applyShopEdit, parseShopEdit, proposeShopEdit, type ShopEdit } from './shop-edit';
 
@@ -23,7 +24,7 @@ export type CommerceRequest =
 export type CommerceReply = { text: string; session: WaSession | null; interactive?: WhatsAppInteractive; items?: { id: string; title: string; price: number }[] };
 export type PromoTone = 'friendly' | 'concise' | 'professional';
 /** paused / setPaused: PAUSE AVA and RESUME, kept per shop (store.ts). Without them the shop is always answered. */
-export type CommerceDeps = { paused?: (storefrontId: string) => Promise<boolean>; setPaused?: (storefrontId: string, on: boolean) => Promise<void>; client: any; base: string; chatNumber?: string; now?: () => number; tone?: (title: string) => Promise<PromoTone>; rank?: (query: string, choices: { index: number; title: string; price: number | null }[]) => Promise<number[]> };
+export type CommerceDeps = { /** Shows "Invite a seller" in the shop menu (the chat then needs inviteCode). */ inviteSeller?: boolean; paused?: (storefrontId: string) => Promise<boolean>; setPaused?: (storefrontId: string, on: boolean) => Promise<void>; client: any; base: string; chatNumber?: string; now?: () => number; tone?: (title: string) => Promise<PromoTone>; rank?: (query: string, choices: { index: number; title: string; price: number | null }[]) => Promise<number[]> };
 const HANDLE = /^[a-z0-9-]{3,24}$/;
 const CODE = '[A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?';
 const ID = /^[A-Za-z0-9-]{1,100}$/;
@@ -287,6 +288,7 @@ export async function commerceTurn(request: CommerceRequest, uid: string | null,
           { id: 'wa_sh_low', title: 'Low stock', description: 'Items with 0 to 3 left' },
           { id: 'wa_sh_report', title: 'Sales report', description: 'This month' },
           { id: 'wa_sh_post', title: 'Write a post', description: 'For your Status, you approve it' },
+          ...(d.inviteSeller ? [inviteSellerOption()] : []),
           ...(d.setPaused ? [await d.paused?.(s.id).catch(() => false) ? { id: 'wa_sh_resume', title: 'Resume Ava', description: 'Answer buyers again' } : { id: 'wa_sh_pause', title: 'Pause Ava', description: 'You answer buyers yourself' }] : [])] }] } });
     }
     if (request.kind === 'avaPause' || request.kind === 'avaResume') {
