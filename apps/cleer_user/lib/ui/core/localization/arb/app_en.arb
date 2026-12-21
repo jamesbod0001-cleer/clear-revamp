@@ -8687,6 +8687,13 @@
   "bnTheBuyer": "The buyer",
   "detailsAccountNumber": "Account number",
   "releaseSheetReceives": "{seller} receives {amount}",
+  "releaseSheetTitleAmount": "Release {amount}?",
+  "@releaseSheetTitleAmount": {"placeholders": {"amount": {"type": "String"}}},
+  "releaseSheetYes": "Yes, release funds",
+  "releaseSheetNotYet": "Not yet",
+  "releaseSheetReload": "Reload payment stage",
+  "releaseSheetHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@releaseSheetHours": {"placeholders": {"count": {"type": "int"}}},
   "@releaseSheetReceives": {
     "placeholders": {
       "seller": {
@@ -8711,9 +8718,12 @@
       }
     }
   },
-  "releaseSheetBodyGoods": "Only release if you've received your item. You can still report a problem for 2 hours.",
-  "releaseSheetBodyService": "Only release if the work is done as agreed. You can still report a problem for 2 hours.",
-  "releaseSheetBodyStage": "Only release if this stage is done as agreed. You can still report a problem for 2 hours.",
+  "releaseSheetBodyGoods": "Only release if you’ve received and checked your item. After this you can only report a problem for {hours}.",
+  "@releaseSheetBodyGoods": {"placeholders": {"hours": {"type": "String"}}},
+  "releaseSheetBodyService": "Only release if the work is done as agreed. After this you can only report a problem for {hours}.",
+  "@releaseSheetBodyService": {"placeholders": {"hours": {"type": "String"}}},
+  "releaseSheetBodyStage": "Only release if this stage is done as agreed. After this you can only report a problem for {hours}.",
+  "@releaseSheetBodyStage": {"placeholders": {"hours": {"type": "String"}}},
   "cancelDeal": "Cancel deal",
   "checkoutFeeNote": "The {fee} payment fee isn't refunded if you cancel. You get it back if the seller doesn't deliver.",
   "@checkoutFeeNote": {

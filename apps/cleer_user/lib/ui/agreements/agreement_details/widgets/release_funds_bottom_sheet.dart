@@ -39,6 +39,8 @@ class ReleaseFundsBottomSheet extends HookConsumerWidget {
 
     // (title and button, who gets how much, the one rule)
     late String title, receives, body;
+    // The time left to report a problem after release, from the rules (CleerRules.releaseCoolOff), never typed in.
+    final hours = l10n.releaseSheetHours(CleerRules.releaseCoolOff.inHours);
     // The stage this sheet approves. Null while the stages load: the button stays off, so nothing is released for a stage not shown.
     String? shownMilestoneId;
     var stageLoading = false;
@@ -52,12 +54,13 @@ class ReleaseFundsBottomSheet extends HookConsumerWidget {
       final stage = (milestone?.amount ?? 0).toDouble();
       final arrives = PaymentBreakdown.of(item: stage, feeBearer: agreement.feeBearer, feeWaived: agreement.feeWaived).sellerReceives;
       receives = milestone == null ? '' : l10n.releaseSheetStageReceives(seller, naira(arrives < 0 ? 0 : arrives), milestone.name);
-      body = milestone == null ? '' : l10n.releaseSheetBodyStage;
+      body = milestone == null ? '' : l10n.releaseSheetBodyStage(hours);
     } else {
-      title = l10n.releaseFunds;
+      // Prototype v2: the amount in the question.
+      title = l10n.releaseSheetTitleAmount(naira(agreement.amount));
       // What the seller really gets: the item price less any part of the payment fee they bear.
       receives = l10n.releaseSheetReceives(seller, naira(agreement.breakdown.sellerReceives));
-      body = agreement.category == .physicalGoods ? l10n.releaseSheetBodyGoods : l10n.releaseSheetBodyService;
+      body = agreement.category == .physicalGoods ? l10n.releaseSheetBodyGoods(hours) : l10n.releaseSheetBodyService(hours);
     }
 
     // The buyer can't read the seller's payout account itself: the server gives the bank, the name and the last four.
@@ -113,7 +116,7 @@ class ReleaseFundsBottomSheet extends HookConsumerWidget {
         Gap(Dimens.spacing.sp24),
         const OfflineMoneyNotice(OfflineMoney.release),
         if (stageLoading && agreement.id != null)
-          TextButton(onPressed: () => ref.invalidate(agreementMilestonesProvider(agreement.id!)), child: const Text('Reload payment stage')),
+          TextButton(onPressed: () => ref.invalidate(agreementMilestonesProvider(agreement.id!)), child: Text(l10n.releaseSheetReload)),
         PrimaryButton(
           onPressed: stageLoading || busy.value || agreement.id == null ? null : () async {
             if (busy.value || blockedOffline(context, ref, OfflineMoney.release)) return;
@@ -125,10 +128,10 @@ class ReleaseFundsBottomSheet extends HookConsumerWidget {
               if (context.mounted) busy.value = false;
             }
           },
-          child: Text(title),
+          child: Text(l10n.releaseSheetYes),
         ),
         Gap(Dimens.spacing.sp12),
-        TextButton(onPressed: () => context.pop(), child: Text(l10n.cancel)),
+        TextButton(onPressed: () => context.pop(), child: Text(l10n.releaseSheetNotYet)),
         Gap(Dimens.spacing.sp24),
       ],
     );
