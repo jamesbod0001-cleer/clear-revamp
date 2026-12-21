@@ -1,5 +1,6 @@
 import { moveRiderShipment } from './rider-state';
-import { makeReturnCode, parcelBack, returnCodeLive, shipmentEvents } from './rider-return';
+import { atDoorSince, attemptsFailed, makeReturnCode, parcelBack, returnCodeLive, shipmentEvents } from './rider-return';
+import { RULES } from './rules';
 import { CLEER_CALLED_NOTE, UNREACHABLE_REASON } from './rider-trip-back';
 import { getMessaging } from './providers/messaging-provider';
 import { appendDeliveryEvent } from './proof-chain';
@@ -112,10 +113,22 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is at the gate', `${s.riderName ?? 'Your rider'} is outside. Check the item before you give your code.`, s.agreementId);
       const { data: b } = await client.models.User.get({ id: s.buyerId });
       // A number the buyer's account no longer holds gets no text: it would reach someone else.
-      if (b?.phoneNumber && b.isPhoneVerified !== false) await getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')).catch(() => undefined);
-      return 'The buyer has been told you are at the gate.';
+      if (b?.phoneNumber && b.isPhoneVerified !== false) {
+        await getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')).catch(() => undefined);
+        // A call too, at once: a phone on silent or a gate man shouldn't leave the rider waiting (CEO, 21 Dec 2026).
+        const rider = String(s.riderPhone ?? '').replace(/^\+234/, '0').split('').join(' ');
+        await getMessaging().callWithMessage(b.phoneNumber, `This is Cleer. Your rider is at your gate with your parcel. Please come out now, or call your rider on ${rider}.`).catch(() => undefined);
+      }
+      const wait = Math.round(RULES.deliveryReturns.doorWaitMs / 60_000);
+      return `The buyer has been told and Cleer is calling them. If they don’t come out in ${wait} minutes, you can take it back.`;
     }
     case '6': {
+      if ((arg ?? '').toUpperCase() === 'UNREACHABLE') {
+        const since = atDoorSince(await shipmentEvents(client, s.id)), wait = RULES.deliveryReturns.doorWaitMs;
+        if (since == null) return 'Go to the buyer’s gate and tap “I’m at the gate” first. Cleer calls the buyer for you.';
+        const left = since + wait - Date.now();
+        if (left > 0) return `Wait at the gate a little longer: Cleer is calling the buyer. “Buyer not picking up” opens in ${Math.max(1, Math.ceil(left / 60_000))} minute${left > 60_000 ? 's' : ''}.`;
+      }
       // Couldn't deliver. The money stays held, the buyer gets an hour to call the rider, then the parcel goes back.
       const reason = ({ UNREACHABLE: UNREACHABLE_REASON, REFUSED: 'Buyer refused the item', WRONG_ADDRESS: 'Wrong address', ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
       await moveRiderShipment(client, s, 'RETURNING', { issueOpenAt: new Date().toISOString() });
@@ -135,7 +148,9 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       return calling ? RIDER_CALLING_BUYER : `Recorded. Wait up to an hour for the buyer to call you, then take it back to the seller.`;
     }
     case '7':
-      // The buyer called back: the rider goes again.
+      // The buyer called back: the rider goes again, but only while attempts are left (CEO: two in all).
+      if (attemptsFailed(await shipmentEvents(client, s.id)) >= RULES.deliveryReturns.maxAttempts)
+        return 'This was the last try. Take the parcel back to the seller.';
       await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);

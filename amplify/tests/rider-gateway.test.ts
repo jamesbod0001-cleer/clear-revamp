@@ -77,9 +77,12 @@ test('a rider is texted in plain words in the seller’s chosen language, and th
 test('at the gate the buyer is alerted; a failed delivery holds the money and goes back unless the buyer calls', async () => {
   db.seed('Shipment', { ...shipment(), status: 'OUT_FOR_DELIVERY' });
   assert.match(await ussd(''), /5\. At the gate/);
-  assert.match(await ussd('5'), /^END The buyer has been told you are at the gate/);
+  assert.match(await ussd('5'), /^END The buyer has been told and Cleer is calling them/);
   assert.ok(db.rows('Activity').some((x: any) => x.userId === 'buyer' && x.heading === 'Your rider is at the gate'));
   assert.equal(await ussd('6'), 'CON Why?\n1. Buyer not picking up\n2. Buyer refused\n3. Wrong address\n4. Problem with item');
+  // "Buyer not picking up" only after the wait at the gate (RULES.deliveryReturns.doorWaitMs).
+  assert.match(await ussd('6*1'), /^END Wait at the gate a little longer/);
+  for (const e of db.rows('DeliveryEvent').filter((x: any) => x.type === 'AT_DOOR')) db.seed('DeliveryEvent', { ...e, occurredAt: new Date(Date.now() - 11 * 60_000).toISOString() });
   assert.match(await ussd('6*1'), /^END Recorded\. Wait up to an hour/);
   assert.equal(shipment().status, 'RETURNING');
   assert.equal(db.table('Agreement').get('a')!.autoReleaseBlocked, true);
@@ -114,7 +117,7 @@ test('a rider working by SMS is texted where to deliver once pickup is recorded'
 test('basic phone, start to finish: 5 straight after pickup counts, the buyer’s code delivers, and 8 with the seller’s code ends a return', async () => {
   // Found by driving the menus: pressing 5 right after pickup used to leave the parcel "picked up" and no gate alert.
   db.seed('Shipment', { ...shipment(), status: 'PICKED_UP', pickupCodeHash: hashHandoverCode('4821', 'key'), handoverCodeHash: hashHandoverCode('604218', 'key') });
-  assert.match(await ussd('5'), /^END The buyer has been told you are at the gate/);
+  assert.match(await ussd('5'), /^END The buyer has been told and Cleer is calling them/);
   assert.equal(shipment().status, 'OUT_FOR_DELIVERY');
   assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'AT_DOOR'));
   assert.match(await ussd('3'), /^CON Type the buyer’s 6-digit code/);

@@ -1,4 +1,5 @@
 import { deliveryFollowups } from '../shared/delivery-followup';
+import { watchRiderReturns } from '../shared/rider-return';
 import { reviewStuckBookings } from '../shared/delivery-booking';
 import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
@@ -105,6 +106,9 @@ export const handler = async (event: any) => {
         await reviewStuckBookings(client, rows);
       }
     });
+    // Rider returns that stall: alert at 2 hours, treat as lost at 6 (shared/rider-return.ts, RULES.deliveryReturns).
+    // No SMS from this job (it has no messaging setup): the seller is told in Cleer and staff call the rider.
+    await step('riderReturns', () => watchRiderReturns(client));
     await step('autoRelease', () => runAutoRelease(client));
     await step('milestoneSilence', () => runMilestoneSilence(client));
     await step('overdueDecisions', flagOverdueDecisions);

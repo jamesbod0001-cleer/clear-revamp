@@ -55,6 +55,9 @@ test('five wrong tries at the seller’s pickup code lock it and tell staff, eve
 test('a buyer who isn’t picking up gets a call from Cleer; other reasons don’t call anyone', async () => {
   const said: string[] = [];
   const unreachable = returning('OUT_FOR_DELIVERY');
+  // The rider has waited at the gate for the full door wait (RULES.deliveryReturns.doorWaitMs).
+  const atGate = (db: any) => db.seed('DeliveryEvent', { id: 'door', shipmentId: 's', agreementId: 'a', type: 'AT_DOOR', source: 'RIDER_WEB', occurredAt: new Date(Date.now() - 11 * 60_000).toISOString() });
+  atGate(unreachable);
   const r = await quiet(() => applyRiderOp(unreachable.client(), unreachable.table('Shipment').get('s'), '6', 'UNREACHABLE', 'RIDER_WEB', KEY), said);
   assert.equal(r, RIDER_CALLING_BUYER);
   // The call is kept in the proof chain: a trip back is only charged to a buyer Cleer itself tried to reach.
@@ -69,6 +72,7 @@ test('a buyer who isn’t picking up gets a call from Cleer; other reasons don�
   assert.ok(!refused.rows('DeliveryEvent').some((e: any) => e.note === 'Cleer called the buyer'));
   // A buyer whose number isn't verified is never called.
   const unverified = returning('OUT_FOR_DELIVERY');
+  atGate(unverified);
   unverified.seed('User', { id: 'buyer', firstName: 'Tunde', phoneNumber: '+2348030000142', isPhoneVerified: false });
   const said3: string[] = [];
   assert.match(await quiet(() => applyRiderOp(unverified.client(), unverified.table('Shipment').get('s'), '6', 'UNREACHABLE', 'RIDER_WEB', KEY), said3), /Wait up to an hour/);
@@ -187,4 +191,53 @@ test('the return code: a new code is made when the rider couldn’t deliver; the
   assert.equal(await quiet(() => applyRiderOp(client, s(), '8', code!, 'RIDER_WEB', KEY)), 'Return confirmed. Thank you.');
   assert.equal(s().status, 'RETURNED');
   assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'RETURNED' && e.source === 'RIDER_WEB'));
+});
+
+test('at the gate: “Buyer not picking up” only after the door wait; two attempts in all', async () => {
+  const db = returning('OUT_FOR_DELIVERY');
+  const client = db.client();
+  const s = () => db.table('Shipment').get('s')!;
+  assert.match(await quiet(() => applyRiderOp(client, s(), '6', 'UNREACHABLE', 'RIDER_WEB', KEY)), /tap “I’m at the gate” first/);
+  const said: string[] = [];
+  assert.match(await quiet(() => applyRiderOp(client, s(), '5', '', 'RIDER_WEB', KEY), said), /Cleer is calling them\. If they don’t come out in 10 minutes/);
+  assert.ok(said.some(l => l.startsWith('[VOICE mock]') && l.includes('at your gate')), 'Cleer calls the buyer at once');
+  assert.match(await quiet(() => applyRiderOp(client, s(), '6', 'UNREACHABLE', 'RIDER_WEB', KEY)), /opens in 10 minutes/);
+  assert.equal(s().status, 'OUT_FOR_DELIVERY', 'the rider keeps waiting');
+  // A refusal at the door needs no wait.
+  await quiet(() => applyRiderOp(client, s(), '6', 'REFUSED', 'RIDER_WEB', KEY));
+  assert.equal(s().status, 'RETURNING');
+  await quiet(() => applyRiderOp(client, s(), '7', '', 'RIDER_WEB', KEY));
+  assert.equal(s().status, 'OUT_FOR_DELIVERY', 'one more try');
+  await quiet(() => applyRiderOp(client, s(), '6', 'REFUSED', 'RIDER_WEB', KEY));
+  assert.match(await quiet(() => applyRiderOp(client, s(), '7', '', 'RIDER_WEB', KEY)), /last try/);
+  assert.equal(s().status, 'RETURNING', 'no third attempt');
+});
+
+test('seller not there: after the wait, the rider’s location at the seller’s address confirms the return', async () => {
+  const db = returning('RETURNING');
+  db.seed('DeliveryEvent', { id: 'nd', shipmentId: 's', agreementId: 'a', type: 'NOT_DELIVERED', source: 'RIDER_WEB', note: 'Buyer refused the item', occurredAt: new Date(Date.now() - 50 * 60_000).toISOString() });
+  const client = db.client();
+  const apply = (sh: any, op: string, arg: string, src: string) => applyRiderOp(client, sh, op, arg, src, KEY);
+  const act = (extra: any) => riderWebAction(client, { riderToken: token, ...extra }, apply, undefined, KEY);
+  await assert.rejects(act({ action: 'noSellerReturn', lat: 6.6, lng: 3.35 }), /I’m at the seller/);
+  assert.match((await act({ action: 'atSeller', lat: 6.6, lng: 3.35 })).message, /within 30 minutes/);
+  await assert.rejects(act({ action: 'noSellerReturn', lat: 6.6, lng: 3.35 }), /more minutes/);
+  // 31 minutes later.
+  const note = db.rows('DeliveryEvent').find((e: any) => e.note === 'Rider at the seller with the return')!;
+  db.seed('DeliveryEvent', { ...note, occurredAt: new Date(Date.now() - 31 * 60_000).toISOString() });
+  await assert.rejects(act({ action: 'noSellerReturn' }), /Turn on location/);
+  assert.equal((await act({ action: 'noSellerReturn', lat: 6.6, lng: 3.35 })).message, 'Return confirmed. Thank you.');
+  assert.equal(db.table('Shipment').get('s')!.status, 'RETURNED');
+  assert.ok(db.rows('ExceptionCase').some((c: any) => /no return code/.test(c.summary)));
+});
+
+test('a return that stalls alerts the seller and staff at 2 hours, and is treated as lost at 6, once each', async () => {
+  const { watchRiderReturns } = await import('../functions/shared/rider-return');
+  const db = returning('RETURNING');
+  db.seed('DeliveryEvent', { id: 'nd', shipmentId: 's', agreementId: 'a', type: 'NOT_DELIVERED', source: 'RIDER_WEB', occurredAt: new Date(Date.now() - 3 * 3_600_000).toISOString() });
+  await watchRiderReturns(db.client());
+  await watchRiderReturns(db.client());
+  assert.deepEqual(db.rows('ExceptionCase').map((c: any) => c.id), ['RETURN-STUCK-s']);
+  await watchRiderReturns(db.client(), Date.now() + 4 * 3_600_000);
+  assert.deepEqual(db.rows('ExceptionCase').map((c: any) => c.id).sort(), ['RETURN-LOST-s', 'RETURN-STUCK-s']);
 });

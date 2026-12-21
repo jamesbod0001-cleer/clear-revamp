@@ -18,6 +18,8 @@ test('rider link only exposes minimal delivery state and rejects expired/changed
   assert.deepEqual(await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), {
     ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, declined: false, canPass: true, payment: null,
     accepted: false, arrived: false, step: 0, atDoor: false, done: false, item: null,
+    // The waits on a failed delivery: no times yet, two attempts, the door and seller waits from the rules.
+    atDoorAt: null, atSellerAt: null, attemptsLeft: 2, doorWaitMs: 600_000, returnCodeWaitMs: 1_800_000,
     pickup: { name: null, phone: null, address: null }, buyer: null, dropArea: null, dropKm: null,
   });
   db.table('Shipment').get('s')!.riderPhone = '+2348000000000';
