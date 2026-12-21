@@ -161,7 +161,15 @@ export const RULES = {
   // parcel back (shared/rider-trip-back.ts; CEO, 21 Dec 2026). riderTripBack: the deal then settles at once: the seller
   // gets the trip back (the deal's delivery fee, or the rider fee they paid) from the held money and the buyer the rest.
   // A buyer who refused it in person, a wrong address or a problem with the item stays with staff.
-  deliveryReturns: { riderTripBack: true },
+  // Failed deliveries with the seller's own rider (CEO, 21 Dec 2026, for impatient sellers and riders: short fixed
+  // waits that end in something happening, never in waiting for staff). doorWaitMs: the rider waits at the buyer's door
+  // this long before "Buyer not picking up" opens. maxAttempts: delivery attempts in all; after the last failure the
+  // parcel goes back. returnCodeWaitMs: a seller who isn't there or won't give the return code for this long after the
+  // rider arrives; the rider's location at the seller's address then confirms the return. returnNearM: how close that is.
+  // returnStuckMs / returnLostMs: a return not confirmed by then alerts the rider, seller and staff, then is treated as lost.
+  // freeRedeliveryKm / redeliveryExtraShare: going again from further away costs the buyer this share of the delivery fee.
+  deliveryReturns: { riderTripBack: true, doorWaitMs: 10 * 60_000, maxAttempts: 2, returnCodeWaitMs: 30 * 60_000, returnNearM: 300,
+    returnStuckMs: 2 * H, returnLostMs: 6 * H, freeRedeliveryKm: 3, redeliveryExtraShare: 0.5 },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   // Cleer on WhatsApp (shared/wa-bot/assistant.ts, design boards WA-Chat-*). brand: the header on every button message;
