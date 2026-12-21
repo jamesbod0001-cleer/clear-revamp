@@ -27,7 +27,12 @@ class AdminApi {
   }
   Stream<Map<String, dynamic>> watchChanges() => LiveChangesService(Amplify.API).watch();
 
+  /// "View as role" (Super admin only): every read asks the server for this role's view, and nothing can be changed.
+  /// The server checks it is a Super admin asking and never shows more than they may see themselves.
+  String? previewRole;
+
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
+    if (previewRole != null && view != 'me') params = {...params, 'previewRole': previewRole};
     final request = GraphQLRequest<String>(
       document: r'query Q($view: String!, $params: AWSJSON) { adminQuery(view: $view, params: $params) }',
       variables: {'view': view, 'params': jsonEncode(params)},
@@ -42,6 +47,9 @@ class AdminApi {
   }
 
   Future<ActionResult> action(String action, Map<String, dynamic> payload, {String? reason}) async {
+    if (previewRole != null && action != 'session.registerDevice') {
+      throw AdminError('PREVIEW_READ_ONLY', 'You are previewing another role. Nothing can be changed until you stop the preview.');
+    }
     final request = GraphQLRequest<String>(
       document: r'mutation A($action: String!, $payload: AWSJSON, $reason: String) { adminAction(action: $action, payload: $payload, reason: $reason) { ok message pendingApprovalId data } }',
       variables: {'action': action, 'payload': jsonEncode(payload), 'reason': reason},
@@ -86,14 +94,46 @@ class AdminError implements Exception {
 final adminApiProvider = Provider((_) => AdminApi());
 
 class StaffSession {
-  const StaffSession({required this.id, required this.name, required this.email, required this.role, required this.permissions});
+  const StaffSession({required this.id, required this.name, required this.email, required this.role, required this.permissions, this.previewOf, this.previewRoles = const {}});
   final String id, name, email, role;
   final Set<String> permissions;
+  /// The real role while a Super admin previews another one (read-only), else null.
+  final String? previewOf;
+  /// Super admin only: the permissions each other role would have, as the server worked them out.
+  final Map<String, Set<String>> previewRoles;
+  bool get previewing => previewOf != null;
   bool can(String p) => permissions.contains(p);
+  /// This session as [role] would see the console, or itself when [role] is null or not offered.
+  StaffSession previewAs(String? role) {
+    final perms = role == null ? null : previewRoles[role];
+    if (perms == null) return this;
+    return StaffSession(id: id, name: name, email: email, role: role!, permissions: perms, previewOf: this.role, previewRoles: previewRoles);
+  }
   String get roleLabel => const {'SUPER_ADMIN': 'Super admin', 'SUPERVISOR': 'Supervisor', 'SUPPORT_AGENT': 'Support agent', 'RISK_ANALYST': 'Risk analyst', 'FINANCE_OPS': 'Finance ops'}[role] ?? role;
 }
 
+/// The role a Super admin is previewing ("View as role"), or null.
+class PreviewRole extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? role) => state = role;
+}
+final previewRoleProvider = NotifierProvider<PreviewRole, String?>(PreviewRole.new);
+
+/// The signed-in staff member as the console should treat them: their own session, or the previewed role's.
 final sessionProvider = FutureProvider<StaffSession>((ref) async {
+  final real = await ref.watch(realSessionProvider.future);
+  final shown = real.previewAs(ref.watch(previewRoleProvider));
+  final api = ref.read(adminApiProvider);
+  final previewRole = shown.previewing ? shown.role : null;
+  if (api.previewRole != previewRole) {
+    api.previewRole = previewRole;
+    adminActionDone(); // every open page reads again as the role now shown
+  }
+  return shown;
+});
+
+final realSessionProvider = FutureProvider<StaffSession>((ref) async {
   ref.listen(adminLiveChangesProvider, (_, next) {
     if (['StaffMember', 'StaffAccessGrant', 'StaffSecurityPolicy'].contains(next.value?['kind'])) ref.invalidateSelf();
   });
@@ -103,7 +143,9 @@ final sessionProvider = FutureProvider<StaffSession>((ref) async {
     final timer = Timer(expiry.difference(DateTime.now()), ref.invalidateSelf);
     ref.onDispose(timer.cancel);
   }
-  return StaffSession(id: m['id'], name: m['name'], email: m['email'], role: m['role'], permissions: Set<String>.from(m['permissions']));
+  final roles = m['previewRoles'] is Map ? Map<String, dynamic>.from(m['previewRoles']) : const <String, dynamic>{};
+  return StaffSession(id: m['id'], name: m['name'], email: m['email'], role: m['role'], permissions: Set<String>.from(m['permissions']),
+    previewRoles: {for (final e in roles.entries) e.key: Set<String>.from(e.value as List)});
 });
 
 // Register once per staff identity after MFA; permission refreshes must not create a write/event loop.
@@ -134,12 +176,14 @@ final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, ke
       final data = await ref.read(adminApiProvider).query(view, params);
       if (!controller.isClosed) controller.add(data);
     } catch (e, st) { if (!controller.isClosed) controller.addError(e, st); }
-  }, interval: const Duration(seconds: 60), debounce: Duration(milliseconds: view == 'overview' ? 1000 : 150)); // live events refresh promptly; the timer only reconciles missed changes
+  }, interval: Duration(seconds: view == 'overviewInsights' ? 300 : 60), debounce: Duration(milliseconds: view == 'overview' ? 1000 : 150)); // live events refresh promptly; the timer only reconciles missed changes
   LiveRefreshLifecycle? lifecycle;
   if (automatic) {
     lifecycle = LiveRefreshLifecycle(refresh);
     ref.listen(adminLiveChangesProvider, (_, next) {
       final kind = next.value?['kind'];
+      // The overview panels are worked out from whole tables and kept 5 minutes on the server: the timer is enough.
+      if (view == 'overviewInsights') return;
       if (view != 'overview' || kind == null || const ['RECONNECTED', 'Agreement', 'Transaction', 'User', 'Dispute', 'IdentityVerification', 'ExceptionCase'].contains(kind)) refresh.notify();
     });
   }

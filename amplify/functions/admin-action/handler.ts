@@ -44,6 +44,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { RULES } from '../shared/rules';
 import { cleanNotice, noticeIsLive } from '../shared/service-notice';
 import { cleanCustomerName, nameIsVerified } from '../shared/customer-name';
+import { bulkRequest, bulkNeedsSecondAdmin } from '../shared/identity-integrity';
 
 const logger = new Logger({ serviceName: 'admin-action' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -69,7 +70,7 @@ const KYB_WAITING = ['SUBMITTED', 'UNDER_REVIEW'];
 const OVERRIDABLE: string[] = ROLE_PERMISSIONS.SUPER_ADMIN;
 const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'];
 
-type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null };
+type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null; policy?: any };
 type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
 const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
 
@@ -125,7 +126,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
     fail('FORBIDDEN', `Your role (${role}) can’t ${action}.`);
   }
   if (def.sensitive && !reason?.trim()) fail('REASON_REQUIRED', 'Add a reason — sensitive actions are audited.');
-  const ctx: Ctx = { sub, name: me.name, role, overrides, permanent, staff: me, event, ip: sourceIp(event), p, reason };
+  const ctx: Ctx = { sub, name: me.name, role, overrides, permanent, staff: me, event, ip: sourceIp(event), p, reason, policy };
   if (def.sensitive && policy.blockLinkedAccounts) await enforceLinkedAccount(client, me, action, p);
   if (MONEY_ACTIONS.has(action) && policy.requireMoneyReauth) {
     const { data: elevated } = await client.models.StaffElevation.get({ id: staffSessionKey(event) });
@@ -156,7 +157,9 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   if (personOwners.some(owner => owner.errors?.length)) fail('IDENTITY_CHECK_UNAVAILABLE', 'Could not check for another account. Try again.');
   const duplicateIdentity = verification && (verification.possibleDuplicateOf ||
     personOwners.some(owner => owner.data && owner.data.userId !== verification.userId));
-  const needsSecondAdmin = duplicateIdentity || DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
+  // A decision on several cases needs a second admin whenever the same decision on one case does.
+  const bulkNeedsApproval = action === 'identity.bulk' && bulkNeedsSecondAdmin(p);
+  const needsSecondAdmin = duplicateIdentity || DUAL_APPROVAL.has(action) || bulkNeedsApproval || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
   const reinstatement = action === 'staff.suspend' && p.suspend === false;
   if ((needsSecondAdmin || reinstatement) && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
   if (p.approvalId) {
@@ -913,6 +916,48 @@ const ACTIONS: Record<string, Def> = {
     if (!lock?.lockedAt || (lock.unlockedAt && lock.unlockedAt >= lock.lockedAt)) fail('NOT_LOCKED', 'This account is not locked.');
     await client.models.IdentityLock.update({ id: lock.id, unlockedAt: new Date().toISOString(), unlockedBy: c.sub });
     return { message: 'Identity verification unlocked', target: ['User', lock.id] };
+  } },
+  /** Asks a customer still at phone level (an account opened before ID was required) to verify their ID. */
+  'identity.askReverify': { perm: 'kyc.review', sensitive: true, run: async (c) => {
+    const u = await get(client.models.User, await customerOnly(c.p.userId));
+    if (['NIN', 'BUSINESS'].includes(u.kycTier)) fail('ALREADY_VERIFIED', 'This customer has already verified their ID.');
+    if (u.accountStatus === 'CLOSED') fail('CLOSED', 'This account is closed.');
+    await createActivityRecord(client, u.id, 'AGREEMENT', 'Verify your ID to keep using Cleer', 'Cleer now checks every account’s ID. Open Profile › Verify ID: it takes about 2 minutes with your NIN or BVN and a selfie.', u.id);
+    return { message: 'Asked them to verify their ID', target: ['User', u.id] };
+  } },
+  /**
+   * One decision on several identity cases (at most BULK_LIMIT). The caller must hold the single action's permission,
+   * a second admin approves the batch whenever the single action needs one (checked before run, in the handler), and
+   * every case is checked, linked-account screened and written to the audit log on its own. One case that fails does
+   * not stop the rest; it is reported and logged as failed.
+   */
+  'identity.bulk': { perm: 'kyc.review', sensitive: true, run: async (c) => {
+    const { action, field, ids } = bulkRequest(c.p);
+    const inner = ACTIONS[action];
+    if (!can(c.role, inner.perm, c.overrides)) {
+      await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, action: `denied:${action}`, reason: 'Role does not hold this permission (bulk)', sensitive: true, ip: c.ip, createdAt: new Date().toISOString() }).catch(() => null);
+      fail('FORBIDDEN', `Your role (${c.role}) can’t ${action}.`);
+    }
+    const done: string[] = [], failed: { id: string; message: string }[] = [];
+    for (const id of ids) {
+      const p = { [field]: id };
+      let row: any;
+      try {
+        if (c.policy?.blockLinkedAccounts) await enforceLinkedAccount(client, c.staff, action, p);
+        const out = await inner.run({ ...c, p });
+        done.push(id);
+        row = { action, targetType: out.target?.[0], targetId: out.target?.[1] ?? id, before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null) };
+      } catch (error: any) {
+        const text = String(error?.message ?? error);
+        const message = text.includes('|') ? text.slice(text.indexOf('|') + 1) : 'Could not be done.';
+        failed.push({ id, message });
+        row = { action: `failed:${action}`, targetType: field === 'id' ? 'IdentityVerification' : 'User', targetId: id, after: JSON.stringify({ error: message }) };
+      }
+      const recorded = await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, ...row, reason: c.reason, sensitive: !!inner.sensitive, ip: c.ip, createdAt: new Date().toISOString() }).catch(() => null);
+      if (!recorded?.data || recorded.errors?.length) logger.error('ADMIN_AUDIT_WRITE_FAILED', { action, sub: c.sub, target: id, bulk: true });
+    }
+    return { message: failed.length ? `${done.length} done, ${failed.length} not done (first: ${failed[0].message})` : `${done.length} done.`, data: { done, failed },
+      target: ['IdentityBulk', action], after: { action, done, failed: failed.map(f => f.id) } };
   } },
   /**
    * Removes a verified identity: frees the NIN/BVN for its real owner (a wrong or shared verification) and returns the

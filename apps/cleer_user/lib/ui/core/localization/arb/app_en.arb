@@ -3381,6 +3381,24 @@
     }
   },
   "legalNameLabel": "LEGAL NAME",
+  "idPreviewFoundWith": "We found this record with your {id}.",
+  "@idPreviewFoundWith": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idPreviewAge": "Age {band}",
+  "@idPreviewAge": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "idPreviewNameNote": "This becomes your name on Cleer and can’t be edited. Your payout bank must be in this name.",
+  "idPreviewYes": "Yes, that’s me · take a selfie",
   "idMatchedTo": "{p0} ••• {p1} · matched to {p2}",
   "@idMatchedTo": {
     "placeholders": {
@@ -11281,25 +11299,23 @@
   "sellPictureShowQrSub": "Buyers scan it straight from the picture",
   "sellPictureSize": "Size",
   "sellPictureTitle": "On a picture",
-  "sellQrBody": "Point your camera at the code on the picture, flyer, video or shop counter. We check the code is a real Cleer code before you pay.",
+  "sellQrBody": "Hold the QR code from the picture, flyer, video or shop counter inside the frame. Cleer opens it only if it’s a real Cleer code.",
+  "sellQrDenied": "Cleer can’t use your camera",
+  "sellQrDeniedSub": "To scan codes, allow camera access for Cleer in your phone’s Settings. You can paste the link below instead.",
   "sellQrHeading": "Scan a Cleer code",
-  "sellQrNotCleer": "That isn’t a Cleer link. Don’t pay through it.",
+  "sellQrHint": "Hold the code inside the frame. It opens by itself.",
+  "sellQrNoCamera": "Scanning doesn’t work here. Paste the link, or type the pay code instead.",
+  "sellQrNotCleer": "This isn’t a Cleer code. Don’t pay through it.",
   "sellQrOpen": "Open this link",
-  "sellQrPasteLabel": "Paste the link your camera found",
-  "sellQrStep1": "Open your phone’s camera",
-  "sellQrStep1Sub": "Point it at the QR code and tap the link that appears",
-  "sellQrStep2": "Check the address",
-  "sellQrStep2Sub": "A real Cleer code opens {site}",
-  "@sellQrStep2Sub": {
-    "placeholders": {
-      "site": {
-        "type": "String"
-      }
-    }
-  },
+  "sellQrOpenSettings": "Open Settings",
+  "sellQrPasteInstead": "Paste a link instead",
+  "sellQrPasteLabel": "Paste a Cleer link or pay code",
+  "sellQrScanInstead": "Scan with the camera",
   "sellQrTitle": "Scan a pay code",
+  "sellQrTorchOff": "Turn off the light",
+  "sellQrTorchOn": "Turn on the light",
   "sellQrTypeInstead": "Type the code instead",
-  "sellQrWeCheck": "We check the code is a real Cleer code before you pay.",
+  "sellQrWeCheck": "Cleer only opens its own codes, never another website. You still check the seller and item before you pay.",
   "sellSizeFlyer": "Flyer A5",
   "sellSizeSquare": "Square post",
   "sellSizeStatus": "WhatsApp status",
@@ -13613,6 +13629,18 @@
   },
   "buy2LimitRaise": "Raise my limit",
   "buy2LimitLifetime": "Your limit is for one day. It starts again at midnight, Lagos time.",
+  "buy2LimitAnyway": "Accept anyway, payout held",
+  "buy2LimitAnywaySub": "{over} is over your limit. You can still accept: the buyer pays as normal, and your whole payout of {total} waits until {over} fits within your daily limit, usually the next day. We'll tell you when it's sent.",
+  "@buy2LimitAnywaySub": {
+    "placeholders": {
+      "over": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "buy2ReorderTitle": "Order again",
   "buy2ReorderHeading": "Order again?",
   "buy2ReorderEntry": "Order this again",
@@ -13726,6 +13754,54 @@
   "buy2Today": "Today",
   "buy2Tomorrow": "Tomorrow",
   "buy2RemDates": "Dates you might want",
+  "buy2RemAtStore": "{item} at {store}",
+  "@buy2RemAtStore": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemFromStore": "{item} from {store}",
+  "@buy2RemFromStore": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemEveryVisit": "{weeks, plural, =1{You usually go every week} other{You usually go every {weeks} weeks}}",
+  "@buy2RemEveryVisit": {
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RemEveryOrder": "{weeks, plural, =1{You usually order this every week} other{You usually order this every {weeks} weeks}}",
+  "@buy2RemEveryOrder": {
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RemLastYear": "You ordered this last year",
+  "buy2RemThisWeek": "This week",
+  "buy2RemInWeeks": "{weeks, plural, =1{In 1 week} other{In {weeks} weeks}}",
+  "@buy2RemInWeeks": {
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
   "buy2RemSell": "If you sell",
   "buy2RemLow": "{item} is running low",
   "@buy2RemLow": {
@@ -13764,7 +13840,7 @@
   "buy2RemWantedSub": "Wanted near you",
   "buy2RemNew": "New",
   "buy2RemSuggestions": "Dates and suggestions",
-  "buy2RemSuggestionsSub": "Birthdays, usual haircuts, seasons. Turn off any time.",
+  "buy2RemSuggestionsSub": "Your usual orders and last year's orders. Turn off any time.",
   "buy2RemQuiet": "Quiet hours",
   "buy2RemQuietSub": "No suggestions between {from} and {to}",
   "@buy2RemQuietSub": {
@@ -14823,6 +14899,32 @@
   },
   "buy2ExactMatch": "Exact match",
   "buy2CloseMatch": "Close match",
+  "findMatchColumn": "Match",
+  "findSimilarMatch": "Similar",
+  "findCountExact": "{count, plural, =1{1 exact match} other{{count} exact matches}}",
+  "@findCountExact": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findCountClose": "{count, plural, =1{1 close match} other{{count} close matches}}",
+  "@findCountClose": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findCountSimilar": "{count, plural, =1{1 similar item} other{{count} similar items}}",
+  "@findCountSimilar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "findJobs": "{count, plural, =1{1 job} other{{count} jobs}}",
   "@findJobs": {
     "placeholders": {
@@ -16918,5 +17020,137 @@
         "type": "int"
       }
     }
-  }
+  },
+  "svcCodeLabel": "Customer’s 4-digit code",
+  "svcCodeHow": "{name} sees 4 numbers on their phone and gives them to you when they’re happy with the work.",
+  "@svcCodeHow": {"placeholders": {"name": {"type": "String"}}},
+  "svcCodeEnterAll": "Enter all 4 numbers.",
+  "svcCodeWrong": "That code isn’t right. Check the numbers with {name}.",
+  "@svcCodeWrong": {"placeholders": {"name": {"type": "String"}}},
+  "svcCodeAccepted": "Code accepted, the job is done. Your money comes when {name}’s short check ends, unless they report a problem.",
+  "@svcCodeAccepted": {"placeholders": {"name": {"type": "String"}}},
+  "svcNoCode": "No code? Mark it finished",
+  "svcNoShowOffSub": "Off. A customer who misses a booking gets all their money back.",
+  "svcNoShowSaved": "Saved. New bookings use this.",
+  "svcYourCodeTitle": "Your service code",
+  "svcYourCodeHow": "Give these 4 numbers to {seller} only when you’re happy with the work. You then have a short time to report a problem before they are paid.",
+  "@svcYourCodeHow": {"placeholders": {"seller": {"type": "String"}}},
+  "svcShowMyCode": "Show my code",
+  "businessBookingNoShowTermsWait": "By continuing, you agree that the seller can claim {percent}% of the booking price if you miss the appointment, from {minutes} minutes after the start time. Cleer reviews the claim before any money moves.",
+  "@businessBookingNoShowTermsWait": {"placeholders": {"percent": {"type": "int"}, "minutes": {"type": "int"}}},
+  "businessBookingNoShowFree": "This shop doesn’t charge for a missed booking.",
+  "guestSellerAsks": "{seller} is asking you to pay",
+  "@guestSellerAsks": {"placeholders": {"seller": {"type": "String"}}},
+  "guestItemPrice": "Item price",
+  "guestDeliveryRoute": "Delivery ({from} → {to})",
+  "@guestDeliveryRoute": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "guestProtection": "Cleer protection",
+  "guestProtectionSplit": "Cleer protection (split 50/50)",
+  "guestPriceLockedTitle": "Price locked when you pay",
+  "guestPriceLockedBody": "If anyone asks for an extra ‘dispatch’ or ‘clearance’ fee later, don’t pay. Report it here.",
+  "guestSellerPaidWhen": "{seller} gets paid only when you confirm the item arrived as described.",
+  "@guestSellerPaidWhen": {"placeholders": {"seller": {"type": "String"}}},
+  "refuseDeliveryNote": "If you refuse delivery without a good reason, the {fee} delivery fee goes to the seller. If the item is wrong, damaged or very late, you get everything back.",
+  "@refuseDeliveryNote": {"placeholders": {"fee": {"type": "String"}}},
+  "paidLockedTitle": "Paid & locked",
+  "paidLockedConfirmed": "Confirmed by Cleer · {time}",
+  "@paidLockedConfirmed": {"placeholders": {"time": {"type": "String"}}},
+  "paidLockedReal": "This money is really there. Ignore screenshots and SMS alerts; only this screen counts.",
+  "paidLockedLandmark": "Landmark: {landmark}",
+  "@paidLockedLandmark": {"placeholders": {"landmark": {"type": "String"}}},
+  "paidLockedNumberChecked": "{phone} · number checked",
+  "@paidLockedNumberChecked": {"placeholders": {"phone": {"type": "String"}}},
+  "paidLockedGoingTo": "Going to {area}. Cleer gives the courier the full address.",
+  "@paidLockedGoingTo": {"placeholders": {"area": {"type": "String"}}},
+  "paidLockedBookRider": "Book rider & ship",
+  "disputeDecisionBy": "Decision by {when}",
+  "@disputeDecisionBy": {"placeholders": {"when": {"type": "String"}}},
+  "disputeHoursLeft": "{left} of {total} hours left · {amount} stays locked until then",
+  "@disputeHoursLeft": {"placeholders": {"left": {"type": "int"}, "total": {"type": "int"}, "amount": {"type": "String"}}},
+  "disputeReviewing": "{name} is reviewing · Cleer disputes team · a real person",
+  "@disputeReviewing": {"placeholders": {"name": {"type": "String"}}},
+  "disputeWaitingReviewer": "Waiting for a reviewer",
+  "disputeTlReported": "You reported: {reason}",
+  "@disputeTlReported": {"placeholders": {"reason": {"type": "String"}}},
+  "disputeTlReportedBy": "{name} reported: {reason}",
+  "@disputeTlReportedBy": {"placeholders": {"name": {"type": "String"}, "reason": {"type": "String"}}},
+  "disputeTlVideo": "Unboxing video received · timestamped",
+  "disputeTlWaiting": "Waiting for {name}’s reply — has until {when}",
+  "@disputeTlWaiting": {"placeholders": {"name": {"type": "String"}, "when": {"type": "String"}}},
+  "disputeTlWaitingYou": "Waiting for your reply — you have until {when}",
+  "@disputeTlWaitingYou": {"placeholders": {"when": {"type": "String"}}},
+  "disputeTlDecision": "Decision & payout or refund",
+  "disputeDownloadPack": "Download complaint pack",
+  "disputePackFailed": "Couldn’t make the complaint pack. Try again.",
+  "packTitle": "Complaint pack",
+  "packDealSummary": "Deal summary",
+  "packTimeline": "Timeline",
+  "packStatements": "Statements",
+  "packEvidenceFiles": "Evidence files",
+  "packNone": "None",
+  "packDeal": "Deal",
+  "packItem": "Item",
+  "packAmount": "Amount",
+  "packBuyer": "Buyer",
+  "packSeller": "Seller",
+  "packReason": "Reason",
+  "packOpened": "Reported",
+  "packDecisionDue": "Decision due",
+  "packDecided": "Decided",
+  "packEvidenceAdded": "{kind} added by {side}",
+  "@packEvidenceAdded": {"placeholders": {"kind": {"type": "String"}, "side": {"type": "String"}}},
+  "packReplyDue": "Reply due from {name}",
+  "@packReplyDue": {"placeholders": {"name": {"type": "String"}}},
+  "packMadeAt": "Made {time} · for the buyer and seller of this deal only",
+  "@packMadeAt": {"placeholders": {"time": {"type": "String"}}},
+  "doorCheckFirst": "Open and check the parcel first. Only give the code when you're happy.",
+  "doorNoCodeNoHandover": "No code, no handover. Fake riders can't finish the delivery.",
+  "doorRider": "Rider: {name}",
+  "@doorRider": {"placeholders": {"name": {"type": "String"}}},
+  "doorVerified": "verified",
+  "doorWhatArrived": "What arrived?",
+  "doorWhatArrivedHelp": "Tick what arrived. You only pay for what you accept.",
+  "doorItemN": "{item} ({n} of {total})",
+  "@doorItemN": {"placeholders": {"item": {"type": "String"}, "n": {"type": "int"}, "total": {"type": "int"}}},
+  "doorAcceptNofM": "Accept {n} of {m} items",
+  "@doorAcceptNofM": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}}},
+  "doorSplitSummary": "{seller} gets {amount} + delivery · {back} for the missing {item} comes back to your bank",
+  "@doorSplitSummary": {"placeholders": {"seller": {"type": "String"}, "amount": {"type": "String"}, "back": {"type": "String"}, "item": {"type": "String"}}},
+  "doorSplitSummaryNoDelivery": "{seller} gets {amount} · {back} for the missing {item} comes back to your bank",
+  "@doorSplitSummaryNoDelivery": {"placeholders": {"seller": {"type": "String"}, "amount": {"type": "String"}, "back": {"type": "String"}, "item": {"type": "String"}}},
+  "doorWrongItem": "Wrong or damaged item",
+  "doorRefuse": "Refuse the parcel",
+  "doorRefuseTitle": "Why are you refusing it?",
+  "doorRefuseSellerFault": "The seller's fault",
+  "doorRefuseSellerFaultBody": "You get everything back, including delivery. Cleer holds the money and checks the rider's photos before refunding you.",
+  "doorRefuseBuyerChoice": "My own choice",
+  "doorRefuseBuyerChoiceBody": "You get the item price back. The {fee} delivery fee is not refunded: the rider already brought it.",
+  "@doorRefuseBuyerChoiceBody": {"placeholders": {"fee": {"type": "String"}}},
+  "doorRefuseBuyerChoiceBodyNoFee": "You get your money back, less any delivery already paid for.",
+  "doorRefuseWrongItem": "Wrong item",
+  "doorRefuseDamaged": "Damaged",
+  "doorRefuseNotAsDescribed": "Not as described",
+  "doorRefuseLate": "More than 24 hours late",
+  "doorRefuseChangedMind": "I changed my mind",
+  "doorRefuseNotHome": "I wasn't home (2 delivery tries)",
+  "doorRefuseNoReason": "No reason",
+  "doorRefusedHeld": "Refused. Your money is held while Cleer checks it.",
+  "doorRefusedRefund": "Refused. Your refund is on its way.",
+  "doorRefusedSettle": "Refused. The item price is coming back to your bank.",
+  "doorDisputeText": "I refused the parcel at the door: {reason}.",
+  "@doorDisputeText": {"placeholders": {"reason": {"type": "String"}}},
+  "doorPinTitle": "Confirm it's you",
+  "doorPinBody": "Enter your Cleer PIN or password to accept {n} of {m} items. This moves money.",
+  "@doorPinBody": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}}},
+  "doorPinOrPassword": "Cleer PIN or password",
+  "doorPartDone": "Done. {back} is coming back to your bank.",
+  "@doorPartDone": {"placeholders": {"back": {"type": "String"}}},
+  "dlvRefusedAtDoor": "Refused at the door",
+  "dealPartSplitSeller": "The buyer accepted {n} of {m} items: you get {amount}{delivery}. {back} goes back to the buyer before your payout.",
+  "@dealPartSplitSeller": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}, "amount": {"type": "String"}, "delivery": {"type": "String"}, "back": {"type": "String"}}},
+  "dealPartSplitPlusDelivery": " + delivery",
+  "dealPartSplitBuyer": "You accepted {n} of {m} items. {back} is coming back to your bank.",
+  "@dealPartSplitBuyer": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}, "back": {"type": "String"}}},
+  "paidLockedRefuse": "If the buyer refuses delivery: you get the {fee} delivery fee back from their refund, unless the refusal is your fault. The buyer agreed to this before paying.",
+  "@paidLockedRefuse": {"placeholders": {"fee": {"type": "String"}}}
 }

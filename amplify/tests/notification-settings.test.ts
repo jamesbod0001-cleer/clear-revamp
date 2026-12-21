@@ -69,9 +69,9 @@ test('hide notification details is saved beside the channel switches and neither
 
 test('a push with details hidden says only that there is an update', () => {
   const activity = { heading: 'Payment received', supportingText: 'Adaeze paid ₦48,000 for iPhone 12', formattedAmount: '₦48,000', description: 'iPhone 12' };
-  assert.deepEqual(pushContent(activity, false), { body: 'Payment received. Adaeze paid ₦48,000 for iPhone 12', formattedAmount: '₦48,000', description: 'iPhone 12' });
+  assert.deepEqual(pushContent(activity, false), { title: 'Cleer', body: 'Payment received. Adaeze paid ₦48,000 for iPhone 12', formattedAmount: '₦48,000', description: 'iPhone 12' });
   const hidden = pushContent(activity, true);
-  assert.deepEqual(hidden, { body: 'You have an update', formattedAmount: '', description: '' });
+  assert.deepEqual(hidden, { title: 'Cleer', body: 'You have an update', formattedAmount: '', description: '' });
   assert.doesNotMatch(JSON.stringify(hidden), /Adaeze|48,000|iPhone/);
   assert.equal(pushDetailsHidden(undefined), false);
   assert.equal(pushDetailsHidden('{"hideDetails":true}'), true);

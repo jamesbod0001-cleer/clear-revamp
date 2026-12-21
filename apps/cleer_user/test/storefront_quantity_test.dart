@@ -10,6 +10,8 @@ import 'package:cleer_api/cleer_api.dart' show storefrontRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart'
     show DataFailure, StorefrontRepository, User;
 import 'package:cleer_core/models/v5/v5_models.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -235,4 +237,28 @@ void main() {
     expect(find.textContaining('Check the time before paying'), findsOneWidget);
     expect(find.widgetWithIcon(IconButton, Icons.add), findsNothing);
   });
+
+  for (final off in [false, true]) {
+    testWidgets('Biz-Bookings: the booking shows the shop’s no-show terms (${off ? 'off' : 'on'})', (tester) async {
+      await pumpScreen(tester, const PublicStorefrontScreen(handle: 'ada-shop'), overrides: [
+        guestModeProvider.overrideWith(_GuestOff.new),
+        authUseCaseProvider.overrideWith(_SignedIn.new),
+        userProfileProvider.overrideWith(_Buyer.new),
+        storefrontRepositoryProvider.overrideWithValue(_Checkout()),
+        publicStorefrontProvider('ada-shop').overrideWith((ref) async => Storefront(
+              id: 'shop', ownerId: 'ada', handle: 'ada-shop', name: 'Ada Shop', status: 'LIVE', bookingNoShowOff: off,
+              listings: [
+                StoreListing(id: 'appointment', title: 'Hair appointment', price: 7500, category: 'service_work', stock: 1,
+                    bookingStartsAt: DateTime.utc(DateTime.now().year + 1, 1, 15, 13).toIso8601String()),
+              ],
+            )),
+      ]);
+      await tester.tap(find.text('Book this time'));
+      await tester.pumpAndSettle();
+      final terms = tr.businessBookingNoShowTermsWait(CleerRules.bookingNoShowPercent, CleerRules.bookingNoShowWait.inMinutes);
+      expect(find.text(terms), off ? findsNothing : findsOneWidget);
+      expect(find.text(tr.businessBookingLateCancelTerms), off ? findsNothing : findsOneWidget);
+      expect(find.text(tr.businessBookingNoShowFree), off ? findsOneWidget : findsNothing);
+    });
+  }
 }

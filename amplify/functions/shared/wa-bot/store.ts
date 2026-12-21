@@ -12,6 +12,8 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCo
  *   WAPIN#<sha256>        → a one-time link to the secure PIN page for one money step on one deal, 10 minutes
  *   WASIGNUP#<userId>     → this account was created in WhatsApp (it has no password the customer knows)
  *   WAPINCODE#<userId>    → the texted code that must come with a first PIN set from a PIN-page link, 10 minutes, 5 tries
+ *   WADAILY#<userId>      → this seller asked for the 8pm summary (DAILY ON); WADAILY#ALL lists them
+ *   WAOFFER#<ref>         → a buyer's offer on a shop item made in chat, 48 hours; WAOFFERLAST#<userId> its latest
  */
 type Db = { send(command: any): Promise<any> };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -180,6 +182,47 @@ export class WaStore {
     await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WASIGNUP#${userId}`, createdAt: new Date(this.clock()).toISOString() } }));
   }
   async isChatAccount(userId: string) { return !!(await this.get(`WASIGNUP#${userId}`)); }
+
+  /**
+   * DAILY ON / DAILY OFF (daily-summary.ts): the seller's 8pm summary. One row per seller, and one list of everyone
+   * who is in (WADAILY#ALL, a string set) so the evening run reads one item instead of scanning the table.
+   */
+  async setDaily(userId: string, on: boolean) {
+    const all = { TableName: this.name(), Key: { id: 'WADAILY#ALL' }, ExpressionAttributeValues: { ':u': new Set([userId]) } };
+    if (on) {
+      await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WADAILY#${userId}`, at: new Date(this.clock()).toISOString() } }));
+      await this.db.send(new UpdateCommand({ ...all, UpdateExpression: 'ADD ids :u' }));
+    } else {
+      await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WADAILY#${userId}` } }));
+      await this.db.send(new UpdateCommand({ ...all, UpdateExpression: 'DELETE ids :u' }));
+    }
+  }
+  async daily(userId: string) { return !!(await this.get(`WADAILY#${userId}`)); }
+  /** Everyone on the list whose own row still says so (the row is the truth; the list only finds them). */
+  async dailyAll(): Promise<string[]> {
+    const row = await this.get('WADAILY#ALL');
+    const ids = row?.ids instanceof Set ? [...row.ids] : Array.isArray(row?.ids) ? row.ids : [];
+    return ids.filter((x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(x));
+  }
+
+  /** A small chat record (a shop offer, chat-offers.ts), kept for `ttlSec`. */
+  async putRecord(id: string, item: Record<string, unknown>, ttlSec: number) {
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { ...item, id, expiresAt: this.now() + ttlSec } }));
+  }
+  async record(id: string): Promise<Record<string, any> | null> {
+    const row = await this.get(id);
+    return row && (!row.expiresAt || row.expiresAt > this.now()) ? row : null;
+  }
+  /** Changes a record only while its `status` is still `from`: two answers to the same offer can't both win. */
+  async moveRecord(id: string, from: string, patch: Record<string, unknown>) {
+    const names: Record<string, string> = { '#s': 'status' }, values: Record<string, unknown> = { ':from': from };
+    const sets = Object.entries(patch).map(([k, v], i) => { names[`#k${i}`] = k; values[`:v${i}`] = v; return `#k${i} = :v${i}`; });
+    try {
+      await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id }, UpdateExpression: `SET ${sets.join(', ')}`,
+        ConditionExpression: 'attribute_exists(id) AND #s = :from', ExpressionAttributeNames: names, ExpressionAttributeValues: values }));
+      return true;
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+  }
 
   async session(number: string): Promise<WaSession | null> {
     const row = await this.get(`WASESSION#${number}`);

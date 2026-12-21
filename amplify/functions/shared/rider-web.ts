@@ -108,7 +108,7 @@ async function writePickupCode(client: any, s: any, codeKey: string, expect: str
  */
 export async function ensurePickupCode(client: any, s: any, codeKey: string) {
   if (!await writePickupCode(client, s, codeKey, null)) return;
-  await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Rider pickup code', 'Open the delivery in Cleer to see your 4-digit pickup code. Show it to the rider when they collect the item.', s.agreementId);
+  await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Rider pickup code', 'Open the delivery in Cleer, or reply PICKUP in the Cleer WhatsApp chat, to see your 4-digit pickup code. Show it to the rider when they collect the item.', s.agreementId);
 }
 
 /**

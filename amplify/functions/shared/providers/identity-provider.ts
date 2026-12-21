@@ -17,6 +17,8 @@ export interface NinResult {
   photo?: string;
   /** The provider's own reason for a not-found answer, masked, for the logs only. */
   providerNote?: string;
+  /** State of residence (or origin), from a plain lookup only, for the masked "Is this you?" preview. */
+  state?: string;
 }
 export interface CacResult {
   found: boolean;
@@ -28,6 +30,7 @@ export interface BvnRecord {
   found: boolean;
   phones?: string[];
   firstName?: string; lastName?: string; dob?: string;
+  middleName?: string; state?: string;
 }
 export interface IdentityProvider {
   name: string;
@@ -51,11 +54,11 @@ class MockIdentityProvider implements IdentityProvider {
   async verifyBvnWithSelfie(bvn: string, selfie: Buffer): Promise<NinResult> { return this.verifyNinWithSelfie(bvn); }
   async lookupNin(nin: string): Promise<NinResult> {
     if (nin.endsWith('0000')) return { found: false };
-    return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', nin };
+    return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', nin, state: 'Lagos' };
   }
   async lookupBvn(bvn: string): Promise<BvnRecord> {
     if (bvn.endsWith('0000')) return { found: false };
-    return { found: true, phones: ['08031234567'], firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15' };
+    return { found: true, phones: ['08031234567'], firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', state: 'Lagos' };
   }
   async lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult> {
     if (number.endsWith('000')) return { found: false };

@@ -162,11 +162,11 @@ void main() {
   });
 
   testWidgets('QR-Scan only opens real Cleer links', (tester) async {
-    await pumpScreen(tester, const QrScanScreen(), size: _tall, overrides: _guest);
+    await pumpScreen(tester, const QrScanScreen(cameraSupported: false), size: _tall, overrides: _guest);
     expect(find.text('Scan a Cleer code'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('qr-paste')), 'https://bad.example/p/tunde/headphones');
     await tester.pump();
-    expect(find.textContaining('isn’t a Cleer link'), findsOneWidget);
+    expect(find.textContaining('isn’t a Cleer code'), findsOneWidget);
   });
 
   testWidgets('PayBtn-3: the picture can change size and show the code', (tester) async {

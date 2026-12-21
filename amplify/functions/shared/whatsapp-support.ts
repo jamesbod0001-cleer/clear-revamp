@@ -16,7 +16,11 @@ export function whatsappChallenge(query: Record<string, string | undefined>, tok
 }
 /** A voice note's reference (Svc-9): Meta's media id, or the file link Termii gives. Never fetched here. */
 export type WhatsAppAudio = { provider: 'meta'; mediaId: string; mime?: string } | { provider: 'termii'; url: string; mime?: string };
-export interface WhatsAppInbound { id: string; accountId: string; phoneId: string; address: string; name: string; text: string; at: string; choiceId?: string; audio?: WhatsAppAudio }
+/** A photo's reference and caption (a seller adding a shop item, wa-bot/photo-listing.ts). Never fetched here. */
+export type WhatsAppPhoto = { provider: 'meta'; mediaId: string; mime?: string; caption?: string } | { provider: 'termii'; url: string; mime?: string; caption?: string };
+export interface WhatsAppInbound { id: string; accountId: string; phoneId: string; address: string; name: string; text: string; at: string; choiceId?: string; audio?: WhatsAppAudio; photo?: WhatsAppPhoto }
+const imageMime = (v: unknown) => typeof v === 'string' && /^image\/(jpeg|png|webp)$/i.test(v) ? v.toLowerCase() : undefined;
+const captionOf = (v: unknown) => typeof v === 'string' && v.trim() ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300) : undefined;
 const mimeOf = (v: unknown) => typeof v === 'string' && /^audio\/[a-z0-9.+-]{1,40}(?:;\s*codecs=[a-z0-9.-]{1,20})?$/i.test(v) ? v.toLowerCase() : undefined;
 export interface WhatsAppStatus { id: string; providerId: string; phoneId: string; address: string; status: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED'; at: string }
 function timestamp(value: unknown, now: number) {
@@ -52,7 +56,9 @@ export function parseWhatsAppEvents(payload: any, account: string, number: strin
         // A voice note or audio file keeps its media id, so the assistant can listen to it (Svc-9). Staff still see the line above.
         const audio = m.type === 'audio' && typeof m.audio?.id === 'string' && /^\d{1,40}$/.test(m.audio.id)
           ? { audio: { provider: 'meta' as const, mediaId: m.audio.id, mime: mimeOf(m.audio.mime_type) } } : {};
-        messages.push({ id: m.id, accountId: account, phoneId: number, address: from, name, text, at, ...audio });
+        const photo = m.type === 'image' && typeof m.image?.id === 'string' && /^\d{1,40}$/.test(m.image.id)
+          ? { photo: { provider: 'meta' as const, mediaId: m.image.id, mime: imageMime(m.image.mime_type), caption: captionOf(m.image.caption) } } : {};
+        messages.push({ id: m.id, accountId: account, phoneId: number, address: from, name, text, at, ...audio, ...photo });
       }
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         if (!s) continue;

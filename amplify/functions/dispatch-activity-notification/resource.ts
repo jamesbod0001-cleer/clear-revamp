@@ -1,5 +1,5 @@
 import { deploymentPublicWebBase } from '../shared/public-web-base';
-import { pinpointAppId } from '../../config';
+import { pinpointAppId, notificationFromEmail, messagingProvider, termiiSmsEnv } from '../../config';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv } from '../shared/business-env';
 
@@ -10,9 +10,10 @@ export const dispatchActivityNotification = defineFunction({
     resourceGroupName: 'data',
     environment: {
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
-        NOTIFICATION_FROM_EMAIL: process.env.NOTIFICATION_FROM_EMAIL || '',
+        NOTIFICATION_FROM_EMAIL: notificationFromEmail(),
         PUBLIC_WEB_BASE: deploymentPublicWebBase(),
-        MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+        MESSAGING_PROVIDER: messagingProvider(),
+        ...termiiSmsEnv(secret),
         MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
         MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
         MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',

@@ -69,10 +69,23 @@ class FormMessaging implements MessagingProvider {
 }
 
 import { AfricasTalkingMessaging } from './africastalking';
+import { sendTermiiSms } from '../termii-sms';
+
+/**
+ * Texts through Termii's DND route, the same sender as the sign-up codes (shared/termii-sms.ts), so its guards hold:
+ * Nigerian numbers only, at most 918 characters, and the key only ever goes to a termii.com host. No voice calls or
+ * USSD here; inbound replies use the generic shared-secret check.
+ */
+class TermiiMessaging extends FormMessaging {
+  constructor() { super('termii', '', '', 'Cleer'); }
+  async sendSms(to: string, body: string) { await sendTermiiSms(to, cleerSmsBody(body)); }
+  async callWithMessage(_to: string, _tts: string) { throw new Error('MESSAGING_NOT_CONFIGURED'); }
+}
 
 export function getMessaging(): MessagingProvider {
   const name = process.env.MESSAGING_PROVIDER ?? 'mock';
   if (name === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock messaging is not allowed in prod');
+  if (name === 'termii') return new TermiiMessaging();
   if (name === 'africastalking') return new AfricasTalkingMessaging(process.env.MESSAGING_USERNAME!, process.env.MESSAGING_API_KEY!, process.env.MESSAGING_SENDER_ID, process.env.MESSAGING_VOICE_NUMBER);
   return new FormMessaging(name, process.env.MESSAGING_API_KEY ?? '', process.env.MESSAGING_USERNAME ?? '', process.env.MESSAGING_SENDER_ID ?? 'Cleer');
 }

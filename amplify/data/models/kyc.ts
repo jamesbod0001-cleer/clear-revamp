@@ -102,6 +102,15 @@ export const IdentityResult = a.customType({
   otherAccountSameNumber: a.boolean(),
 });
 
+/** previewIdentity: masked only, never the full name or date of birth. found=false for every refusal alike. */
+export const IdentityPreview = a.customType({
+  found: a.boolean().required(),
+  maskedName: a.string(),
+  ageBand: a.string(),
+  state: a.string(),
+  idLast3: a.string(),
+});
+
 export const BusinessLookup = a.customType({
   found: a.boolean().required(),
   registeredName: a.string(),

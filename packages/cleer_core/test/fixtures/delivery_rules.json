@@ -25,6 +25,7 @@
     "RETURNED"
   ],
   "actions": [
+    "acceptPart",
     "askCancelCourier",
     "assignRider",
     "attachDomesticTracking",
@@ -59,6 +60,7 @@
     "priceCheck",
     "proposeMeetupChange",
     "quotes",
+    "refuseParcel",
     "registerBus",
     "reportIssue",
     "requestSellerPayment",
@@ -101,6 +103,7 @@
       "reportIssue"
     ],
     "MEETUP/BOOKED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "cancel",
       "declineTopUp",
@@ -181,6 +184,7 @@
       "reportIssue"
     ],
     "MEETUP/ISSUE/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -256,6 +260,7 @@
       "shareRiderLink"
     ],
     "RIDER/CREATED/BUYER": [
+      "acceptPart",
       "assignRider",
       "buyerConfirm",
       "declineTopUp",
@@ -274,6 +279,7 @@
       "shareRiderLink"
     ],
     "RIDER/BOOKED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue",
@@ -288,9 +294,11 @@
       "shareRiderLink"
     ],
     "RIDER/PICKED_UP/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
+      "refuseParcel",
       "reportIssue",
       "resendCode"
     ],
@@ -303,9 +311,11 @@
       "shareRiderLink"
     ],
     "RIDER/IN_TRANSIT/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
+      "refuseParcel",
       "reportIssue",
       "resendCode"
     ],
@@ -327,9 +337,11 @@
       "shareRiderLink"
     ],
     "RIDER/OUT_FOR_DELIVERY/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
+      "refuseParcel",
       "reportIssue",
       "resendCode"
     ],
@@ -339,6 +351,7 @@
       "reportIssue"
     ],
     "RIDER/DELIVERED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "extendInspection",
@@ -368,6 +381,7 @@
       "setRiderDropoff"
     ],
     "RIDER/ISSUE/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -449,6 +463,7 @@
       "reportIssue"
     ],
     "COURIER_BOOKED/BOOKED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -459,6 +474,7 @@
       "reportIssue"
     ],
     "COURIER_BOOKED/PICKED_UP/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -470,6 +486,7 @@
       "reportIssue"
     ],
     "COURIER_BOOKED/IN_TRANSIT/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -490,6 +507,7 @@
       "reportIssue"
     ],
     "COURIER_BOOKED/OUT_FOR_DELIVERY/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -501,6 +519,7 @@
       "reportIssue"
     ],
     "COURIER_BOOKED/DELIVERED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "extendInspection",
@@ -529,6 +548,7 @@
       "reportIssue"
     ],
     "COURIER_BOOKED/ISSUE/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -610,6 +630,7 @@
       "reportIssue"
     ],
     "COURIER_PRACTICE/BOOKED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "practiceStep",
@@ -622,6 +643,7 @@
       "reportIssue"
     ],
     "COURIER_PRACTICE/PICKED_UP/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -635,6 +657,7 @@
       "reportIssue"
     ],
     "COURIER_PRACTICE/IN_TRANSIT/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -657,6 +680,7 @@
       "reportIssue"
     ],
     "COURIER_PRACTICE/OUT_FOR_DELIVERY/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -669,6 +693,7 @@
       "reportIssue"
     ],
     "COURIER_PRACTICE/DELIVERED/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "extendInspection",
@@ -697,6 +722,7 @@
       "reportIssue"
     ],
     "COURIER_PRACTICE/ISSUE/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -794,6 +820,7 @@
       "reportIssue"
     ],
     "OWN_WAYBILL/IN_TRANSIT/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "notArrived",
@@ -849,6 +876,7 @@
       "reportIssue"
     ],
     "OWN_WAYBILL/ISSUE/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -946,6 +974,7 @@
       "reportIssue"
     ],
     "BUS/IN_TRANSIT/BUYER": [
+      "acceptPart",
       "busArrived",
       "buyerConfirm",
       "declineTopUp",
@@ -958,6 +987,7 @@
       "reportIssue"
     ],
     "BUS/AT_PARK/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"
@@ -1003,6 +1033,7 @@
       "reportIssue"
     ],
     "BUS/ISSUE/BUYER": [
+      "acceptPart",
       "buyerConfirm",
       "declineTopUp",
       "reportIssue"

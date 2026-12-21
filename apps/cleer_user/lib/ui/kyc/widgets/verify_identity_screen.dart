@@ -36,7 +36,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
-enum _Step { intro, enter, selfie, submitting, found, blocked }
+enum _Step { intro, enter, confirm, selfie, submitting, found, blocked }
 
 enum _Block { dup, ownDup, recovered, noMatch, notMe, review, underage, other }
 
@@ -90,6 +90,10 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     final checking = useState(false);
     // Photos the quality check refused in a row. The third is let through: the check is advice, not a wall.
     final rejects = useState(0);
+    // "Is this you?" (P008): the record behind the number, masked, asked once per number before the selfie.
+    final preview = useState<IdentityPreview?>(null);
+    final previewedFor = useState<String?>(null);
+    final previewing = useState(false);
     useListenable(nin);
     final limit = ref.watch(accountLimitProvider);
     final user = ref.watch(userProfileProvider).value;
@@ -296,8 +300,33 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       consent.value = false;
     }
 
-    final toSelfie = nin.text.length == 11 && consent.value
-        ? () => step.value = _Step.selfie
+    /// Shows the masked record first when the server has one. Each lookup is paid and capped, so a number is asked
+    /// about once; any refusal or failure goes straight on to the selfie, which never depends on this.
+    Future<void> continueToCheck() async {
+      if (previewing.value) return;
+      final asked = '${idType.value}:${nin.text}';
+      if (previewedFor.value != asked) {
+        previewing.value = true;
+        IdentityPreview? found;
+        try {
+          found = (await ref
+                  .read(kycRepositoryProvider)
+                  .previewIdentity(nin: nin.text, idType: idType.value))
+              .getOrNull();
+        } catch (_) {
+          found = null;
+        }
+        if (!context.mounted) return;
+        previewing.value = false;
+        preview.value = found;
+        previewedFor.value = asked;
+      }
+      step.value =
+          preview.value?.showable == true ? _Step.confirm : _Step.selfie;
+    }
+
+    final toSelfie = nin.text.length == 11 && consent.value && !previewing.value
+        ? continueToCheck
         : null;
     // From Profile: one page to enter the number, as designed. Someone already verified sees their level instead.
     Future<void> logInToOther() async {
@@ -375,6 +404,13 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         onIdType: changeIdType,
         onConsent: (v) => consent.value = v,
         onContinue: toSelfie,
+      ),
+      _Step.confirm => _Confirm(
+        preview: preview.value!,
+        idName: idName,
+        onYes: () => step.value = _Step.selfie,
+        // Back to the number, as typed, to correct it.
+        onNotMe: () => step.value = _Step.enter,
       ),
       _Step.selfie || _Step.submitting => _Selfie(
         idName: idName,
@@ -1234,6 +1270,111 @@ class _SelfieTips extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// "Is this you?" before the selfie: the record masked (initials, age band, state, last digits). The full name is
+/// shown only after the face match, in [_Found].
+class _Confirm extends StatelessWidget {
+  const _Confirm({
+    required this.preview,
+    required this.idName,
+    required this.onYes,
+    required this.onNotMe,
+  });
+  final IdentityPreview preview;
+  final String idName;
+  final VoidCallback onYes, onNotMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      if (preview.ageBand?.isNotEmpty ?? false) tr.idPreviewAge(preview.ageBand!),
+      if (preview.state?.isNotEmpty ?? false) preview.state!,
+      if (preview.idLast3?.isNotEmpty ?? false) '••••••••${preview.idLast3}',
+    ].join(' · ');
+    final text = context.typo.bodyMedium.copyWith(
+      fontSize: 14,
+      height: 1.5,
+      fontWeight: FontWeight.w500,
+      color: AppColors.grey800,
+    );
+    return Column(
+      key: const Key('id-preview'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView(
+            children: [
+              Text(
+                tr.isThisYou,
+                style: context.typo.headlineSmall.copyWith(
+                  fontSize: 24,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.secondary,
+                ),
+              ),
+              const Gap(8),
+              Text(tr.idPreviewFoundWith(idName), style: text),
+              const Gap(20),
+              KitCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.legalNameLabel,
+                      style: context.typo.bodySmall.copyWith(
+                        fontSize: 12,
+                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.grey600,
+                      ),
+                    ),
+                    const Gap(6),
+                    Text(
+                      preview.maskedName!,
+                      key: const Key('id-preview-name'),
+                      style: context.typo.titleLarge.copyWith(
+                        fontSize: 22,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.grey1000,
+                      ),
+                    ),
+                    if (details.isNotEmpty) ...[
+                      const Gap(6),
+                      Text(
+                        details,
+                        style: context.typo.bodySmall.copyWith(
+                          fontSize: 13,
+                          color: AppColors.grey600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Gap(16),
+              Text(tr.idPreviewNameNote, style: text),
+            ],
+          ),
+        ),
+        PrimaryButton(onPressed: onYes, child: Text(tr.idPreviewYes)),
+        Center(
+          child: TextButton(
+            onPressed: onNotMe,
+            child: Text(
+              tr.thisIsntMe,
+              style: context.typo.titleSmall.copyWith(
+                color: AppColors.brandDeep,
+              ),
+            ),
+          ),
+        ),
+        const Gap(12),
+      ],
     );
   }
 }

@@ -76,6 +76,9 @@ void main() {
       'debitWatch': CleerRules.debitWatch.inMinutes,
       'reversalRepay': CleerRules.reversalRepay.inMinutes,
       'courierQuoteHold': CleerRules.courierQuoteHold.inMinutes,
+      'bookingNoShowWait': CleerRules.bookingNoShowWait.inMinutes,
+      'serviceCodeLock': CleerRules.serviceCodeLock.inMinutes,
+      'serviceCodeValid': CleerRules.serviceCodeValid.inMinutes,
     };
     final server = (fx['minutes'] as Map<String, dynamic>).cast<String, num>();
     expect(app.keys.toSet(), server.keys.toSet());
@@ -100,6 +103,8 @@ void main() {
       'lowStockAt': CleerRules.lowStockAt,
       'buyAgainCandidates': CleerRules.buyAgainCandidates,
       'buyAgainShown': CleerRules.buyAgainShown,
+      'bookingNoShowPercent': CleerRules.bookingNoShowPercent,
+      'serviceCodeAttempts': CleerRules.serviceCodeAttempts,
     };
     final server = (fx['counts'] as Map<String, dynamic>).cast<String, num>();
     expect(app.keys.toSet(), server.keys.toSet());

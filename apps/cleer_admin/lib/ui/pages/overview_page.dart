@@ -3,8 +3,13 @@ import 'package:cleer_admin/l10n/tr.dart';
 import 'package:cleer_admin/ui/widgets/ava_staff_panel.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_admin/data/admin_api.dart';
+import 'package:cleer_admin/ui/widgets/download/file_save.dart';
+import 'package:cleer_admin/ui/widgets/kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
@@ -84,48 +89,137 @@ String? revenueShare(Object? revenue, Object? paid) {
   return tr.overviewRevenueShare(shown);
 }
 
-class _Dashboard extends StatelessWidget {
+/// "+12% vs prev." for a figure against the same number of days just before, or null when there is nothing to compare.
+/// [lowerIsBetter] turns the colour around (a shorter time to release is good).
+(String, bool)? versusPrevious(num? now, num? before, {bool lowerIsBetter = false}) {
+  if (now == null || before == null) return null;
+  if (before == 0) return now == 0 ? ('0% vs prev.', true) : ('New vs prev.', !lowerIsBetter);
+  final pct = (now - before) / before * 100;
+  final shown = pct.abs() >= 10 ? pct.round().abs().toString() : pct.abs().toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+  final sign = pct > 0 ? '+' : pct < 0 ? '−' : '';
+  return ('$sign$shown% vs prev.', lowerIsBetter ? pct <= 0 : pct >= 0);
+}
+
+/// Hours as the console shows a waiting time: minutes under an hour, days from two days.
+String hoursText(num? h) {
+  if (h == null) return 'Not tracked yet';
+  if (h < 1) return '${(h * 60).round()} min';
+  if (h < 48) return '${h.toStringAsFixed(h < 10 ? 1 : 0).replaceFirst(RegExp(r'\.0$'), '')} h';
+  return '${(h / 24).toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')} days';
+}
+
+/// The stage pair that loses the largest share of deals, as a sentence, or null when nothing is lost.
+String? biggestDrop(List<(String, double)> rows) {
+  (String, String, double, double)? worst;
+  for (var i = 1; i < rows.length; i++) {
+    final before = rows[i - 1].$2, after = rows[i].$2;
+    if (before <= 0 || after >= before) continue;
+    final lost = (before - after) / before;
+    if (worst == null || lost > worst.$3) worst = (rows[i - 1].$1, rows[i].$1, lost, before - after);
+  }
+  if (worst == null) return null;
+  return 'Biggest drop: ${worst.$1} → ${worst.$2.toLowerCase()} (−${(worst.$3 * 100).round()}%, ${_count(worst.$4.round())} deals)';
+}
+
+String _csvCell(Object? v) {
+  final t = '${v ?? ''}';
+  return RegExp(r'[",\n]').hasMatch(t) ? '"${t.replaceAll('"', '""')}"' : t;
+}
+
+/// The figures shown for the period, as CSV: section, measure, value, previous period.
+String overviewCsv(Map<String, dynamic> data, Map<String, dynamic>? insights, String period) {
+  final m = Map<String, dynamic>.from(data['analytics'] ?? {});
+  final prev = m['previous'] == null ? null : Map<String, dynamic>.from(m['previous']);
+  final rows = <List<Object?>>[['Section', 'Measure', 'Value', 'Previous period'], ['Report', 'Period', period, ''], ['Report', 'Read at', data['asOf'], '']];
+  void kpi(String label, String key) => rows.add(['KPIs', label, m[key], prev?[key]]);
+  kpi('Agreement value (NGN)', 'agreementValue'); kpi('Agreements', 'agreementCount'); kpi('Paid volume (NGN)', 'paidVolume'); kpi('Payments', 'paymentCount');
+  kpi('Cleer fees charged (NGN)', 'cleerRevenue'); kpi('Provider charges (NGN)', 'gatewayFees'); kpi('New accounts', 'newUsers'); kpi('Avg. time to release (hours)', 'avgReleaseHours');
+  rows.addAll([['Right now', 'Open transactions', data['openTransactions'], ''], ['Right now', 'Waiting on buyer', data['waitingOnBuyer'], ''], ['Right now', 'Awaiting review', data['awaitingReview'], ''],
+    ['Right now', 'Open disputes', data['openDisputes'], ''], ['Right now', 'Held in deals (NGN)', data['inEscrow'], '']]);
+  for (final f in m['funnel'] as List? ?? []) { rows.add(['Agreement funnel', f['stage'], f['count'], '']); }
+  for (final (key, label) in [('categories', 'By category'), ('paymentMethods', 'By payment method')]) {
+    for (final e in Map<String, dynamic>.from(m[key] ?? {}).entries) { rows.add([label, e.key, e.value['value'], '']); }
+  }
+  for (final d in m['daily'] as List? ?? []) { rows.add(['Daily released / held (NGN)', d['day'], '${d['released'] ?? 0} / ${d['held'] ?? 0}', '']); }
+  final i = insights;
+  if (i != null) {
+    final fees = i['fees'] == null ? null : Map<String, dynamic>.from(i['fees']);
+    if (fees != null) {
+      for (final (k, l) in [('charged', 'Fees charged'), ('providerCharges', 'Provider charges'), ('vat', 'VAT'), ('messageCost', 'Message costs'), ('feesWaived', 'Fees waived (free first deals)'), ('left', 'Left for Cleer')]) {
+        rows.add(['Fees and what they cost (NGN)', l, fees[k] ?? 'Not tracked yet', '']);
+      }
+    }
+    if (i['signup'] != null) { for (final st in i['signup']['stages'] as List) { rows.add(['Sign-up funnel', st['stage'], st['count'], '']); } }
+    for (final dm in i['deliveries'] as List? ?? []) { rows.add(['Delivery methods', dm['method'], '${dm['count']} (code used ${dm['codeUsed']})', '']); }
+    if (i['disputes'] != null) { for (final r in i['disputes']['byReason'] as List) { rows.add(['Disputes by reason', r['name'], r['count'], '']); } }
+    for (final c in i['cities'] as List? ?? []) { rows.add(['Top cities (deliveries)', c['name'], c['count'], '']); }
+    if (i['topSellers'] != null) { for (final t in i['topSellers'] as List) { rows.add(['Top sellers (released NGN)', (t['seller'] as Map?)?['name'] ?? t['sellerId'], t['value'], '']); } }
+    final ops = Map<String, dynamic>.from(i['operations'] ?? {});
+    for (final (k, l) in [('payoutSuccessRate', 'Payout success rate (%)'), ('medianPayoutMinutes', 'Median payout time (min)'), ('cardFailureRate', 'Card payment failure rate (%)'),
+        ('medianFirstReplyMinutes', 'Support first reply (min)'), ('fraudBlocked', 'Fraud blocked (NGN)'), ('inactive30', 'Users inactive 30d+')]) {
+      rows.add(['Operations health', l, ops[k] ?? 'Not tracked yet', '']);
+    }
+  }
+  return rows.map((r) => r.map(_csvCell).join(',')).join('\n');
+}
+
+class _Dashboard extends ConsumerWidget {
   const _Dashboard({required this.data, required this.days, required this.period});
   final Map<String, dynamic> data;
   final int days;
   final String period;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final m = Map<String, dynamic>.from(data['analytics']);
+    final prev = m['previous'] == null ? null : Map<String, dynamic>.from(m['previous']);
     final daily = [for (final r in (m['daily'] as List? ?? [])) Map<String, dynamic>.from(r)];
     final trendNote = days == 0 ? tr.overviewLast90 : period;
+    final session = ref.watch(sessionProvider).value;
     List<double>? spark(String key) =>
         daily.length > 1 && daily.first[key] != null ? [for (final r in daily) (r[key] as num? ?? 0).toDouble()] : null;
+    (String, bool)? vs(String key, {bool lower = false}) => prev == null ? null : versusPrevious(m[key] as num?, prev[key] as num?, lowerIsBetter: lower);
 
     final kpis = [
-      _Kpi(label: tr.agreementValue, value: _short(m['agreementValue'] ?? 0), full: naira(m['agreementValue']),
+      _Kpi(label: tr.agreementValue, value: _short(m['agreementValue'] ?? 0), full: naira(m['agreementValue']), delta: vs('agreementValue'),
         hint: '${_count(m['agreementCount'])} ${tr.transactions.toLowerCase()}', spark: spark('value'), onTap: () => context.go('/transactions')),
-      _Kpi(label: tr.successfulPaymentVolume, value: _short(m['paidVolume'] ?? 0), full: naira(m['paidVolume']),
+      _Kpi(label: tr.successfulPaymentVolume, value: _short(m['paidVolume'] ?? 0), full: naira(m['paidVolume']), delta: vs('paidVolume'),
         hint: '${_count(m['paymentCount'])} ${tr.payments.toLowerCase()}', spark: spark('paid')),
-      _Kpi(label: tr.cleerRevenue, value: _short(m['cleerRevenue'] ?? 0), full: naira(m['cleerRevenue']),
+      _Kpi(label: 'Cleer fees charged', value: _short(m['cleerRevenue'] ?? 0), full: naira(m['cleerRevenue']), delta: vs('cleerRevenue'),
         hint: revenueShare(m['cleerRevenue'], m['paidVolume']) ?? tr.excludesProcessorFees, spark: spark('revenue')),
-      _Kpi(label: tr.newAccounts, value: _count(m['newUsers']), hint: period, spark: spark('users')),
+      _Kpi(label: tr.newAccounts, value: _count(m['newUsers']), hint: period, spark: spark('users'), delta: vs('newUsers')),
+      _Kpi(key: const Key('kpi-release-time'), label: 'Avg. time to release', value: hoursText(m['avgReleaseHours'] as num?), delta: vs('avgReleaseHours', lower: true),
+        hint: m['avgReleaseHours'] == null ? 'No deal paid and released in this period' : 'Paid → released · ${_count(m['releasedCount'])} deals'),
     ];
     final trend = _Tile(
       title: tr.overviewTrendTitle, note: trendNote,
       child: _Trend(rows: daily),
     );
+    final idQueue = (data['kycQueue'] as num? ?? 0).toInt(), biz = data['businessChecks'] as num?, chats = data['supportWaiting'] as num?;
     final queue = _Tile(
       title: tr.overviewWaitingTitle, note: tr.overviewRightNow,
       child: Column(children: [
+        _QueueRow(key: const Key('tile-open-transactions'), icon: Icons.swap_horiz, label: 'Open transactions', count: data['openTransactions'] ?? 0, tone: PillTone.warn,
+          detail: '${_count(data['waitingOnBuyer'] ?? 0)} waiting on buyer', onTap: () => context.go('/transactions')),
+        _QueueRow(key: const Key('tile-awaiting-review'), icon: Icons.badge_outlined, label: 'Awaiting review', count: data['awaitingReview'] ?? idQueue, tone: PillTone.warn,
+          detail: '$idQueue ID · ${biz ?? '—'} business · ${chats ?? '—'} support',
+          onTap: () => context.go(session?.can('kyc.review') == true ? '/verification' : '/support')),
         _QueueRow(icon: Icons.gavel_outlined, label: tr.openDisputes, count: data['openDisputes'] ?? 0, tone: PillTone.bad,
           // Admin-Overview: how many are past the other side's reply time, so Cleer decides on what it has.
           detail: (data['disputesReplyOverdue'] as num? ?? 0) > 0 ? tr.overviewRepliesOverdue((data['disputesReplyOverdue'] as num).toInt()) : null,
           onTap: () => context.go('/disputes')),
-        _QueueRow(icon: Icons.badge_outlined, label: tr.idReviewsWaiting, count: data['kycQueue'] ?? 0, tone: PillTone.warn, detail: tr.overviewIdDetail, onTap: () => context.go('/verification')),
         _QueueRow(icon: Icons.report_problem_outlined, label: tr.exceptions, count: data['openExceptions'] ?? 0, tone: PillTone.warn,
           detail: (data['highExceptions'] ?? 0) > 0 ? '${data['highExceptions']} ${tr.high}' : null, onTap: () => context.go('/exceptions')),
       ]),
     );
-    final funnel = _Tile(title: tr.agreementFunnel, note: period, child: _Funnel(rows: [
+    final funnelRows = [
       for (final r in (m['funnel'] as List? ?? []))
         (switch (r['stage']) { 'created' => tr.createdStage, 'accepted' => tr.acceptedStage, 'funded' => tr.fundedStage, 'ready' => tr.readyStage, _ => tr.released },
           (r['count'] as num).toDouble()),
+    ];
+    final drop = biggestDrop(funnelRows);
+    final funnel = _Tile(title: tr.agreementFunnel, note: period, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _Funnel(rows: funnelRows),
+      if (drop != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(drop, key: const Key('funnel-drop'), style: const TextStyle(fontSize: 12.5, color: AppColors.amberText, fontWeight: FontWeight.w600))),
     ]));
     final stages = {'FUNDED': tr.overviewStageFunded, 'IN_PROGRESS': tr.overviewStageInProgress, 'READY_FOR_RELEASE': tr.overviewStageReady,
       'PROCESSING_RELEASE': tr.overviewStagePaying, 'DISPUTED': tr.overviewStageDisputed};
@@ -149,6 +243,7 @@ class _Dashboard extends StatelessWidget {
     ];
     final category = _Tile(title: tr.byCategory, note: period, child: _Bars(items: groups('categories')));
     final method = _Tile(title: tr.byPaymentMethod, note: period, child: _Split(items: groups('paymentMethods')));
+    final volume = _Tile(title: 'Released vs held, by day', note: trendNote, child: _VolumeBars(rows: daily));
 
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
@@ -159,13 +254,23 @@ class _Dashboard extends StatelessWidget {
               for (final (i, t) in tiles.indexed) ...[if (i > 0) gap, Expanded(flex: flex?[i] ?? 1, child: t)],
             ]));
       return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(
+          key: const Key('overview-export'),
+          icon: const Icon(Icons.download_outlined, size: 18), label: const Text('Export report'),
+          onPressed: () => _exportReport(context, ref, data, days, period),
+        )),
+        gap,
         if (w >= 1000) row(kpis) else if (w >= 520) ...[row(kpis.sublist(0, 2)), gap, row(kpis.sublist(2))] else row(kpis),
         gap,
         row([trend, held], flex: [2, 1]),
         gap,
         row([queue, funnel]),
         gap,
-        row([category, method]),
+        row([volume, category, method], flex: [2, 1, 1]),
+        gap,
+        _Insights(days: days, period: period),
+        gap,
+        const _ActivityFeed(),
         gap,
         if (data['asOf'] != null)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr.updated('${when(data['asOf'])}'), style: const TextStyle(fontSize: 12, color: _muted))),
@@ -173,6 +278,22 @@ class _Dashboard extends StatelessWidget {
       ]);
     });
   }
+}
+
+Future<void> _exportReport(BuildContext context, WidgetRef ref, Map<String, dynamic> data, int days, String period) async {
+  final insights = ref.read(viewProvider(vk('overviewInsights', {'days': days}))).value;
+  final csv = overviewCsv(data, insights == null ? null : Map<String, dynamic>.from(insights), period);
+  final name = 'cleer-overview-${period.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.csv';
+  if (saveTextFile(name, csv, 'text/csv')) return;
+  // Not in a browser: show the report to copy.
+  await showDialog<void>(context: context, builder: (d) => AlertDialog(
+    title: const Text('Overview report (CSV)'),
+    content: SizedBox(width: 560, height: 360, child: SingleChildScrollView(child: SelectableText(csv, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')))),
+    actions: [
+      TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: csv)), child: const Text('Copy')),
+      FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr.close)),
+    ],
+  ));
 }
 
 /// Period filter: one row of choices, the chosen one filled.
@@ -201,7 +322,7 @@ class _Slicer extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.title, required this.child, this.note});
+  const _Tile({super.key, required this.title, required this.child, this.note});
   final String title;
   final String? note;
   final Widget child;
@@ -222,9 +343,11 @@ class _Tile extends StatelessWidget {
 }
 
 class _Kpi extends StatelessWidget {
-  const _Kpi({required this.label, required this.value, this.full, this.hint, this.spark, this.onTap});
+  const _Kpi({super.key, required this.label, required this.value, this.full, this.hint, this.spark, this.onTap, this.delta});
   final String label, value;
   final String? full, hint;
+  /// "% vs prev." and whether the change is good (green) or not (red).
+  final (String, bool)? delta;
   final List<double>? spark;
   final VoidCallback? onTap;
   @override
@@ -243,6 +366,7 @@ class _Kpi extends StatelessWidget {
         Tooltip(message: full ?? value, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
           child: Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: _ink, height: 1.1)))),
         const SizedBox(height: 2),
+        if (delta != null) Text(delta!.$1, maxLines: 1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: delta!.$2 ? AppColors.success : AppColors.error)),
         Text(hint ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _muted)),
         const SizedBox(height: 10),
         SizedBox(height: 34, width: double.infinity, child: spark == null ? null : CustomPaint(painter: _SparkPainter(spark!))),
@@ -496,7 +620,7 @@ class _Split extends StatelessWidget {
 }
 
 class _QueueRow extends StatelessWidget {
-  const _QueueRow({required this.icon, required this.label, required this.count, required this.tone, required this.onTap, this.detail});
+  const _QueueRow({super.key, required this.icon, required this.label, required this.count, required this.tone, required this.onTap, this.detail});
   final IconData icon;
   final String label;
   final num count;
@@ -522,5 +646,251 @@ class _QueueRow extends StatelessWidget {
         const Icon(Icons.chevron_right, size: 18, color: _muted),
       ])),
     );
+  }
+}
+
+/// Per day: value released to sellers (blue) and value still held (orange), of the deals made that day.
+class _VolumeBars extends HookWidget {
+  const _VolumeBars({required this.rows});
+  final List<Map<String, dynamic>> rows;
+  @override
+  Widget build(BuildContext context) {
+    final hover = useState<int?>(null);
+    double v(Map r, String k) => (r[k] as num? ?? 0).toDouble();
+    final empty = rows.every((r) => v(r, 'released') + v(r, 'held') == 0);
+    final total = rows.fold<double>(0, (s, r) => s + v(r, 'released')), heldNow = rows.fold<double>(0, (s, r) => s + v(r, 'held'));
+    final h = hover.value;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 14, runSpacing: 4, children: [
+        _Legend(color: _series[0], label: 'Released ${_short(total)}'),
+        _Legend(color: _series[1], label: 'Held ${_short(heldNow)}'),
+        if (h != null && h < rows.length)
+          Text('${_dayLabel('${rows[h]['day']}')}: ${naira(v(rows[h], 'released'))} released · ${naira(v(rows[h], 'held'))} held',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _ink)),
+      ]),
+      const SizedBox(height: 10),
+      SizedBox(height: 170, child: empty
+          ? Center(child: Text(tr.noAnalyticsData, style: const TextStyle(color: _muted)))
+          : LayoutBuilder(builder: (context, box) {
+              void point(Offset p) => hover.value = rows.isEmpty ? null : (p.dx / box.maxWidth * rows.length).floor().clamp(0, rows.length - 1);
+              return MouseRegion(onHover: (e) => point(e.localPosition), onExit: (_) => hover.value = null,
+                child: GestureDetector(onTapDown: (e) => point(e.localPosition), child: CustomPaint(size: Size(box.maxWidth, 170),
+                  painter: _StackPainter([for (final r in rows) (v(r, 'released'), v(r, 'held'))], hover.value))));
+            })),
+      const SizedBox(height: 6),
+      const Text('Of the deals made each day: how much is already with the seller and how much is still held.', style: TextStyle(fontSize: 12, color: _muted)),
+    ]);
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+  final Color color;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+    const SizedBox(width: 6),
+    Text(label, style: const TextStyle(fontSize: 12.5, color: _ink)),
+  ]);
+}
+
+class _StackPainter extends CustomPainter {
+  _StackPainter(this.v, this.hover);
+  final List<(double, double)> v;
+  final int? hover;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final peak = math.max(1.0, v.map((e) => e.$1 + e.$2).reduce(math.max));
+    final slot = size.width / v.length, bar = math.max(1.0, slot * 0.7);
+    canvas.drawLine(Offset(0, size.height), Offset(size.width, size.height), Paint()..color = AppColors.grey200);
+    for (final (i, (released, held)) in v.indexed) {
+      final x = i * slot + (slot - bar) / 2;
+      final hr = size.height * released / peak, hh = size.height * held / peak;
+      final dim = hover != null && hover != i ? 0.45 : 1.0;
+      canvas.drawRect(Rect.fromLTWH(x, size.height - hr, bar, hr), Paint()..color = _series[0].withValues(alpha: dim));
+      canvas.drawRect(Rect.fromLTWH(x, size.height - hr - hh, bar, hh), Paint()..color = _series[1].withValues(alpha: dim));
+    }
+  }
+  @override
+  bool shouldRepaint(_StackPainter old) => old.v != v || old.hover != hover;
+}
+
+const _notTracked = 'Not tracked yet';
+String _mins(num? m) => m == null ? _notTracked : hoursText(m / 60);
+String _pct(num? p) => p == null ? _notTracked : '${p.toString().replaceFirst(RegExp(r'\.0$'), '')}%';
+String _reason(Object? s) => switch ('$s') {
+  'CODE_NOT_ENTERED' => 'Code never entered', 'NIN_NOT_FOUND' => 'NIN not found', 'NAME_MISMATCH' => 'Name did not match', 'LIVENESS_FAILED' => 'Selfie check failed',
+  'NIN_IN_USE' => 'NIN already used', 'POSSIBLE_DUPLICATE' => 'Possible duplicate', 'FACE_CHECK_UNAVAILABLE' => 'Face check unavailable', 'MANUAL_REVIEW' => 'Sent to a person',
+  'RELEASE_TO_SELLER' => 'Released to seller', 'REFUND_BUYER' => 'Refunded buyer', 'SPLIT' => 'Split', 'DISMISSED' => 'Dismissed', 'OPEN' => 'Still open',
+  _ => _words('$s'),
+};
+
+/// Rows of "label ……… value" for a panel.
+class _Lines extends StatelessWidget {
+  const _Lines(this.rows, {this.empty});
+  final List<(String, String)> rows;
+  final String? empty;
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return Text(empty ?? tr.noAnalyticsData, style: const TextStyle(color: _muted));
+    return Column(children: [
+      for (final (label, value) in rows)
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: _ink))),
+          Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: value == _notTracked ? _muted : _ink)),
+        ])),
+    ]);
+  }
+}
+
+/// Admin-Overview panels worked out on the server from the records (cached a few minutes). A panel the reader's role
+/// may not see comes back empty and is not shown.
+class _Insights extends StatelessWidget {
+  const _Insights({required this.days, required this.period});
+  final int days;
+  final String period;
+  @override
+  Widget build(BuildContext context) => AdminView(view: 'overviewInsights', params: {'days': days}, builder: (context, raw, _) {
+    final d = Map<String, dynamic>.from(raw);
+    Map<String, dynamic>? map(String k) => d[k] == null ? null : Map<String, dynamic>.from(d[k]);
+    List<Map<String, dynamic>> list(Object? v) => [for (final r in v as List? ?? []) Map<String, dynamic>.from(r)];
+    final tiles = <Widget>[];
+    final fees = map('fees');
+    if (fees != null) {
+      final msgs = fees['messages'] == null ? null : Map<String, dynamic>.from(fees['messages']);
+      tiles.add(_Tile(key: const Key('panel-fees'), title: 'Fees and what they cost', note: period, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Lines([
+          ('Fees charged', naira(fees['charged'])),
+          ('− Provider charges', naira(fees['providerCharges'])),
+          ('− VAT (${((fees['vatRate'] as num) * 100).toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')}% of the fee)', naira(fees['vat'])),
+          ('− Messages (${msgs == null ? '—' : '${_count(msgs['sms'])} texts × ₦${fees['smsNgn']}, ${_count(msgs['whatsapp'])} WhatsApp × ₦${fees['whatsappNgn']}'})',
+            fees['messageCost'] == null ? _notTracked : naira(fees['messageCost'])),
+          ('= Left for Cleer', naira(fees['left'])),
+          ('Free first deals (fees not charged)', naira(fees['feesWaived'])),
+        ]),
+        const SizedBox(height: 8),
+        Text('Fee rule: ${fees['rule']}', style: const TextStyle(fontSize: 12, color: _muted)),
+        const Text('Messages count activity texts and WhatsApp notices; sign-in code texts are not recorded yet. Free first deals are shown, not taken off: their provider charge is already counted above.',
+          style: TextStyle(fontSize: 12, color: _muted)),
+      ])));
+    }
+    final signup = map('signup');
+    if (signup != null) {
+      final names = {'phone': 'Phone entered', 'code': 'Code confirmed', 'ninFound': 'NIN found', 'selfieMatched': 'Selfie matched', 'accountCreated': 'Account created'};
+      final stages = [for (final st in list(signup['stages'])) (names[st['stage']] ?? '${st['stage']}', (st['count'] as num).toDouble())];
+      tiles.add(_Tile(key: const Key('panel-signup'), title: 'Sign-up funnel', note: period, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Funnel(rows: stages),
+        if (biggestDrop(stages) case final drop?) Padding(padding: const EdgeInsets.only(top: 8), child: Text(drop.replaceFirst('deals', 'people'), style: const TextStyle(fontSize: 12.5, color: AppColors.amberText, fontWeight: FontWeight.w600))),
+        const SizedBox(height: 10),
+        const KitSub('Why people stopped'),
+        _Lines([for (final f in list(signup['failures']).take(6)) (_reason(f['name']), _count(f['count']))], empty: 'Nobody stopped at a check.'),
+      ])));
+    } else if (d.containsKey('signup') && d['signup'] == null && d['accountsWithoutNin'] != null) {
+      tiles.add(const _Tile(title: 'Sign-up funnel', child: Text('Not available: the sign-up directory could not be read.', style: TextStyle(color: _muted))));
+    }
+    final deliveries = list(d['deliveries']);
+    tiles.add(_Tile(key: const Key('panel-deliveries'), title: 'Delivery methods and code use', note: period, child: _Lines([
+      for (final r in deliveries) ('${_words('${r['method']}')} · ${_count(r['count'])}', r['count'] == 0 ? '—' : 'code used ${((r['codeUsed'] as num) / (r['count'] as num) * 100).round()}%'),
+    ], empty: 'No deliveries in this period.')));
+    final nin = map('accountsWithoutNin');
+    if (nin != null) {
+      tiles.add(_Tile(key: const Key('panel-no-nin'), title: 'Accounts without NIN', note: tr.overviewRightNow, child: _Lines([
+        ('Accounts without a verified ID', _count(nin['total'])), ('Asked to verify (notified)', _count(nin['notified'])),
+        ('Verified since they were asked', _count(nin['verifiedSinceAsked'])), ('Frozen or suspended', _count(nin['frozen'])),
+      ])));
+    }
+    final disputes = map('disputes');
+    if (disputes != null) {
+      tiles.add(_Tile(key: const Key('panel-disputes'), title: 'Disputes by reason and outcome', note: period, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Bars(items: [for (final r in list(disputes['byReason'])) (_reason(r['name']), (r['count'] as num).toDouble(), _count(r['count']), false)]),
+        const SizedBox(height: 10),
+        _Split(items: [for (final r in list(disputes['outcomes'])) (_reason(r['name']), (r['count'] as num).toDouble(), _count(r['count']), false)]),
+      ])));
+    }
+    tiles.add(_Tile(key: const Key('panel-cities'), title: 'Top cities', note: 'Delivery drop-off state · $period',
+      child: _Lines([for (final c in list(d['cities'])) ('${c['name']}', '${_count(c['count'])} deliveries')], empty: 'No delivery addresses in this period.')));
+    if (d['topSellers'] != null) {
+      tiles.add(_Tile(key: const Key('panel-sellers'), title: 'Top sellers', note: 'Released · $period', child: _Lines([
+        for (final t in list(d['topSellers'])) ('${(t['seller'] as Map?)?['name'] ?? 'Seller'} · ${_count(t['count'])} deals', _short(t['value'] as num)),
+      ], empty: 'No deal made in this period has been released yet.')));
+    }
+    final ops = map('operations') ?? {};
+    tiles.add(_Tile(key: const Key('panel-ops'), title: 'Operations health', note: period, child: _Lines([
+      ('Payout success rate', _pct(ops['payoutSuccessRate'] as num?)),
+      ('Median payout time', _mins(ops['medianPayoutMinutes'] as num?)),
+      ('Card payment failure rate', _pct(ops['cardFailureRate'] as num?)),
+      ('Support first reply (median)', _mins(ops['medianFirstReplyMinutes'] as num?)),
+      ('Fraud blocked amount', ops['fraudBlocked'] == null ? _notTracked : naira(ops['fraudBlocked'] as num)),
+      ('Users with no deal in 30+ days', _count(ops['inactive30'])),
+    ])));
+    final cappedList = [for (final c in d['capped'] as List? ?? []) '$c'];
+    return LayoutBuilder(builder: (context, box) {
+      final perRow = box.maxWidth >= 1000 ? 3 : box.maxWidth >= 640 ? 2 : 1;
+      final rows = <Widget>[];
+      for (var i = 0; i < tiles.length; i += perRow) {
+        final part = tiles.sublist(i, math.min(i + perRow, tiles.length));
+        if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
+        rows.add(perRow == 1 ? part.first : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (j, t) in part.indexed) ...[if (j > 0) const SizedBox(width: 12), Expanded(child: t)],
+          for (var k = part.length; k < perRow; k++) ...[const SizedBox(width: 12), const Expanded(child: SizedBox.shrink())],
+        ])));
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ...rows,
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(
+          'Panels worked out ${when(d['computedAt'] as String?)} from the records${cappedList.isEmpty ? '' : ' (some sources were too large and were read in part: ${cappedList.join(', ')})'}.',
+          style: const TextStyle(fontSize: 12, color: _muted))),
+      ]);
+    });
+  });
+}
+
+const _feedChips = {null: 'All', 'TRANSACTIONS': 'Transactions', 'PAYMENTS': 'Payments', 'STOREFRONTS': 'Storefronts', 'SIGNUP_ID': 'Sign-up & ID', 'SUPPORT': 'Support', 'RISK': 'Risk', 'STAFF': 'Staff'};
+const _feedIcons = {'TRANSACTIONS': Icons.swap_horiz, 'PAYMENTS': Icons.payments_outlined, 'STOREFRONTS': Icons.storefront_outlined, 'SIGNUP_ID': Icons.badge_outlined,
+  'SUPPORT': Icons.support_agent, 'RISK': Icons.shield_outlined, 'STAFF': Icons.groups_outlined};
+
+/// Where an activity line opens, from the view that shows its record.
+String? feedLink(Map<String, dynamic> item) {
+  final id = item['target'];
+  if (id == null) return null;
+  return switch (item['view']) {
+    'transaction' => '/transactions/$id', 'disputes' => '/disputes/$id', 'support' => '/support/$id', 'customers' => '/customers/$id',
+    'kycQueue' => '/verification', 'exceptions' => '/exceptions', 'riskAssessments' => '/risk', 'team' => '/team', 'stores' => '/stores', _ => null,
+  };
+}
+
+/// Live activity: what just happened across Cleer, newest first, filtered by kind. Refreshes on live changes.
+class _ActivityFeed extends HookWidget {
+  const _ActivityFeed();
+  @override
+  Widget build(BuildContext context) {
+    final cat = useState<String?>(null);
+    return _Tile(key: const Key('activity-feed'), title: 'Live activity', note: 'Last 7 days', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final e in _feedChips.entries)
+          ChoiceChip(label: Text(e.value), selected: cat.value == e.key, onSelected: (_) => cat.value = e.key, visualDensity: VisualDensity.compact),
+      ]),
+      const SizedBox(height: 10),
+      SizedBox(height: 320, child: AdminView(view: 'activityFeed', params: {if (cat.value != null) 'category': cat.value}, builder: (context, d, _) {
+        final items = [for (final r in d['items'] as List? ?? []) Map<String, dynamic>.from(r)];
+        if (items.isEmpty) return const Center(child: Text('Nothing has happened here in the last 7 days.', style: TextStyle(color: _muted)));
+        return ListView.separated(
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.grey200),
+          itemBuilder: (context, i) {
+            final it = items[i], link = feedLink(it);
+            return ListTile(
+              dense: true, contentPadding: EdgeInsets.zero,
+              leading: Icon(_feedIcons[it['cat']] ?? Icons.circle_outlined, size: 18, color: _muted),
+              title: Text('${it['text']}', style: const TextStyle(fontSize: 13, color: _ink)),
+              subtitle: Text('${_feedChips[it['cat']] ?? ''} · ${when(it['at'] as String?)}', style: const TextStyle(fontSize: 12, color: _muted)),
+              trailing: it['amount'] == null ? null : Text(naira(it['amount'] as num), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
+              onTap: link == null ? null : () => context.go(link),
+            );
+          },
+        );
+      })),
+    ]));
   }
 }

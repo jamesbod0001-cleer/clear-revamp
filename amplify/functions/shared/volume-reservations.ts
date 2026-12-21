@@ -1,6 +1,6 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
-import { describeLimit, dayRowId, lagosDay, LimitExceededError } from './limits';
+import { describeLimit, dayRowId, lagosDay, LimitExceededError, overLimitRowId } from './limits';
 import { itemAmountOf } from './rules';
 
 type Row = Record<string, any>;
@@ -81,9 +81,12 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
       if (!user) throw new Error('USER_NOT_FOUND');
       const oldStatus = ledger ? (ledger.status ?? 'COUNTED') : null;
       if (oldStatus === 'COUNTED' || (action === 'release' && oldStatus !== 'RESERVED')) continue;
+      // Edge-Limit-Mid "accept anyway": the seller accepted with part of the deal over their limit. Only the rest is
+      // held against today's allowance; the carried part is counted later, before any payout (over-limit-hold.ts).
+      const own = action === 'reserve' ? await ownShare(agreement, id, user, base, store) : base;
       // Counting or releasing a hold uses what was held (a hold made before this rule held the full amount).
-      const amount = ledger && oldStatus === 'RESERVED' && action !== 'reserve' ? Number(ledger.amount) : base;
-      if (ledger && ledger.amount !== base && oldStatus === 'RESERVED' && action === 'reserve') throw new Error('RESERVED_AMOUNT_CHANGED');
+      const amount = ledger && oldStatus === 'RESERVED' && action !== 'reserve' ? Number(ledger.amount) : own;
+      if (ledger && ledger.amount !== own && oldStatus === 'RESERVED' && action === 'reserve') throw new Error('RESERVED_AMOUNT_CHANGED');
       const used = Math.max(0, user.lifetimeVolume ?? 0), held = Math.max(0, user.reservedVolume ?? 0);
       // Today's allowance (limits.ts): a hold uses it on the day it is made, and gives it back if released that day.
       const day = lagosDay(), dayRow = await store.getLedger(dayRowId(id, day));
@@ -92,7 +95,9 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
         if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw Object.assign(new Error('ACCOUNT_RESTRICTED'), { userId: id });
         // A retry of the same hold is not a second use of today's allowance.
         const limit = describeLimit({ ...user, dayVolume: today - (ownToday ? amount : 0), dayVolumeDate: day });
-        const exceeds = limit.tier === 'PHONE' ? Math.round(amount * 100) >= Math.round(limit.remaining * 100) : Math.round(amount * 100) > Math.round(limit.remaining * 100);
+        // A seller whose whole share was carried over the limit holds nothing today, so there is nothing to check.
+        const exceeds = amount === 0 && own !== base ? false
+          : limit.tier === 'PHONE' ? Math.round(amount * 100) >= Math.round(limit.remaining * 100) : Math.round(amount * 100) > Math.round(limit.remaining * 100);
         if (exceeds) throw new LimitExceededError(id, limit.tier, limit.remaining);
       }
       if (action === 'reserve' && oldStatus === 'RESERVED') continue;
@@ -125,4 +130,21 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
     if (attempt < 7) await new Promise(resolve => setTimeout(resolve, Math.random() * Math.min(200, 25 * 2 ** attempt)));
   }
   throw new Error('ACCOUNT_LIMIT_BUSY|Please try again.');
+}
+
+/**
+ * The part of a deal held against the seller's allowance when the buyer pays. Everyone else: the whole item price.
+ * A seller who accepted anyway (an OVERLIMIT row the server wrote at acceptance, never the app) holds the price less
+ * the carried part, and only while the carry is still waiting, the deal is one payout (not stages), the account's
+ * limit is above nothing (where ID is required first, nobody unverified may be paid at all) and the carry is no more
+ * than one day's limit. Otherwise the whole price is checked as usual, which refuses an over-limit payment.
+ */
+async function ownShare(agreement: Row, id: string, user: Row, base: number, store: VolumeStore): Promise<number> {
+  if (id !== agreement.recipientId || agreement.senderId === agreement.recipientId || agreement.disbursementType === 'MILESTONES') return base;
+  const carry = await store.getLedger(overLimitRowId(agreement.id, id));
+  if (!carry || carry.status !== 'RESERVED' || carry.agreementId !== agreement.id || carry.userId !== id) return base;
+  const carried = Math.round(Number(carry.amount) * 100) / 100;
+  const cap = describeLimit(user).limit;
+  if (!(carried > 0) || !(cap > 0) || carried > cap) return base;
+  return Math.max(0, Math.round((base - carried) * 100) / 100);
 }

@@ -47,7 +47,7 @@ chat stays off until `WHATSAPP_RIDER_CHAT_ENABLED=true`.
 **Partly built:**
 - **Fee-2-Checkout:** "free for your first deals" isn't built, because fee waivers are retired.
 - **PayPath-OPay:** still hidden until the server reports OPay as switched on.
-- **Edge-Limit-Mid:** "Accept anyway with part of the payout held" isn't built.
+- **Edge-Limit-Mid:** "Accept anyway" is built, but it holds the whole payout, not part of it, until the part over fits within a day's limit (`shared/over-limit-hold.ts`). The payout engine pays a deal in one transfer, so paying the part within the limit first needs payout-engine work.
 - **Back-3-Reminders:** "Dates you might want" shows in preview only.
 - **Back-4-Notifications:** pushes are reworded, but the four designed messages need data that doesn't exist yet.
 

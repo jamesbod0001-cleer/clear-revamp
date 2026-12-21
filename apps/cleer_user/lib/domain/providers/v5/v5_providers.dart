@@ -126,8 +126,48 @@ class RiderPayment {
   }
 }
 
+/// An order's item list at the door: [units] of the same item, [itemTotal] for all of them (door-outcome.ts).
+class PartOffer {
+  const PartOffer({required this.units, required this.itemTotal, this.deliveryFee = 0});
+  final int units;
+  final double itemTotal;
+  final double deliveryFee;
+  /// What the buyer gets back for [missing] items: the same kobo-exact rounding as the server (rounded down).
+  int get _itemKobo => (itemTotal * 100).round();
+  double refundFor(int missing) => (_itemKobo * missing ~/ units) / 100;
+  double sellerFor(int accepted) => (_itemKobo - _itemKobo * (units - accepted) ~/ units) / 100;
+  static PartOffer? fromJson(Object? json) {
+    if (json is! Map || json['units'] is! num || json['itemTotal'] is! num) return null;
+    return PartOffer(units: (json['units'] as num).toInt(), itemTotal: (json['itemTotal'] as num).toDouble(), deliveryFee: (json['deliveryFee'] as num?)?.toDouble() ?? 0);
+  }
+}
+
+/// A part accept already made (door-outcome.ts doorView).
+class PartSplit {
+  const PartSplit({required this.accepted, required this.units, required this.sellerItems, required this.refund});
+  final int accepted, units;
+  final double sellerItems, refund;
+  static PartSplit? fromJson(Object? json) {
+    if (json is! Map || json['accepted'] is! num || json['units'] is! num) return null;
+    return PartSplit(accepted: (json['accepted'] as num).toInt(), units: (json['units'] as num).toInt(),
+        sellerItems: (json['sellerItems'] as num?)?.toDouble() ?? 0, refund: (json['refund'] as num?)?.toDouble() ?? 0);
+  }
+}
+
 class DeliveryState {
-  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup, this.courierQuietAt});
+  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup, this.courierQuietAt, this.fundedAt, this.buyerPhoneChecked = false, this.partOffer, this.partSplit, this.refusalDeliveryFee = 0, this.riderVerified = false});
+  /// "What arrived?": the order's item list (2 or more of one item) the buyer can tick at the door. Null when the deal has none.
+  final PartOffer? partOffer;
+  /// A part accept already made: what the seller gets for the accepted items and what goes back to the buyer.
+  final PartSplit? partSplit;
+  /// What a refusal the buyer chose keeps out of their refund: the delivery fee paid with the item.
+  final double refusalDeliveryFee;
+  /// Cleer checked the rider's identity, so "verified" may be shown next to their name.
+  final bool riderVerified;
+  /// Seller only: when Cleer confirmed the buyer's payment (Agreement.fundedAt), for the "Paid & locked" card.
+  final DateTime? fundedAt;
+  /// Seller only: the phone on the buyer's address is one Cleer checked (a verified account or a guest's texted code).
+  final bool buyerPhoneChecked;
   /// For shop staff only: the shop's own pickup address, filled in for a rider instead of one saved on their account.
   final String? shopPickup;
   /// A courier booked through Cleer stopped scanning the parcel: when it last moved. Null while it is moving.
@@ -171,7 +211,7 @@ class DeliveryState {
   final List<DeliveryEvent> events;
   final RiderPayment? riderPayment;
   final bool canExtendInspection;
-  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup, courierQuietAt: courierQuietAt);
+  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup, courierQuietAt: courierQuietAt, fundedAt: fundedAt, buyerPhoneChecked: buyerPhoneChecked, partOffer: partOffer, partSplit: partSplit, refusalDeliveryFee: refusalDeliveryFee, riderVerified: riderVerified);
 }
 
 @riverpod
@@ -216,7 +256,13 @@ class AgreementDelivery extends _$AgreementDelivery {
       cancelRequested: m['cancelRequested'] == true,
       releaseHeld: m['releaseHeld'] == true,
       shopPickup: m['shopPickup'] as String?,
-      courierQuietAt: DateTime.tryParse(m['courierQuietAt'] as String? ?? '')?.toLocal());
+      courierQuietAt: DateTime.tryParse(m['courierQuietAt'] as String? ?? '')?.toLocal(),
+      fundedAt: DateTime.tryParse(m['fundedAt'] as String? ?? '')?.toLocal(),
+      buyerPhoneChecked: m['buyerPhoneChecked'] == true,
+      partOffer: PartOffer.fromJson(m['partOffer']),
+      partSplit: PartSplit.fromJson(m['partSplit']),
+      refusalDeliveryFee: (m['refusalDeliveryFee'] as num?)?.toDouble() ?? 0,
+      riderVerified: m['riderVerified'] == true);
   }
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
     final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();
@@ -229,7 +275,10 @@ class AgreementDelivery extends _$AgreementDelivery {
 
 // ---------------- Disputes ----------------
 class DisputeView {
-  const DisputeView({this.dispute, this.evidence = const [], this.messages = const []});
+  const DisputeView({this.dispute, this.evidence = const [], this.messages = const [], this.reviewerName});
+  /// The staff member reviewing it as the parties may see them: "Funmi A." (server dispute-action 'reviewer'; the
+  /// staff id and full name are never sent). Null while no one is assigned, or when it couldn't be read.
+  final String? reviewerName;
   final DisputeCase? dispute;
   final List<DisputeEvidenceItem> evidence;
   final List<DisputeMessageItem> messages;
@@ -256,7 +305,10 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
     if (d == null) return const DisputeView();
     final ev = (await repo.evidence(d.id)).getOrThrow();
     final msgs = (await repo.messages(d.id)).getOrThrow();
-    return DisputeView(dispute: d, evidence: ev, messages: msgs);
+    // Best effort: the case still shows when this can't be read ("Waiting for a reviewer").
+    final Map<String, dynamic>? who = d.isOpen ? (await repo.action(d.id, 'reviewer')).getOrNull() : null;
+    final reviewer = who == null ? null : who['reviewerName'];
+    return DisputeView(dispute: d, evidence: ev, messages: msgs, reviewerName: reviewer is String ? reviewer : null);
   }
   Future<Map<String, dynamic>> run(String action, Map<String, dynamic> payload) async {
     final id = action == 'open' ? 'new' : state.value!.dispute!.id;

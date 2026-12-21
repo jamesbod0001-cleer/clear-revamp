@@ -19,7 +19,7 @@ export type CommerceRequest =
   | { kind: 'promo'; query: string };
 export type CommerceReply = { text: string; session: WaSession | null };
 export type PromoTone = 'friendly' | 'concise' | 'professional';
-export type CommerceDeps = { client: any; base: string; chatNumber?: string; now?: () => number; tone?: (title: string) => Promise<PromoTone>; rank?: (query: string, choices: { index: number; title: string; price: number | null }[]) => Promise<number[]> };
+export type CommerceDeps = { client: any; base: string; chatNumber?: string; now?: () => number; /** ORDER <n> / OFFER <n> <price> answer in this chat (shop-orders.ts). */ orders?: boolean; tone?: (title: string) => Promise<PromoTone>; rank?: (query: string, choices: { index: number; title: string; price: number | null }[]) => Promise<number[]> };
 const HANDLE = /^[a-z0-9-]{3,24}$/;
 const CODE = '[A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?';
 const ID = /^[A-Za-z0-9-]{1,100}$/;
@@ -187,9 +187,13 @@ export async function commerceTurn(request: CommerceRequest, uid: string | null,
         const amount = price(l, now);
         return `${i + 1}. ${safe(l.title)} — ${amount == null ? 'Ask seller for a quote' : MONEY(amount)}\n${listingLink(d, s, l)}`;
       });
+      // The numbers shown are remembered, so ORDER 2 or OFFER 2 15000 (shop-orders.ts) reach the item the buyer saw.
+      const shown = chosen.slice(0, 5).map(l => l.id);
       return reply([`*${name} · seller’s own catalog*`, ...(suggested ? ['Possible suggestions from this seller; check details with them.'] : []), ...(lines.length ? lines : ['No matching available items in the records checked.']),
         all.partial || chosen.length > 5 ? 'More items may be available on the seller’s page.' : '',
-        path(d.base, '/s/' + s.handle), 'Prices are item prices; delivery and Cleer fees are confirmed at checkout. Availability can change. Reply PRODUCT <item> to search this seller only.'].filter(Boolean).join('\n\n'), scoped);
+        path(d.base, '/s/' + s.handle), 'Prices are item prices; delivery and Cleer fees are confirmed at checkout. Availability can change. Reply PRODUCT <item> to search this seller only.',
+        d.orders && shown.length ? 'Reply *ORDER 1* (the item’s number) to buy safely here, or *OFFER 1 <your price>* to make the seller an offer.' : ''].filter(Boolean).join('\n\n'),
+        shown.length ? { ...scoped, draft: { ...scoped.draft, items: shown } } : scoped);
     }
     if (!uid) return reply(PRIVATE);
     if (request.kind === 'track' || request.kind === 'status' || request.kind === 'followup') {

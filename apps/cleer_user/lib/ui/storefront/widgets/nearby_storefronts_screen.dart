@@ -520,9 +520,13 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       backgroundColor: _page,
       body: SafeArea(
         bottom: false,
-        child: Center(
+        // The space the page actually gets (the sidebar on tablet and desktop takes its share), not the window: wide
+        // enough, the results are a table (Web-Find).
+        child: LayoutBuilder(builder: (_, box) {
+          final wide = box.maxWidth >= findWideMinWidth;
+          return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: BoxConstraints(maxWidth: wide ? findWideMaxWidth : 640),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
@@ -743,6 +747,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     ],
                     const SizedBox(height: 14),
                   ],
+                  if (findMatchCountLine([...cleer, ...similar]) case final counts?) ...[
+                    Text(counts, key: const ValueKey('find-match-count'), style: _t(13, w: FontWeight.w600, c: _body)),
+                    const SizedBox(height: 10),
+                  ],
                   if (cleer.isNotEmpty) ...[
                     Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                       Expanded(child: Text(tr.nearbyOnCleer, style: _t(15, w: FontWeight.w600))),
@@ -761,6 +769,22 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                       ]),
                       const SizedBox(height: 14),
                     ],
+                    if (wide) ...[
+                      // Once above the table: what "You pay" includes, as the cards say it under "Other matches".
+                      Text(cleer.any((r) => findCost(r)?.delivery == FindDelivery.ownRider) ? tr.buy2TotalsIncludeDelivery : (service ? tr.buy2TotalsIncludeFee : tr.buy2TotalsInclude),
+                          key: const ValueKey('find-table-note'), style: _t(12, c: _grey)),
+                      const SizedBox(height: 10),
+                      _ResultsTable(
+                        key: const ValueKey('find-table'),
+                        rows: sortFindResults(cleer, sortBy.value),
+                        best: sortBy.value == FindSort.best,
+                        service: service,
+                        overBudget: (s) => current().overBudget(findCost(s)?.total ?? 0),
+                        lowest: lowestTotalOf(cleer),
+                        onAskQuote: askSellers,
+                      ),
+                      const SizedBox(height: 14),
+                    ] else
                     for (final (i, s) in sortFindResults(cleer, sortBy.value).indexed) ...[
                       // The second result starts "Other matches"; totals on each say what they include.
                       if (i == 1)
@@ -789,6 +813,16 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     const SizedBox(height: 2),
                     Text(tr.findSimilarSub, style: _t(12, c: _grey)),
                     const SizedBox(height: 12),
+                    if (wide) ...[
+                      _ResultsTable(
+                        key: const ValueKey('find-similar-table'),
+                        rows: similar,
+                        service: service,
+                        overBudget: (s) => current().overBudget(findCost(s)?.total ?? 0),
+                        onAskQuote: askSellers,
+                      ),
+                      const SizedBox(height: 14),
+                    ] else
                     for (final s in similar)
                       _SellerCard(key: ValueKey('find-similar-${s['listingId'] ?? s['handle']}'), seller: s, service: service, overBudget: current().overBudget(findCost(s)?.total ?? 0), onAskQuote: askSellers),
                   ],
@@ -911,10 +945,29 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
               ],
             ),
           ),
-        ),
+        );
+        }),
       ),
     );
   }
+}
+
+/// Content width from which Find shows its results as a table.
+const findWideMinWidth = 900.0;
+
+/// The widest Find grows when it shows the table.
+const findWideMaxWidth = 1100.0;
+
+/// "3 exact matches, 1 close match": how the results match what was asked, counted from the server's `match`.
+String? findMatchCountLine(List<Map<String, dynamic>> results) {
+  int count(String m) => results.where((r) => r['match'] == m).length;
+  final exact = count('exact'), close = count('close'), similar = count('similar');
+  final parts = [
+    if (exact > 0) tr.findCountExact(exact),
+    if (close > 0) tr.findCountClose(close),
+    if (similar > 0) tr.findCountSimilar(similar),
+  ];
+  return parts.isEmpty ? null : parts.join(', ');
 }
 
 /// Tappable rounded surface with an optional hairline border.
@@ -1124,6 +1177,159 @@ Map<String, dynamic>? lowestTotalOf(List<Map<String, dynamic>> results) {
   return (PhosphorIconsDuotone.package, AppColors.infoLight, _navy);
 }
 
+/// The price a result shows (the sale price while a sale runs), and whether a sale is running.
+(Object?, bool) _shownPrice(Map<String, dynamic> seller) {
+  final saleEnds = DateTime.tryParse(seller['saleEndsAt']?.toString() ?? '');
+  final saleActive = seller['salePrice'] is num && (saleEnds?.isAfter(DateTime.now()) ?? false);
+  return (saleActive ? seller['salePrice'] as num : seller['price'], saleActive);
+}
+
+/// As drawn: "About 2 km away · 14 deals · ★ 4.9" on the first result, "About 6 km" on the rest. A shop that has
+/// shared no location shows its city instead.
+String _sellerMeta(Map<String, dynamic> seller, {bool top = false, bool service = false}) {
+  final deals = seller['completed'];
+  final rating = seller['rating'];
+  final distance = seller['distanceKm'];
+  return [
+    if (distance is num)
+      distance < 1 ? tr.findUnderOneKm : (top ? tr.nearbyDistance(distance.round()) : tr.findAboutKm(distance.round()))
+    else if ((seller['city'] as String? ?? '').isNotEmpty)
+      seller['city'] as String,
+    if (deals is int && deals > 0) service ? tr.findJobs(deals) : tr.nearbyDeals(deals),
+    if (seller['priceKind'] == 'QUOTE') tr.buy2QuoteAfterLook,
+    if (rating is num) tr.findStars(rating.toStringAsFixed(1)),
+    // A shop still under the new-seller order cap: said plainly, next to its deal count.
+    if (seller['newSeller'] == true) tr.findNewSeller,
+  ].join(' · ');
+}
+
+/// The shop, and where "Buy safely" goes: the shop with this item's checkout already started (buy=<time tapped>),
+/// so there is no second Buy tap.
+(String, String) _sellerLinks(Map<String, dynamic> seller) {
+  final storeLocation = PublicStorefrontRoute(handle: seller['handle'] as String).location;
+  final listingId = seller['listingId'];
+  final buyLocation = listingId is String ? Uri(path: storeLocation, queryParameters: {'listing': listingId, 'buy': '${DateTime.now().millisecondsSinceEpoch}'}).toString() : storeLocation;
+  return (storeLocation, buyLocation);
+}
+
+/// Web-Find: the Cleer results as one table, Seller | Match | Delivery | You pay | action, with the same figures and
+/// wording the cards use. A courier is never priced here: it says "Courier delivery" and the total "+ delivery".
+class _ResultsTable extends StatelessWidget {
+  const _ResultsTable({super.key, required this.rows, this.best = false, required this.service, required this.overBudget, this.lowest, this.onAskQuote});
+  final List<Map<String, dynamic>> rows;
+
+  /// The first row is "Best deal for you" (Best deal order).
+  final bool best;
+  final bool service;
+  final bool Function(Map<String, dynamic>) overBudget;
+  final Map<String, dynamic>? lowest;
+  final VoidCallback? onAskQuote;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget head(String text) => Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Text(text, style: _t(12, w: FontWeight.w600, c: _grey)));
+    Widget cell(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: child);
+    Widget pill(String text, Color bg, Color fg, {Key? key}) => Container(
+          key: key,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+          child: Text(text, style: _t(11, w: FontWeight.w600, c: fg)),
+        );
+    return _Card(
+      radius: 16,
+      child: Table(
+        columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(1.3), 2: FlexColumnWidth(1.7), 3: FlexColumnWidth(1.6), 4: FixedColumnWidth(190)},
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          TableRow(
+            decoration: const BoxDecoration(color: AppColors.surfaceMuted, border: Border(bottom: BorderSide(color: _line))),
+            children: [head(tr.seller), head(tr.findMatchColumn), head(tr.delivery), head(tr.youPay), const SizedBox.shrink()],
+          ),
+          for (final (i, s) in rows.indexed) _row(context, s, i, cell, pill),
+        ],
+      ),
+    );
+  }
+
+  TableRow _row(BuildContext context, Map<String, dynamic> s, int i, Widget Function(Widget) cell, Widget Function(String, Color, Color, {Key? key}) pill) {
+    final price = s['price'];
+    final (shown, saleActive) = _shownPrice(s);
+    final meta = _sellerMeta(s, service: service);
+    final (storeLocation, buyLocation) = _sellerLinks(s);
+    final cost = findCost(s);
+    final estimate = cost?.estimate ?? false;
+    final starts = DateTime.tryParse('${s['startsAt'] ?? ''}')?.toLocal();
+    final over = overBudget(s);
+    final match = s['match'];
+    final delivery = <String>[
+      if (cost != null) ...[
+        if (findDeliversTag(cost) case final t?) ...[t, naira(cost.deliveryFee)] else ?findDeliveryShort(cost.delivery),
+      ],
+      if (starts != null) tr.buy2NextOpen(DateFormat('EEE h:mm a').format(starts)),
+    ];
+    return TableRow(
+      key: ValueKey('find-row-${s['listingId'] ?? s['handle']}'),
+      decoration: BoxDecoration(border: i == rows.length - 1 ? null : const Border(bottom: BorderSide(color: _hair))),
+      children: [
+        cell(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (best && i == 0) ...[
+            Row(key: const ValueKey('find-best-deal'), children: [
+              const PhosphorIcon(PhosphorIconsFill.sparkle, size: 12, color: AppColors.success),
+              const SizedBox(width: 4),
+              Flexible(child: Text(tr.buy2BestDealForYou, style: _t(11, w: FontWeight.w700, c: AppColors.success))),
+            ]),
+            const SizedBox(height: 3),
+          ],
+          if (s['sponsored'] == true) Text(tr.sponsored, style: _t(10, w: FontWeight.w600, c: _grey, ls: .4)),
+          Text(s['product'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, w: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Row(children: [
+            Flexible(child: Text(s['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _body))),
+            const SizedBox(width: 4),
+            const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: AppColors.green700),
+          ]),
+          if (meta.isNotEmpty) ...[const SizedBox(height: 2), Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(12, c: _grey))],
+        ])),
+        cell(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          switch (match) {
+            'exact' => pill(tr.buy2ExactMatch, AppColors.successLight, AppColors.success, key: const ValueKey('find-match')),
+            'close' => pill(tr.buy2CloseMatch, AppColors.amberTint, AppColors.amberText, key: const ValueKey('find-close-match')),
+            'similar' => pill(tr.findSimilarMatch, AppColors.infoLight, _navy),
+            _ => Text('—', style: _t(13, c: _grey)),
+          },
+          if (over) ...[const SizedBox(height: 4), Text(tr.buy2OverBudget, style: _t(11, w: FontWeight.w600, c: AppColors.amberText))],
+        ])),
+        cell(delivery.isEmpty
+            ? Text('—', style: _t(13, c: _grey))
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (j, d) in delivery.indexed) Text(d, style: j == 0 ? _t(13, c: _body) : _t(12, c: _grey)),
+              ])),
+        cell(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (cost == null)
+            Text(shown is num ? naira(shown) : '—', style: _t(15, w: FontWeight.w600))
+          else if (estimate) ...[
+            Text(tr.buy2FromEstimate(naira(cost.price)), style: _t(15, w: FontWeight.w600)),
+            Text(tr.buy2Estimate, style: _t(11, c: _grey)),
+          ] else
+            Text(findTotalLine(cost), key: const ValueKey('find-total'), style: _t(14, w: FontWeight.w600)),
+          if (saleActive && price is num) Text(naira(price), style: _t(11, c: _grey).copyWith(decoration: TextDecoration.lineThrough)),
+          if (identical(s, lowest)) ...[const SizedBox(height: 4), pill(tr.buy2LowestTotal, AppColors.infoLight, _navy)],
+        ])),
+        cell(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: estimate
+                // Priced after a look: nothing is bought at an estimate, so the provider is asked for a quote.
+                ? _CardAction(key: const ValueKey('find-ask-quote'), icon: PhosphorIconsBold.chatCircleText, label: tr.buy2AskForQuote, fg: _navy, bg: _mint, onTap: onAskQuote ?? () => context.push(storeLocation))
+                : _CardAction(icon: PhosphorIconsBold.lockSimple, cleer: true, label: service ? tr.buy2BookSafely : tr.buy2BuySafely, fg: AppColors.success, bg: AppColors.successLight, onTap: () => context.push(buyLocation)),
+          ),
+          TextButton(onPressed: () => context.push(storeLocation), child: Text(tr.nearbyViewStore, style: _t(13, w: FontWeight.w600, c: _blue))),
+        ])),
+      ],
+    );
+  }
+}
+
 class _SellerCard extends StatelessWidget {
   const _SellerCard({super.key, required this.seller, this.top = false, this.best = false, this.service = false, this.overBudget = false, this.lowest = false, this.onAskQuote});
   final Map<String, dynamic> seller;
@@ -1144,33 +1350,12 @@ class _SellerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final handle = seller['handle'] as String;
     final price = seller['price'];
-    final saleEnds = DateTime.tryParse(seller['saleEndsAt']?.toString() ?? '');
-    final saleActive = seller['salePrice'] is num && (saleEnds?.isAfter(DateTime.now()) ?? false);
-    final shown = saleActive ? seller['salePrice'] as num : price;
+    final (shown, saleActive) = _shownPrice(seller);
     final stock = seller['stock'];
     final lowStock = stock is int && stock <= 3;
-    final deals = seller['completed'];
-    final rating = seller['rating'];
-    // As drawn: "About 2 km away · 14 deals · ★ 4.9" on the first result, "About 6 km" on the rest. A shop that has
-    // shared no location shows its city instead.
-    final distance = seller['distanceKm'];
-    final meta = [
-      if (distance is num)
-        distance < 1 ? tr.findUnderOneKm : (top ? tr.nearbyDistance(distance.round()) : tr.findAboutKm(distance.round()))
-      else if ((seller['city'] as String? ?? '').isNotEmpty)
-        seller['city'] as String,
-      if (deals is int && deals > 0) service ? tr.findJobs(deals) : tr.nearbyDeals(deals),
-      if (seller['priceKind'] == 'QUOTE') tr.buy2QuoteAfterLook,
-      if (rating is num) tr.findStars(rating.toStringAsFixed(1)),
-      // A shop still under the new-seller order cap: said plainly, next to its deal count.
-      if (seller['newSeller'] == true) tr.findNewSeller,
-    ].join(' · ');
-    final storeLocation = PublicStorefrontRoute(handle: handle).location;
-    final listingId = seller['listingId'];
-    // "Buy safely" opens the shop with this item's checkout already started (buy=<time tapped>), so there is no second Buy tap.
-    final buyLocation = listingId is String ? Uri(path: storeLocation, queryParameters: {'listing': listingId, 'buy': '${DateTime.now().millisecondsSinceEpoch}'}).toString() : storeLocation;
+    final meta = _sellerMeta(seller, top: top, service: service);
+    final (storeLocation, buyLocation) = _sellerLinks(seller);
     final look = _itemLook(seller['product'] as String? ?? '');
     final cost = findCost(seller);
     final starts = DateTime.tryParse('${seller['startsAt'] ?? ''}')?.toLocal();

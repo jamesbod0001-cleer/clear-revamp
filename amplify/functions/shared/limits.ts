@@ -79,6 +79,16 @@ export function limitOverage(d: { tier: Tier; remaining: number }, amount: numbe
   return { amount: fromKobo(total), fits: fromKobo(fits), overBy: fromKobo(total - fits) };
 }
 
+/**
+ * Edge-Limit-Mid "accept anyway": the VolumeLedger row that carries the part of one deal that was over the seller's
+ * limit when they accepted it. While it is RESERVED, its amount is not yet counted against any day's allowance and
+ * the deal's whole payout waits (shared/over-limit-hold.ts). It is a ledger row, not an Agreement field, so nobody
+ * can write it from the app (VolumeLedger is server-only) and the data model needs no new field.
+ */
+export const overLimitRowId = (agreementId: string, userId: string) => `OVERLIMIT#${agreementId}#${userId}`;
+/** payoutHoldReason while a deal's payout waits for its over-limit part to be counted. */
+export const OVER_LIMIT_HOLD = 'OVER_LIMIT';
+
 /** Said when ID is required before the first transaction. The app reads its own words for this from the code below. */
 export const ID_REQUIRED_TEXT = 'Verify your NIN or BVN before your first transaction. It takes about 2 minutes.';
 

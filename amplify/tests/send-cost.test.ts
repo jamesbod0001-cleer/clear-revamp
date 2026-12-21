@@ -85,6 +85,15 @@ test('a payout is the seller’s money less the bank transfer charge, which is r
   assert.equal(committedPayouts(db.rows('Payout') as any), 10_000);
 });
 
+test('Back-4: a payout with no transfer charge is still announced once, with what it was for and no charge line', async () => {
+  seed(10_000);
+  process.env.PAYOUT_SEND_COST_NGN = '0';
+  await payouts({});
+  await payouts({});
+  const notes = db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent');
+  assert.deepEqual(notes.map(n => n.supportingText), ['₦10,000 sent to your bank account for Logo design.']);
+});
+
 test('the charge comes after the seller’s fee share, and an open row from an earlier deal takes nothing', async () => {
   const { flw } = seed(10_000, { feeBearer: 'RECIPIENT' });
   db.seed('Transaction', { ...db.table('Transaction').get('t1')!, amount: 10_000 });

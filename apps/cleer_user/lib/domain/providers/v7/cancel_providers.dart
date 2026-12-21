@@ -197,12 +197,15 @@ Future<Map<String, dynamic>> cancelForNoDelivery(WidgetRef ref, String id) =>
 Future<Map<String, dynamic>> acceptBuyerInvitation(
   Ref ref,
   String shortCode,
-  PayoutDestination payout,
-) async => _m(
+  PayoutDestination payout, {
+  bool acceptOverLimit = false,
+}) async => _m(
   await runGrowth(ref.read(growthRepositoryProvider), 'acceptBuyerInvitation', {
     'shortCode': shortCode,
     'payoutAccountNumber': payout.accountNumber,
     'payoutBankCode': payout.bankCode,
+    // Edge-Limit-Mid: accept over the limit, payout held (the server works out the part over and may refuse).
+    if (acceptOverLimit) 'acceptOverLimit': true,
   }),
 );
 

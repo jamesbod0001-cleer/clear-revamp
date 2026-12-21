@@ -22,6 +22,7 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cleer_api/cleer_api.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -214,6 +215,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                           l: slot,
                           ownerId: s.ownerId,
                           courierReady: s.courierReady,
+                          noShowWait: s.bookingNoShowOff ? null : CleerRules.bookingNoShowWait.inMinutes,
                           promo: ref.watch(shopPromoProvider(handle)),
                           onPromoRejected: () => ref.read(shopPromoProvider(handle).notifier).state = null,
                           onRefresh: () => ref.invalidate(publicStorefrontProvider(handle)),
@@ -237,6 +239,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                         bundle: BundleView.of(l, s.listings),
                         ownerId: s.ownerId,
                         courierReady: s.courierReady,
+                        noShowWait: s.bookingNoShowOff ? null : CleerRules.bookingNoShowWait.inMinutes,
                         promo: ref.watch(shopPromoProvider(handle)),
                         onPromoRejected: () => ref.read(shopPromoProvider(handle).notifier).state = null,
                         onRefresh: () =>
@@ -352,7 +355,10 @@ class _PromoEntry extends HookConsumerWidget {
 }
 
 class _ListingCard extends HookConsumerWidget {
-  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false, this.buyNow = false});
+  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false, this.buyNow = false, this.noShowWait});
+  /// The shop's no-show terms for a booking: minutes after the start before a missed booking can be claimed, or null
+  /// when the shop has turned the claim off (Biz-Bookings).
+  final int? noShowWait;
   /// Opened from a Find result's "Buy safely": this card starts its checkout once, as if its button were tapped.
   final bool buyNow;
   /// The shop has a pickup address, so courier prices can be shown before the buyer pays.
@@ -427,6 +433,7 @@ class _ListingCard extends HookConsumerWidget {
                   listing: l,
                   deliveryDate: dateLabel,
                   appointment: bookingLabel,
+                  noShowWait: noShowWait,
                   unitPrice: payPrice,
                   deliveryNext: (courierReady && l.weightKg != null && l.category == 'physical_goods' && bookingLabel == null && l.deliveryMethods.contains('COURIER')) ||
                       (bookingLabel == null && dateLabel == null && shopRider(l) != null),
@@ -473,7 +480,7 @@ class _ListingCard extends HookConsumerWidget {
             if (promo != null && !reduced) 'promoCode': promo!.code,
             if (l.bookingStartsAt != null)
               'expectedBookingStartsAt': l.bookingStartsAt,
-            if (bookingLabel != null) ...{
+            if (bookingLabel != null && noShowWait != null) ...{
               'acceptBookingNoShowTerms': true,
               'acceptBookingLateCancelTerms': true,
             },
@@ -769,9 +776,13 @@ class _QuantityDialog extends HookWidget {
     required this.listing,
     this.deliveryDate,
     this.appointment,
+    this.noShowWait,
     required this.unitPrice,
     this.deliveryNext = false,
   });
+
+  /// Minutes after the start before a missed booking can be claimed; null when the shop doesn't charge no-shows.
+  final int? noShowWait;
 
   /// A delivery step follows this one, so the button says Continue, not Continue to Payment.
   final bool deliveryNext;
@@ -800,10 +811,15 @@ class _QuantityDialog extends HookWidget {
             const Gap(6),
             Text(tr.businessAppointmentAt(appointment!)),
             const SizedBox(height: 8),
-            Text(tr.businessBookingNoShowTerms),
-            const Gap(6),
-            Text(tr.businessBookingLateCancelTerms),
-            const Gap(6),
+            if (noShowWait != null) ...[
+              Text(tr.businessBookingNoShowTermsWait(CleerRules.bookingNoShowPercent, noShowWait!)),
+              const Gap(6),
+              Text(tr.businessBookingLateCancelTerms),
+              const Gap(6),
+            ] else ...[
+              Text(tr.businessBookingNoShowFree),
+              const Gap(6),
+            ],
             Text(tr.businessBookingBuyerHelp, textAlign: TextAlign.center),
           ],
           if (deliveryDate != null) ...[

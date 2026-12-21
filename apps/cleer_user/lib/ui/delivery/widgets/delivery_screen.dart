@@ -17,6 +17,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart' show cancelOptionsProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer/ui/delivery/widgets/mark_as_shipped_view.dart';
+import 'package:cleer/ui/delivery/widgets/door_widgets.dart';
 import 'live_delivery_map.dart';
 import 'courier_steps.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -201,6 +202,9 @@ class DeliveryScreen extends ConsumerWidget {
                   if (s.status == ShipmentStatus.returned) ...[KitBanner(text: tr.riderReturnedBanner, tone: KitTone.info), const Gap(14)],
                   if (riderAtDoor) ...[
                     _RiderDoorQrCard(shortCode: agreement.shortCode, amount: agreement.amount, currency: agreement.currency),
+                    const Gap(8),
+                    // Who is there, and "verified" only when Cleer checked their ID.
+                    DoorHeader(riderName: s.riderName ?? tr.theRider, courier: st.courierName, verified: st.riderVerified),
                     const Gap(14),
                   ],
                   _NowCard(
@@ -255,7 +259,7 @@ class DeliveryScreen extends ConsumerWidget {
                   if (isSeller)
                     _SellerActions(agreementId: agreementId, s: s, st: st, asStaff: asStaff, checkedIn: iAmHere)
                   else
-                    _BuyerActions(agreementId: agreementId, s: s, st: st, events: st.events, sellerName: sellerName, checkedIn: iAmHere),
+                    _BuyerActions(agreementId: agreementId, s: s, st: st, events: st.events, sellerName: sellerName, checkedIn: iAmHere, atDoor: riderAtDoor, itemName: agreement?.description),
                   const Gap(14),
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -1081,7 +1085,7 @@ class _ActionButton extends StatelessWidget {
 }
 
 class _BuyerActions extends HookConsumerWidget {
-  const _BuyerActions({required this.agreementId, required this.s, required this.st, required this.events, this.sellerName, this.hero = false, this.checkedIn = false});
+  const _BuyerActions({required this.agreementId, required this.s, required this.st, required this.events, this.sellerName, this.hero = false, this.checkedIn = false, this.atDoor = false, this.itemName});
   /// Inside the hero card: only the one main step (or nothing). Outside it: everything else, as quiet choices.
   final bool hero;
   /// At a meetup, whether the buyer has tapped “I’m here”. Until then that is the main step, not the checklist.
@@ -1092,6 +1096,10 @@ class _BuyerActions extends HookConsumerWidget {
   final DeliveryState st;
   final List<DeliveryEvent> events;
   final String? sellerName;
+  /// The rider says they are at the buyer's gate: the code card says to check first, with "What arrived?" and refusing.
+  final bool atDoor;
+  /// What the deal is for, named in "What arrived?".
+  final String? itemName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1191,7 +1199,13 @@ class _BuyerActions extends HookConsumerWidget {
             onWrong: report,
           )),
       if (s.kind != DeliveryKind.meetup && st.can('resendCode'))
-        KeyedSubtree(key: const ValueKey('act:resendCode'), child: _CodeCard(onShow: showCode, help: s.kind == DeliveryKind.courierBooked ? tr.trackCodeHelpCourier : tr.tapToShowHandover)),
+        KeyedSubtree(key: const ValueKey('act:resendCode'), child: _CodeCard(onShow: showCode, help: atDoor ? tr.doorCheckFirst : s.kind == DeliveryKind.courierBooked ? tr.trackCodeHelpCourier : tr.tapToShowHandover)),
+      if (atDoor && st.can('resendCode')) KitNote(key: const ValueKey('door-no-code'), text: tr.doorNoCodeNoHandover, icon: PhosphorIconsFill.shieldCheck),
+      // "What arrived?": only for a deal with a list of 2 or more items (the server sends partOffer), at the door or
+      // once delivered, wherever the buyer could accept it all.
+      if (st.partOffer != null && st.can('acceptPart') && (atDoor || delivered))
+        WhatArrivedCard(agreementId: agreementId, offer: st.partOffer!, sellerName: seller, itemName: itemName ?? tr.item, onWrong: report),
+      if (atDoor && st.can('refuseParcel')) RefuseParcelButton(agreementId: agreementId, deliveryFee: st.refusalDeliveryFee),
       // Del-2-Track, Path-Abroad: while it travels, where the money is.
       if (!delivered && s.kind != DeliveryKind.meetup)
         KitNote(key: const ValueKey('track-held'), text: s.kind == DeliveryKind.ownWaybill && s.trackingUrl != null ? tr.trackHeldUntilArrived : tr.trackHeldUntilConfirm, icon: PhosphorIconsFill.lockSimple),

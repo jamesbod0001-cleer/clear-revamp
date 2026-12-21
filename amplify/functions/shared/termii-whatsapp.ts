@@ -99,7 +99,7 @@ export function parseTermiiEvents(payload: any, account: string, device: string,
       : '[Message without text received. Ask the customer to describe it in text; attachments are not imported.]';
     const name = typeof e.senderName === 'string' && e.senderName.trim() ? e.senderName.trim().slice(0, 100) : 'WhatsApp customer';
     messages.push({ id: `termii:${id}`, accountId: account, phoneId: device, address: `+${digits}`, name, text: body, at,
-      ...(choice ? { choiceId: choice.id } : {}), ...termiiAudio(e) });
+      ...(choice ? { choiceId: choice.id } : {}), ...termiiAudio(e), ...termiiPhoto(e) });
   }
   return { messages, statuses: [] };
 }
@@ -118,6 +118,19 @@ export function termiiAudio(e: any): { audio?: { provider: 'termii'; url: string
   const mime = [m.audio?.mime_type, m.audio?.mimeType, m.voice?.mime_type, m.mime_type, m.mimeType, e?.mimeType]
     .find(v => typeof v === 'string' && /^audio\/[a-z0-9.+-]{1,40}(?:;\s*codecs=[a-z0-9.-]{1,20})?$/i.test(v));
   return { audio: { provider: 'termii', url, ...(mime ? { mime: String(mime).toLowerCase() } : {}) } };
+}
+
+/** A photo's file link and caption, if the event carries one (same places as a voice note; fetched only from media hosts). */
+export function termiiPhoto(e: any): { photo?: { provider: 'termii'; url: string; mime?: string; caption?: string } } {
+  const kind = String(e?.messageType ?? e?.message_type ?? e?.message?.type ?? e?.type_of_message ?? '').toLowerCase();
+  const m = typeof e?.message === 'object' && e.message ? e.message : {};
+  const url = [m.image?.url, m.image?.link, m.media?.url, m.url, m.mediaUrl, e?.mediaUrl, e?.media_url, e?.media?.url]
+    .find(v => typeof v === 'string' && /^https:\/\/[^\s]{8,2000}$/.test(v));
+  if (!url || !(kind === 'image' || m.image)) return {};
+  const mime = [m.image?.mime_type, m.image?.mimeType, m.mime_type, m.mimeType, e?.mimeType].find(v => typeof v === 'string' && /^image\/(jpeg|png|webp)$/i.test(v));
+  const caption = [m.image?.caption, m.caption, e?.caption].find(v => typeof v === 'string' && v.trim());
+  return { photo: { provider: 'termii', url, ...(mime ? { mime: String(mime).toLowerCase() } : {}),
+    ...(caption ? { caption: String(caption).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300) } : {}) } };
 }
 
 /** Termii hands a tapped button or list row over as text: "Type: button_reply | Title: Yes | ID: wa_yes" (seen 2026-12-01). */

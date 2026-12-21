@@ -1,17 +1,32 @@
 import 'package:cleer/domain/policies/limit_overage.dart';
+import 'package:cleer/domain/providers/v7/cancel_providers.dart' show acceptBuyerInvitation;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_mid_screen.dart';
-import 'package:cleer_core/models/v5/v5_models.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:result_dart/result_dart.dart';
 
 import 'screenshots/harness.dart';
 
 const _nin = AccountLimit(tier: KycTier.nin, limit: 1000000, used: 700000, remaining: 300000, nextTier: KycTier.business, nextLimit: 20000000);
+
+/// The seller's limit as getAccountLimit returns it (not preview data): ₦40,000 of ₦50,000 used today.
+final _phoneToday = AccountLimit.fromJson(const {'tier': 'PHONE', 'limit': 50000, 'used': 40000, 'remaining': 10000, 'nextTier': 'NIN', 'nextLimit': 50000});
+
+class _Growth extends Fake implements GrowthRepository {
+  final calls = <(String, Map<String, dynamic>)>[];
+  @override
+  Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async {
+    calls.add((action, payload));
+    return const Success(<String, dynamic>{'accepted': true, 'agreementId': 'a1'});
+  }
+}
 
 void main() {
   test('the part over the limit, as limits.ts works it out', () {
@@ -73,5 +88,65 @@ void main() {
     Navigator.of(tester.element(find.byType(LimitMidScreen))).pop();
     await tester.pumpAndSettle();
     expect(await over, isFalse);
+  });
+
+  testWidgets('accept anyway says the whole payout is held, and only for a deal paid in one go', (tester) async {
+    late WidgetRef r;
+    late BuildContext c;
+    await pumpScreen(
+      tester,
+      Consumer(builder: (context, ref, _) {
+        r = ref;
+        c = context;
+        return const SizedBox();
+      }),
+      size: const Size(390, 1400),
+      overrides: [accountLimitProvider.overrideWith((ref) async => _phoneToday)],
+    );
+    // Staged deals pay out stage by stage: no accept anyway.
+    final staged = ensureSellerWithinLimit(c, r, 30000, dealCode: '7KQ2M', staged: true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('limit-mid-option-anyway')), findsNothing);
+    Navigator.of(tester.element(find.byType(LimitMidScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(await staged, isFalse);
+
+    final anyway = ensureSellerWithinLimit(c, r, 30000, dealCode: '7KQ2M');
+    await tester.pumpAndSettle();
+    expect(find.text(naira(20001)), findsOneWidget);
+    expect(find.text(tr.buy2LimitAnyway), findsOneWidget);
+    // It never promises part of the payout: the whole ₦30,000 waits until the ₦20,001 over fits a day's limit.
+    expect(find.text(tr.buy2LimitAnywaySub(naira(20001), naira(30000))), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('limit-mid-option-anyway')));
+    await tester.tap(find.byKey(const Key('limit-mid-option-anyway')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LimitMidScreen), findsNothing);
+    expect(await anyway, isTrue);
+    expect(r.read(acceptOverLimitProvider('7KQ2M')), isTrue);
+
+    // Checking again within the limit clears the choice.
+    expect(await tester.runAsync(() => ensureSellerWithinLimit(c, r, 5000, dealCode: '7KQ2M')), isTrue);
+    expect(r.read(acceptOverLimitProvider('7KQ2M')), isFalse);
+  });
+
+  test('where ID is required first, or more than a day’s limit is over, accept anyway is not offered', () {
+    const idFirst = AccountLimit(tier: KycTier.phone, limit: 0, used: 0, remaining: 0, nextTier: KycTier.nin, nextLimit: 50000);
+    expect(canAcceptOverLimit(idFirst, limitOverage(idFirst, 1000), staged: false), isFalse);
+    expect(canAcceptOverLimit(_phoneToday, limitOverage(_phoneToday, 100000), staged: false), isFalse);
+    expect(canAcceptOverLimit(_phoneToday, limitOverage(_phoneToday, 30000), staged: false), isTrue);
+    expect(canAcceptOverLimit(_phoneToday, limitOverage(_phoneToday, 30000), staged: true), isFalse);
+  });
+
+  test('the acceptance asks the server for accept anyway only when chosen', () async {
+    final repo = _Growth();
+    final container = ProviderContainer(overrides: [growthRepositoryProvider.overrideWithValue(repo)]);
+    addTearDown(container.dispose);
+    const payout = PayoutDestination(accountNumber: '0123456789', bankCode: '058', bankName: 'GTBank', accountName: 'Ada Okafor');
+    final plain = FutureProvider((ref) => acceptBuyerInvitation(ref, 'ABCD-EFGH-JKLM', payout));
+    final anyway = FutureProvider((ref) => acceptBuyerInvitation(ref, 'ABCD-EFGH-JKLM', payout, acceptOverLimit: true));
+    await container.read(plain.future);
+    await container.read(anyway.future);
+    expect(repo.calls.first.$2.containsKey('acceptOverLimit'), isFalse);
+    expect(repo.calls.last.$2['acceptOverLimit'], isTrue);
   });
 }

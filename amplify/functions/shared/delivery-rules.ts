@@ -161,6 +161,16 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
     // A meetup code releases the money at once, so there is nothing left for the buyer to confirm after it.
     MEETUP: ['BOOKED', 'ISSUE'],
   } },
+  // "What arrived?": accept some of the items, wherever the buyer could accept them all (buyerConfirm). Runs in
+  // client-write with the release PIN (shared/door-outcome.ts); listed here so the gate and the app's buttons agree.
+  // Whether the deal has an item list is checked by the action and told to the app as `partOffer`.
+  acceptPart: { roles: ['BUYER'], kinds: {
+    RIDER: ['CREATED', ...MOVING, 'DELIVERED', 'ISSUE'], COURIER_BOOKED: [...MOVING, 'DELIVERED', 'ISSUE'], COURIER_PRACTICE: [...MOVING, 'DELIVERED', 'ISSUE'],
+    OWN_WAYBILL: ['IN_TRANSIT', 'ISSUE'], BUS: ['IN_TRANSIT', 'AT_PARK', 'ISSUE'], MEETUP: ['BOOKED', 'ISSUE'],
+  } },
+  // The buyer refuses the parcel at the door, with a reason (shared/door-outcome.ts). Only a rider, who carries it
+  // back: a courier's return is arranged by Cleer through "report a problem".
+  refuseParcel: { roles: ['BUYER'], kinds: { RIDER: ON_THE_WAY } },
   // Only before the parcel leaves. After that the courier, rider or bus has it: report a problem instead.
   cancel: { roles: ['SELLER', 'BUYER'], kinds: { RIDER: ['CREATED', 'BOOKED'], COURIER_BOOKED: ['BOOKED'], COURIER_PRACTICE: ['BOOKED'], MEETUP: ['BOOKED'] } },
 };
@@ -283,7 +293,7 @@ function wrongStatus(action: string, kind: Kind, status: string): Refusal {
     const who = kind === 'RIDER' ? 'The rider' : kind === 'BUS' ? 'The bus park' : 'The courier';
     return { code: 'MUST_DISPUTE', message: `${who} already has the parcel, so it can no longer be cancelled. Report a problem instead.` };
   }
-  if (done && ['confirmCode', 'resendCode', 'notArrived', 'buyerConfirm', 'setMeetup', 'markPickedUp', 'busArrived'].includes(action)) {
+  if (done && ['confirmCode', 'resendCode', 'notArrived', 'buyerConfirm', 'acceptPart', 'refuseParcel', 'setMeetup', 'markPickedUp', 'busArrived'].includes(action)) {
     return { code: action === 'setMeetup' ? 'TOO_LATE' : 'ALREADY_DELIVERED', message: action === 'setMeetup' ? 'This handover has already been recorded.' : 'This delivery has already been recorded.' };
   }
   return { code: 'WRONG_STATUS', message: 'This step is not available at this stage. Refresh to see the current status.' };

@@ -7,6 +7,7 @@ import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
+import 'package:cleer/ui/core/widgets/refuse_delivery_note.dart';
 import 'package:flutter/services.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -95,7 +96,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
       if (previewAgreement != null) {
         final item = previewAgreement.amount - (previewAgreement.deliveryFee ?? 0);
         final fits = previewAgreement.initiatorRole == InitiatorRole.sender
-            ? await ensureSellerWithinLimit(context, ref, item, dealCode: shortCode)
+            ? await ensureSellerWithinLimit(context, ref, item, dealCode: shortCode, staged: previewAgreement.disbursementType == DisbursementType.milestones)
             : await ensureWithinLimit(context, ref, item);
         if (!fits) return;
       }
@@ -286,6 +287,12 @@ class AgreementDetailsStep extends HookConsumerWidget {
                         deliveryNote: previewAgreement.initiatorRole == InitiatorRole.sender && previewAgreement.deliveryAddressGiven && previewAgreement.deliveryChoice == null
                             ? tr.acceptDeliveryChooseNext : null,
                       ),
+                      // The buyer hears who keeps the delivery fee if they refuse the parcel, before accepting to pay.
+                      if (previewAgreement.initiatorRole != InitiatorRole.sender)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: RefuseDeliveryNote(fee: ref.watch(pendingCourierQuoteProvider(shortCode))?.total ?? previewAgreement.deliveryFee ?? 0),
+                        ),
                     ],
                     // Only the person who can accept chooses a bank: never the creator. And only once the full deal is
                     // showing: a locked preview (no code entered yet, amount hidden) has nothing to be paid out for.

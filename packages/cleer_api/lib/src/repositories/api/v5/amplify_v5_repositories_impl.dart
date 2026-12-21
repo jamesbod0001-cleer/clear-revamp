@@ -37,6 +37,9 @@ class AmplifyKycRepository with AmplifyApiRepositoryMixin implements KycReposito
   Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey, String idType = 'NIN'}) => performDataOperation(
       operation: () async => IdentityResult.fromJson(await _c.verifyIdentity(nin, selfieKey, idType)), operationName: 'VerifyIdentity', timeoutDuration: const Duration(seconds: 45));
   @override
+  Future<ResultDart<IdentityPreview, DataFailure>> previewIdentity({required String nin, String idType = 'NIN'}) => performDataOperation(
+      operation: () async => IdentityPreview.fromJson(await _c.previewIdentity(nin, idType)), operationName: 'PreviewIdentity', timeoutDuration: const Duration(seconds: 20));
+  @override
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number}) =>
       performDataOperation(operation: () async => BusinessLookup.fromJson(await _c.lookupBusiness(type, number)), operationName: 'LookupBusiness', timeoutDuration: const Duration(seconds: 25));
   @override

@@ -3,7 +3,9 @@ import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, DoorReleaseCard, LateReportBanner, SilentBuyerCard, reportDeadline;
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
+import 'package:cleer/ui/service/service_code_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/paid_locked_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
 import 'package:cleer/ui/first_deal/first_deal_done_screen.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/chat_tile.dart';
@@ -22,6 +24,7 @@ import 'package:cleer/ui/agreements/agreement_details/widgets/link_security_shee
 import 'package:cleer/ui/agreements/agreement_details/widgets/split_payout_sheet.dart';
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_screen.dart' show statusText;
+import 'package:cleer/ui/delivery/widgets/door_widgets.dart' show PartSplitNote;
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/awaiting_response_card.dart';
@@ -636,14 +639,29 @@ class _V5AgreementActions extends ConsumerWidget {
         if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
         // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
         if (!isBuyer && agreement.status == AgreementStatus.processingRelease) PayoutFailedBanner(agreementId: id),
+        // "What arrived?": the buyer accepted only some items. Both sides see the split before the payout goes.
+        if (physical && const [AgreementStatus.processingRelease, AgreementStatus.released].contains(agreement.status))
+          if (ref.watch(agreementDeliveryProvider(id)).value?.partSplit case final split?) ...[
+            PartSplitNote(split: split, isBuyer: isBuyer, deliveryFee: ref.watch(agreementDeliveryProvider(id)).value?.partOffer?.deliveryFee ?? 0),
+            Gap(Dimens.spacing.sp12),
+          ],
         // v7 · accept → pay, cancel requests, non-delivery, refunds
         // Before payment the cancel section carries the main card (accept, pay). Once paid, "what happens now" leads
         // and cancelling is a quiet link under it.
         if (!ended && !(physical && funded)) AgreementCancelSection(agreement: agreement),
         if (ended) ...[RefundStatusTile(agreementId: id), Gap(Dimens.spacing.sp12)],
+        // Svc-6: a paid one-off service. The customer gives these 4 numbers to the seller when they are happy with the work.
+        if (showsServiceCode(agreement, userId)) ...[
+          ServiceCodeCard(agreementId: id, sellerName: agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first),
+          Gap(Dimens.spacing.sp12),
+        ],
         // What happens now, for this person, with the one button that moves it on. In a dispute the case card leads, so
         // delivery is just a tracking link.
-        if (physical && funded && agreement.status != AgreementStatus.disputed) ...[
+        // Prototype "Paid & locked": the seller of a paid goods deal, nothing sent yet. It carries the main button.
+        if (showsPaidLocked(agreement, isSeller: (agreement.recipientId ?? agreement.recipient?.id) == userId, delivery: ref.watch(agreementDeliveryProvider(id)).value)) ...[
+          PaidLockedCard(agreement: agreement, delivery: ref.watch(agreementDeliveryProvider(id)).value!, onShip: () => guarded(() => DeliveryRoute(id: id).push(context))),
+          Gap(Dimens.spacing.sp12),
+        ] else if (physical && funded && agreement.status != AgreementStatus.disputed) ...[
           _NextStepCard(agreement: agreement, isBuyer: isBuyer, shipment: ref.watch(agreementDeliveryProvider(id)).value?.shipment,
             // An old deal's own step card (package photos, delivery details) sits above with the main button: one per page.
             quiet: DynamicAgreementHeader(agreement: agreement, currentUser: ref.watch(userProfileProvider).value)

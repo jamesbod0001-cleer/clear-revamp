@@ -116,6 +116,16 @@ abstract final class CleerRules {
   /// A USSD session closes after about this long.
   static const int ussdSessionSeconds = 30;
 
+  // At the door (amplify/functions/shared/door-outcome.ts). Refusal reasons that are the seller's fault: the buyer is
+  // refunded in full, through a dispute (money held). The buyer's own choice: the delivery fee is kept out of the
+  // refund once a rider or courier picked the parcel up. "Late" counts only this long after the promised time.
+  static const List<String> refusalSellerFault = ['WRONG_ITEM', 'DAMAGED', 'NOT_AS_DESCRIBED', 'LATE'];
+  static const List<String> refusalBuyerChoice = ['CHANGED_MIND', 'NOT_HOME', 'NO_REASON'];
+  static const Duration refusalLateAfter = Duration(hours: 24);
+  static bool refusalIsSellerFault(String reason) => refusalSellerFault.contains(reason);
+  /// "What arrived?" is offered only on an order with at least this many items.
+  static const int partAcceptMinItems = 2;
+
   // Disputes, refunds, payouts
   static const Duration disputeResponse = Duration(hours: 48);
   static const Duration disputeDecision = Duration(hours: 72);
@@ -268,6 +278,10 @@ abstract final class CleerRules {
   /// booking time; Cleer decides if the customer disagrees. Mirrors shared/booking-no-show.ts.
   static const int bookingNoShowPercent = 30;
   static const Duration bookingNoShowWait = Duration(minutes: 30);
+  /// Svc-6: the customer's 4-digit service code. Wrong tries before it locks, how long it locks, how long a code lasts.
+  static const int serviceCodeAttempts = 5;
+  static const Duration serviceCodeLock = Duration(minutes: 30);
+  static const Duration serviceCodeValid = Duration(hours: 72);
   // Cleer agents: people who help a seller set up in person. The programme is not live yet; the agent screens use these.
   /// How long a seller's yes lets an agent help on their account, unless the seller taps Stop first.
   static const Duration agentAccess = Duration(hours: 2);

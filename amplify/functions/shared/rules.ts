@@ -114,6 +114,10 @@ export const RULES = {
     serviceAutoReleaseAfterBookingMs: 2 * H,
     // A booked customer who doesn't come (shared/booking-no-show.ts). Mirror: CleerRules.bookingNoShow*.
     bookingNoShowPercent: 30, bookingNoShowWaitMs: 30 * 60_000,
+    // Biz-Bookings: each seller can turn the no-show claim off for new bookings (Storefront.bookingNoShowOff).
+    // Svc-6: the customer's 4-digit service code. Shown only to them; the seller types it when the work is done.
+    // Five wrong tries lock it for serviceCodeLockMs. A code lasts serviceCodeValidMs, then a new one is made.
+    serviceCodeAttempts: 5, serviceCodeLockMs: 30 * 60_000, serviceCodeValidMs: 72 * H,
   },
   // Pay codes (Pay via Cleer button, QR and typed code). The limits and thresholds are examples for the risk team to set.
   // Mirror: CleerRules.payCode* (packages/cleer_core/lib/config/cleer_rules.dart). Logic: shared/pay-code-guard.ts.
@@ -271,6 +275,7 @@ export type CancelReason =
   | 'PROHIBITED'           // banned item listed by the seller
   | 'PARCEL_LOST'          // the courier lost the parcel (Edge-Del-Lost); the seller is paid from the courier's cover
   | 'CUSTOMER_NO_SHOW'     // a deposit order the customer never collected (Dep-7): the seller keeps the deposit, the rest goes back
+  | 'BUYER_REFUSED'        // the buyer refused the parcel at the door by their own choice (shared/door-outcome.ts): delivery spent is kept
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
@@ -297,6 +302,7 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
   PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
   CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
+  BUYER_REFUSED:       { feeToBuyer: false, recoverFromSeller: false, label: 'Refused at the door' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 

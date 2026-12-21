@@ -7,6 +7,7 @@ import { foreignCardFundingTarget, fundingTarget } from './level-perks';
 import { moneyRecord, settleFunding, settleMoneyFailure } from './payment-settlement';
 import { chargePayerName, nameCheckIssue, overpaidIssue, parsePaymentIssue, payerNameVerdict, underpaidIssue, type PaymentIssue } from './payment-issue';
 import { plainMoney } from './currency.utils';
+import { tellSellerNameCheck } from './deal-nudges';
 
 /** Polling and reconciliation have the same authority as a webhook: provider-verified facts only. */
 export async function refreshCollection(client: any, txId: string, token: string, businessEnv: string) {
@@ -138,6 +139,8 @@ export async function flagFundingIssues(client: any, a: any, charge: any, mustCo
     if (a.payoutHold !== true) {
       await client.models.Agreement.update({ id: a.id, payoutHold: true, payoutHoldReason: 'PAYER_NAME_CHECK', lastUpdatedBy: 'SYSTEM:PAYMENT_ISSUE' });
     }
+    // Alerts-Map: the seller is told the money is in and held for a check (never the payer's name). Once per charge.
+    await tellSellerNameCheck(client, a, amount, currency, String(charge.id)).catch(() => undefined);
     await moneyReview(client, `PAYER-NAME-${charge.id}`, a, `Charge ${charge.id} came from an account named "${payer}", not the buyer.`,
       'The buyer is asked who sent it. Family or their own business: the hold lifts when they answer. "I don\u2019t know this sender": refund it to the account it came from.',
       'The transfer came from an account in another name. Open the deal and tell us who sent it, so the deal can go on.', 'Who sent this payment?', 'NAME_MISMATCH', 'MEDIUM');

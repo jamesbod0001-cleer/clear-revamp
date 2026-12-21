@@ -14,6 +14,13 @@ export const evaluateDeadlines = defineFunction({
         // Opens the buyer's sealed address to book a return the seller has paid for (shared/return-shipping.ts).
         HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
         COURIER_PROVIDERS: process.env.COURIER_PROVIDERS || 'mock',
+        // Sellers' 8pm WhatsApp summaries (shared/wa-bot/daily-summary.ts), only with Cleer's WhatsApp line on Termii and an
+        // approved template: WA_TPL_DAILY (cleer_daily_summary) once approved, else the deal update template.
+        ...(process.env.WHATSAPP_NOTIFICATIONS_ENABLED === 'true' && process.env.WHATSAPP_PROVIDER === 'termii' && (process.env.WA_TPL_DAILY || process.env.WA_TPL_UPDATE) ? {
+            ...(process.env.WA_TPL_DAILY ? { WA_TPL_DAILY: process.env.WA_TPL_DAILY } : {}), WA_TPL_UPDATE: process.env.WA_TPL_UPDATE ?? '',
+            WHATSAPP_PROVIDER: 'termii', WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
+            WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', WHATSAPP_API_KEY: secret('WHATSAPP_API_KEY'),
+        } : {}),
         ...(practiceCourierOnLive() ? { PRACTICE_COURIER_ON_LIVE: 'true' } : {}),
         ...(process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'shipbubble') ? {
             SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),

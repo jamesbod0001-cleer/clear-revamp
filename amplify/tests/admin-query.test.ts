@@ -60,7 +60,9 @@ test('view policy denies unknown views and recognizes risk delivery access', () 
 });
 
 test('Ava staff agents enforce permission boundaries on direct API requests', async () => {
-  await assert.rejects(query('avaOperations', 'SUPPORT_AGENT'), /FORBIDDEN/);
+  // The operations copilot now also serves support and dispute staff (it reads only what their role may see).
+  assert.equal(canViewAdmin('SUPPORT_AGENT', 'avaOperations'), true);
+  assert.equal(canViewAdmin('SUPPORT_AGENT', 'avaOperations', { 'support.reply': false }), false);
   await assert.rejects(query('avaRisk', 'FINANCE_OPS'), /FORBIDDEN/);
   assert.equal(canViewAdmin('FINANCE_OPS', 'avaOperations'), true);
   assert.equal(canViewAdmin('RISK_ANALYST', 'avaRisk'), true);

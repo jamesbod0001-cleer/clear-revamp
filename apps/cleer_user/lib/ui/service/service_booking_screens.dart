@@ -15,12 +15,13 @@ import 'package:cleer/ui/service/service_deposit_screens.dart';
 import 'package:cleer/ui/service/service_help_screens.dart';
 import 'package:cleer/ui/service/service_staged_screens.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
-import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider, storefrontRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -198,8 +199,9 @@ class SvcTodayScreen extends ConsumerWidget {
 
 // ---------------- Svc-6 · Finished, get paid ----------------
 
-/// Svc-6 · The seller says the work is done. The customer is asked to confirm; with no problem reported, the money
-/// is released by itself when their time to check ends.
+/// Svc-6 · The work is done. The customer shows the seller their 4-digit service code when they are happy; the seller
+/// types it and the customer's short check starts (shared/service-code.ts). With no code, the seller can still mark it
+/// finished: the customer is asked to confirm, and with no problem reported the money is released when their check ends.
 class SvcCollectScreen extends HookConsumerWidget {
   const SvcCollectScreen({super.key, required this.row});
   final DeskRow row;
@@ -210,6 +212,11 @@ class SvcCollectScreen extends HookConsumerWidget {
     final sentInPreview = useState(false);
     final state = guest ? null : ref.watch(markServiceCompletedViewModelProvider(row.id));
     final asked = useState(false);
+    final code = useTextEditingController();
+    useListenable(code);
+    final checking = useState(false);
+    final codeDone = useState(false);
+    final codeError = useState<String?>(null);
     final name = deskName(row);
     final finished = row.state == DeskState.finished || sentInPreview.value || (asked.value && state != null && !state.isLoading && !state.hasError);
     final paidOut = row.state == DeskState.done;
@@ -224,20 +231,64 @@ class SvcCollectScreen extends HookConsumerWidget {
       ref.invalidate(serviceDeskProvider);
     }
 
+    Future<void> enterCode() async {
+      final typed = code.text.trim();
+      if (!RegExp(r'^\d{4}$').hasMatch(typed)) {
+        codeError.value = tr.svcCodeEnterAll;
+        return;
+      }
+      codeError.value = null;
+      if (guest) {
+        if (typed == SvcSamples.serviceCode) {
+          codeDone.value = true;
+        } else {
+          codeError.value = tr.svcCodeWrong(name);
+        }
+        return;
+      }
+      checking.value = true;
+      try {
+        await runGrowth(ref.read(growthRepositoryProvider), 'enterServiceCode', {'agreementId': row.id, 'code': typed});
+        codeDone.value = true;
+        ref.invalidate(serviceDeskProvider);
+      } catch (e) {
+        if (context.mounted) codeError.value = failureText(e);
+      } finally {
+        if (context.mounted) checking.value = false;
+      }
+    }
+
+    final open = !finished && !paidOut && !codeDone.value;
     return FlowPage(
       title: tr.svcFinishedTitle,
       listenText: tr.svcFinishedListen(name, naira(row.amount)),
-      primaryLabel: finished || paidOut ? null : tr.svcGetMyMoney(naira(row.amount)),
+      primaryLabel: open ? tr.svcGetMyMoney(naira(row.amount)) : null,
       primaryKey: const Key('svc-collect'),
-      onPrimary: state?.isLoading == true ? null : finish,
+      onPrimary: checking.value || state?.isLoading == true ? null : enterCode,
+      secondaryLabel: open ? tr.svcNoCode : null,
+      onSecondary: checking.value || state?.isLoading == true ? null : finish,
       children: [
         FlowHeading(tr.svcFinishedWith(name), sub: '${row.item} · ${naira(row.amount)}'),
         if (paidOut)
           KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.checkCircle, text: tr.svcAlreadyPaid)
+        else if (codeDone.value)
+          KitBanner(key: const Key('svc-code-accepted'), tone: KitTone.good, icon: PhosphorIconsFill.checkCircle, text: tr.svcCodeAccepted(name))
         else if (finished)
           KitBanner(key: const Key('svc-collect-sent'), tone: KitTone.good, icon: PhosphorIconsFill.checkCircle, text: tr.svcFinishedSent(name))
         else ...[
-          KitNote(icon: PhosphorIconsFill.handTap, text: tr.svcFinishedHow(name)),
+          KitNote(icon: PhosphorIconsFill.handTap, text: tr.svcCodeHow(name)),
+          const Gap(10),
+          TextField(
+            key: const Key('svc-code-field'),
+            controller: code,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            maxLength: 4,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: context.typo.headlineSmall.copyWith(fontWeight: FontWeight.w800, letterSpacing: 12, color: AppColors.grey1000),
+            decoration: InputDecoration(labelText: tr.svcCodeLabel, counterText: '', errorText: codeError.value),
+            onSubmitted: (_) => enterCode(),
+          ),
           const Gap(10),
           KitRule(tr.svcFinishedAuto(name)),
         ],
@@ -245,10 +296,10 @@ class SvcCollectScreen extends HookConsumerWidget {
           const Gap(10),
           KitBanner(tone: KitTone.bad, text: failureText(state!.error!)),
         ],
-        if (row.isBooking && !paidOut) ...[
+        if (row.isBooking && !paidOut && row.noShowMinutes != null) ...[
           const Gap(14),
           FlowLabel(tr.svcDidntCome(name)),
-          KitNote(text: tr.svcNoShowHow(CleerRules.bookingNoShowPercent, CleerRules.bookingNoShowWait.inMinutes)),
+          KitNote(text: tr.svcNoShowHow(CleerRules.bookingNoShowPercent, row.noShowMinutes!)),
           if (!guest)
             Align(
               alignment: Alignment.centerLeft,
@@ -352,22 +403,64 @@ class SvcBookingsScreen extends HookConsumerWidget {
           onChanged: savingReminders.value || reminders.isLoading ? null : setReminders,
         ),
         const Gap(8),
-        KitCard(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const KitIconBox(PhosphorIconsFill.calendarX, size: 36),
-            const Gap(12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.svcNoShowKeep(CleerRules.bookingNoShowPercent), style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                const Gap(2),
-                Text(tr.svcNoShowKeepSub(CleerRules.bookingNoShowWait.inMinutes), style: context.typo.bodySmall.copyWith(color: AppColors.grey700, height: 1.4)),
-              ]),
-            ),
-          ]),
-        ),
+        const SvcNoShowSetting(),
         const Gap(8),
         KitNote(icon: PhosphorIconsFill.scales, text: tr.svcNoShowDecided),
       ],
+    );
+  }
+}
+
+/// Biz-Bookings · the shop's no-show rule: keep the rules' share of the price when a booked customer doesn't come, from
+/// the rules' wait after the start time. Saved on the shop (storefront-action update); each booking keeps the terms its
+/// customer agreed to. In preview it changes only on screen.
+class SvcNoShowSetting extends HookConsumerWidget {
+  const SvcNoShowSetting({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final guest = ref.watch(guestModeProvider);
+    final store = guest ? null : ref.watch(myStorefrontProvider).value;
+    final previewOn = useState(true);
+    final saving = useState(false);
+    final on = guest ? previewOn.value : !(store?.bookingNoShowOff ?? false);
+
+    Future<void> save(bool keep) async {
+      if (guest) {
+        previewOn.value = keep;
+        return;
+      }
+      if (store == null) {
+        await withStorefront(context, () {});
+        return;
+      }
+      saving.value = true;
+      try {
+        (await ref.read(storefrontRepositoryProvider).action('update', {'bookingNoShowOff': !keep})).getOrThrow();
+        ref.invalidate(myStorefrontProvider);
+        if (context.mounted) svcSnack(context, tr.svcNoShowSaved);
+      } catch (e) {
+        if (context.mounted) svcSnack(context, failureText(e));
+      } finally {
+        if (context.mounted) saving.value = false;
+      }
+    }
+
+    return KitCard(
+      key: const Key('svc-no-show-setting'),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const KitIconBox(PhosphorIconsFill.calendarX, size: 36),
+        const Gap(12),
+        Expanded(
+          child: KitSwitchRow(
+            key: const Key('svc-no-show-switch'),
+            title: tr.svcNoShowKeep(CleerRules.bookingNoShowPercent),
+            subtitle: on ? tr.svcNoShowKeepSub(CleerRules.bookingNoShowWait.inMinutes) : tr.svcNoShowOffSub,
+            value: on,
+            onChanged: saving.value ? null : save,
+          ),
+        ),
+      ]),
     );
   }
 }

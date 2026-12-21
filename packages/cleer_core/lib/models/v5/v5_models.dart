@@ -93,6 +93,18 @@ class IdentityResult {
       };
 }
 
+/// The masked record shown before the selfie: initials, an age band, the state and the last 3 digits. Never the
+/// full name or date of birth; those come only after the face match ([IdentityResult]). [found] is false for every
+/// refusal alike (not found, used up, unavailable), and the flow then goes straight to the selfie.
+class IdentityPreview {
+  const IdentityPreview({required this.found, this.maskedName, this.ageBand, this.state, this.idLast3});
+  final bool found;
+  final String? maskedName, ageBand, state, idLast3;
+  bool get showable => found && (maskedName?.isNotEmpty ?? false);
+  factory IdentityPreview.fromJson(Map<String, dynamic> j) => IdentityPreview(found: j['found'] == true,
+      maskedName: j['maskedName'] as String?, ageBand: j['ageBand'] as String?, state: j['state'] as String?, idLast3: j['idLast3'] as String?);
+}
+
 class BusinessLookup {
   const BusinessLookup({required this.found, this.registeredName, this.registryStatus, this.type, this.number, this.nameOnRecord});
   final bool found;
@@ -287,8 +299,12 @@ Map<String, dynamic> _returnInfo(Map<String, dynamic> j) {
 }
 
 class DisputeCase {
-  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentAmount, this.returnPaymentId, this.returnPayDueAt});
+  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentAmount, this.returnPaymentId, this.returnPayDueAt, this.openedAt});
   final String id, agreementId, reason, status, stage;
+  /// When the issue was reported: Cleer decides within [CleerRules.disputeDecision] of it.
+  final DateTime? openedAt;
+  /// When Cleer's decision is due: [openedAt] plus the decision window.
+  DateTime? get decisionBy => openedAt?.add(CleerRules.disputeDecision);
   /// For a SPLIT decision: the seller's share of the item price, in percent (10 to 90). The buyer gets the rest back.
   final int? splitPercentToSeller;
   final DateTime? decidedAt;
@@ -314,7 +330,7 @@ class DisputeCase {
       returnPayer: j['returnPayer'] as String?, returnBookRequestedAt: _dt(j['returnBookRequestedAt']),
       returnState: j['returnState'] as String?, returnPrice: (_returnInfo(j)['price'] as num?)?.toDouble(), returnPaymentId: _returnInfo(j)['paymentId'] as String?,
       returnPaymentAmount: (_returnInfo(j)['paymentAmount'] as num?)?.toDouble(),
-      returnPayDueAt: _dt(_returnInfo(j)['payDueAt']));
+      returnPayDueAt: _dt(_returnInfo(j)['payDueAt']), openedAt: _dt(j['createdAt']));
 }
 
 // ---------- Storefront ----------
@@ -375,7 +391,7 @@ class StoreListing {
 }
 
 class Storefront {
-  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt, this.courierReady = false, this.offerPickup = false, this.hideSoldOut = false, this.logoKey, this.nameChangedAt});
+  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt, this.courierReady = false, this.offerPickup = false, this.hideSoldOut = false, this.bookingNoShowOff = false, this.logoKey, this.nameChangedAt});
   /// The shop's picture or logo in storage; without one the shop shows its initials.
   final String? logoKey;
   /// When the name last changed. It may change once every [CleerRules.shopNameChangeDays] days.
@@ -386,6 +402,8 @@ class Storefront {
   final bool offerPickup;
   /// Autopilot: sold-out items are hidden from the shop page instead of shown as sold out.
   final bool hideSoldOut;
+  /// Biz-Bookings: new bookings carry no no-show claim (nor the late-cancel share).
+  final bool bookingNoShowOff;
   final String id, ownerId, handle, name, status;
   final String? deliveryInfo, returnsInfo, hours;
   final DateTime? createdAt;
@@ -395,7 +413,7 @@ class Storefront {
   final List<StoreListing> listings;
   String get url => '${AppConfig.publicBaseUrl}/s/$handle';
   bool get isLive => status == 'LIVE';
-  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], courierReady: j['courierReady'] == true, offerPickup: j['offerPickup'] == true, hideSoldOut: j['hideSoldOut'] == true, ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']), logoKey: j['logo'] is Map ? (j['logo'] as Map)['key'] as String? : null, nameChangedAt: DateTime.tryParse('${j['nameChangedAt'] ?? ''}'));
+  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], courierReady: j['courierReady'] == true, offerPickup: j['offerPickup'] == true, hideSoldOut: j['hideSoldOut'] == true, bookingNoShowOff: j['bookingNoShowOff'] == true, ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']), logoKey: j['logo'] is Map ? (j['logo'] as Map)['key'] as String? : null, nameChangedAt: DateTime.tryParse('${j['nameChangedAt'] ?? ''}'));
 }
 
 // ---------- Chat ----------

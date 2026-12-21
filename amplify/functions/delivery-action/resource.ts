@@ -1,5 +1,6 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode, practiceCourierOnLive } from '../shared/business-env';
+import { notificationFromEmail } from '../../config';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -30,7 +31,7 @@ export const deliveryAction = defineFunction({
     ...(practiceCourierOnLive() ? { PRACTICE_COURIER_ON_LIVE: 'true' } : {}),
     // The receiver of a parcel sent abroad gets a link to this site, and an email when they gave one.
     ...only('PUBLIC_WEB_BASE', process.env.PUBLIC_WEB_BASE),
-    ...only('NOTIFICATION_FROM_EMAIL', process.env.NOTIFICATION_FROM_EMAIL),
+    ...only('NOTIFICATION_FROM_EMAIL', notificationFromEmail()),
     // Decisions 25 Nov 2026: no delivery markup at launch; cover rules use each courier's written figure.
     ...only('DELIVERY_FEE_MARKUP_NGN', process.env.DELIVERY_FEE_MARKUP_NGN, '0'),
     ...only('COURIER_UNKNOWN_CAP_NGN', process.env.COURIER_UNKNOWN_CAP_NGN),
