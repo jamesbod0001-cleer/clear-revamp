@@ -1176,7 +1176,7 @@ class _Selling extends HookConsumerWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(tr.profAutopilot, style: context.typo.labelMedium),
             saving.value
-                ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+                ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.secondary)))
                 : Switch.adaptive(
                     key: const ValueKey('profile-autopilot-switch'),
                     value: on,
