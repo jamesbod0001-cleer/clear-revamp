@@ -72,6 +72,23 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       return source === 'RIDER_WEB' || source === 'RIDER_WHATSAPP' ? 'Delivered. Code confirmed.' : 'Delivered. Thank you.';
     }
     case '4': {
+      // Before pickup (prototype v2, rider page): the seller isn't there or the parcel isn't ready, or the rider can't go
+      // on. No money moves: a job whose fee was accepted is only handed to another rider by Cleer (rider-web 'decline').
+      const BEFORE: Record<string, [string, string, string]> = {
+        SELLER_NOT_READY: ['Seller not here, or parcel not ready', 'Your rider is waiting for you', 'Your rider is at the pickup and the parcel isn’t ready, or nobody is there. Get it ready, or call your rider.'],
+        RIDER_CANT_GO: ['Rider can’t do this job (bike broke down)', 'Your rider can’t do this job', 'Your rider can’t go on with this job. Cleer is arranging another rider and will contact you. Nothing has been paid out.'],
+      };
+      const before = BEFORE[(arg ?? '').toUpperCase()];
+      if (before) {
+        if (!['BOOKED', 'CREATED'].includes(s.status)) return 'This is for problems before pickup. Use “I couldn’t deliver” once you have the parcel.';
+        await appendDeliveryEvent(client, s, { type: 'ISSUE', source, actorId: actor, note: before[0] });
+        await createActivityRecord(client, s.sellerId, 'DELIVERY', before[1], before[2], s.agreementId);
+        await client.models.ExceptionCase.create({ kind: 'OTHER', severity: (arg ?? '').toUpperCase() === 'RIDER_CANT_GO' ? 'MEDIUM' : 'LOW', status: 'OPEN', agreementId: s.agreementId, userId: s.sellerId, summary: `Rider before pickup: ${before[0]}`,
+          suggestedAction: (arg ?? '').toUpperCase() === 'RIDER_CANT_GO'
+            ? 'The rider can’t go on. Hand the job back so the seller can choose another rider; the rider fee, if paid in, goes back to whoever paid it.'
+            : 'Call the seller. If the parcel can’t be ready today, agree a new pickup time with the rider, or hand the job back.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
+        return (arg ?? '').toUpperCase() === 'RIDER_CANT_GO' ? 'Thank you for telling us. Cleer will arrange another rider. Don’t collect the parcel.' : 'The seller has been told you are waiting. Wait 10 minutes. If it is still not ready, tap Help again.';
+      }
       const note = ({ '1': 'Buyer not answering', '2': 'Wrong address', '3': 'Item damaged', '4': 'Other problem' } as any)[arg ?? ''] ?? arg ?? 'Problem reported';
       await appendDeliveryEvent(client, s, { type: 'ISSUE', source, actorId: actor, note });
       // Both sides hear about it, and Cleer staff see it, not only the seller's feed.

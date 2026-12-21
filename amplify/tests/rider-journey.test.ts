@@ -56,6 +56,8 @@ test('a buyer who isn’t picking up gets a call from Cleer; other reasons don�
   const unreachable = returning('OUT_FOR_DELIVERY');
   const r = await quiet(() => applyRiderOp(unreachable.client(), unreachable.table('Shipment').get('s'), '6', 'UNREACHABLE', 'RIDER_WEB', KEY), said);
   assert.equal(r, RIDER_CALLING_BUYER);
+  // The call is kept in the proof chain: a trip back is only charged to a buyer Cleer itself tried to reach.
+  assert.ok(unreachable.rows('DeliveryEvent').some((e: any) => e.type === 'ADMIN_NOTE' && e.note === 'Cleer called the buyer'));
   const call = said.find(l => l.startsWith('[VOICE mock]'));
   assert.ok(call && call.includes('+2348030000142'), 'the buyer is called');
   assert.match(call!, /0 8 0 3 5 5 5 1 2 3 4/, 'with the rider’s number read out digit by digit');
@@ -63,6 +65,7 @@ test('a buyer who isn’t picking up gets a call from Cleer; other reasons don�
   const said2: string[] = [];
   await quiet(() => applyRiderOp(refused.client(), refused.table('Shipment').get('s'), '6', 'REFUSED', 'RIDER_WEB', KEY), said2);
   assert.ok(!said2.some(l => l.startsWith('[VOICE mock]')), 'a refusal is not a reason to call');
+  assert.ok(!refused.rows('DeliveryEvent').some((e: any) => e.type === 'ADMIN_NOTE'));
   // A buyer whose number isn't verified is never called.
   const unverified = returning('OUT_FOR_DELIVERY');
   unverified.seed('User', { id: 'buyer', firstName: 'Tunde', phoneNumber: '+2348030000142', isPhoneVerified: false });
@@ -150,4 +153,19 @@ test('RWA-Everyone: buyer and seller see each rider step in the timeline, and wh
   // The proof chain still holds with the new steps in it.
   const { verifyChain } = await import('../functions/shared/proof-chain');
   assert.deepEqual(verifyChain(db.rows('DeliveryEvent')), { ok: true });
+});
+
+test('before pickup the rider can say the seller isn’t ready, or that they can’t do the job; nothing is paid or moved', async () => {
+  const db = returning('BOOKED');
+  const r1 = await quiet(() => applyRiderOp(db.client(), db.table('Shipment').get('s'), '4', 'SELLER_NOT_READY', 'RIDER_WEB', KEY));
+  assert.match(r1, /The seller has been told you are waiting/);
+  const r2 = await quiet(() => applyRiderOp(db.client(), db.table('Shipment').get('s'), '4', 'RIDER_CANT_GO', 'RIDER_WEB', KEY));
+  assert.match(r2, /Cleer will arrange another rider/);
+  assert.equal(db.table('Shipment').get('s')!.status, 'BOOKED', 'the job stays as it was until Cleer hands it back');
+  assert.deepEqual(db.rows('DeliveryEvent').map((e: any) => e.note), ['Seller not here, or parcel not ready', 'Rider can’t do this job (bike broke down)']);
+  assert.ok(db.rows('ExceptionCase').some((c: any) => /Hand the job back/.test(c.suggestedAction)));
+  assert.equal(db.rows('Payout').length, 0);
+  // Once the parcel is collected, these are not the right buttons.
+  const later = returning('PICKED_UP');
+  assert.match(await quiet(() => applyRiderOp(later.client(), later.table('Shipment').get('s'), '4', 'RIDER_CANT_GO', 'RIDER_WEB', KEY)), /problems before pickup/);
 });
