@@ -197,9 +197,9 @@ class BankCheckRoute extends GoRouteData with $BankCheckRoute {
   const BankCheckRoute({this.redirectTo});
   final String? redirectTo;
   @override
-  Widget build(BuildContext context, GoRouterState state) => BankCheckScreen(
+  Widget build(BuildContext context, GoRouterState state) => DeferredScreen(load: abroad_signup.loadLibrary, builder: () => abroad_signup.BankCheckScreen(
     onDone: () => SecureDeviceRoute(redirectTo: redirectTo).go(context),
-  );
+  ));
 }
 
 class SecureDeviceRoute extends GoRouteData with $SecureDeviceRoute {
