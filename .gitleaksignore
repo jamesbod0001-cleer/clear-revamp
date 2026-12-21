@@ -7,3 +7,6 @@ e15971670f18bfad52f637a80282ae3f5cf4ece6:amplify/functions/shared/wa-bot/voice-d
 # A made-up webhook verify token in the vendor assistant's handler test (not a real secret; the test sets and reads it itself).
 32be5b15fe9fb2b05c1484e6075cea72486e49c5:amplify/tests/vendor-ai-handler.test.ts:generic-api-key:8
 32be5b15fe9fb2b05c1484e6075cea72486e49c5:amplify/tests/vendor-ai-handler.test.ts:generic-api-key:17
+# Two CocoaPods checksums in the iOS lock file (hashes of pod specs written by `pod install`, not secrets).
+e7789900c51f159121e081d7d053ecc749af6e54:apps/cleer_user/ios/Podfile.lock:generic-api-key:174
+e7789900c51f159121e081d7d053ecc749af6e54:apps/cleer_user/ios/Podfile.lock:generic-api-key:191
