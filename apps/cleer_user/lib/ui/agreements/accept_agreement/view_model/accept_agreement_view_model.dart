@@ -2,6 +2,7 @@ import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.da
 import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show pendingCourierQuoteProvider, acceptCourierProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_notices.dart' show showAcceptDeliveryProblem;
+import 'package:cleer/ui/kyc/widgets/limit_mid_screen.dart' show acceptOverLimitProvider;
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -84,6 +85,8 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
         .joinAgreement(shortCode, options: {
           if (courier?.confirmed == true) 'parcelConfirmed': true,
           if (courier?.offer != null) 'courier': Map.of(courier!.offer!)..remove('label'),
+          // Edge-Limit-Mid: the seller chose to accept over their limit, with their payout held.
+          if (ref.read(acceptOverLimitProvider(shortCode))) 'acceptOverLimit': true,
         });
     return joinAgreementResult.fold(
       (agreementId) async {
@@ -132,7 +135,7 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
   /// can choose delivery. Returns the deal id to choose on, or null when delivery is already chosen.
   Future<String?> claimForDeliveryChoice({PayoutDestination? payout}) async {
     if (payout == null) throw const DataFailure.unknown(message: 'Choose your own payout bank before accepting.');
-    final r = await acceptBuyerInvitation(ref, shortCode, payout);
+    final r = await acceptBuyerInvitation(ref, shortCode, payout, acceptOverLimit: ref.read(acceptOverLimitProvider(shortCode)));
     return r['chooseDelivery'] == true ? r['agreementId'] as String? : null;
   }
 
@@ -158,7 +161,7 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
           throw const DataFailure.unknown(
             message: 'Choose your own payout bank before accepting.',
           );
-        final accepted = await acceptBuyerInvitation(ref, shortCode, payout);
+        final accepted = await acceptBuyerInvitation(ref, shortCode, payout, acceptOverLimit: ref.read(acceptOverLimitProvider(shortCode)));
         if (accepted['accepted'] == true) {
           final result = await ref
               .read(agreementUseCaseProvider.notifier)

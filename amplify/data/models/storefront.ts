@@ -22,6 +22,9 @@ export const Storefront = a.model({
   offerPickup: a.boolean(),
   // Autopilot: items with no stock left are hidden from the shop page instead of showing as sold out.
   hideSoldOut: a.boolean(),
+  // Biz-Bookings (shared/booking-no-show.ts): true = new bookings carry no no-show claim (nor the late-cancel share).
+  // Public, because customers see the terms before they book. Set only through storefront-action update.
+  bookingNoShowOff: a.boolean(),
   whatsapp: a.string(),
   instagram: a.string(),
   deliveryInfo: a.string(),   // About tab: how the shop delivers

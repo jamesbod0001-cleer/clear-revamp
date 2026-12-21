@@ -224,6 +224,12 @@ test('product rules match across backend, web and app', async () => {
     assert.equal(hours('cancelRequestReply'), RULES.cancellation.requestReplyMs);
     assert.equal(hours('passwordResetReleaseWait'), RULES.security.passwordResetReleaseWaitMs);
     assert.equal(num('referralReward'), RULES.referral.reward);
+    // At the door (door-outcome.ts): the 24-hour "late" rule and both refusal reason lists.
+    const doorRules = await import('./door-outcome');
+    assert.equal(hours('refusalLateAfter'), doorRules.LATE_REFUSAL_AFTER_MS);
+    const list = (name: string) => JSON.parse((new RegExp(`${name} = (\\[[^\\]]*\\])`).exec(dart)?.[1] ?? '[]').replace(/'/g, '"'));
+    assert.deepEqual(list('refusalSellerFault'), [...doorRules.SELLER_FAULT_REFUSALS]);
+    assert.deepEqual(list('refusalBuyerChoice'), [...doorRules.BUYER_CHOICE_REFUSALS]);
     assert.equal(/walletEnabled = (\w+)/.exec(dart)?.[1], String(RULES.walletEnabled));
     assert.equal(RULES.walletEnabled, false);
 });

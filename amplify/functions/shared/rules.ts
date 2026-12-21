@@ -114,6 +114,10 @@ export const RULES = {
     serviceAutoReleaseAfterBookingMs: 2 * H,
     // A booked customer who doesn't come (shared/booking-no-show.ts). Mirror: CleerRules.bookingNoShow*.
     bookingNoShowPercent: 30, bookingNoShowWaitMs: 30 * 60_000,
+    // Biz-Bookings: each seller can turn the no-show claim off for new bookings (Storefront.bookingNoShowOff).
+    // Svc-6: the customer's 4-digit service code. Shown only to them; the seller types it when the work is done.
+    // Five wrong tries lock it for serviceCodeLockMs. A code lasts serviceCodeValidMs, then a new one is made.
+    serviceCodeAttempts: 5, serviceCodeLockMs: 30 * 60_000, serviceCodeValidMs: 72 * H,
   },
   // Pay codes (Pay via Cleer button, QR and typed code). The limits and thresholds are examples for the risk team to set.
   // Mirror: CleerRules.payCode* (packages/cleer_core/lib/config/cleer_rules.dart). Logic: shared/pay-code-guard.ts.
@@ -161,7 +165,15 @@ export const RULES = {
   // parcel back (shared/rider-trip-back.ts; CEO, 21 Dec 2026). riderTripBack: the deal then settles at once: the seller
   // gets the trip back (the deal's delivery fee, or the rider fee they paid) from the held money and the buyer the rest.
   // A buyer who refused it in person, a wrong address or a problem with the item stays with staff.
-  deliveryReturns: { riderTripBack: true },
+  // Failed deliveries with the seller's own rider (CEO, 21 Dec 2026, for impatient sellers and riders: short fixed
+  // waits that end in something happening, never in waiting for staff). doorWaitMs: the rider waits at the buyer's door
+  // this long before "Buyer not picking up" opens. maxAttempts: delivery attempts in all; after the last failure the
+  // parcel goes back. returnCodeWaitMs: a seller who isn't there or won't give the return code for this long after the
+  // rider arrives; the rider's location at the seller's address then confirms the return. returnNearM: how close that is.
+  // returnStuckMs / returnLostMs: a return not confirmed by then alerts the rider, seller and staff, then is treated as lost.
+  // freeRedeliveryKm / redeliveryExtraShare: going again from further away costs the buyer this share of the delivery fee.
+  deliveryReturns: { riderTripBack: true, doorWaitMs: 10 * 60_000, maxAttempts: 2, returnCodeWaitMs: 30 * 60_000, returnNearM: 300,
+    returnStuckMs: 2 * H, returnLostMs: 6 * H, freeRedeliveryKm: 3, redeliveryExtraShare: 0.5, extraPayWaitMs: 15 * 60_000 },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   // Cleer on WhatsApp (shared/wa-bot/assistant.ts, design boards WA-Chat-*). brand: the header on every button message;
@@ -276,6 +288,8 @@ export type CancelReason =
   | 'PROHIBITED'           // banned item listed by the seller
   | 'PARCEL_LOST'          // the courier lost the parcel (Edge-Del-Lost); the seller is paid from the courier's cover
   | 'CUSTOMER_NO_SHOW'     // a deposit order the customer never collected (Dep-7): the seller keeps the deposit, the rest goes back
+  | 'BUYER_REFUSED'        // the buyer refused the parcel at the door by their own choice (shared/door-outcome.ts): delivery spent is kept
+  | 'TRIP_NOT_MADE'        // the rider's second trip didn't happen: the buyer's extra goes back in full (rider-extra.ts)
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
@@ -302,6 +316,8 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
   PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
   CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
+  BUYER_REFUSED:       { feeToBuyer: false, recoverFromSeller: false, label: 'Refused at the door' },
+  TRIP_NOT_MADE:       { feeToBuyer: true,  recoverFromSeller: false, label: 'Second trip not made' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 

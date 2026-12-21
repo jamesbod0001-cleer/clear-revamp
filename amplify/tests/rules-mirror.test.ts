@@ -36,6 +36,7 @@ export const mirror = () => ({
     passwordResetReleaseWait: R.security.passwordResetReleaseWaitMs / MIN,
     underpaidTopUp: R.paymentIssues.underpaidTopUpMs / MIN, debitWatch: R.paymentIssues.debitWatchMs / MIN, reversalRepay: R.paymentIssues.reversalRepayMs / MIN,
     courierQuoteHold: R.delivery.quoteHoldMs / MIN,
+    bookingNoShowWait: R.orders.bookingNoShowWaitMs / MIN, serviceCodeLock: R.orders.serviceCodeLockMs / MIN, serviceCodeValid: R.orders.serviceCodeValidMs / MIN,
   },
   counts: {
     defaultDeliveryDays: R.cancellation.defaultDeliveryDays, internationalDeliveryDays: R.international.defaultDeliveryDays,
@@ -44,6 +45,7 @@ export const mirror = () => ({
     courierFindHours: R.delivery.courierFindMs / H,
     quietFromHour: R.comeBack.quietFromHour, quietToHour: R.comeBack.quietToHour, suggestionsPerDay: R.comeBack.suggestionsPerDay,
     lowStockAt: R.comeBack.lowStockAt, buyAgainCandidates: R.comeBack.buyAgainCandidates, buyAgainShown: R.comeBack.buyAgainShown,
+    bookingNoShowPercent: R.orders.bookingNoShowPercent, serviceCodeAttempts: R.orders.serviceCodeAttempts,
   },
 });
 

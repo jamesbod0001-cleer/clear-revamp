@@ -10,6 +10,9 @@ export const riderLang = (v: unknown): RiderLang => (RIDER_LANGS as readonly str
 const T: Record<RiderLang, Record<string, string>> = {
   en: {
     drop: 'Cleer job {ref}: deliver to {who}{address}.{call}',
+    moved: 'Cleer job {ref}: the buyer changed the address{km}. Deliver to {who}{address}.{call} Can’t go there? Reply NOADDRESS {ref}.',
+    moveWait: 'Cleer job {ref}: the buyer wants a new address{km} and pays {fee} extra first. Keep going to the first address until we text you.',
+    movePaid: 'Cleer job {ref}: the buyer paid the extra. Deliver to {who}{address}.{call} Can’t go there? Reply NOADDRESS {ref}.',
     first: 'Cleer job {ref}: pick up a parcel from {seller}{area}. Open: {link}',
     basic: 'Cleer job {ref}: pick up a parcel from {seller}{area}. Dial {ussd} · 1 Picked up · 5 At the gate · 3 Delivered (buyer’s code)',
     voice: 'This is Cleer. Delivery {ref}. Press 1 when you collect it, with the seller’s code. Press 5 at the buyer’s gate. Press 3 then the buyer’s 6-digit code when delivered.',
@@ -21,6 +24,9 @@ const T: Record<RiderLang, Record<string, string>> = {
   },
   pcm: {
     drop: 'Cleer work {ref}: carry am go give {who}{address}.{call}',
+    moved: 'Cleer work {ref}: buyer don change address{km}. Carry am go give {who}{address}.{call} You no fit go? Reply NOADDRESS {ref}.',
+    moveWait: 'Cleer work {ref}: buyer want new address{km}, e go pay {fee} extra first. Dey go the first address until we text you.',
+    movePaid: 'Cleer work {ref}: buyer don pay the extra. Carry am go give {who}{address}.{call} You no fit go? Reply NOADDRESS {ref}.',
     first: 'Cleer work {ref}: collect parcel from {seller}{area}. Open: {link}',
     basic: 'Cleer work {ref}: collect parcel from {seller}{area}. Dial {ussd} · 1 I don collect · 5 I dey gate · 3 E don deliver (buyer code)',
     voice: 'Na Cleer dey talk. Delivery {ref}. Press 1 when you collect am, with seller code. Press 5 for buyer gate. Press 3 then buyer 6-digit code when you don deliver.',
@@ -72,12 +78,12 @@ export const ussdCode = () => (process.env.USSD_CODE ?? '').trim();
  * One rider text with its blanks filled. `area` is the pickup area, e.g. "Allen Avenue, Ikeja" (optional). With no
  * `ussd` code, a basic phone is texted the SMS replies instead of a code to dial.
  */
-export function riderText(lang: unknown, key: 'first' | 'basic' | 'sms' | 'voice' | 'fee' | 'secured' | 'bank' | 'drop' | 'paid', v: { ref?: string; seller?: string; area?: string; link?: string; ussd?: string; fee?: string; who?: string; address?: string; call?: string; bank?: string }) {
+export function riderText(lang: unknown, key: 'first' | 'basic' | 'sms' | 'voice' | 'fee' | 'secured' | 'bank' | 'drop' | 'paid' | 'moved' | 'moveWait' | 'movePaid', v: { ref?: string; seller?: string; area?: string; link?: string; ussd?: string; fee?: string; who?: string; address?: string; call?: string; bank?: string; km?: string }) {
   const l = riderLang(lang);
   const fill: Record<string, string> = {
     ref: v.ref ?? '', seller: v.seller || (l === 'en' ? 'the seller' : l === 'pcm' ? 'the seller' : '…'), area: v.area ? `, ${v.area}` : '',
     link: v.link ?? '', ussd: v.ussd ?? '', fee: v.fee ?? '',
-    who: v.who ?? '', address: v.address ?? '', call: v.call ?? '', bank: v.bank ?? '',
+    who: v.who ?? '', address: v.address ?? '', call: v.call ?? '', bank: v.bank ?? '', km: v.km ?? '',
   };
   if (key === 'basic' && !fill.ussd) key = 'sms';
   const ref = key === 'voice' ? String(v.ref ?? '').split('').join(' ') : fill.ref;

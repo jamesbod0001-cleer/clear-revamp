@@ -2,7 +2,7 @@ import { deliveryUnderWay, isActive, kindOf, courierName } from './delivery-rule
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { bookingLateCancelReason, bookingNoShowPercent, isLateBookingSettlement } from './booking-no-show';
 import { invitationClaimCondition, invitationAssignmentError } from './invitation-claim';
-import { assertWithinLimit } from './limits';
+import { checkSellerLimit, recordOverLimitAcceptance } from './over-limit-hold';
 import { createActivityRecord } from './activity.utils';
 import { fail, isParticipant } from './auth.utils';
 import { formatCurrency } from './currency.utils';
@@ -16,6 +16,7 @@ import { updateAgreementIfStatus } from './conditional-update';
 import { listAll } from './list-all';
 import { updateAgreementIf } from './conditional-update';
 import { sendPendingAgreementReminder } from './agreement-reminder';
+import { acceptSoonDue, remindSellerToAccept } from './deal-nudges';
 import { holdRelease } from './dispute-holds';
 import { nameMatchScore, NAME_MATCH_AUTO } from './name-match';
 import { proposalView } from './price-proposal';
@@ -443,8 +444,10 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
     return { legacy: true, agreementId: a.id };
   }
   let accepted = a;
+  let overLimit: Awaited<ReturnType<typeof checkSellerLimit>> = null;
   if (!resume) {
-    await assertWithinLimit(client, sub, itemAmountOf(a));
+    // Over the daily limit, the seller may accept anyway (Edge-Limit-Mid): their payout then waits for the part over.
+    overLimit = await checkSellerLimit(client, sub, a, p.acceptOverLimit === true);
     // Pay to a bank account: the money can only go to the account the buyer named, so the seller's choice never replaces it.
     const named = a.payoutLocked ? { accountNumber: String(a.recipientAccountNumber ?? ''), bankCode: String(a.recipientBankCode ?? '') } : null;
     const chosen = { accountNumber: String(p.payoutAccountNumber ?? named?.accountNumber ?? ''), bankCode: String(p.payoutBankCode ?? named?.bankCode ?? '') };
@@ -465,6 +468,7 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
     const r = await client.graphql({ query: 'mutation AcceptBuyerInvitation($input: UpdateAgreementInput!, $condition: ModelAgreementConditionInput) { updateAgreement(input: $input, condition: $condition) { id } }', variables: { input: patch, condition: invitationClaimCondition(a) } });
     if (r.errors?.length || !r.data?.updateAgreement?.id) fail('CHANGED', 'This agreement changed. Refresh before accepting.');
     accepted = { ...a, ...patch };
+    if (overLimit) await recordOverLimitAcceptance(client, sub, a, overLimit);
   }
   if (accepted.disbursementType === 'MILESTONES') {
     const milestones = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
@@ -626,7 +630,12 @@ export async function sweepCancellations(client: any) {
   for (const a of await byStatus('AWAITING_RECIPIENT')) {
     if (a.initiatorRole !== 'SENDER') continue;
     const acceptBy = a.acceptBy ? Date.parse(a.acceptBy) : Date.parse(a.createdAt) + C.acceptMs;
-    if (now < acceptBy) { await remindToChooseDelivery(client, a, acceptBy, now); continue; }
+    if (now < acceptBy) {
+      await remindToChooseDelivery(client, a, acceptBy, now);
+      // A seller who hasn't accepted a buyer's order is reminded once, 12 hours before it ends (deal-nudges.ts).
+      if (acceptSoonDue(a, acceptBy, now)) await remindSellerToAccept(client, a, acceptBy, now).catch(() => undefined);
+      continue;
+    }
     // One deal whose payment cannot be read is left for the next run and reported; it must not stop the deals after it.
     let paid: boolean;
     try { paid = !!(await successfulCharge(client, a.id)); } catch (error) { unread.push(new Error(`Payment lookup failed for agreement ${a.id}: ${(error as Error)?.message ?? error}`)); continue; }

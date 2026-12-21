@@ -81,6 +81,62 @@ export function inviteTemplate(source: Record<string, string | undefined> = proc
   };
 }
 
+/**
+ * A buyer starts a deal in the chat with a seller who is not on Cleer: the seller is told once. Never the buyer's
+ * invite above ("Cleer holds your payment" is for the one paying). Rules:
+ * - one invite per deal, ever (claimed before sending: a retry or a second tap sends nothing);
+ * - at most SELLER_INVITE.perPhoneDay invites a day to any one number, from all buyers, and the buyer's own daily cap;
+ * - never to a number that said STOP to Cleer (the chat's STOP lists), and every invite says how to opt out.
+ * The template (WHATSAPP_SELLER_INVITE_TEMPLATE, `cleer_seller_invite`, Utility, not yet approved: docs/WHATSAPP-TERMII.md):
+ *   "Hi, {{1}} wants to pay you {{2}} for {{3}} on Cleer. The money is held safely until the buyer has the item.
+ *
+ *    See the deal: {{4}}
+ *
+ *    Reply STOP to opt out."
+ * Without it, a text message.
+ */
+export const SELLER_INVITE = { perPhoneDay: 2 } as const;
+export interface SellerInviteDeps {
+  hasAccount(phone: string): Promise<boolean>;
+  sendSms(phone: string, text: string): Promise<unknown>;
+  limit(name: string, subject: string, max: number, windowSec: number): Promise<boolean>;
+  /** True the first time this key is seen (WaStore.claim). */
+  claim(key: string): Promise<boolean>;
+  /** The number said STOP to Cleer (WAQUIET# for a connected number, SHOPSTOP# for any other). */
+  stopped(phone: string): Promise<boolean>;
+  template?(phone: string, data: Record<string, string>): Promise<unknown>;
+}
+const money = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
+export function sellerInviteSms(buyer: string, item: string, amount: number, link: string) {
+  return `Cleer: ${one(buyer, 20)} wants to pay you ${money(amount)} for ${one(item, 40)}. The money is held safely until delivery. See it: ${link} To opt out, send STOP to Cleer on WhatsApp.`;
+}
+export async function inviteSellerToDeal(deps: SellerInviteDeps, input: { buyerId: string; dealId: string; phone: string; buyer: string; item: string; amount: number; link: string }): Promise<InviteChannel> {
+  if (!/^\+[1-9]\d{7,14}$/.test(input.phone) || !(input.amount > 0)) return 'none';
+  try { if (await deps.hasAccount(input.phone)) return 'app'; } catch { /* still invite */ }
+  try { if (await deps.stopped(input.phone)) return 'none'; } catch { return 'none'; }
+  // The deal's one invite is claimed before the daily caps are counted, so a repeat never uses up a number's allowance.
+  if (!(await deps.claim(`seller-invite:${input.dealId}`))) return 'none';
+  if (!(await deps.limit('sellerInvitePhone', input.phone, SELLER_INVITE.perPhoneDay, 86_400))) return 'none';
+  if (!(await deps.limit('dealInvite', input.buyerId, DEAL_INVITE.perSenderDay, 86_400))) return 'none';
+  const buyer = one(input.buyer, 30) || 'A buyer', item = one(input.item, 60) || 'an item';
+  if (deps.template) {
+    try { await deps.template(input.phone, { '1': buyer, '2': money(input.amount), '3': item, '4': input.link }); return 'whatsapp'; }
+    catch (e) { console.warn('seller invite template failed', String((e as Error)?.message ?? e).slice(0, 80)); }
+  }
+  try { await deps.sendSms(input.phone, sellerInviteSms(buyer, item, input.amount, input.link)); return 'sms'; }
+  catch { return 'none'; }
+}
+
+/** What the buyer is told after their deal is made and the seller was (or wasn't) told. */
+export function sellerInviteLine(channel: InviteChannel, who: string) {
+  switch (channel) {
+    case 'whatsapp': return `✅ *Sent to ${who} on WhatsApp.* I’ll tell you here when they accept.`;
+    case 'sms': return `✅ *Sent to ${who} by text message.* I’ll tell you here when they accept.`;
+    case 'app': return `✅ *${who} is on Cleer, so we told them in the app.* I’ll tell you here when they accept.`;
+    default: return `*Share the deal link above with ${who}.* I’ll tell you here when they accept.`;
+  }
+}
+
 /** What the seller is told after the deal is made. */
 export function inviteLine(channel: InviteChannel, who: string, sellerMade: boolean) {
   const after = sellerMade ? 'I’ll tell you here when they pay.' : 'I’ll tell you here when they accept.';

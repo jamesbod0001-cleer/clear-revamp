@@ -1,4 +1,7 @@
 import 'package:cleer_admin/ui/pages/vendor_ai_page.dart';
+import 'package:cleer_admin/ui/pages/search_page.dart';
+import 'package:cleer_admin/ui/pages/stores_page.dart';
+import 'package:cleer_admin/ui/pages/whatsapp_sales_page.dart';
 import 'package:cleer_admin/ui/pages/notices_page.dart';
 import 'package:cleer_admin/ui/pages/pay_codes_page.dart';
 import 'package:cleer_admin/ui/pages/customers_page.dart';
@@ -15,6 +18,7 @@ import 'package:cleer_admin/ui/pages/support_page.dart';
 import 'package:cleer_admin/ui/pages/team_page.dart';
 import 'package:cleer_admin/ui/pages/transactions_page.dart';
 import 'package:cleer_admin/ui/pages/verification_page.dart';
+import 'package:cleer_admin/ui/pages/integrity_page.dart';
 import 'package:cleer_admin/ui/shell.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +37,7 @@ class NavItem {
     '/deliveries' => ['delivery.manage', 'risk.manage'].any(session.can),
     '/vendor-ai' => session.role == 'SUPER_ADMIN' && session.can('team.manage'),
     '/team' => ['team.manage', 'audit.read'].any(session.can),
+    '/stores' => ['customers.read', 'account.actions', 'risk.manage'].any(session.can),
     _ => permission == null || session.can(permission!),
   };
 }
@@ -44,9 +49,12 @@ final navItems = [
   NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read', group: 'Customers'),
   NavItem('/support', 'Support', Icons.support_agent, 'support.reply', group: 'Customers'),
   NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply', group: 'Customers'),
+  NavItem('/stores', 'Sellers & stores', Icons.storefront_outlined, 'customers.read', group: 'Customers'),
   NavItem('/transactions', 'Transactions', Icons.swap_horiz, null, group: 'Money & deals'),
   NavItem('/cancellations', 'Cancellations', Icons.undo, 'refund.issue', group: 'Money & deals'),
+  NavItem('/whatsapp-sales', 'WhatsApp sales', Icons.chat_outlined, null, group: 'Money & deals'),
   NavItem('/verification', 'ID & business checks', Icons.badge_outlined, 'kyc.review', group: 'Checks & deliveries'),
+  NavItem('/integrity', 'Identity integrity', Icons.phonelink_lock_outlined, 'kyc.review', group: 'Checks & deliveries'),
   NavItem('/deliveries', 'Deliveries', Icons.local_shipping_outlined, 'delivery.manage', group: 'Checks & deliveries'),
   NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
   NavItem('/pay-codes', 'Pay codes', Icons.qr_code_2, 'risk.manage', group: 'Risk'),
@@ -81,7 +89,11 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
               GoRoute(path: ':id', builder: (_, s) => DisputeDetailPage(id: s.pathParameters['id']!)),
             ]),
             GoRoute(path: '/cancellations', builder: (_, __) => CancellationsPage()),
+            GoRoute(path: '/whatsapp-sales', builder: (_, __) => const WhatsAppSalesPage()),
+            GoRoute(path: '/stores', builder: (_, __) => const StoresPage()),
+            GoRoute(path: '/search', builder: (_, s) => SearchPage(query: s.uri.queryParameters['q'] ?? '')),
             GoRoute(path: '/verification', builder: (_, __) => VerificationPage()),
+            GoRoute(path: '/integrity', builder: (_, __) => const IntegrityPage()),
             GoRoute(path: '/support', builder: (_, __) => SupportPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => SupportThreadPage(id: s.pathParameters['id']!)),
             ]),

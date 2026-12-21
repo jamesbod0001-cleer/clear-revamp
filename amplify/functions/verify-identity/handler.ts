@@ -10,6 +10,7 @@ import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { verifyIdentityRequest } from '../shared/identity-verification-flow';
+import { previewIdentityRequest } from '../shared/identity-preview';
 import { settleNumberMove } from '../shared/number-recovery';
 import { proveByFace } from '../shared/takeover-lock';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
@@ -48,6 +49,14 @@ export const handler = async (event: any) => {
     if (!obj.Body || (obj.ContentLength ?? 0) > 5 * 1024 * 1024) fail('IDENTITY_BAD_INPUT', 'Take a smaller, clear selfie and try again.');
     return Buffer.from(await obj.Body.transformToByteArray());
   };
+  // "Is this you?" before the selfie: a masked lookup only (shared/identity-preview.ts). App callers only.
+  if (!wa && event.fieldName === 'previewIdentity') {
+    return previewIdentityRequest(client, sub, event.arguments, {
+      pepper: env.NIN_PEPPER, previousPepper: process.env.NIN_PEPPER_PREVIOUS, provider: getIdentityProvider,
+      store: db, table: process.env.ACCOUNT_SECURITY_TABLE,
+      alert: (code, status, detail) => logger.error(code, { status, detail }),
+    });
+  }
   // Someone locked out after a bank change from a new phone proves who they are with the account's own ID and a selfie.
   if (event.arguments.purpose === 'UNLOCK') {
     return proveByFace(client, sub, event.arguments, { pepper: env.NIN_PEPPER, previousPepper: process.env.NIN_PEPPER_PREVIOUS, readSelfie, provider: getIdentityProvider });

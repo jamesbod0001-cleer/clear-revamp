@@ -126,7 +126,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         // Configuration for Android devices
                         GCMMessage: {
                             Action: 'OPEN_APP',
-                            Title: 'Cleer',
+                            Title: push.title,
                             Body: push.body,
                             Data: {
                                 route,
@@ -139,7 +139,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         // Configuration for Apple iOS devices
                         APNSMessage: {
                             Action: 'OPEN_APP',
-                            Title: 'Cleer',
+                            Title: push.title,
                             Body: push.body,
                             Data: {
                                 route,

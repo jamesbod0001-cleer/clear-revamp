@@ -16,7 +16,7 @@ export const Place = a.customType({
 
 /** Buyer's 6-digit code, keyed and hashed, in a table no participant can read. The seller enters it at handover. */
 export const HandoverCode = a.model({
-  id: a.id().required(), // the shipment id (the rider pickup code's row: `<shipment id>:pickup`)
+  id: a.id().required(), // the shipment id (the rider pickup code's row: `<shipment id>:pickup`; a buyer's new address: `<shipment id>:newaddr`)
   hash: a.string().required(),
   /** The code sealed with the server's key (shared/handover-code.ts), so the same code can be shown again. Never sent as-is. */
   sealed: a.string(),

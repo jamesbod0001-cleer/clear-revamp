@@ -2,7 +2,11 @@ import { lockedHostedCheckout } from '../shared/hosted-checkout-lock';
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
-import { courierName, courierOfferRefusal } from '../shared/delivery-rules';
+import { courierName, courierOfferRefusal, refusalFor, moveShipment } from '../shared/delivery-rules';
+import { acceptPart } from '../shared/door-outcome';
+import { appendDeliveryEvent } from '../shared/proof-chain';
+import { createActivityRecord } from '../shared/activity.utils';
+import { plainMoney } from '../shared/currency.utils';
 import { callerContact } from '../shared/caller-contact';
 import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
@@ -275,6 +279,24 @@ export const handler = async (event: any): Promise<string> => {
       if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
       if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs, floorMs), sub))) fail('CHANGED');
       return JSON.stringify({ id: agreement.id });
+    }
+    // "What arrived?": the buyer accepts some of the items at the door (shared/door-outcome.ts). The same PIN or
+    // password as a full release; the payout waits the full release pause, so the seller sees the split first.
+    case 'acceptPart': {
+      await refuseWhileLocked(sub);
+      return JSON.stringify(await acceptPart(client, sub, input, {
+        approve: (s, i) => requireReleaseApproval(client, s, i, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) }),
+        releaseAt: async (s) => {
+          const floorMs = releaseWaitMs(false);
+          const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(s), { release: { coolOffMs: floorMs }, security: RULES.security });
+          return new Date(now + Math.max(coolOffMs, floorMs)).toISOString();
+        },
+        refusal: (a, shipment) => refusalFor({ action: 'acceptPart', role: 'BUYER', actor: sub, agreement: a, shipment }),
+        moveShipment: async (s) => { await moveShipment(client, s, 'CONFIRMED', { confirmedAt: new Date(now).toISOString(), ...(s.deliveredAt ? {} : { deliveredAt: new Date(now).toISOString() }) }); },
+        event: async (s, note) => { await appendDeliveryEvent(client, s, { type: 'BUYER_CONFIRMED', source: 'BUYER_APP', actorId: sub, note }); },
+        tell: async (userId, heading, body, a, key) => { await createActivityRecord(client, userId, 'PAYMENT', heading, body, a.id, undefined, a.description, key); },
+        naira: (n) => plainMoney(n, 'NGN'),
+      }));
     }
     case 'updateAgreement': return applyAgreementUpdate(input, sub, now);
     case 'createAgreement': {

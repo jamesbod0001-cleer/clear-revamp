@@ -118,8 +118,11 @@ class DeskRow {
     this.customer,
     this.deposit,
     this.terms,
+    this.noShowMinutes,
   });
   final String id, code, kind, item;
+  /// A booking the customer agreed no-show terms for: minutes after the start before it can be claimed. Null: none.
+  final int? noShowMinutes;
   final DateTime at;
   final String? customer, terms;
   final double amount;
@@ -147,6 +150,7 @@ class DeskRow {
         },
         deposit: (j['deposit'] as num?)?.toDouble(),
         terms: j['terms'] as String?,
+        noShowMinutes: (j['noShowMinutes'] as num?)?.toInt(),
       );
 }
 

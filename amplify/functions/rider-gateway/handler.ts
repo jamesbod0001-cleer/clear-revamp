@@ -11,6 +11,7 @@ import { riderWebAction, riderWebPage, riderMessage, type RiderPayeeDeps } from 
 import { applyRiderOp } from '../shared/rider-ops';
 import { riderChatOp, type RiderChatRequest } from '../shared/rider-chat-ops';
 import { bookFundedRiderShipment } from '../shared/rider-payments';
+import { moveOpen } from '../shared/rider-new-address';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { getBaseUrl, resolveAccountName, tokenFromProcessEnv } from '../shared/flutterwave.client';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
@@ -84,12 +85,12 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const s = active.length === 1 ? active[0] : null;
     if (parts.length === 0) {
       // Several jobs: pick one by its number in the list, not by typing a 6-character reference.
-      return m.ussdReply(s ? ussdMenu(s) : `Choose a delivery:\n${active.map((a, i) => `${i + 1}. ${a.riderRef}`).join('\n')}`, false);
+      return m.ussdReply(s ? ussdMenu(s, await moveOpen(client, s.id)) : `Choose a delivery:\n${active.map((a, i) => `${i + 1}. ${a.riderRef}`).join('\n')}`, false);
     }
     const [first, ...rest] = s ? parts : parts.slice(1);
     const target = s ?? active[Number(parts[0]) - 1] ?? active.find(a => a.riderRef === parts[0].toUpperCase());
     if (!target) return m.ussdReply('Delivery not found.', true);
-    if (first === undefined) return m.ussdReply(ussdMenu(target), false);
+    if (first === undefined) return m.ussdReply(ussdMenu(target, await moveOpen(client, target.id)), false);
     if (first === '6' && !rest[0]) return m.ussdReply('Why?\n1. Buyer not picking up\n2. Buyer refused\n3. Wrong address\n4. Problem with item', false);
     if (first === '6') return m.ussdReply(await apply(target, '6', ({ '1': 'UNREACHABLE', '2': 'REFUSED', '3': 'WRONG_ADDRESS', '4': 'ITEM_PROBLEM' } as any)[rest[0]] ?? '', src), true);
     if (first === '1' && !rest[0] && target.pickupCodeHash && target.status === 'BOOKED') return m.ussdReply('Type the seller’s 4-digit pickup code', false);
@@ -109,7 +110,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       const ref = (target.riderRef ?? '').split('').join(' ');
       const prompt = target.status === 'RETURNING'
         ? `This is Cleer. Delivery ${ref}. Press 7 if the buyer called and you are going again. Press 8 then the seller’s 4-digit code then hash when the parcel is back with the seller.`
-        : riderText(target.riderLang, 'voice', { ref });
+        : riderText(target.riderLang, 'voice', { ref }) + (await moveOpen(client, target.id) ? ' The buyer changed the address. Press 9 if you can’t go there, and deliver to the first address.' : '');
       return m.voiceMenu ? m.voiceMenu(prompt, selfUrl) : { statusCode: 200, body: '' };
     }
     const res = await apply(target, msg.text[0], msg.text.slice(1).replace('#', ''), src);
@@ -120,7 +121,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
   const t = msg.text.trim().toUpperCase().split(/\s+/);
   let target, op, arg;
   {
-    const cmd = { PICKUP: '1', ONWAY: '2', DELIVERED: '3', PROBLEM: '4', GATE: '5', FAILED: '6', AGAIN: '7', RETURNED: '8' }[t[0] as string];
+    const cmd = { PICKUP: '1', ONWAY: '2', DELIVERED: '3', PROBLEM: '4', GATE: '5', FAILED: '6', AGAIN: '7', RETURNED: '8', NOADDRESS: '9' }[t[0] as string];
     target = active.find(a => a.riderRef === t[1]) ?? (!t[1] && active.length === 1 ? active[0] : undefined);
     op = cmd; arg = t.slice(2).join(' ');
   }
@@ -132,8 +133,10 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
 const apply = (s: any, op: string, arg: string | undefined, source: string) => applyRiderOp(client, s, op, arg, source, env.HANDOVER_CODE_KEY);
 
 /** The USSD menu for one delivery: what the rider can do at this step. */
-function ussdMenu(s: any) {
+function ussdMenu(s: any, moved = false) {
+  // The buyer changed the address before the first try: the rider can say no (step 9) and deliver to the first one.
+  const no = moved ? `\n9. Can’t go to new address` : '';
   if (s.status === 'RETURNING') return `Cleer job ${s.riderRef}\n7. Buyer called, go again\n8. Back with the seller\n4. Problem`;
-  if (s.status === 'BOOKED') return `Cleer job ${s.riderRef}\n1. Picked up\n4. Problem`;
-  return `Cleer job ${s.riderRef}\n5. At the gate\n3. Delivered\n6. Couldn’t deliver\n2. On the way\n4. Problem`;
+  if (s.status === 'BOOKED') return `Cleer job ${s.riderRef}\n1. Picked up${no}\n4. Problem`;
+  return `Cleer job ${s.riderRef}\n5. At the gate\n3. Delivered\n6. Couldn’t deliver${no}\n2. On the way\n4. Problem`;
 }

@@ -37,11 +37,14 @@ export function withPreference(raw: unknown, change: Partial<Record<Notification
   return { ...notificationPreferences(raw), ...reminderPreferences(raw), hideDetails: pushDetailsHidden(raw), ...change };
 }
 
+/** Every push is titled "Cleer": no amount or deal detail shows in the title on a lock screen (DESIGN-SCREENS-STATUS). */
+export const PUSH_TITLE = 'Cleer';
+
 /**
  * What a push carries: the words on the lock screen and the fields the app reads when it is opened. With details
  * hidden it says only that there is an update, and carries no amount or description for a preview to show.
  */
 export function pushContent(activity: { heading?: unknown; supportingText?: unknown; formattedAmount?: unknown; description?: unknown }, hidden: boolean) {
-  if (hidden) return { body: 'You have an update', formattedAmount: '', description: '' };
-  return { body: pushText(activity.heading, activity.supportingText), formattedAmount: String(activity.formattedAmount || ''), description: String(activity.description || '') };
+  if (hidden) return { title: PUSH_TITLE, body: 'You have an update', formattedAmount: '', description: '' };
+  return { title: PUSH_TITLE, body: pushText(activity.heading, activity.supportingText), formattedAmount: String(activity.formattedAmount || ''), description: String(activity.description || '') };
 }

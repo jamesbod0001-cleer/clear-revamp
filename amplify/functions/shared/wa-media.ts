@@ -1,6 +1,6 @@
 import { metaWhatsAppConfig } from './meta-whatsapp';
 import { VOICE_NOTE } from './speech';
-import type { WhatsAppAudio } from './whatsapp-support';
+import type { WhatsAppAudio, WhatsAppPhoto } from './whatsapp-support';
 
 /**
  * Fetching a WhatsApp voice note (Svc-9). Only from the provider's own media hosts, over https, never following a
@@ -56,4 +56,30 @@ export async function fetchWhatsAppAudio(audio: WhatsAppAudio, source: Env = pro
   }
   const file = await get(audio.url, {}, request);
   return { bytes: await readCapped(file), mime: String(audio.mime ?? file.headers.get('content-type') ?? 'audio/ogg') };
+}
+
+/** A photo's bytes (a seller adding a shop item), from the provider's media hosts only, at most `maxBytes`. Throws PHOTO_UNAVAILABLE. */
+export async function fetchWhatsAppPhoto(photo: WhatsAppPhoto, maxBytes: number, source: Env = process.env, request: typeof fetch = fetch): Promise<{ bytes: Buffer; mime: string }> {
+  const capped = async (r: Response) => {
+    if (Number(r.headers.get('content-length') ?? '0') > maxBytes) fail('PHOTO_UNAVAILABLE');
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (!bytes.length || bytes.length > maxBytes) fail('PHOTO_UNAVAILABLE');
+    return bytes;
+  };
+  const load = async (url: string, headers: Record<string, string>) => {
+    try { const r = await request(url, { method: 'GET', redirect: 'error', headers, signal: AbortSignal.timeout(8000) }); if (r.ok) return r; } catch { /* below */ }
+    return fail('PHOTO_UNAVAILABLE');
+  };
+  if (photo.provider === 'meta') {
+    const c = metaWhatsAppConfig(source);
+    if (!/^\d{1,40}$/.test(photo.mediaId)) fail('PHOTO_UNAVAILABLE');
+    const version = /^\/(v\d+\.0)\//.exec(new URL(c.url).pathname)![1];
+    const auth = { Authorization: `Bearer ${c.token}` };
+    const info: any = await (await load(`https://graph.facebook.com/${version}/${photo.mediaId}`, auth)).json().catch(() => null);
+    if (typeof info?.url !== 'string' || !mediaHostAllowed(info.url, 'meta') || Number(info.file_size ?? 0) > maxBytes) fail('PHOTO_UNAVAILABLE');
+    return { bytes: await capped(await load(info.url, auth)), mime: String(info.mime_type ?? photo.mime ?? '') };
+  }
+  if (!mediaHostAllowed(photo.url, 'termii')) fail('PHOTO_UNAVAILABLE');
+  const file = await load(photo.url, {});
+  return { bytes: await capped(file), mime: String(photo.mime ?? file.headers.get('content-type') ?? '') };
 }

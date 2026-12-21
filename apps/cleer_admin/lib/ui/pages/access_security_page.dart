@@ -53,7 +53,7 @@ class _AccessDetails extends HookConsumerWidget {
         if (action == 'access.request' && result.ok) reason.clear();
         say(result.message);
         refresh();
-        ref.invalidate(sessionProvider);
+        ref.invalidate(realSessionProvider);
       } catch (e) {
         if (context.mounted) say('$e');
       } finally {
@@ -117,7 +117,7 @@ class _AccessDetails extends HookConsumerWidget {
                   onPressed: busy.value ? null : () async {
                     await runAdminAction(context, ref, 'access.revoke', {'id': g['id']}, sensitive: true);
                     refresh();
-                    ref.invalidate(sessionProvider);
+                    ref.invalidate(realSessionProvider);
                   },
                   child: Text(tr.endNow),
                 )),

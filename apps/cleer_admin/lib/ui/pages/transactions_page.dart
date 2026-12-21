@@ -657,7 +657,7 @@ Future<({num amount, String reference})?> _insuranceDialog(BuildContext context,
       final n = num.tryParse(amount.text.replaceAll(',', '').trim());
       final ok = n != null && n > 0 && n <= itemValue && reference.text.trim().length >= 3;
       return AlertDialog(
-        title: const Text('Courier insurance payout'),
+        title: Text(tr.transactionsCourierInsurancePayout),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             key: const Key('insurance-amount'),
@@ -674,8 +674,8 @@ Future<({num amount, String reference})?> _insuranceDialog(BuildContext context,
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: ok ? () => Navigator.of(dialog).pop((amount: n, reference: reference.text.trim())) : null, child: const Text('Continue')),
+          TextButton(onPressed: () => Navigator.of(dialog).pop(), child: Text(tr.transactionsCancel)),
+          FilledButton(onPressed: ok ? () => Navigator.of(dialog).pop((amount: n, reference: reference.text.trim())) : null, child: Text(tr.transactionsContinue)),
         ],
       );
     }),

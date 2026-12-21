@@ -8,6 +8,8 @@ import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/widgets/refuse_delivery_note.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_common.dart' show StoredPhoto;
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -56,9 +58,12 @@ class GuestCheckoutScreen extends HookConsumerWidget {
     final selected = useState(!link.deliveryEnabled);
     final quoteFailed = useState(false);
     final attempt = useState<String?>(null);
-    final pendingDeal = useState<({String id, String shortCode, double total})?>(null);
+    final pendingDeal = useState<({String id, String shortCode, double total, String feeBearer})?>(null);
+    // The two areas the rider prices are for (states only), for "Delivery (Ikeja → Lekki)".
+    final areas = useState<({String? from, String? to})>((from: null, to: null));
     final pendingCheckout = useState<({String page, String? track})?>(null);
     final breakdown = PaymentBreakdown.of(item: link.amount ?? 0, delivery: rider.value?.price ?? 0);
+    final seller = [link.seller?.business, link.seller?.name].whereType<String>().where((n) => n.trim().isNotEmpty).firstOrNull?.trim() ?? tr.theSelleraebd8;
     final api = ref.read(guestPayApiProvider);
     void toast(String m) => ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -98,7 +103,9 @@ class GuestCheckoutScreen extends HookConsumerWidget {
     Future<void> loadQuotes() async {
       quoteFailed.value = false;
       try {
-        riders.value = await api.quote(paySession.value!.session, linkId: link.id, address: place.value!);
+        final q = await api.quoteWithAreas(paySession.value!.session, linkId: link.id, address: place.value!);
+        riders.value = q.riders;
+        areas.value = (from: q.from, to: q.to ?? place.value?['state'] as String?);
       } catch (_) {
         riders.value = [];
         quoteFailed.value = true;
@@ -137,9 +144,16 @@ class GuestCheckoutScreen extends HookConsumerWidget {
       primaryLabel: label,
       onPrimary: busy.value ? null : action,
       children: [
+        // Prototype: who is asking for the money and for what, before anything else.
+        Text(tr.guestSellerAsks(seller), key: const Key('guest-seller-asks'), style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
+        const Gap(8),
         KitCard(
           key: const Key('guest-item'),
           child: Row(children: [
+            if (link.photos.firstOrNull case final photo?) ...[
+              SizedBox(width: 56, child: StoredPhoto(photo, key: const Key('guest-item-photo'), height: 56)),
+              const Gap(12),
+            ],
             Expanded(child: Text(link.title, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000))),
             Text(naira(link.amount ?? 0), style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
           ]),
@@ -164,8 +178,8 @@ class GuestCheckoutScreen extends HookConsumerWidget {
             autofillHints: const [AutofillHints.oneTimeCode],
           ),
           KitNote(text: tr.guestCodeNote, caution: true),
-          TextButton(onPressed: busy.value ? null : () => run(() async { sentTo.value = await api.sendCode(phone.value!); code.clear(); }), child: const Text('Resend code')),
-          TextButton(onPressed: busy.value ? null : () { code.clear(); step.value = _Step.form; }, child: const Text('Change phone or address')),
+          TextButton(onPressed: busy.value ? null : () => run(() async { sentTo.value = await api.sendCode(phone.value!); code.clear(); }), child: Text(tr.guestCheckoutResendCode)),
+          TextButton(onPressed: busy.value ? null : () { code.clear(); step.value = _Step.form; }, child: Text(tr.guestCheckoutChangePhoneOrAddress)),
         ],
         if (step.value == _Step.bvn) ...[
           FlowLabel(tr.guestBvnTitle),
@@ -187,18 +201,24 @@ class GuestCheckoutScreen extends HookConsumerWidget {
           ],
           _Choice(key: const Key('guest-collect'), on: selected.value && rider.value == null, title: tr.guestCollect, price: naira(0), onTap: () { if (attempt.value == null && !busy.value) { rider.value = null; selected.value = true; } }),
           if (quoteFailed.value)
-            TextButton(onPressed: busy.value || attempt.value != null ? null : () => run(loadQuotes), child: const Text('Delivery prices unavailable. Retry')),
+            TextButton(onPressed: busy.value || attempt.value != null ? null : () => run(loadQuotes), child: Text(tr.guestCheckoutDeliveryPricesUnavailableRetry)),
           if (link.deliveryEnabled && riders.value.isEmpty && !quoteFailed.value) ...[
             const Gap(6),
             Text(tr.guestNoRiders, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
           ],
         ],
         const Gap(14),
-        FlowRow(link.title, naira(breakdown.item)),
-        if (rider.value != null) FlowRow(tr.delivery, naira(breakdown.delivery)),
-        FlowRow(tr.buyForeignFee, naira(breakdown.buyerFee)),
+        FlowRow(tr.guestItemPrice, naira(breakdown.item)),
+        if (rider.value != null)
+          FlowRow(areas.value.from != null && areas.value.to != null ? tr.guestDeliveryRoute(areas.value.from!, areas.value.to!) : tr.delivery, naira(breakdown.delivery)),
+        FlowRow(pendingDeal.value?.feeBearer == 'SPLIT' ? tr.guestProtectionSplit : tr.guestProtection, naira(breakdown.buyerFee)),
         FlowRow(tr.guestYouPay, naira(pendingDeal.value?.total ?? breakdown.buyerTotal), strong: true),
         const Gap(10),
+        _PriceLocked(onReport: () => const ScamCheckRoute().push(context)),
+        const Gap(10),
+        if (rider.value != null) ...[RefuseDeliveryNote(fee: breakdown.delivery), const Gap(10)],
+        Text(tr.guestSellerPaidWhen(seller), key: const Key('guest-seller-paid-when'), style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
+        const Gap(6),
         KitNote(text: tr.guestHeldNote),
         const Gap(6),
         Text(tr.guestLimitNote(naira(CleerRules.guestPayPerDay)), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
@@ -342,6 +362,34 @@ class GuestOrderScreen extends HookConsumerWidget {
       ],
     );
   }
+}
+
+/// Prototype "Price locked when you pay": the price can't grow after paying, so any extra fee asked for later is a scam.
+class _PriceLocked extends StatelessWidget {
+  const _PriceLocked({required this.onReport});
+  final VoidCallback onReport;
+  @override
+  Widget build(BuildContext context) => KitCard(
+        key: const Key('guest-price-locked'),
+        color: AppColors.brandTint,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 18, color: AppColors.secondary),
+          const Gap(10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr.guestPriceLockedTitle, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              const Gap(2),
+              Text(tr.guestPriceLockedBody, style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
+              TextButton(
+                key: const Key('guest-report'),
+                onPressed: onReport,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36), alignment: Alignment.centerLeft),
+                child: Text(tr.report, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ]),
+      );
 }
 
 class _Choice extends StatelessWidget {

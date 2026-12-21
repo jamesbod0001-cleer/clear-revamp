@@ -18,7 +18,7 @@ const _chatFields =
 const _disputeFields =
     'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim splitPercentToSeller decidedAt awaitingReturn returnPayer returnBookRequestedAt returnState returnInfo';
 const _storeFields =
-    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut logo { key } nameChangedAt';
+    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut bookingNoShowOff logo { key } nameChangedAt';
 const _listingFields =
     'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg ownDeliveryFee ownDeliveryDays callOutFee partsIncluded priceKind';
 
@@ -128,6 +128,18 @@ class AmplifyV5ServiceClient {
       r'mutation V($nin: String!, $selfieKey: String!, $idType: String) { verifyIdentity(nin: $nin, selfieKey: $selfieKey, idType: $idType) { status reason legalFirstName legalLastName attemptsLeft otherAccountPhone otherAccountSince otherAccountSameNumber } }',
       'verifyIdentity',
       {'nin': nin, 'selfieKey': selfieKey, 'idType': idType},
+      true,
+    ),
+  );
+
+  Future<Map<String, dynamic>> previewIdentity(
+    String nin, [
+    String idType = 'NIN',
+  ]) async => Map<String, dynamic>.from(
+    await _run(
+      r'mutation P($nin: String!, $idType: String) { previewIdentity(nin: $nin, idType: $idType) { found maskedName ageBand state idLast3 } }',
+      'previewIdentity',
+      {'nin': nin, 'idType': idType},
       true,
     ),
   );

@@ -7,7 +7,7 @@ import { approximateNearbyLocation, geoCellOf } from '../shared/nearby-storefron
 import { publicSeller } from '../shared/public-seller';
 import { storefrontCustomers, storefrontSalesFunnel } from '../shared/storefront-customers';
 import { restockDemand, restockWatchAction } from '../shared/restock-watch';
-import { bookingNoShowPercent, bookingNoShowTerms, bookingLateCancelTerms } from '../shared/booking-no-show';
+import { bookingNoShowPercent, bookingNoShowTerms, bookingLateCancelTerms, shopChargesNoShows } from '../shared/booking-no-show';
 import { createHash } from 'node:crypto';
 import { moneyUpdate } from '../shared/payment-settlement';
 import { checkoutRequestId, existingCheckout } from '../shared/checkout-request';
@@ -178,12 +178,15 @@ export const handler = async (event: any) => {
     }
     case 'update': {
       if (!store) fail('NOT_FOUND');
-      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours', 'reachKm', 'offerPickup', 'hideSoldOut'];
+      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours', 'reachKm', 'offerPickup', 'hideSoldOut', 'bookingNoShowOff'];
       const patch: Record<string, any> = Object.fromEntries(Object.entries(p).filter(([k]) => allowed.includes(k)));
       // Store-Location: show items within 5 or 10 km of the shop's area, or (empty) across its city or state.
       if (Object.hasOwn(patch, 'reachKm') && patch.reachKm !== null && !SHOP_REACH_KM.includes(patch.reachKm)) fail('INVALID_REACH', 'Choose 5 km, 10 km or your whole city.');
       if (Object.hasOwn(patch, 'offerPickup') && typeof patch.offerPickup !== 'boolean') fail('INVALID_PICKUP', 'Choose whether buyers can collect from your shop.');
       if (Object.hasOwn(patch, 'hideSoldOut') && typeof patch.hideSoldOut !== 'boolean') fail('INVALID_SETTING', 'Choose whether to hide sold-out items.');
+      // Biz-Bookings: whether new bookings carry the no-show claim (RULES.orders.bookingNoShow*). Each booking keeps the
+      // terms its customer agreed to, so a change only affects bookings made after it.
+      if (Object.hasOwn(patch, 'bookingNoShowOff') && typeof patch.bookingNoShowOff !== 'boolean') fail('INVALID_SETTING', 'Choose whether to keep part of the price when a customer doesn’t come.');
       for (const k of ['deliveryInfo', 'returnsInfo', 'hours', 'bio']) {
         if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
       }
@@ -504,7 +507,8 @@ export const handler = async (event: any) => {
       const promo = p.promoCode && !onSale ? await livePromo(l.storefrontId, p.promoCode, now) : null;
       if (p.promoCode && !promo) fail('PROMO_INVALID', onSale ? 'This item is already on offer, so the code does not apply.' : 'That code is not valid for this shop.');
       const payPrice = promo ? promoPrice(unitPrice, promo.percent) : unitPrice;
-      const noShowPercent = startsAt && p.acceptBookingNoShowTerms === true ? bookingNoShowPercent : undefined;
+      // The shop's no-show terms (Biz-Bookings): none if the seller turned them off, whatever the app sent.
+      const noShowPercent = startsAt && shopChargesNoShows(s) && p.acceptBookingNoShowTerms === true ? bookingNoShowPercent : undefined;
       const lateCancelAccepted = noShowPercent != null && p.acceptBookingLateCancelTerms === true;
       const accepted = preAccepted();
       if (onSale) accepted.payBy = new Date(Date.parse(now) + 30 * 60_000).toISOString();

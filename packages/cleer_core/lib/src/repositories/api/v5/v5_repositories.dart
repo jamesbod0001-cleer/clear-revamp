@@ -5,6 +5,8 @@ import 'package:result_dart/result_dart.dart';
 abstract interface class KycRepository {
   Future<ResultDart<AccountLimit, DataFailure>> getAccountLimit();
   Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey, String idType = 'NIN'});
+  /// "Is this you?" before the selfie: the record behind the number, masked. 3 a day; a paid lookup on the server.
+  Future<ResultDart<IdentityPreview, DataFailure>> previewIdentity({required String nin, String idType = 'NIN'});
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number});
   Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys});
   Future<ResultDart<List<BusinessVerificationInfo>, DataFailure>> myBusinessVerifications(String userId);

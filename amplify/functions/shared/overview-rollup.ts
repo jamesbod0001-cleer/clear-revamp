@@ -1,5 +1,6 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { gatewayFeeFor } from './rules';
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 export const OVERVIEW_KINDS = ['Agreement', 'Transaction', 'User', 'Dispute', 'IdentityVerification', 'ExceptionCase'];
 type Metrics = Record<string, number>;
@@ -20,6 +21,13 @@ export function overviewMetrics(kind: string, row: any, reached: string[] = []):
   m['funnel:funded']=Number(!!row.fundedAt || funded.some(s=>seen.has(s)));
   m['funnel:ready']=Number(['READY_FOR_RELEASE','PROCESSING_RELEASE','RELEASED'].some(s=>seen.has(s)));
   m['funnel:released']=Number(seen.has('RELEASED'));
+  // Admin-Overview "Open transactions": the buyer must act next (pay, or accept a deal the seller started).
+  if (row.status==='AWAITING_FUNDING' || (row.status==='AWAITING_RECIPIENT' && row.initiatorRole==='RECIPIENT')) m['waitingBuyer']=1;
+  // "Avg. time to release": funded → released, for released deals that carry both times.
+  const releaseMs = row.status==='RELEASED' && row.fundedAt && row.releasedAt ? Date.parse(row.releasedAt)-Date.parse(row.fundedAt) : NaN;
+  if (Number.isFinite(releaseMs) && releaseMs>=0) {m['releaseTimed']=1;m['releaseMinutes']=Math.round(releaseMs/60000);}
+  // Free first deals: the Cleer fee not charged on a paid deal that carried the waiver.
+  if (row.feeWaived===true && funded.includes(row.status)) m['feesWaived']=cents(gatewayFeeFor(Number(row.amount ?? 0)));
  } else if (kind === 'Transaction' && row.status === 'SUCCESSFUL' && (row.type ?? 'CHARGE') === 'CHARGE') {
   m['payments']=1;m['paidVolume']=cents(row.amount);m['cleerRevenue']=cents(row.cleerFee);m['gatewayFees']=cents(row.gatewayFee);
   m[`method:${row.paymentMethodType ?? 'UNKNOWN'}:count`]=1;m[`method:${row.paymentMethodType ?? 'UNKNOWN'}:value`]=cents(row.amount);
@@ -33,17 +41,19 @@ const merge = (...maps: Metrics[]): Metrics => {const out: Metrics={};for(const 
 const negate = (m: Metrics) => Object.fromEntries(Object.entries(m).map(([k,v])=>[k,-v]));
 const shard = (id: string) => [...id].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%8;
 /** Per-entity sequence + optimistic aggregate revisions make stream retries/concurrency idempotent. */
-export async function projectOverview(kind: string, row: any, previous: any = {}, sequence?: string, source = '', store: any = db, tables = configured(), historical: string[] = []) {
+export async function projectOverview(kind: string, row: any, previous: any = {}, sequence?: string, source = '', store: any = db, tables = configured(), historical: string[] = [], recompute = false) {
  if (!OVERVIEW_KINDS.includes(kind)) return;
  if (!tables.projection || !tables.aggregate) { if(process.env.AWS_LAMBDA_FUNCTION_NAME)throw new Error('OVERVIEW_NOT_CONFIGURED'); return; }
  const entityId=row?.id??previous?.id;if(!entityId)throw new Error('OVERVIEW_MISSING_ID');
  const id=`ENTITY#${kind}#${entityId}`, n=shard(id);
  for(let attempt=0;attempt<12;attempt++) {
   const old=(await store.send(new GetCommand({TableName:tables.projection,Key:{id},ConsistentRead:true}))).Item;
-  if(!sequence && old && (!historical.length || old.deleted || historical.every(s=>(old.reached??[]).includes(s)))) return;
+  // recompute (backfill of new metrics): metrics are rebuilt from the scanned row; a deleted entity stays deleted.
+  if(recompute && old?.deleted) return;
+  if(!recompute && !sequence && old && (!historical.length || old.deleted || historical.every(s=>(old.reached??[]).includes(s)))) return;
   if(sequence && old?.source===source && old.sequence && BigInt(old.sequence)>=BigInt(sequence))return;
   const reached=kind==='Agreement'?[...new Set([...(old?.reached??[]),...historical,previous?.status,row?.status].filter(Boolean))]:[];
-  const historicalOnly=!sequence && !!old;
+  const historicalOnly=!sequence && !!old && !recompute;
   const deleted=historicalOnly?old.deleted:!row?.id;
   const metrics=historicalOnly?{...old.metrics}:overviewMetrics(kind,deleted?null:row,reached);
   if(historicalOnly && kind==='Agreement') {
@@ -56,7 +66,7 @@ export async function projectOverview(kind: string, row: any, previous: any = {}
   change('TOTAL',String(n),merge(negate(old?.metrics??{}),metrics));
   if(old?.day)change('DAY',old.day+'#'+n,negate(old.metrics));
   if(day)change('DAY',day+'#'+n,metrics);
-  const transactions:any[]=[{Put:{TableName:tables.projection,Item:{id,revision:(old?.revision??0)+1,sequence:historicalOnly?old.sequence:sequence,source:historicalOnly?old.source:source,reached,day,metrics,deleted},ConditionExpression:old?'revision = :r':'attribute_not_exists(id)',...(old?{ExpressionAttributeValues:{':r':old.revision}}:{})}}];
+  const transactions:any[]=[{Put:{TableName:tables.projection,Item:{id,revision:(old?.revision??0)+1,sequence:historicalOnly||(recompute&&old)?old.sequence:sequence,source:historicalOnly||(recompute&&old)?old.source:source,reached,day,metrics,deleted},ConditionExpression:old?'revision = :r':'attribute_not_exists(id)',...(old?{ExpressionAttributeValues:{':r':old.revision}}:{})}}];
   for(const [key,delta] of changes) {
    if(!Object.values(delta).some(v=>v!==0))continue;
    const [scope,bucket]=key.split('|');const current=(await store.send(new GetCommand({TableName:tables.aggregate,Key:{scope,bucket},ConsistentRead:true}))).Item;
@@ -73,15 +83,33 @@ async function queryRows(store:any,table:string,scope:string,from?:string) {
  do {const r=await store.send(new QueryCommand({TableName:table,KeyConditionExpression:'#scope = :scope'+(from?' AND #bucket >= :from':''),ExpressionAttributeNames:{'#scope':'scope',...(from?{'#bucket':'bucket'}:{})},ExpressionAttributeValues:{':scope':scope,...(from?{':from':from}:{})},ExclusiveStartKey:key,ConsistentRead:true}));rows.push(...r.Items??[]);key=r.LastEvaluatedKey;}while(key);
  return rows;
 }
+const open = ['AWAITING_RECIPIENT','AWAITING_FUNDING',...funded.filter(s=>s!=='RELEASED')];
+/** The KPI figures for one set of summed metrics (a period, the period before it, or all time). */
+function kpis(v:Metrics) {
+ return {agreementValue:(v.agreementValue??0)/100,agreementCount:v.agreements??0,paymentCount:v.payments??0,paidVolume:(v.paidVolume??0)/100,
+  cleerRevenue:(v.cleerRevenue??0)/100,gatewayFees:(v.gatewayFees??0)/100,feesWaived:(v.feesWaived??0)/100,newUsers:v.users??0,
+  releasedCount:v.releaseTimed??0,avgReleaseHours:v.releaseTimed?Math.round((v.releaseMinutes??0)/v.releaseTimed/6)/10:null};
+}
+/** First millisecond of the period: the Lagos day `days - 1` days before today (90 days for all time's trend). */
+export function periodStart(days:number,now=new Date()) {
+ const today=Date.parse(lagosDay(now.getTime())+'T00:00:00+01:00');return today-((days||90)-1)*86400000;
+}
 export function summarizeOverview(totals:Metrics,daily:any[],days:number,now=new Date()) {
- const trendDays=days||90,today=Date.parse(lagosDay(now.getTime())+'T00:00:00+01:00'),start=today-(trendDays-1)*86400000;
- const fromDay=lagosDay(start);const selected=daily.filter(r=>r.bucket.slice(0,10)>=fromDay && r.bucket.slice(0,10)<=lagosDay(now.getTime()));
+ const trendDays=days||90,start=periodStart(days,now);
+ const fromDay=lagosDay(start);const inDays=(from:string,to:string)=>daily.filter(r=>r.bucket.slice(0,10)>=from && r.bucket.slice(0,10)<=to);
+ const selected=inDays(fromDay,lagosDay(now.getTime()));
  const values=days?merge(...selected.map(r=>r.metrics)):totals;
+ // "% vs prev.": the same number of days just before the period. All time has nothing before it.
+ const previous=days?kpis(merge(...inDays(lagosDay(start-days*86400000),lagosDay(start-86400000)).map(r=>r.metrics))):null;
  const counts=Object.fromEntries(funded.map(s=>[s,{n:totals[`status:${s}:count`]??0,value:(totals[`status:${s}:value`]??0)/100}]));
  const groups=(prefix:string)=>{const out:any={};for(const k of Object.keys(values)){if(!k.startsWith(prefix+':')||!k.endsWith(':count'))continue;const name=k.slice(prefix.length+1,-6);out[name]={count:values[k],value:(values[`${prefix}:${name}:value`]??0)/100};}return out;};
- const trend=Array.from({length:trendDays},(_,i)=>{const day=lagosDay(start+i*86400000);const m=merge(...selected.filter(r=>r.bucket.startsWith(day+'#')).map(r=>r.metrics));return{day,value:(m.agreementValue??0)/100,count:m.agreements??0,paid:(m.paidVolume??0)/100,revenue:(m.cleerRevenue??0)/100,users:m.users??0};});
+ const held=(m:Metrics)=>funded.filter(s=>s!=='RELEASED').reduce((n,s)=>n+(m[`status:${s}:value`]??0),0)/100;
+ const trend=Array.from({length:trendDays},(_,i)=>{const day=lagosDay(start+i*86400000);const m=merge(...selected.filter(r=>r.bucket.startsWith(day+'#')).map(r=>r.metrics));return{day,value:(m.agreementValue??0)/100,count:m.agreements??0,paid:(m.paidVolume??0)/100,revenue:(m.cleerRevenue??0)/100,users:m.users??0,
+  // Of the deals made that day: how much has been released to sellers, and how much is still held.
+  released:(m['status:RELEASED:value']??0)/100,held:held(m)};});
  return {counts,inEscrow:funded.filter(s=>s!=='RELEASED').reduce((n,s)=>n+counts[s].value,0),openDisputes:totals.openDisputes??0,kycQueue:totals.kycQueue??0,openExceptions:totals.openExceptions??0,highExceptions:totals.highExceptions??0,
-  analytics:{days,trendDays,from:days?new Date(start).toISOString():null,to:now.toISOString(),daily:trend,categories:groups('category'),paymentMethods:groups('method'),funnel:['created','accepted','funded','ready','released'].map(stage=>({stage,count:values['funnel:'+stage]??0})),agreementValue:(values.agreementValue??0)/100,agreementCount:values.agreements??0,paymentCount:values.payments??0,paidVolume:(values.paidVolume??0)/100,cleerRevenue:(values.cleerRevenue??0)/100,gatewayFees:(values.gatewayFees??0)/100,newUsers:values.users??0},asOf:now.toISOString()};
+  openTransactions:open.reduce((n,s)=>n+(totals[`status:${s}:count`]??0),0),waitingOnBuyer:totals.waitingBuyer??0,
+  analytics:{days,trendDays,from:days?new Date(start).toISOString():null,to:now.toISOString(),daily:trend,categories:groups('category'),paymentMethods:groups('method'),funnel:['created','accepted','funded','ready','released'].map(stage=>({stage,count:values['funnel:'+stage]??0})),...kpis(values),previous},asOf:now.toISOString()};
 }
 export async function readOverview(days:number,store:any=db,tables=configured(),now=new Date()) {
  if(![0,1,7,30,90].includes(days))throw new Error('INVALID_PERIOD');
@@ -89,7 +117,7 @@ export async function readOverview(days:number,store:any=db,tables=configured(),
  if(!meta?.ready)throw new Error('OVERVIEW_INITIALIZING|Dashboard totals are being prepared. Please try again shortly.');
  const id='CACHE#'+days;const cached=(await store.send(new GetCommand({TableName:tables.projection,Key:{id}}))).Item;
  if(cached?.expiresAtMs>now.getTime() && cached.version === meta.version)return cached.response;
- const [all,daily]=await Promise.all([queryRows(store,tables.aggregate,'TOTAL'),queryRows(store,tables.aggregate,'DAY',lagosDay(now.getTime()-90*86400000))]);
+ const [all,daily]=await Promise.all([queryRows(store,tables.aggregate,'TOTAL'),queryRows(store,tables.aggregate,'DAY',lagosDay(now.getTime()-181*86400000))]);
  const after=(await store.send(new GetCommand({TableName:tables.projection,Key:{id:'META'},ConsistentRead:true}))).Item;
  if(after?.version!==meta.version)throw new Error('OVERVIEW_UPDATING|Dashboard totals are updating. Please refresh shortly.');
  const response=summarizeOverview(merge(...all.map(r=>r.metrics)),daily,days,now);

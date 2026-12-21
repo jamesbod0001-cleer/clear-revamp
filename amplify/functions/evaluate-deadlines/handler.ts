@@ -1,4 +1,5 @@
 import { deliveryFollowups } from '../shared/delivery-followup';
+import { watchRiderReturns } from '../shared/rider-return';
 import { reviewStuckBookings } from '../shared/delivery-booking';
 import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
@@ -25,7 +26,10 @@ import { runRequestNudges } from '../shared/product-requests';
 import { runBookingReminders } from './booking-reminders';
 import { sweepDepositNoShows } from '../shared/deposit-no-show';
 import { sweepJobReminders } from '../shared/job-reminders';
-import { runReleaseReminders } from './reminders';
+import { runReleaseReminders, remindStagesDueTomorrow } from './reminders';
+import { runDailySummaries, summaryDue } from '../shared/wa-bot/daily-summary';
+import { WaStore } from '../shared/wa-bot/store';
+import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 
 const logger = new Logger({ serviceName: "evaluate-deadlines-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -71,6 +75,17 @@ export const handler = async (event: any) => {
   }
   if (event?.mode === 'restock') {
     await runRestockAlerts(client);
+    // The 8pm Lagos run also sends sellers' daily summaries (shared/wa-bot/daily-summary.ts). Off without a template.
+    const template = process.env.WA_TPL_DAILY || process.env.WA_TPL_UPDATE || '';
+    if (process.env.AI_BUDGET_TABLE && /^[A-Za-z0-9-]{4,64}$/.test(template) && summaryDue(Date.now())) {
+      const store = new WaStore();
+      const result = await runDailySummaries({
+        client, optedIn: () => store.dailyAll(), isOn: id => store.daily(id), number: id => store.linkedNumber(id), quiet: n => store.quiet(n),
+        claim: key => store.claim(key), send: (to, data) => sendTermiiWhatsAppTemplate(to, template, data),
+        firstName: async id => String((await client.models.User.get({ id })).data?.firstName ?? ''),
+      }).catch(e => { logger.error('DAILY_SUMMARY_FAILED', { reason: String(e).slice(0, 120) }); return null; });
+      if (result) logger.info('Daily summaries', result);
+    }
     return { success: true };
   }
   if (event?.mode === 'autoRelease') {
@@ -91,6 +106,9 @@ export const handler = async (event: any) => {
         await reviewStuckBookings(client, rows);
       }
     });
+    // Rider returns that stall: alert at 2 hours, treat as lost at 6 (shared/rider-return.ts, RULES.deliveryReturns).
+    // No SMS from this job (it has no messaging setup): the seller is told in Cleer and staff call the rider.
+    await step('riderReturns', () => watchRiderReturns(client));
     await step('autoRelease', () => runAutoRelease(client));
     await step('milestoneSilence', () => runMilestoneSilence(client));
     await step('overdueDecisions', flagOverdueDecisions);
@@ -144,6 +162,8 @@ export const handler = async (event: any) => {
     }
 
     const activeMs = await listAll<any>(nextToken => client.models.Milestone.milestonesByStatus({ status: 'IN_PROGRESS' }, { nextToken }));
+    // Back-4: the day before a stage's date, its seller is reminded to mark it done (once per stage and date).
+    await remindStagesDueTomorrow(client, activeMs, Date.now()).catch(e => logger.warn('stage reminders failed', { e: String(e) }));
     for (const m of activeMs.filter(x => x.expectedReleaseDate && x.expectedReleaseDate <= today)) {
       // A stage is never moved towards payment by its date: the seller marks it done, and only then does the buyer's
       // 72 hours of silence count. Each side is told once that the date has passed.

@@ -85,6 +85,15 @@ test('a payout is the seller’s money less the bank transfer charge, which is r
   assert.equal(committedPayouts(db.rows('Payout') as any), 10_000);
 });
 
+test('Back-4: a payout with no transfer charge is still announced once, with what it was for and no charge line', async () => {
+  seed(10_000);
+  process.env.PAYOUT_SEND_COST_NGN = '0';
+  await payouts({});
+  await payouts({});
+  const notes = db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent');
+  assert.deepEqual(notes.map(n => n.supportingText), ['₦10,000 sent to your bank account for Logo design.']);
+});
+
 test('the charge comes after the seller’s fee share, and an open row from an earlier deal takes nothing', async () => {
   const { flw } = seed(10_000, { feeBearer: 'RECIPIENT' });
   db.seed('Transaction', { ...db.table('Transaction').get('t1')!, amount: 10_000 });
@@ -220,7 +229,7 @@ test('the payment fee stays out of every refund except a seller’s own cancella
   const admin = refundBreakdown({ paid: 5_275, gatewayFee: 275, reason: 'ADMIN', adminFeeToBuyer: true, adminRecover: true });
   assert.deepEqual([admin.refund, admin.feeKept, admin.feeToBuyer, admin.recoverFromSeller], [5_000, 275, false, 0]);
   // No reason hands the fee back to the buyer, and none leaves it owed by the seller.
-  for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [reason === 'SELLER_CANCEL', false], reason);
+  for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [reason === 'SELLER_CANCEL' || reason === 'TRIP_NOT_MADE', false], reason);
   // A deal paid under a retired fee-free promo had no fee collected, so there is none to keep or to recover.
   const waived = refundBreakdown({ paid: 5_000, gatewayFee: 100, reason: 'NOT_ACCEPTED', feeWaived: true });
   assert.deepEqual([waived.refund, waived.feeKept, waived.recoverFromSeller], [5_000, 0, 0]);

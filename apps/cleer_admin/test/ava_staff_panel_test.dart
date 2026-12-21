@@ -72,10 +72,11 @@ void main() {
     },
   );
   testWidgets(
-    'staff lacking finance permission do not see operations inference controls',
+    'staff with none of the copilot permissions do not see operations inference controls',
     (tester) async {
       final api = _Api();
-      await pump(tester, api, {'support.reply'});
+      // Support, dispute and risk staff now use the Ops Copilot too (it reads only what their role may see).
+      await pump(tester, api, {'customers.read'});
       expect(find.text('Review current snapshot'), findsNothing);
       expect(api.calls, isEmpty);
       expect(tester.takeException(), isNull);

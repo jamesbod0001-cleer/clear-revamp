@@ -135,6 +135,8 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   markPickedUp: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['BOOKED'] } },
   // The parcel a rider couldn't deliver is back with the seller.
   itemReturned: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['RETURNING'] } },
+  // The buyer changes the address: once before the first try, or after a failed try (shared/rider-new-address.ts).
+  newAddress: { roles: ['BUYER'], kinds: { RIDER: ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'RETURNING'] } },
   // At a meetup the seller types the buyer's code. A rider enters it through the rider link, never the seller's app.
   confirmCode: { roles: ['SELLER', 'STAFF'], kinds: { MEETUP: ['BOOKED'] } },
   resendCode: { roles: ['BUYER'], kinds: { MEETUP: ['BOOKED'], RIDER: ['CREATED', ...MOVING] } },
@@ -161,6 +163,16 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
     // A meetup code releases the money at once, so there is nothing left for the buyer to confirm after it.
     MEETUP: ['BOOKED', 'ISSUE'],
   } },
+  // "What arrived?": accept some of the items, wherever the buyer could accept them all (buyerConfirm). Runs in
+  // client-write with the release PIN (shared/door-outcome.ts); listed here so the gate and the app's buttons agree.
+  // Whether the deal has an item list is checked by the action and told to the app as `partOffer`.
+  acceptPart: { roles: ['BUYER'], kinds: {
+    RIDER: ['CREATED', ...MOVING, 'DELIVERED', 'ISSUE'], COURIER_BOOKED: [...MOVING, 'DELIVERED', 'ISSUE'], COURIER_PRACTICE: [...MOVING, 'DELIVERED', 'ISSUE'],
+    OWN_WAYBILL: ['IN_TRANSIT', 'ISSUE'], BUS: ['IN_TRANSIT', 'AT_PARK', 'ISSUE'], MEETUP: ['BOOKED', 'ISSUE'],
+  } },
+  // The buyer refuses the parcel at the door, with a reason (shared/door-outcome.ts). Only a rider, who carries it
+  // back: a courier's return is arranged by Cleer through "report a problem".
+  refuseParcel: { roles: ['BUYER'], kinds: { RIDER: ON_THE_WAY } },
   // Only before the parcel leaves. After that the courier, rider or bus has it: report a problem instead.
   cancel: { roles: ['SELLER', 'BUYER'], kinds: { RIDER: ['CREATED', 'BOOKED'], COURIER_BOOKED: ['BOOKED'], COURIER_PRACTICE: ['BOOKED'], MEETUP: ['BOOKED'] } },
 };
@@ -171,6 +183,8 @@ export const START_ACTIONS: Record<string, { roles: readonly Role[]; startsDeliv
   paidCourierOptions: { roles: ['SELLER', 'STAFF'], startsDelivery: false },
   requestTopUp: { roles: ['SELLER'], startsDelivery: true },
   declineTopUp: { roles: ['BUYER'], startsDelivery: false },
+  // After paying and before anything is booked, the buyer changes the address once (shared/paid-address-change.ts).
+  changeAddress: { roles: ['BUYER'], startsDelivery: false },
   requestSellerPayment: { roles: ['SELLER'], startsDelivery: true },
   bookCourier: { roles: ['SELLER', 'STAFF'], startsDelivery: true },
   assignRider: { roles: ['SELLER', 'BUYER', 'STAFF'], startsDelivery: true },
@@ -227,6 +241,12 @@ export function refusalFor(i: GateInput): Refusal | null {
   // A starter, unless it is setMeetup on the buyer's own open meetup (then it is an update, checked below).
   if (start && !(action === 'setMeetup' && open && kindOf(shipment) === 'MEETUP')) {
     if (!start.roles.includes(role)) return { code: 'FORBIDDEN', message: ROLE_SENTENCE[start.roles[0]] };
+    if (action === 'changeAddress') {
+      if (!['FUNDED', 'IN_PROGRESS'].includes(a.status)) return { code: 'TOO_LATE', message: 'The address can’t be changed on this order now.' };
+      if (!a.deliveryDropoff || a.goodsDestination === 'shippedAbroad') return { code: 'NOT_AVAILABLE', message: 'Message the seller to change where this goes.' };
+      // Once a rider has the job or a courier is booked, the change goes through the delivery itself (newAddress).
+      if (open && !(kindOf(shipment) === 'RIDER' && shipment.status === 'CREATED' && !shipment.riderAcceptedAt)) return { code: 'USE_NEW_ADDRESS', message: 'Your delivery is already booked. Change the address on the delivery.' };
+    }
     if (start.startsDelivery) {
       // A new delivery is only for a paid deal that has not been delivered yet.
       if (!['FUNDED', 'IN_PROGRESS'].includes(a.status)) return { code: 'TOO_LATE', message: 'This order has already been delivered.' };
@@ -283,7 +303,7 @@ function wrongStatus(action: string, kind: Kind, status: string): Refusal {
     const who = kind === 'RIDER' ? 'The rider' : kind === 'BUS' ? 'The bus park' : 'The courier';
     return { code: 'MUST_DISPUTE', message: `${who} already has the parcel, so it can no longer be cancelled. Report a problem instead.` };
   }
-  if (done && ['confirmCode', 'resendCode', 'notArrived', 'buyerConfirm', 'setMeetup', 'markPickedUp', 'busArrived'].includes(action)) {
+  if (done && ['confirmCode', 'resendCode', 'notArrived', 'buyerConfirm', 'acceptPart', 'refuseParcel', 'setMeetup', 'markPickedUp', 'busArrived'].includes(action)) {
     return { code: action === 'setMeetup' ? 'TOO_LATE' : 'ALREADY_DELIVERED', message: action === 'setMeetup' ? 'This handover has already been recorded.' : 'This delivery has already been recorded.' };
   }
   return { code: 'WRONG_STATUS', message: 'This step is not available at this stage. Refresh to see the current status.' };

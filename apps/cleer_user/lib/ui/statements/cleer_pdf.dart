@@ -183,6 +183,37 @@ abstract final class CleerPdf {
     return doc.save();
   }
 
+  /// A document of headed sections, each a list of (label, text) rows (label may be empty). Used for a dispute's
+  /// complaint pack (disputes/widgets/dispute_complaint_pack.dart). The ₦ sign is written NGN, as elsewhere here.
+  static Future<Uint8List> sections({required String title, required String sub, required List<(String, List<(String, String)>)> sections, String? note}) async {
+    final theme = await _theme();
+    String plain(String s) => s.replaceAll('₦', 'NGN ');
+    final doc = pw.Document(title: title, author: tr.cleer, creator: tr.cleer);
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4, theme: theme, margin: const pw.EdgeInsets.all(40),
+      header: (c) => pw.Padding(padding: const pw.EdgeInsets.only(bottom: 16), child: _header(title, sub)),
+      footer: _footer,
+      build: (c) => [
+        for (final (heading, rows) in sections) ...[
+          pw.Text(heading, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _navy)),
+          pw.SizedBox(height: 6),
+          for (final (label, text) in rows)
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(vertical: 5),
+              decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _div))),
+              child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                if (label.isNotEmpty) pw.SizedBox(width: 130, child: pw.Text(plain(label), style: const pw.TextStyle(fontSize: 9, color: _muted))),
+                pw.Expanded(child: pw.Text(plain(text), style: const pw.TextStyle(fontSize: 9, color: _ink))),
+              ]),
+            ),
+          pw.SizedBox(height: 14),
+        ],
+        if (note != null) pw.Text(plain(note), style: const pw.TextStyle(fontSize: 8, color: _muted)),
+      ],
+    ));
+    return doc.save();
+  }
+
   /// Download / share. On iOS & Android opens the share sheet (Save to Files / Drive / WhatsApp); on web downloads the file.
   static Future<void> download(Uint8List bytes, String filename) => Printing.sharePdf(bytes: bytes, filename: filename);
 }

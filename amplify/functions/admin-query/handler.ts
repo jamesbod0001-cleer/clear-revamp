@@ -1,7 +1,7 @@
 import { RULES } from '../shared/rules';
 import { noticeIsLive } from '../shared/service-notice';
 import { kindOf, courierName } from '../shared/delivery-rules';
-import { readOverview, repliesOverdue } from '../shared/overview-rollup';
+import { readOverview, repliesOverdue, periodStart } from '../shared/overview-rollup';
 import { customerIdentities } from '../shared/customer-identities';
 import { loadCustomerSupport } from '../shared/customer-support';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
@@ -19,7 +19,11 @@ import { env } from '$amplify/env/admin-query';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { can, roleOf, ROLE_PERMISSIONS } from '../shared/admin-permissions';
-import { canViewAdmin } from '../shared/admin-view-permissions';
+import { canViewAdmin, previewScope } from '../shared/admin-view-permissions';
+import { readFeed, readWhatsAppDeals } from '../shared/overview-feed';
+import { capped, feesBreakdown, signupFunnel, accountsWithoutNin, deliveryMethods, disputeSplit, topCities, topSellers, operationsHealth, messageCounts } from '../shared/overview-insights';
+import { DynamoDBDocumentClient, GetCommand as DocGet, PutCommand as DocPut } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { verifyChain } from '../shared/proof-chain';
 import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
@@ -30,6 +34,7 @@ import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
 import { payCodeQueue } from '../shared/pay-code-review';
+import { BULK_LIMIT, deviceClusters, legacyAccounts } from '../shared/identity-integrity';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -39,20 +44,52 @@ const cognito = new CognitoIdentityProviderClient({});
 const maskPhone = (p?: string | null) => p ? `${p.slice(0, 7)}•••${p.slice(-2)}` : null;
 const maskUser = (u: any, reveal: boolean) => u && ({ id: u.id, name: `${u.legalFirstName ?? u.firstName} ${(u.legalLastName ?? u.lastName ?? '').slice(0, reveal ? 99 : 1)}${reveal ? '' : '.'}`, phone: reveal ? u.phoneNumber : maskPhone(u.phoneNumber), tier: u.kycTier ?? 'PHONE', trust: u.trustScore, status: u.accountStatus ?? 'ACTIVE', lifetimeVolume: u.lifetimeVolume ?? 0 });
 
+const cacheDb = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+/** Every Admin-Overview panel for one period, from the tables (at most INSIGHT_CAP rows a source; `capped` lists any cut short). */
+async function buildInsights(days: number, now: number) {
+  const from = days ? new Date(periodStart(days, new Date(now))).toISOString() : null;
+  const list = (model: string, filter?: any) => capped(nextToken => (client.models as any)[model].list({ ...(filter ? { filter } : {}), limit: 1000, nextToken }));
+  const recent = from ? { createdAt: { ge: from } } : undefined;
+  const identities = (client as any).identities ?? customerIdentities;
+  const [users, staff, ids, shipments, codeEvents, disputes, agreements, payouts, cards, support, notices, asks, directory] = await Promise.all([
+    list('User'), list('StaffMember'), list('IdentityVerification', recent), list('Shipment', recent), list('DeliveryEvent', { type: { eq: 'CODE_CONFIRMED' } }),
+    list('Dispute', recent), list('Agreement', recent), list('Payout', recent), list('Transaction', { and: [{ paymentMethodType: { eq: 'CARD' } }, ...(recent ? [recent] : [])] }),
+    list('SupportMessage', recent), list('NotificationDelivery', { and: [{ status: { eq: 'SENT' } }, ...(recent ? [recent] : [])] }),
+    list('AdminAuditLog', { action: { eq: 'identity.askReverify' } }), identities().catch(() => null),
+  ]);
+  const staffIds = new Set<string>([...staff.rows.map(r => r.id), ...(directory?.staffIds ?? [])]);
+  const messages = messageCounts(notices.rows, from);
+  const cappedSources = Object.entries({ users, ids, shipments, codeEvents, disputes, agreements, payouts, cards, support, notices, asks }).filter(([, v]) => v.capped).map(([k]) => k);
+  return {
+    days, from, computedAt: new Date(now).toISOString(), capped: cappedSources,
+    signup: directory ? signupFunnel(directory.users, staffIds, ids.rows, users.rows, from) : null,
+    accountsWithoutNin: accountsWithoutNin(users.rows, staffIds, asks.rows),
+    deliveries: deliveryMethods(shipments.rows, new Set(codeEvents.rows.map(e => e.shipmentId)), from),
+    disputes: disputeSplit(disputes.rows, from),
+    cities: topCities(shipments.rows, from),
+    topSellers: topSellers(agreements.rows, from).map(r => ({ ...r, seller: maskUser(users.rows.find(u => u.id === r.sellerId), false) })),
+    operations: operationsHealth({ payouts: payouts.rows, transactions: cards.rows, messages: support.rows, users: users.rows, staffIds, from, now }),
+    messages,
+  };
+}
+
 /**
  * adminQuery(view, params) — read models for the console. PII masked unless the caller has pii.reveal
  * AND passes params.reveal=true (each reveal is audited).
  */
 export const handler: Schema['adminQuery']['functionHandler'] = async (event) => {
   const { sub, groups } = caller(event);
-  const role = roleOf(groups);
+  const realRole = roleOf(groups);
   const { data: me } = await client.models.StaffMember.get({ id: sub });
-  if (!role || !me || me.status !== 'ACTIVE') fail('FORBIDDEN');
+  if (!realRole || !me || me.status !== 'ACTIVE') fail('FORBIDDEN');
   await requireStaffTotp(cognito, process.env.USER_POOL_ID, sub);
-  const security = await staffSecurity(client, event, me, role);
-  const { overrides } = security;
-  if (!canViewAdmin(role, event.arguments.view, overrides)) fail('FORBIDDEN');
+  const security = await staffSecurity(client, event, me, realRole);
   const p = typeof event.arguments.params === 'string' ? JSON.parse(event.arguments.params) : (event.arguments.params ?? {});
+  // "View as role": a Super admin sees another role's pages, never more than they may see themselves, and reveals nothing.
+  const scope = previewScope(realRole, security.overrides, p.previewRole);
+  const { role, overrides } = scope;
+  if (scope.preview && p.reveal) fail('FORBIDDEN', 'Customer data can’t be revealed while previewing another role.');
+  if (!canViewAdmin(role, event.arguments.view, overrides)) fail('FORBIDDEN');
   const reveal = !!p.reveal && can(role, 'pii.reveal', overrides);
   if (p.reveal && !reveal) fail('FORBIDDEN');
   if (reveal) {
@@ -68,7 +105,10 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
   const views: Record<string, () => Promise<any>> = {
     async me() {
       const perms = [...new Set([...ROLE_PERMISSIONS.SUPER_ADMIN, 'access.request'])].filter(k => can(role, k as any, overrides));
-      return { id: me.id, name: me.name, email: me.email, role, permissions: perms, validUntil: security.activeGrants.map(g => g.expiresAt).sort()[0] ?? null };
+      // Super admin only: what each other role would see, for "View as role" (already narrowed to this person's access).
+      const previewRoles = realRole === 'SUPER_ADMIN' && !scope.preview ? Object.fromEntries((Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[])
+        .filter(r => r !== 'SUPER_ADMIN').map(r => { const as = previewScope(realRole, security.overrides, r); return [r, perms.filter(k => can(as.role, k as any, as.overrides))]; })) : null;
+      return { id: me.id, name: me.name, email: me.email, role, permissions: perms, validUntil: security.activeGrants.map(g => g.expiresAt).sort()[0] ?? null, previewRoles };
     },
     async customers() { return customerDirectory(await loadCustomerRecords(client, customerIdentities), p, reveal); },
     async customerJourney() {
@@ -142,7 +182,120 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         listAll<any>(nextToken => client.models.Dispute.listDisputeByStatus({ status }, { limit: 500, nextToken }))))
         .then(lists => repliesOverdue(lists.flat()))
         .catch(() => null);
-      return { ...base, disputesReplyOverdue };
+      // Admin-Overview "Awaiting review": ID reviews (rollup) + business checks + customers waiting for a person.
+      const countBy = async (load: (nextToken?: string | null) => Promise<any>) => (await listAll<any>(load)).length;
+      const [businessChecks, supportWaiting] = await Promise.all([
+        Promise.all((['SUBMITTED', 'UNDER_REVIEW'] as const).map(status => countBy(nextToken => client.models.BusinessVerification.businessVerificationsByStatus({ status }, { limit: 500, nextToken }))))
+          .then(n => n[0] + n[1]).catch(() => null),
+        countBy(nextToken => client.models.SupportThread.supportThreadsByStatus({ status: 'WAITING_HUMAN' }, { limit: 500, nextToken })).catch(() => null),
+      ]);
+      const awaitingReview = businessChecks === null || supportWaiting === null ? null : (base.kycQueue ?? 0) + businessChecks + supportWaiting;
+      return { ...base, disputesReplyOverdue, businessChecks, supportWaiting, awaitingReview };
+    },
+    /**
+     * Admin-Overview panels read from the tables (overview-insights.ts), cached 5 minutes per period. Panels the reader's
+     * role may not see are left out here, not just hidden in the console.
+     */
+    async overviewInsights() {
+      const days = Number(p.days ?? 0);
+      if (![0, 1, 7, 30, 90].includes(days)) fail('INVALID_PERIOD');
+      const store = (client as any).overviewStore ?? cacheDb, table = (client as any).overviewTables?.projection ?? process.env.OVERVIEW_PROJECTION_TABLE;
+      const key = `CACHE#insights#${days}`, now = Date.now();
+      let all = table ? (await store.send(new DocGet({ TableName: table, Key: { id: key } }))).Item : null;
+      if (!(all?.expiresAtMs > now)) {
+        all = { id: key, response: await buildInsights(days, now), expiresAtMs: now + 5 * 60_000, expiresAt: Math.floor(now / 1000) + 86400 };
+        if (table) await store.send(new DocPut({ TableName: table, Item: all }));
+      }
+      const r = all!.response;
+      const may = (view: string) => canViewAdmin(role, view, overrides);
+      // "Fees and what they cost": the period's fee totals (rollup) less provider charges, VAT and message costs.
+      const totals = await readOverview(days, (client as any).overviewStore, (client as any).overviewTables).catch(() => null);
+      const fees = totals ? feesBreakdown(totals.analytics, r.messages) : null;
+      const people = may('customers') || may('kycQueue');
+      return { ...r, fees, signup: people ? r.signup : null, accountsWithoutNin: people ? r.accountsWithoutNin : null, disputes: may('disputes') ? r.disputes : null,
+        topSellers: may('customers') ? r.topSellers : null,
+        operations: { ...r.operations, medianFirstReplyMinutes: may('support') ? r.operations.medianFirstReplyMinutes : null } };
+    },
+    /** Live activity: newest lines first, only those the reader's role may open. Stores started in the week are added. */
+    async activityFeed() {
+      const category = p.category ? String(p.category) : undefined;
+      const feed = await readFeed(role, overrides, category, (client as any).overviewStore, (client as any).overviewTables?.aggregate);
+      if (!category || category === 'STOREFRONTS') {
+        const from = since(7);
+        const stores = await listAll<any>(nextToken => client.models.Storefront.list({ filter: { createdAt: { ge: from } }, limit: 500, nextToken })).catch(() => [] as any[]);
+        if (canViewAdmin(role, 'stores', overrides)) feed.items.push(...stores.map(st => ({ at: st.createdAt, cat: 'STOREFRONTS', view: 'stores', text: `New store started: ${st.handle}`, target: st.ownerId, amount: null })));
+        feed.items.sort((a: any, b: any) => String(b.at).localeCompare(String(a.at)));
+        feed.items = feed.items.slice(0, 80);
+      }
+      return feed;
+    },
+    /** One search box: a deal code, a customer (name or phone) or a store (name or handle). */
+    async search() {
+      const q = String(p.q ?? '').trim();
+      if (q.length < 2 || q.length > 80) fail('INVALID', 'Type at least 2 characters.');
+      const lower = q.toLowerCase(), digits = q.replace(/\D/g, '');
+      const deals = (await listAll<any>(nextToken => client.models.Agreement.list({ limit: 1000, nextToken })))
+        .filter(a => String(a.shortCode ?? '').toLowerCase().includes(lower)).slice(0, 10)
+        .map(a => ({ id: a.id, code: a.shortCode, amount: a.amount, status: a.status, createdAt: a.createdAt }));
+      let customers: any[] | null = null;
+      if (can(role, 'customers.read', overrides)) {
+        const users = await listAll<any>(nextToken => client.models.User.list({ limit: 1000, nextToken }));
+        const staff = new Set((await listAll<any>(nextToken => client.models.StaffMember.list({ limit: 500, nextToken }))).map(x => x.id));
+        customers = users.filter(u => !staff.has(u.id) && ([u.firstName, u.lastName, u.legalFirstName, u.legalLastName, u.businessName].filter(Boolean).join(' ').toLowerCase().includes(lower)
+          || (digits.length >= 4 && String(u.phoneNumber ?? '').replace(/\D/g, '').includes(digits.replace(/^0/, ''))))).slice(0, 10).map(u => maskUser(u, false));
+      }
+      let stores: any[] | null = null;
+      if (canViewAdmin(role, 'stores', overrides)) {
+        stores = (await listAll<any>(nextToken => client.models.Storefront.list({ limit: 1000, nextToken })))
+          .filter(st => `${st.name} ${st.handle}`.toLowerCase().includes(lower)).slice(0, 10)
+          .map(st => ({ id: st.id, ownerId: st.ownerId, name: st.name, handle: st.handle, status: st.status }));
+      }
+      return { q, deals, customers, stores };
+    },
+    /** Deals made in WhatsApp chat or joined and paid there, newest first (marked since the WhatsApp sales page existed). */
+    async whatsappSales() {
+      const { marks, partial } = await readWhatsAppDeals((client as any).overviewStore, (client as any).overviewTables?.aggregate);
+      const byDeal = new Map<string, { how: string[]; at: string }>();
+      for (const m of marks) {
+        const row = byDeal.get(m.dealId) ?? { how: [] as string[], at: String(m.at) };
+        row.how.push(m.how); if (m.at < row.at) row.at = m.at;
+        byDeal.set(m.dealId, row);
+      }
+      const ids = [...byDeal.keys()].sort((a, b) => byDeal.get(b)!.at.localeCompare(byDeal.get(a)!.at)).slice(0, 300);
+      const deals = (await Promise.all(ids.map(id => client.models.Agreement.get({ id }).then(r => r.data).catch(() => null)))).filter(Boolean) as any[];
+      const rows = deals.map(a => ({ id: a.id, code: a.shortCode, amount: a.amount, status: a.status, category: a.category, createdAt: a.createdAt,
+        inChat: byDeal.get(a.id)!.how, storefrontOrder: !!a.storefrontListingId, markedAt: byDeal.get(a.id)!.at }));
+      const paid = rows.filter(r => ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED', 'DISPUTED'].includes(r.status));
+      return { rows, partial, totals: { deals: rows.length, paid: paid.length, paidValue: paid.reduce((n, r) => n + Number(r.amount ?? 0), 0),
+        released: rows.filter(r => r.status === 'RELEASED').length } };
+    },
+    /** Sellers' stores: status, seller, listings, views and sales. Suspend/restore use the existing store actions. */
+    async stores() {
+      const [stores, listings, deals] = await Promise.all([
+        listAll<any>(nextToken => client.models.Storefront.list({ limit: 1000, nextToken })),
+        listAll<any>(nextToken => client.models.Listing.list({ limit: 1000, nextToken })),
+        listAll<any>(nextToken => client.models.Agreement.list({ filter: { storefrontListingId: { attributeExists: true } }, limit: 1000, nextToken })),
+      ]);
+      const status = p.status ? String(p.status) : null, q = String(p.q ?? '').trim().toLowerCase();
+      const count = new Map<string, number>();
+      for (const l of listings) count.set(l.storefrontId, (count.get(l.storefrontId) ?? 0) + 1);
+      const paidStates = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED', 'DISPUTED'];
+      const sales = new Map<string, { orders: number; value: number }>();
+      for (const a of deals) {
+        if (!a.recipientId || !paidStates.includes(a.status)) continue;
+        const r = sales.get(a.recipientId) ?? { orders: 0, value: 0 };
+        r.orders++; r.value += Number(a.amount ?? 0); sales.set(a.recipientId, r);
+      }
+      const owners = new Map<string, any>();
+      const shown = stores.filter(st => (!status || st.status === status) && (!q || `${st.name} ${st.handle}`.toLowerCase().includes(q)))
+        .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))).slice(0, 300);
+      for (const id of new Set(shown.map(st => st.ownerId))) owners.set(id, (await client.models.User.get({ id }).catch(() => ({ data: null }))).data);
+      return {
+        summary: Object.fromEntries(['DRAFT', 'LIVE', 'PAUSED', 'SUSPENDED'].map(s => [s, stores.filter(st => st.status === s).length])),
+        stores: shown.map(st => ({ id: st.id, name: st.name, handle: st.handle, status: st.status, city: st.city ?? null, createdAt: st.createdAt,
+          seller: maskUser(owners.get(st.ownerId), false), ownerId: st.ownerId, listings: count.get(st.id) ?? 0, views: st.views ?? 0,
+          orders: sales.get(st.ownerId)?.orders ?? 0, salesValue: sales.get(st.ownerId)?.value ?? 0 })),
+      };
     },
     async transactions() {
       const data = await listAll<any>(nextToken => p.status
@@ -205,7 +358,10 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       const { data: events } = a?.activeShipmentId ? await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }) : { data: [] as any[] };
       return { dispute: d, agreement: a, evidence: ev, messages: msgs, deliveryEvents: events, chain: verifyChain(events) };
     },
-    async avaOperations() { return avaStaffReview(client, sub, 'OPERATIONS', p.question); },
+    async avaOperations() {
+      return avaStaffReview(client, sub, 'OPERATIONS', p.question, undefined, { money: can(role, 'payout.retry', overrides) || can(role, 'refund.issue', overrides),
+        disputes: canViewAdmin(role, 'disputes', overrides), support: can(role, 'support.reply', overrides) });
+    },
     async riskAssessments() {
       const r = await client.models.RiskAssessment.riskAssessmentsByQueue({ queueKey: 'SHADOW_RULES' }, { limit: 50, sortDirection: 'DESC' });
       if (r.errors?.length) fail('RISK_UNAVAILABLE');
@@ -256,6 +412,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         .filter(l => l.lockedAt && (!l.unlockedAt || l.unlockedAt < l.lockedAt));
       const locked = await Promise.all(locks.map(async l => ({ userId: l.id, lockedAt: l.lockedAt, user: maskUser((await client.models.User.get({ id: l.id })).data, reveal) })));
       return { identity: ids.map(v => ({ ...v, ninHash: undefined })), business: biz, locked };
+    },
+    /** Identity integrity: customer accounts that share one phone, and accounts still without a verified ID. */
+    async integrityCases() {
+      const users = await listAll<any>(nextToken => client.models.User.list({ limit: 1000, nextToken }));
+      const staffIds = new Set((await listAll<any>(nextToken => client.models.StaffMember.list({ limit: 500, nextToken }))).map(s => s.id));
+      const show = (u: any) => maskUser(u, reveal);
+      return { limit: BULK_LIMIT, devices: deviceClusters(users, staffIds, show), legacy: legacyAccounts(users, staffIds, show) };
     },
     async deliveries() {
       const out: any = {};

@@ -190,3 +190,24 @@ test('the bank step in chat only ever points to the secure page and never asks f
   assert.match(bank.text, /Add bank on a secure Cleer page: https:\/\/rider\.example\/\?view=bank#tok/);
   assert.match(bank.text, /We never ask for bank details, NIN or a PIN in this chat/);
 });
+
+test('a changed address is shown to a rider in chat, with “Can’t go there” (tapped or typed)', async () => {
+  const onWay = job({ status: 'OUT_FOR_DELIVERY', accepted: true, arrived: true, fee: null,
+    buyer: { name: 'Tunde', phone: '+2348030000142', address: '14 Allen Avenue, Ikeja' }, move: { state: 'MOVED', area: 'Lagos', km: 1.4, extra: null } });
+  const { d, acts } = deps([onWay], { noNewAddress: { ok: true, message: 'Noted. Deliver to the first address.' } });
+  const r = await riderChat(PHONE, 'hi', undefined, en, d);
+  assert.match(r.out[0].text, /The buyer changed the address \(1\.4 km from the first\)/);
+  const card = r.out.at(-1)!.interactive!;
+  // Four choices: a list (WhatsApp allows three buttons).
+  assert.equal(card.kind, 'list');
+  assert.ok(card.kind === 'list' && card.sections[0].options.some(o => o.id === 'r_nomove:ship-1'));
+  const no = await riderChat(PHONE, '', 'r_nomove:ship-1', r.session, d);
+  assert.deepEqual(acts.at(-1), ['ship-1', 'noNewAddress', undefined]);
+  assert.match(no.out[0].text, /Take it to the first address/);
+  await riderChat(PHONE, 'cant go there', undefined, en, d);
+  assert.deepEqual(acts.at(-1), ['ship-1', 'noNewAddress', undefined]);
+  // Waiting for the buyer to pay: the rider keeps to the first address.
+  const wait = deps([{ ...onWay, move: { state: 'PENDING', area: 'Lagos', km: 11, extra: 1750 } }]);
+  const w = await riderChat(PHONE, 'hi', undefined, en, wait.d);
+  assert.match(w.out[0].text, /They pay ₦1,750 extra first\. Keep going to the first address/);
+});

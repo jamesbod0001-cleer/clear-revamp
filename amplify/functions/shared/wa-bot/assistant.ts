@@ -6,7 +6,10 @@ import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATU
 import { ID_TOKEN_TTL_SEC, type WaSession, type WaStore } from './store';
 import { createStep, prompt as createPrompt, startCreate, type CreateDeps, type Step, type Draft } from './create-flow';
 import { dealFromWords, draftFromVoice, heardMessage, maskedPhone, missing, type VoiceAudio, type VoiceDeps } from './voice-deal';
-import { inviteLine, type InviteChannel } from '../deal-invite';
+import { inviteLine, sellerInviteLine, type InviteChannel } from '../deal-invite';
+import { toolsRequest, toolsTurn, type Features, type ToolsDeps } from './chat-tools';
+import { photoConfirm, photoTurn, type ChatPhoto, type PhotoDeps } from './photo-listing';
+import { orderRequest, orderTurn, type OrderDeps } from './shop-orders';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
 import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
@@ -15,6 +18,7 @@ import { RULES } from '../rules';
 import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { saleStart, saleStep } from './sale-flow';
 import { payInChat, payStep, type PayDeps, type PayResult } from './pay-flow';
+import { askNewAddress, newAddressTurn, NA_TITLE, type NewAddressDeps } from './new-address-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, promoButtons, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { ADD_PRODUCT, OPEN_SHOP, addStart, openShop, shopOpened, shopStart, shopStep, type ShopDeps, type ShopResult } from './shop-flow';
@@ -31,7 +35,7 @@ type Row = Record<string, any>;
  * card with the deal's amount drawn in (shared/wa-card.ts).
  */
 export type Outgoing = { text: string; interactive?: WhatsAppInteractive; /** The card may lead a reply of more than one message (the first-contact welcome, CEO 19 Dec 2026). */ lead?: boolean; image?: string | CardSpec };
-export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio };
+export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio; /** A photo and its caption: a seller adding a shop item. */ photo?: ChatPhoto };
 
 export interface AssistantDeps {
   store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken' | 'setQuiet'>>;
@@ -106,6 +110,16 @@ export interface AssistantDeps {
   shop?: Pick<ShopAskDeps, 'store' | 'mark' | 'read'>;
   /** Find a product by typing in chat (./find-flow.ts). Without it, typed requests get the usual "didn’t understand". */
   find?: FindDeps;
+  /** ALL, PICKUP, DAILY ON/OFF, AVA ON/OFF, POSTS (./chat-tools.ts). Each is listed and answered only when its service is given. */
+  tools?: ToolsDeps;
+  /** A seller adds a shop item by sending a photo with "<name> <price>" (./photo-listing.ts). Without it, photos get the usual reply. */
+  photo?: PhotoDeps;
+  /** ORDER <n> / OFFER <n> <price> after SHOP, and the seller's ACCEPT / COUNTER / DECLINE (./shop-orders.ts). */
+  orders?: OrderDeps;
+  /** A buyer's chat deal with a seller not on Cleer: the seller is told once (shared/deal-invite.ts inviteSellerToDeal). */
+  inviteSeller?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
+  /** A buyer changes the delivery address in the chat (./new-address-flow.ts), through the app's delivery function. */
+  newAddress?: NewAddressDeps;
   now?: () => number;
 }
 
@@ -203,7 +217,7 @@ export class WhatsAppAssistant {
     // Questions Cleer sent this number for buyers and that it has not answered yet (none for nearly everyone).
     const asks: PendingAsk[] = this.d.shop && !m.choiceId && !session ? await this.d.shop.store.pending(m.number).catch(() => []) : [];
 
-    const commerce = this.d.commerce && !m.choiceId && !m.audio && (!session || ['menu','shop_scope','shop_edit'].includes(session.step)) ? commerceRequest(text, session) : null;
+    const commerce = this.d.commerce && !m.choiceId && !m.audio && !m.photo && (!session || ['menu','shop_scope','shop_edit'].includes(session.step)) ? commerceRequest(text, session) : null;
     // A question "Change this item?" is only for the very next message: anything else drops it.
     if (session?.step === 'shop_edit' && !commerce) session = null;
     const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
@@ -225,7 +239,7 @@ export class WhatsAppAssistant {
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
       handoff = true;
       out.push({ text: '*A Cleer team member will reply here*\nTell us what you need help with, and include the deal code if you have one.' });
-    } else if (!m.choiceId && !m.audio && ATTACHMENT.test(text)) {
+    } else if (!m.choiceId && !m.audio && ATTACHMENT.test(text) && !(m.photo && link && this.d.photo)) {
       // A photo or file. Cleer can't open it here, and a picture of a transfer is never proof of payment (prototype v2,
       // "Menu, help and staying safe"). With the team (a reported problem) this is never reached: staff see the chat.
       out.push({ text: SCREENSHOT_REPLY });
@@ -298,6 +312,11 @@ export class WhatsAppAssistant {
   private async invited(userId: string, created: { id: string; shortCode: string; amount?: unknown; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<{ lines: Outgoing[]; sent: boolean }> {
     if (!created.phone) return { lines: [], sent: false };
     const who = created.customerName ?? maskedPhone(created.phone);
+    // A buyer's deal goes to the seller with its own words, once (a seller not on Cleer: deal-invite.ts inviteSellerToDeal).
+    if (created.role === 'buyer' && this.d.inviteSeller) {
+      const channel = await this.d.inviteSeller(userId, created, created.phone, item).catch(() => 'none' as const);
+      return { lines: [{ text: sellerInviteLine(channel, who) }], sent: false };
+    }
     // The invite says "Cleer holds your payment", so it only goes to a customer who pays: a buyer's deal is shared by them.
     if (!this.d.invite || created.role === 'buyer') return { lines: this.d.invite ? [{ text: inviteLine('none', who, false).replace(' We couldn’t send it to them.', '') }] : [], sent: false };
     const channel = await this.d.invite(userId, created, created.phone, item).catch(() => 'none' as const);
@@ -654,8 +673,38 @@ export class WhatsAppAssistant {
     let choice = m.choiceId;
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
     const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
+    // A new delivery address: the buyer's typed address, then YES (new-address-flow.ts). First, so no other flow reads the address.
+    if (this.d.newAddress) {
+      const r = await newAddressTurn(text, choice, session, userId, m.number, this.d.newAddress, p => this.link(p));
+      if (r) return { out: r.out.map(o => o.interactive ? { text: menuText(o.interactive), interactive: o.interactive } : o), session: r.session ? { ...r.session, options: r.session.options } as WaSession : null, handoff };
+      if (session?.step === 'na_addr' || session?.step === 'na_confirm') session = null;
+    }
+    // The chat shop flow (OPEN MY SHOP, add product, shop menu) goes first, so its own steps keep their photos and replies.
     const shopped = await this.shopTurn(m, userId, text, session, choice, idle);
     if (shopped) return shopped;
+    // A seller's photo with "<name> <price>": a shop item, shown back and published on YES (photo-listing.ts).
+    if (m.photo && this.d.photo) {
+      const r = await photoTurn(m.photo, userId, { ...this.d.photo, now: this.d.now ?? this.d.photo.now });
+      return { out: [{ text: r.text }], session: r.session, handoff: false };
+    }
+    if (session?.step === 'l_confirm' && this.d.photo && !choice) {
+      const r = await photoConfirm(text, userId, session, { ...this.d.photo, now: this.d.now ?? this.d.photo.now });
+      if (r) return { out: [{ text: r.text }], session: r.session, handoff: false };
+      session = null;
+    }
+    // ORDER / OFFER after SHOP, and answers to an offer (shop-orders.ts).
+    const order = this.d.orders && !choice && (idle || session?.step === 'ord_confirm') ? orderRequest(text, session) : null;
+    if (order) {
+      const r = await orderTurn(order, userId, m.number, m.messageId, session, { ...this.d.orders!, now: this.d.now ?? this.d.orders!.now });
+      return { out: [{ text: r.text }], session: r.session, handoff: false };
+    }
+    if (session?.step === 'ord_confirm') session = null;
+    // ALL, PICKUP, DAILY ON/OFF, AVA ON/OFF, POSTS, APPROVE/SKIP (chat-tools.ts).
+    const tool = !choice && (idle || !session) ? toolsRequest(text) : null;
+    if (tool && (tool.kind === 'index' || this.d.tools)) {
+      const r = await toolsTurn(tool, userId, session, this.features(), (this.d.now ?? Date.now)());
+      return { out: [{ text: r.text }], session: r.session, handoff: false };
+    }
     // "RATE 5" (prototype v2: "How was it, 1 to 5?"): the newest finished deal, rated with the app's own rule.
     const stars = !choice && idle && this.d.rate ? /^(?:rate\s*([1-5])|([1-5])\s*stars?)[.! ]*$/i.exec(text.trim()) : null;
     if (stars) {
@@ -782,6 +831,17 @@ export class WhatsAppAssistant {
       return { out, session: next as WaSession | null, handoff };
     }
 
+    // Typed "change my address" / "new address": the buyer's deals where that's possible now.
+    if (!choice && this.d.newAddress && /^(change|new|update)\s+(my\s+)?(delivery\s+)?address[.! ]*$/i.test(text.trim())) {
+      const ok: Row[] = [];
+      for (const a of (await this.d.deals(userId)).filter(a => roleOf(a, userId) === 'buyer' && ['FUNDED', 'IN_PROGRESS'].includes(a.status)).slice(0, 5))
+        if (await this.d.newAddress.can(userId, a.id).catch(() => false)) ok.push(a);
+      if (ok.length === 1) { const r = askNewAddress(ok[0].id, String(ok[0].shortCode)); return { out: r.out, session: r.session as WaSession, handoff }; }
+      if (!ok.length) { out.push({ text: 'None of your orders can change address right now. You can change it once after paying, and once more when the rider has it. Otherwise call your rider or message the seller.' }); return { out, session: null, handoff }; }
+      show({ kind: 'list', body: '*Which delivery?*', button: 'Choose', footer: FOOTER, sections: [{ title: 'Change address', options: ok.map(a => ({ id: `wa_na:${a.id}`, ...dealLine(a, userId) })) }] });
+      return { out, session: next, handoff };
+    }
+
     // Find a product: the menu option, a typed request ("find iPhone 13 in Ikeja"), or an answer to its questions.
     const asked = !choice ? findRequest(text) : null;
     const inFind = !choice && (session?.step === 'f_item' || session?.step === 'f_area');
@@ -831,7 +891,8 @@ export class WhatsAppAssistant {
         if (!deal) { out.push({ text: 'We couldn’t find that deal on your account.' }); show(this.menu('')); break; }
         const role = roleOf(deal, userId)!;
         const actions = nextActions(deal, role);
-        const options: WhatsAppOption[] = [...actions.map(a => ({ id: `wa_act:${a}:${deal.id}`, title: ACTION_TITLES[a] })), { id: 'wa_menu', title: 'Main menu' }];
+        const canMove = role === 'buyer' && !!this.d.newAddress && ['FUNDED', 'IN_PROGRESS'].includes(deal.status) && await this.d.newAddress.can(userId, deal.id).catch(() => false);
+        const options: WhatsAppOption[] = [...actions.map(a => ({ id: `wa_act:${a}:${deal.id}`, title: ACTION_TITLES[a] })), ...(canMove ? [{ id: `wa_na:${deal.id}`, title: NA_TITLE }] : []), { id: 'wa_menu', title: 'Main menu' }];
         const body = `${dealSummary(deal, userId)}${actions.length ? '\n\n*Next step:* choose below.' : '\n\nNothing to do on this deal right now.'}`;
         show(options.length <= 3 ? { kind: 'buttons', header: `Deal ${deal.shortCode}`, body, footer: FOOTER, options }
           : { kind: 'list', body, button: 'Options', footer: FOOTER, sections: [{ title: deal.shortCode, options }] }, { dealId: deal.id });
@@ -893,6 +954,15 @@ export class WhatsAppAssistant {
         if (!next) next = { step: 'menu', options: session?.options, dealId: deal.id };
         break;
       }
+      case 'wa_na': {
+        const deal = await this.ownDeal(arg, userId);
+        if (!deal || roleOf(deal, userId) !== 'buyer' || !this.d.newAddress || !(await this.d.newAddress.can(userId, deal.id).catch(() => false))) {
+          out.push({ text: 'The address can’t be changed on that delivery right now. Call your rider.' }); show(this.menu('')); break;
+        }
+        const r = askNewAddress(deal.id, String(deal.shortCode));
+        out.push(...r.out); next = r.session as WaSession;
+        break;
+      }
       case 'wa_do': {
         const deal = await this.ownDeal(id, userId);
         if (deal && arg === 'decline' && nextActions(deal, roleOf(deal, userId)!).includes('decline')) out.push(...await this.run(userId, 'decline', deal));
@@ -917,7 +987,7 @@ export class WhatsAppAssistant {
           out.push(deal ? await this.problem(userId, deal) : { text: '*We’re on it*\nA Cleer team member will reply here. Please tell us the deal code and what happened.' });
           break;
         }
-        out.push({ text: `Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.${this.d.sellerText ? '\n\nSelling? Try: I sold shoes for 35k to 0803…' : ''}${this.d.find ? `\n\n${FIND_HINT}` : ''}` });
+        out.push({ text: `Sorry, we didn’t understand that. Choose an option below${this.d.tools ? ', reply *ALL* to see everything you can do here,' : ','} or reply *AGENT* to chat with the Cleer team.${this.d.sellerText ? '\n\nSelling? Try: I sold shoes for 35k to 0803…' : ''}${this.d.find ? `\n\n${FIND_HINT}` : ''}` });
         show(this.menu(''));
     }
     return { out, session: next as WaSession | null, handoff };
@@ -935,6 +1005,12 @@ export class WhatsAppAssistant {
     return { text: ['*Sorry about that. We’re on it.*', `A person at Cleer will review *${deal.shortCode}* and reply here.`,
       'Tell us what is wrong (damaged, wrong item, not as described) and send 2 or 3 photos or a short video.', '',
       paused ? 'We’ve paused the payment while we look into it, so the seller cannot receive it. Until it’s sorted, don’t release the payment.' : 'Until it’s sorted, don’t release the payment.'].join('\n') };
+  }
+
+  /** What this chat can do here, for the ALL index. */
+  private features(): Features {
+    return { sell: !!this.d.create, bank: !!this.d.bank, find: !!this.d.find, commerce: !!this.d.commerce, pay: !!this.d.pay, rider: !!this.d.rider,
+      photo: !!this.d.photo, offers: !!this.d.orders, tools: this.d.tools ?? {} };
   }
 
   private async ownDeal(id: string | undefined, userId: string) {

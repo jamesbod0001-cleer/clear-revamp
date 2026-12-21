@@ -153,7 +153,7 @@ class DisputeReturnCard extends HookConsumerWidget {
         MirrorBox(tr.buyMirror(iAmSeller ? buyer : seller, theirs)),
         const Gap(8),
         if (state == 'REVIEW') ...[
-          const Text('Cleer is checking the failed booking with the courier.'),
+          Text(tr.disputeMoneyCleerIsCheckingTheFailed),
           const Gap(8),
           KitPrimaryButton(label: tr.buyChatWithCleer, onPressed: () => guestGuard(context, ref, () => HelpSupportRoute().push(context))),
         ] else if (onAction != null && !iAmSeller) ...[

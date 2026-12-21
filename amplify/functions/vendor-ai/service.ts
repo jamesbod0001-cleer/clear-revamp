@@ -21,7 +21,7 @@ function requireThat(ok:unknown,code:string): asserts ok {if(!ok)throw new Error
 const safe=(s:unknown,n=100)=>cleanUserText(s,n).replace(/[\u0000-\u001f\u007f]/g,' ').trim();
 const change=(k:Key,b:Row|undefined,a:Record<string,any>):Change=>({key:k,before:b,after:{...k,...a}});
 const check=(r:Row):Change=>({key:{pk:r.pk,sk:r.sk},before:r,check:true});
-const publicCampaign=(r:Row)=>({id:r.id,kind:r.kind,status:r.status,listingId:r.listingId,dealCode:r.dealCode,dueAt:r.dueAt,createdAt:r.createdAt,approvedAt:r.approvedAt,recipientCount:r.recipientCount,preview:r.preview});
+const publicCampaign=(r:Row)=>({id:r.id,kind:r.kind,status:r.status,listingId:r.listingId,dealCode:r.dealCode,dueAt:r.dueAt,createdAt:r.createdAt,approvedAt:r.approvedAt,sellerApprovedAt:r.sellerApprovedAt,recipientCount:r.recipientCount,preview:r.preview});
 const publicBinding=(r:Row|undefined)=>r?{status:r.status,handle:r.handle,phoneId:r.phoneId,accountId:r.accountId,displayPhone:r.displayPhone}:null;
 const live=(r:Row|undefined):r is Row & Binding=>!!r&&r.status==='ACTIVE';
 const totals=(rows:any[])=>rows.reduce((v,r)=>{if(typeof r.amount==='number'&&r.currency==='NGN'&&r.amount>0&&Number.isSafeInteger(Math.round(r.amount*100)))return v+Math.round(r.amount*100);return v;},0)/100;
@@ -84,7 +84,25 @@ export class VendorService {
       requireThat(await this.db.commit([change(k,old,{ownerId:owner,handle:s.handle,storefrontId:s.id,phoneId:p.phoneId,accountId:p.accountId,displayPhone:p.displayPhone,status:'REQUESTED',requestedAt:nowIso(this.now())})]),'CONFLICT');return {status:'REQUESTED'};
     }
     if(action==='pause') {
-      requireThat(old,'NO_CONNECTION');requireThat(await this.db.commit([change(k,old,{...old,status:'PAUSED'})]),'CONFLICT');return {status:'PAUSED'};
+      // pausedBy: the seller may switch back on only a pause they made themselves (AVA ON in the Cleer chat).
+      requireThat(old,'NO_CONNECTION');requireThat(await this.db.commit([change(k,old,{...old,status:'PAUSED',...(old.status==='ACTIVE'?{pausedBy:'SELLER'}:{})})]),'CONFLICT');return {status:'PAUSED'};
+    }
+    if(action==='resume') {
+      // Only a line Cleer already verified and activated, paused by this seller, with the shop and number unchanged.
+      requireThat(old,'NO_CONNECTION');
+      if(old.status==='ACTIVE')return {status:'ACTIVE'};
+      requireThat(old.status==='PAUSED'&&old.pausedBy==='SELLER'&&old.verifiedAt,'NOT_PAUSED_BY_YOU');
+      await this.current(old as Row & Binding);
+      const {pausedBy:_p,...rest}=old;
+      requireThat(await this.db.commit([change(k,old,{...rest,status:'ACTIVE'})]),'CONFLICT');return {status:'ACTIVE'};
+    }
+    if(action==='sellerApprove') {
+      // The seller's own yes to a drafted post. Cleer staff still approve before anything is queued (operator approve).
+      requireThat(valid(ID,p.id),'INVALID_ID');const ck=campaignKey(owner,p.id),r=await this.db.get(ck);
+      requireThat(r&&r.status==='DRAFT'&&Date.parse(r.dueAt)>this.now(),'CAMPAIGN_NOT_PENDING');
+      if(r.sellerApprovedAt)return {status:'DRAFT',sellerApprovedAt:r.sellerApprovedAt};
+      const at=nowIso(this.now());
+      requireThat(await this.db.commit([change(ck,r,{...r,sellerApprovedAt:at})]),'CONFLICT');return {status:'DRAFT',sellerApprovedAt:at};
     }
     if(action==='report')return this.report(owner);
     if(action==='campaignMetrics'){requireThat(valid(ID,p.id),'INVALID_ID');return this.metrics(owner,p.id);}
@@ -133,7 +151,7 @@ export class VendorService {
       requireThat(!route||route.ownerId===p.ownerId&&route.accountId===b.accountId,'PHONE_ALREADY_BOUND');
       requireThat(await this.db.commit([change(k,b,{...b,status:'ACTIVE',verifiedAt:nowIso(this.now())}),change(rk,route,{ownerId:p.ownerId,accountId:b.accountId}),audit('ACTIVATE')]),'CONFLICT');return {status:'ACTIVE'};
     }
-    if(action==='pause'){requireThat(await this.db.commit([change(k,b,{...b,status:'PAUSED'}),audit('PAUSE')]),'CONFLICT');return {status:'PAUSED'};}
+    if(action==='pause'){requireThat(await this.db.commit([change(k,b,{...b,status:'PAUSED',pausedBy:'CLEER'}),audit('PAUSE')]),'CONFLICT');return {status:'PAUSED'};}
     if(action==='approve'){
       requireThat(live(b)&&valid(ID,p.id),'INVALID_CAMPAIGN');const shop=await this.current(b as Row & Binding);
       const ck=campaignKey(p.ownerId,p.id),c=await this.db.get(ck);requireThat(c?.status==='DRAFT'&&Date.parse(c.dueAt)>this.now(),'CAMPAIGN_NOT_PENDING');

@@ -120,7 +120,7 @@ export async function createGuestDeal(client: any, phone: string, firstName: str
     return a;
   };
   const existing = await resume();
-  if (existing) return {id: existing.id, shortCode: existing.shortCode, total: collectTotal(existing)};
+  if (existing) return {id: existing.id, shortCode: existing.shortCode, total: collectTotal(existing), feeBearer: existing.feeBearer ?? 'SENDER'};
   const { data: l } = await client.models.PaymentLink.get({ id: String(p.linkId ?? '') });
   if (!l || !l.active) fail('UNAVAILABLE', 'This link is no longer active.');
   if (l!.amount == null || l!.monthlyRetainer === true) fail('ACCOUNT_NEEDED', 'This link needs a Cleer account to pay.');
@@ -158,10 +158,11 @@ export async function createGuestDeal(client: any, phone: string, firstName: str
   } as any);
   if (errors?.length || !ag) {
     const raced = await resume();
-    if (raced) return {id: raced.id, shortCode: raced.shortCode, total: collectTotal(raced)};
+    if (raced) return {id: raced.id, shortCode: raced.shortCode, total: collectTotal(raced), feeBearer: raced.feeBearer ?? 'SENDER'};
     fail('CHECKOUT_UNAVAILABLE', 'We could not start this order. Please try again.');
   }
-  return { id: ag.id, shortCode: ag.shortCode, total: collectTotal(ag) };
+  // Who carries the Cleer fee (SENDER today; SPLIT shows "Cleer protection (split 50/50)" on the guest's page).
+  return { id: ag.id, shortCode: ag.shortCode, total: collectTotal(ag), feeBearer: (ag as any).feeBearer ?? 'SENDER' };
 }
 
 /**

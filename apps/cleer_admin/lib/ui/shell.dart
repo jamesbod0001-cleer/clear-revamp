@@ -4,7 +4,9 @@ import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/main.dart';
 import 'package:cleer_admin/routing/admin_router.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -70,7 +72,7 @@ class AdminShell extends ConsumerWidget {
                     ),
                   ),
                 ),
-                body: SafeArea(child: child),
+                body: SafeArea(child: _PreviewFrame(session: s, child: child)),
               ),
             ),
           );
@@ -85,7 +87,7 @@ class AdminShell extends ConsumerWidget {
                     width: wide ? 232 : 64,
                     child: AdminSideMenu(items: items, location: location, session: s, expanded: wide, onGo: (path) => context.go(path)),
                   ),
-                  Expanded(child: child),
+                  Expanded(child: _PreviewFrame(session: s, child: child)),
                 ],
               ),
             ),
@@ -126,6 +128,8 @@ class AdminSideMenu extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
+          if (expanded) Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 8), child: _GlobalSearch(onGo: onGo))
+          else IconButton(tooltip: 'Search', onPressed: () => onGo('/search'), icon: const Icon(Icons.search, color: Colors.white70)),
           Expanded(
             child: ListView(
               padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 8, vertical: 4),
@@ -143,6 +147,7 @@ class AdminSideMenu extends StatelessWidget {
               ],
             ),
           ),
+          if (expanded && (session.previewing || session.previewRoles.isNotEmpty)) _ViewAsRole(session: session),
           const Divider(height: 1, color: Colors.white24),
           Padding(
             padding: EdgeInsets.fromLTRB(expanded ? 14 : 8, 12, expanded ? 8 : 8, 12),
@@ -223,5 +228,83 @@ class _StaffDeviceRegistration extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(staffDeviceRegistrationProvider(id));
     return child;
+  }
+}
+
+/// One search box for the whole console: a deal code, a customer's name or phone, or a store. Opens the results page.
+class _GlobalSearch extends HookWidget {
+  const _GlobalSearch({required this.onGo});
+  final ValueChanged<String> onGo;
+  @override
+  Widget build(BuildContext context) {
+    final c = useTextEditingController();
+    return TextField(
+      key: const Key('global-search'),
+      controller: c,
+      style: const TextStyle(color: Colors.white, fontSize: 13.5),
+      cursorColor: Colors.white,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        isDense: true, filled: true, fillColor: Colors.white10,
+        prefixIcon: const Icon(Icons.search, size: 18, color: Colors.white70),
+        hintText: 'Code, customer or phone', hintStyle: const TextStyle(color: Colors.white54, fontSize: 13),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+      ),
+      onSubmitted: (v) { if (v.trim().isNotEmpty) onGo('/search?q=${Uri.encodeQueryComponent(v.trim())}'); },
+    );
+  }
+}
+
+const _roleNames = {'SUPERVISOR': 'Supervisor', 'SUPPORT_AGENT': 'Support agent', 'RISK_ANALYST': 'Risk analyst', 'FINANCE_OPS': 'Finance ops'};
+
+/// Super admin only: see the menu and pages as another role would, read-only. The server still answers as the real
+/// person (never showing more than they may see) and refuses every change while a preview is on.
+class _ViewAsRole extends ConsumerWidget {
+  const _ViewAsRole({required this.session});
+  final StaffSession session;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(previewRoleProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr.shellViewAsRole, style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7)),
+        const SizedBox(height: 6),
+        DropdownButton<String?>(
+          key: const Key('view-as-role'),
+          value: current, isExpanded: true, isDense: true, dropdownColor: navy, underline: const SizedBox.shrink(),
+          iconEnabledColor: Colors.white70, style: const TextStyle(color: Colors.white, fontSize: 13.5),
+          items: [
+            DropdownMenuItem<String?>(value: null, child: Text(tr.shellSuperAdminYou)),
+            for (final r in session.previewRoles.keys) DropdownMenuItem<String?>(value: r, child: Text(_roleNames[r] ?? r)),
+          ],
+          onChanged: (r) { ref.read(previewRoleProvider.notifier).set(r); context.go('/overview'); },
+        ),
+      ]),
+    );
+  }
+}
+
+/// While previewing, a strip above every page says so and offers to stop.
+class _PreviewFrame extends ConsumerWidget {
+  const _PreviewFrame({required this.session, required this.child});
+  final StaffSession session;
+  final Widget child;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!session.previewing) return child;
+    return Column(children: [
+      Material(
+        key: const Key('preview-banner'),
+        color: AppColors.amberTint,
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Row(children: [
+          const Icon(Icons.visibility_outlined, size: 18, color: AppColors.amberText),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr.shellPreviewingAsReadOnlyNothing(session.roleLabel), style: const TextStyle(color: AppColors.amberText, fontWeight: FontWeight.w600))),
+          TextButton(onPressed: () => ref.read(previewRoleProvider.notifier).set(null), child: Text(tr.shellStopPreview)),
+        ])),
+      ),
+      Expanded(child: child),
+    ]);
   }
 }

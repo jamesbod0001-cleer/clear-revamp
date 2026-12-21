@@ -134,7 +134,7 @@ test('every reason a paid deal can be cancelled for gives the same refund from t
   const { FEE_POLICY } = await import('../functions/shared/rules');
   // UNPAID and PAY_EXPIRED describe a deal that was never paid, so they are left out as reasons for a paid deal.
   const paidReasons = (Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]).filter(r => r !== 'UNPAID' && r !== 'PAY_EXPIRED');
-  assert.deepEqual([...paidReasons].sort(), ['ADMIN', 'BOOKING_EXPIRED', 'BUYER_BEFORE_ACCEPT', 'CUSTOMER_NO_SHOW', 'DISPUTE_BUYER', 'MUTUAL', 'NOT_ACCEPTED', 'PARCEL_LOST', 'PROHIBITED', 'RETAINER_EXPIRED', 'SELLER_CANCEL', 'SELLER_DECLINED', 'SELLER_NO_DELIVERY', 'STOCK_UNAVAILABLE']);
+  assert.deepEqual([...paidReasons].sort(), ['ADMIN', 'BOOKING_EXPIRED', 'BUYER_BEFORE_ACCEPT', 'BUYER_REFUSED', 'CUSTOMER_NO_SHOW', 'DISPUTE_BUYER', 'MUTUAL', 'NOT_ACCEPTED', 'PARCEL_LOST', 'PROHIBITED', 'RETAINER_EXPIRED', 'SELLER_CANCEL', 'SELLER_DECLINED', 'SELLER_NO_DELIVERY', 'STOCK_UNAVAILABLE', 'TRIP_NOT_MADE']);
   const cases = [
     { in: { paid: PAID, gatewayFee: FEE }, refund: 12500 },
     { in: { paid: PAID, gatewayFee: FEE, deliverySpent: DELIVERY }, refund: 10000 },
@@ -147,7 +147,8 @@ test('every reason a paid deal can be cancelled for gives the same refund from t
     const b = refundBreakdown({ ...c.in, reason });
     const what = `${reason} ${JSON.stringify(c.in)}`;
     // CEO, 20 Dec 2026: when the seller cancels, the buyer gets the fee back and Cleer absorbs it.
-    const feeBack = reason === 'SELLER_CANCEL';
+    // The seller's own cancellation, and a rider's second trip that never happened (the buyer's extra, in full).
+    const feeBack = reason === 'SELLER_CANCEL' || reason === 'TRIP_NOT_MADE';
     assert.equal(b.refund, feeBack ? Math.max(0, c.refund + (c.refund > 0 || c.in.paid > (c.in.deliverySpent ?? 0) ? c.in.gatewayFee : 0)) : c.refund, what);
     assert.equal(b.recoverFromSeller, 0, what);
     assert.equal(b.feeToBuyer, feeBack, what);
@@ -155,7 +156,7 @@ test('every reason a paid deal can be cancelled for gives the same refund from t
     assert.equal(b.deliveryKept, c.in.deliverySpent ?? 0, what);
   }
   for (const reason of Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]) {
-    assert.deepEqual([FEE_POLICY[reason].feeToBuyer, FEE_POLICY[reason].recoverFromSeller], [reason === 'SELLER_CANCEL', false], reason);
+    assert.deepEqual([FEE_POLICY[reason].feeToBuyer, FEE_POLICY[reason].recoverFromSeller], [reason === 'SELLER_CANCEL' || reason === 'TRIP_NOT_MADE', false], reason);
   }
 });
 
