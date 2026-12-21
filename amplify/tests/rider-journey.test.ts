@@ -241,3 +241,48 @@ test('a return that stalls alerts the seller and staff at 2 hours, and is treate
   await watchRiderReturns(db.client(), Date.now() + 4 * 3_600_000);
   assert.deepEqual(db.rows('ExceptionCase').map((c: any) => c.id).sort(), ['RETURN-LOST-s', 'RETURN-STUCK-s']);
 });
+
+test('the extra for a second trip: free close by; further away the buyer pays first; refunded in full if the parcel goes back', async () => {
+  const { currentExtra, extraFor } = await import('../functions/shared/rider-extra');
+  const far = (db: any, lat: number) => db.seed('DeliveryEvent', { id: 'loc', shipmentId: 's', agreementId: 'a', type: 'LOCATION', source: 'RIDER_WEB', lat, lng: 3.35, occurredAt: new Date().toISOString() });
+  const setUp = () => {
+    const db = returning('RETURNING');
+    db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', activeShipmentId: 's', senderId: 'buyer', recipientId: 'seller', amount: 28500, deliveryFee: 3500, shortCode: 'K7P2QX', participants: ['buyer', 'seller'] });
+    db.seed('Shipment', { ...db.table('Shipment').get('s')!, riderUserId: 'rider-1', dropoff: { lat: 6.60, lng: 3.35 } });
+    db.seed('DeliveryEvent', { id: 'nd', shipmentId: 's', agreementId: 'a', type: 'NOT_DELIVERED', source: 'RIDER_WEB', note: 'Buyer refused the item', occurredAt: new Date(Date.now() - 20 * 60_000).toISOString() });
+    return db;
+  };
+  assert.equal(extraFor({ amount: 28500, deliveryFee: 3500 }), 1750, 'half the delivery fee');
+
+  // About 1 km away: going again is free.
+  const near = setUp(); far(near, 6.609);
+  assert.equal(await quiet(() => applyRiderOp(near.client(), near.table('Shipment').get('s'), '7', '', 'RIDER_WEB', KEY)), 'Back on the way to the buyer.');
+
+  // About 11 km away: the buyer is asked to pay first, once, and the rider keeps heading back.
+  const db = setUp(); far(db, 6.70);
+  const client = db.client();
+  const s = () => db.table('Shipment').get('s')!;
+  assert.match(await quiet(() => applyRiderOp(client, s(), '7', '', 'RIDER_WEB', KEY)), /the buyer pays ₦1,750 extra first/);
+  assert.equal(s().status, 'RETURNING');
+  const fee = await currentExtra(client, 's');
+  assert.deepEqual([fee.senderId, fee.recipientId, fee.amount, fee.status, fee.serviceKind], ['buyer', 'rider-1', 1750, 'AWAITING_FUNDING', 'RIDER_DELIVERY']);
+  assert.ok(db.rows('Activity').some((x: any) => x.userId === 'buyer' && /Pay ₦1,750 so your rider comes back/.test(x.heading)));
+  assert.match(await quiet(() => applyRiderOp(client, s(), '7', '', 'RIDER_WEB', KEY)), /Waiting for the buyer to pay ₦1,750/);
+  // Paid: the rider can go again.
+  db.seed('Agreement', { ...db.table('Agreement').get(fee.id)!, status: 'FUNDED' });
+  assert.equal(await quiet(() => applyRiderOp(client, s(), '7', '', 'RIDER_WEB', KEY)), 'Back on the way to the buyer.');
+  // The second try fails and the parcel goes back: the extra is cancelled as a trip not made (fee back to the buyer).
+  await quiet(() => applyRiderOp(client, s(), '6', 'REFUSED', 'RIDER_WEB', KEY));
+  const { parcelBack } = await import('../functions/shared/rider-return');
+  await parcelBack(client, s(), db.table('Agreement').get('a'), 'seller', 'SELLER_APP');
+  const after = db.table('Agreement').get(fee.id)!;
+  assert.deepEqual([after.status, after.cancelReason], ['CANCELLED', 'TRIP_NOT_MADE']);
+});
+
+test('a wrong address is the buyer’s to pay for: the trip back goes to the seller with no call needed', async () => {
+  const { tripBackDue } = await import('../functions/shared/rider-trip-back');
+  const at = (m: number) => new Date(Date.UTC(2026, 11, 21, 9, m)).toISOString();
+  assert.equal(tripBackDue([{ type: 'NOT_DELIVERED', note: 'Wrong address', occurredAt: at(0) }]), true);
+  assert.equal(tripBackDue([{ type: 'NOT_DELIVERED', note: 'Wrong address', occurredAt: at(0) }, { type: 'OUT_FOR_DELIVERY', occurredAt: at(5) }]), false, 'unless the rider went again');
+  assert.equal(tripBackDue([{ type: 'NOT_DELIVERED', note: 'Buyer refused the item', occurredAt: at(0) }]), false, 'a refusal stays with staff');
+});

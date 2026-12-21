@@ -1,4 +1,5 @@
 import { appendDeliveryEvent } from './proof-chain';
+import { isRiderExtra, riderExtraId, endRiderExtra } from './rider-extra';
 import { getMessaging } from './providers/messaging-provider';
 import { riderText } from './rider-texts';
 import { issueRiderLink } from './rider-link';
@@ -162,11 +163,14 @@ export async function riderServiceDelivered(client: any, fee: any) {
   const a = await client.models.Agreement.get({ id: fee.deliveryParentAgreementId });
   if (s.errors?.length || a.errors?.length) fail('LOOKUP_FAILED');
   const shipment = s.data, parent = a.data;
-  if (!shipment || !parent || shipment.riderFeeAgreementId !== fee.id || shipment.riderUserId !== fee.recipientId || shipment.orderedById !== fee.senderId || shipment.agreementId !== parent.id) return false;
+  // The extra for a second trip (rider-extra.ts) is paid by the buyer and earned only when the parcel is delivered.
+  const extra = isRiderExtra(fee);
+  if (extra ? (fee.id !== riderExtraId(shipment?.id ?? '') || shipment.riderUserId !== fee.recipientId || fee.senderId !== parent?.senderId || shipment.agreementId !== parent?.id)
+    : (!shipment || !parent || shipment.riderFeeAgreementId !== fee.id || shipment.riderUserId !== fee.recipientId || shipment.orderedById !== fee.senderId || shipment.agreementId !== parent.id)) return false;
   // A rider who couldn't deliver and brought the parcel back to the seller did the trip: they are paid. Who ends up
   // carrying that cost (the buyer for an avoidable failure, else the seller who ordered the rider) is settled between
   // buyer and seller on the item deal; never by holding back the rider's pay, and never by Cleer.
-  if (shipment.status === 'RETURNED') return true;
+  if (shipment.status === 'RETURNED') return !extra;
   if (parent.activeShipmentId !== shipment.id || !['DELIVERED','CONFIRMED'].includes(shipment.status)) return false;
   const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: shipment.id }, { nextToken }));
   // The buyer's code typed at the door proves the rider did the job. A later dispute about the item, or a hold on the
@@ -230,7 +234,15 @@ async function endAbandonedRiderFees(client: any, open: any[]) {
 export async function advanceRiderFees(client: any) {
   const [awaitingRider, awaitingFunding, funded, inProgress, ready] = await Promise.all(
     ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].map(status => feesIn(client, status)));
-  const ended = await endAbandonedRiderFees(client, [...awaitingRider, ...awaitingFunding, ...funded, ...inProgress]);
+  // Extras for a second trip end on their own rules (rider-extra.ts): lapsed unpaid, or the parcel went back.
+  for (const fee of [...awaitingFunding, ...funded, ...inProgress].filter(isRiderExtra)) {
+    try {
+      const s = (await client.models.Shipment.get({ id: fee.deliveryShipmentId })).data;
+      const lapsed = fee.status === 'AWAITING_FUNDING' && Date.parse(fee.payBy ?? '') <= Date.now();
+      if (lapsed || !s || ['RETURNED', 'CANCELLED', 'FAILED'].includes(s.status)) await endRiderExtra(client, fee.deliveryShipmentId, 'RIDER_EXTRA_SWEEP');
+    } catch { /* retried on the next sweep */ }
+  }
+  const ended = await endAbandonedRiderFees(client, [...awaitingRider, ...awaitingFunding, ...funded, ...inProgress].filter(f => !isRiderExtra(f)));
   // A paid fee stays FUNDED (no delivery of its own moves it to IN_PROGRESS), so both states are swept.
   // One fee's lookup failure must not abort the sweep (or the payout run that calls it); it is retried next run.
   for (const fee of [...funded, ...inProgress]) if (!ended.has(fee.id) && !fee.autoReleaseBlocked && !fee.payoutHold) {

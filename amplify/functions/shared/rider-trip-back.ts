@@ -12,6 +12,7 @@ import { createActivityRecord } from './activity.utils';
  * A buyer who refused it in person, a wrong address or a problem with the item still goes to staff (as the prototype).
  */
 export const UNREACHABLE_REASON = 'Buyer not picking up';
+export const WRONG_ADDRESS_REASON = 'Wrong address';
 /** Kept as an ADMIN_NOTE delivery event, so the proof chain shows Cleer called before anyone is charged. */
 export const CLEER_CALLED_NOTE = 'Cleer called the buyer';
 const SETTLE_FROM = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'];
@@ -23,8 +24,10 @@ const t = (e: Ev) => Date.parse(e.occurredAt ?? e.createdAt ?? '') || 0;
 export function tripBackDue(events: Ev[]): boolean {
   const sorted = [...events].sort((a, b) => t(a) - t(b));
   const failed = sorted.filter(e => e.type === 'NOT_DELIVERED').at(-1);
-  if (!failed || failed.note !== UNREACHABLE_REASON) return false;
+  if (!failed || ![UNREACHABLE_REASON, WRONG_ADDRESS_REASON].includes(String(failed.note))) return false;
   const after = sorted.filter(e => t(e) >= t(failed));
+  // The buyer gave a wrong address: theirs to pay for, with no call needed (CEO, 21 Dec 2026), unless the rider went again.
+  if (failed.note === WRONG_ADDRESS_REASON) return !after.some(e => e.type === 'OUT_FOR_DELIVERY');
   return after.some(e => e.type === 'ADMIN_NOTE' && e.note === CLEER_CALLED_NOTE) && !after.some(e => e.type === 'OUT_FOR_DELIVERY');
 }
 
@@ -60,9 +63,10 @@ export async function settleTripBack(client: any, a: any, shipment: any, events:
   }, { and: [{ status: { eq: a.status } }, ...['autoReleaseBlocked', 'autoReleaseBlockReason', 'payoutHold', 'activeDisputeId', 'settlementRevision'].map(same)] });
   if (!moved) return null;
   const money = `₦${amount.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
+  const wrongAddress = [...events].sort((x, y) => t(x) - t(y)).filter(e => e.type === 'NOT_DELIVERED').at(-1)?.note === WRONG_ADDRESS_REASON;
   if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Deal closed: the parcel went back',
-    `The rider couldn’t reach you and nobody called back after Cleer called, so the parcel went back to the seller. ${money} pays for the trip back; the rest of your money is coming back to you.`, a.id).catch(() => undefined);
+    `${wrongAddress ? 'The delivery address was wrong' : 'The rider couldn’t reach you and nobody called back after Cleer called'}, so the parcel went back to the seller. ${money} pays for the trip back; the rest of your money is coming back to you.`, a.id).catch(() => undefined);
   if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'You’re paid for the trip back',
-    `The buyer didn’t answer the rider or Cleer. ${money} for the trip back is on its way to you, and the buyer is refunded the rest.`, a.id).catch(() => undefined);
+    `${wrongAddress ? 'The buyer’s address was wrong' : 'The buyer didn’t answer the rider or Cleer'}. ${money} for the trip back is on its way to you, and the buyer is refunded the rest.`, a.id).catch(() => undefined);
   return amount;
 }

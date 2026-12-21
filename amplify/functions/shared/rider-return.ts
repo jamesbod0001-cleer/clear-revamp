@@ -1,4 +1,5 @@
 import { appendDeliveryEvent } from './proof-chain';
+import { endRiderExtra } from './rider-extra';
 import { createActivityRecord } from './activity.utils';
 import { listAll } from './list-all';
 import { replacePickupCode } from './rider-web';
@@ -41,6 +42,8 @@ export async function parcelBack(client: any, s: any, agreement: any, actorId: s
   await appendDeliveryEvent(client, s, { type: 'RETURNED', source, actorId, ...(mediaKeys ? { mediaKeys } : {}) });
   const events = await shipmentEvents(client, s.id);
   const riderFee = s.riderFeeAgreementId ? Number((await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data?.amount ?? 0) : 0;
+  // The second trip didn't happen: an extra the buyer paid goes back in full (rider-extra.ts).
+  await endRiderExtra(client, s.id, actorId).catch(() => undefined);
   const tripBack = await settleTripBack(client, agreement, s, events, actorId, riderFee);
   if (tripBack == null && agreement?.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Parcel back with the seller',
     'The rider couldn’t deliver, so the parcel went back to the seller. Your money stays held. Cleer will contact you about delivering it again or cancelling.', agreement.id).catch(() => undefined);

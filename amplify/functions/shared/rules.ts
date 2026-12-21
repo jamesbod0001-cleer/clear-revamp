@@ -169,7 +169,7 @@ export const RULES = {
   // returnStuckMs / returnLostMs: a return not confirmed by then alerts the rider, seller and staff, then is treated as lost.
   // freeRedeliveryKm / redeliveryExtraShare: going again from further away costs the buyer this share of the delivery fee.
   deliveryReturns: { riderTripBack: true, doorWaitMs: 10 * 60_000, maxAttempts: 2, returnCodeWaitMs: 30 * 60_000, returnNearM: 300,
-    returnStuckMs: 2 * H, returnLostMs: 6 * H, freeRedeliveryKm: 3, redeliveryExtraShare: 0.5 },
+    returnStuckMs: 2 * H, returnLostMs: 6 * H, freeRedeliveryKm: 3, redeliveryExtraShare: 0.5, extraPayWaitMs: 15 * 60_000 },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   // Cleer on WhatsApp (shared/wa-bot/assistant.ts, design boards WA-Chat-*). brand: the header on every button message;
@@ -284,6 +284,7 @@ export type CancelReason =
   | 'PROHIBITED'           // banned item listed by the seller
   | 'PARCEL_LOST'          // the courier lost the parcel (Edge-Del-Lost); the seller is paid from the courier's cover
   | 'CUSTOMER_NO_SHOW'     // a deposit order the customer never collected (Dep-7): the seller keeps the deposit, the rest goes back
+  | 'TRIP_NOT_MADE'        // the rider's second trip didn't happen: the buyer's extra goes back in full (rider-extra.ts)
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
@@ -310,6 +311,7 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
   PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
   CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
+  TRIP_NOT_MADE:       { feeToBuyer: true,  recoverFromSeller: false, label: 'Second trip not made' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 

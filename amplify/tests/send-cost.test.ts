@@ -220,7 +220,7 @@ test('the payment fee stays out of every refund except a seller’s own cancella
   const admin = refundBreakdown({ paid: 5_275, gatewayFee: 275, reason: 'ADMIN', adminFeeToBuyer: true, adminRecover: true });
   assert.deepEqual([admin.refund, admin.feeKept, admin.feeToBuyer, admin.recoverFromSeller], [5_000, 275, false, 0]);
   // No reason hands the fee back to the buyer, and none leaves it owed by the seller.
-  for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [reason === 'SELLER_CANCEL', false], reason);
+  for (const [reason, pol] of Object.entries(FEE_POLICY)) assert.deepEqual([pol.feeToBuyer, pol.recoverFromSeller], [reason === 'SELLER_CANCEL' || reason === 'TRIP_NOT_MADE', false], reason);
   // A deal paid under a retired fee-free promo had no fee collected, so there is none to keep or to recover.
   const waived = refundBreakdown({ paid: 5_000, gatewayFee: 100, reason: 'NOT_ACCEPTED', feeWaived: true });
   assert.deepEqual([waived.refund, waived.feeKept, waived.recoverFromSeller], [5_000, 0, 0]);

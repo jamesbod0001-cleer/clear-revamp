@@ -1,7 +1,8 @@
 import { moveRiderShipment } from './rider-state';
+import { currentExtra, extraFor, extraState, requestRiderExtra, riderKmFromBuyer } from './rider-extra';
 import { atDoorSince, attemptsFailed, makeReturnCode, parcelBack, returnCodeLive, shipmentEvents } from './rider-return';
 import { RULES } from './rules';
-import { CLEER_CALLED_NOTE, UNREACHABLE_REASON } from './rider-trip-back';
+import { CLEER_CALLED_NOTE, UNREACHABLE_REASON, WRONG_ADDRESS_REASON } from './rider-trip-back';
 import { getMessaging } from './providers/messaging-provider';
 import { appendDeliveryEvent } from './proof-chain';
 import { checkHandoverCode, checkSellerCode } from './handover-code';
@@ -130,7 +131,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
         if (left > 0) return `Wait at the gate a little longer: Cleer is calling the buyer. “Buyer not picking up” opens in ${Math.max(1, Math.ceil(left / 60_000))} minute${left > 60_000 ? 's' : ''}.`;
       }
       // Couldn't deliver. The money stays held, the buyer gets an hour to call the rider, then the parcel goes back.
-      const reason = ({ UNREACHABLE: UNREACHABLE_REASON, REFUSED: 'Buyer refused the item', WRONG_ADDRESS: 'Wrong address', ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
+      const reason = ({ UNREACHABLE: UNREACHABLE_REASON, REFUSED: 'Buyer refused the item', WRONG_ADDRESS: WRONG_ADDRESS_REASON, ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
       await moveRiderShipment(client, s, 'RETURNING', { issueOpenAt: new Date().toISOString() });
       await appendDeliveryEvent(client, s, { type: 'NOT_DELIVERED', source, actorId: actor, note: reason });
       // A new code the rider has never seen: the seller shows it only once the parcel is back with them.
@@ -151,6 +152,24 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       // The buyer called back: the rider goes again, but only while attempts are left (CEO: two in all).
       if (attemptsFailed(await shipmentEvents(client, s.id)) >= RULES.deliveryReturns.maxAttempts)
         return 'This was the last try. Take the parcel back to the seller.';
+      {
+        // Further than the free distance from the buyer: the buyer pays the extra first (rider-extra.ts).
+        const evs = await shipmentEvents(client, s.id), buyerPin = s.dropoff ?? null;
+        const km = riderKmFromBuyer(evs, buyerPin);
+        if (km != null && km > RULES.deliveryReturns.freeRedeliveryKm && agreement) {
+          const fee = await currentExtra(client, s.id), state = extraState(fee);
+          const riderFee = s.riderFeeAgreementId ? Number((await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data?.amount ?? 0) : 0;
+          const amount = fee?.amount ?? extraFor(agreement, riderFee);
+          const money = `₦${Number(amount).toLocaleString('en-NG')}`;
+          if (state === 'ENDED') return 'The buyer didn’t pay for the extra trip. Take the parcel back to the seller.';
+          if (state === 'NONE') {
+            if (!(amount >= 100)) return 'Back on the way? Call Cleer first: the extra for this trip couldn’t be worked out.';
+            await requestRiderExtra(client, agreement, s, amount);
+            return `You are ${km} km away, so the buyer pays ${money} extra first. Keep heading back to the seller; this page tells you if they pay, then you choose.`;
+          }
+          if (state === 'AWAITING') return `Waiting for the buyer to pay ${money} extra. Keep heading back to the seller until they do.`;
+        }
+      }
       await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);

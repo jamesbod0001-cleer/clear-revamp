@@ -58,6 +58,7 @@ export const FEE_POLICY = Object.freeze({
   PROHIBITED:          { feeToBuyer: true,  recoverFromSeller: true,  label: 'Prohibited item' },
   PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
   CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
+  TRIP_NOT_MADE:       { feeToBuyer: true,  recoverFromSeller: false, label: 'Second trip not made' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 });
 

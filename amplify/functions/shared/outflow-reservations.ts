@@ -116,9 +116,14 @@ export function createDynamoOutflowStore(send: Send): OutflowStore {
             + (a.riderFeeSource === 'HELD_DELIVERY' ? ' AND deliveryRiderFeeId = :thisFee AND (deliveryFeeState = :booked OR deliveryFeeState = :returned)' : ''),
           ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':disputed':'DISPUTED', ':shipment':a.deliveryShipmentId, ':held':true,
             ...(a.riderFeeSource === 'HELD_DELIVERY' ? { ':thisFee': a.id, ':booked': 'BOOKED', ':returned': 'RETURNED' } : {}) } } });
+        // The rider's own fee: delivered, or brought back to the seller (they did the trip; rider-payments.ts).
+        // The extra for a second trip (rider-extra.ts): only once delivered, and only to the rider on this job.
+        const extra = String(a.id).startsWith('ride-extra-');
         items.push({ ConditionCheck: { TableName: table('Shipment'), Key: { id:a.deliveryShipmentId },
-          ConditionExpression: 'riderFeeAgreementId = :fee AND riderUserId = :rider AND orderedById = :payer AND (#status = :delivered OR #status = :confirmed)',
-          ExpressionAttributeNames: {'#status':'status'}, ExpressionAttributeValues: {':fee':a.id,':rider':a.recipientId,':payer':a.senderId,':delivered':'DELIVERED',':confirmed':'CONFIRMED'} } });
+          ConditionExpression: extra ? 'riderUserId = :rider AND (#status = :delivered OR #status = :confirmed)'
+            : 'riderFeeAgreementId = :fee AND riderUserId = :rider AND orderedById = :payer AND (#status = :delivered OR #status = :confirmed OR #status = :returned)',
+          ExpressionAttributeNames: {'#status':'status'}, ExpressionAttributeValues: extra ? {':rider':a.recipientId,':delivered':'DELIVERED',':confirmed':'CONFIRMED'}
+            : {':fee':a.id,':rider':a.recipientId,':payer':a.senderId,':delivered':'DELIVERED',':confirmed':'CONFIRMED',':returned':'RETURNED'} } });
       }
       if (model === 'Payout' && record.milestoneId) items.push({ ConditionCheck: { TableName: table('Milestone'), Key: { id: record.milestoneId },
         ConditionExpression: 'agreementId = :a AND #status = :processing AND releaseEligibleAt <= :now', ExpressionAttributeNames: { '#status': 'status' },
