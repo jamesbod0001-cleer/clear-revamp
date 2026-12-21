@@ -1,5 +1,5 @@
 import { appendDeliveryEvent } from './proof-chain';
-import { isRiderExtra, riderExtraId, endRiderExtra } from './rider-extra';
+import { isRiderExtra, isExtraFor, endExtraFee } from './rider-extra';
 import { getMessaging } from './providers/messaging-provider';
 import { riderText } from './rider-texts';
 import { issueRiderLink } from './rider-link';
@@ -165,7 +165,7 @@ export async function riderServiceDelivered(client: any, fee: any) {
   const shipment = s.data, parent = a.data;
   // The extra for a second trip (rider-extra.ts) is paid by the buyer and earned only when the parcel is delivered.
   const extra = isRiderExtra(fee);
-  if (extra ? (fee.id !== riderExtraId(shipment?.id ?? '') || shipment.riderUserId !== fee.recipientId || fee.senderId !== parent?.senderId || shipment.agreementId !== parent?.id)
+  if (extra ? (!isExtraFor(fee, shipment?.id ?? '') || shipment.riderUserId !== fee.recipientId || fee.senderId !== parent?.senderId || shipment.agreementId !== parent?.id)
     : (!shipment || !parent || shipment.riderFeeAgreementId !== fee.id || shipment.riderUserId !== fee.recipientId || shipment.orderedById !== fee.senderId || shipment.agreementId !== parent.id)) return false;
   // A rider who couldn't deliver and brought the parcel back to the seller did the trip: they are paid. Who ends up
   // carrying that cost (the buyer for an avoidable failure, else the seller who ordered the rider) is settled between
@@ -239,7 +239,7 @@ export async function advanceRiderFees(client: any) {
     try {
       const s = (await client.models.Shipment.get({ id: fee.deliveryShipmentId })).data;
       const lapsed = fee.status === 'AWAITING_FUNDING' && Date.parse(fee.payBy ?? '') <= Date.now();
-      if (lapsed || !s || ['RETURNED', 'CANCELLED', 'FAILED'].includes(s.status)) await endRiderExtra(client, fee.deliveryShipmentId, 'RIDER_EXTRA_SWEEP');
+      if (lapsed || !s || ['RETURNED', 'CANCELLED', 'FAILED'].includes(s.status)) await endExtraFee(client, fee, 'RIDER_EXTRA_SWEEP');
     } catch { /* retried on the next sweep */ }
   }
   const ended = await endAbandonedRiderFees(client, [...awaitingRider, ...awaitingFunding, ...funded, ...inProgress].filter(f => !isRiderExtra(f)));

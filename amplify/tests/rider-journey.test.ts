@@ -337,3 +337,52 @@ test('the buyer gives a new address after a failed try: close by it is free and 
   done.seed('DeliveryEvent', { id: 'nd2', shipmentId: 's', agreementId: 'a', type: 'NOT_DELIVERED', source: 'RIDER_WEB', note: 'Wrong address', occurredAt: new Date().toISOString() });
   await assert.rejects(giveNewAddress(done.client(), done.table('Agreement').get('a'), done.table('Shipment').get('s'), place(6.6) as any, 'buyer', KEY), /LAST_TRY/);
 });
+
+test('before the first try the buyer can change the address once: near applies at once, far waits for the extra, and the rider can say no', async () => {
+  const { giveNewAddress, addressChange, declineMove, movedTo } = await import('../functions/shared/rider-new-address');
+  const { currentExtra, riderMoveId } = await import('../functions/shared/rider-extra');
+  const setUp = () => {
+    const db = returning('OUT_FOR_DELIVERY');
+    db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', activeShipmentId: 's', senderId: 'buyer', recipientId: 'seller', amount: 28500, deliveryFee: 3500, shortCode: 'K7P2QX', participants: ['buyer', 'seller'] });
+    db.seed('Shipment', { ...db.table('Shipment').get('s')!, riderUserId: 'rider-1', dropoff: { name: 'Tunde', address: '3 Old Road, Yaba, Lagos', state: 'Lagos', lat: 6.60, lng: 3.35 } });
+    return db;
+  };
+  const place = (lat: number) => ({ name: 'Tunde', address: '14 Allen Avenue, Ikeja, Lagos', state: 'Lagos', phone: '+2348030000142', lat, lng: 3.35 });
+
+  // About 1 km from the first address: applied at once; the rider's page shows it with "can't go there".
+  const near = setUp();
+  const texts: string[] = [];
+  const r = await giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.609) as any, 'buyer', KEY, { tell: async (_t, b) => { texts.push(b); } });
+  assert.deepEqual([r.km, r.extra, r.pending], [1, null, false]);
+  assert.match(texts[0], /changed the delivery address \(1 km from the first\)/);
+  assert.equal(near.table('Shipment').get('s')!.dropoff.lat, 6.609);
+  assert.equal((await addressChange(near.client(), near.table('Shipment').get('s'), KEY))?.state, 'MOVED');
+  await assert.rejects(giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.6) as any, 'buyer', KEY), /ALREADY_CHANGED/, 'once per delivery');
+  // The rider says no: back to the first address, and the buyer is told.
+  await declineMove(near.client(), near.table('Shipment').get('s'), KEY, 'RIDER:x');
+  assert.deepEqual([near.table('Shipment').get('s')!.dropoff.lat, near.table('Shipment').get('s')!.dropoff.address], [6.60, '3 Old Road, Yaba, Lagos']);
+  assert.equal(await movedTo(near.client(), near.table('Shipment').get('s'), KEY), null);
+  assert.ok(near.rows('Activity').some((x: any) => x.userId === 'buyer' && /can’t go to the new address/.test(x.heading)));
+
+  // About 11 km away: the buyer pays first and the rider keeps to the first address until then.
+  const far = setUp();
+  const f = await giveNewAddress(far.client(), far.table('Agreement').get('a'), far.table('Shipment').get('s'), place(6.70) as any, 'buyer', KEY);
+  assert.deepEqual([f.extra, f.pending, f.extraId], [1750, true, riderMoveId('s')]);
+  assert.equal(far.table('Shipment').get('s')!.dropoff.lat, 6.60, 'still the first address');
+  assert.equal((await addressChange(far.client(), far.table('Shipment').get('s'), KEY))?.state, 'PENDING');
+  const fee = await currentExtra(far.client(), 's', riderMoveId('s'));
+  assert.deepEqual([fee.senderId, fee.recipientId, fee.amount, fee.status], ['buyer', 'rider-1', 1750, 'AWAITING_FUNDING']);
+  assert.equal(await currentExtra(far.client(), 's'), null, 'a second trip could still have its own extra');
+  // Paid: the next read applies it.
+  far.seed('Agreement', { ...far.table('Agreement').get(fee.id)!, status: 'FUNDED' });
+  assert.equal((await movedTo(far.client(), far.table('Shipment').get('s'), KEY))?.address, '14 Allen Avenue, Ikeja, Lagos');
+  assert.equal(far.table('Shipment').get('s')!.dropoff.lat, 6.70);
+  // The rider says no after it was paid: it comes back to the buyer in full.
+  await declineMove(far.client(), far.table('Shipment').get('s'), KEY, 'RIDER:x');
+  assert.deepEqual([far.table('Agreement').get(fee.id)!.status, far.table('Agreement').get(fee.id)!.cancelReason], ['CANCELLED', 'TRIP_NOT_MADE']);
+
+  // A rider the seller pays directly: a far change is agreed by phone.
+  const direct = setUp();
+  direct.seed('Shipment', { ...direct.table('Shipment').get('s')!, riderUserId: null });
+  await assert.rejects(giveNewAddress(direct.client(), direct.table('Agreement').get('a'), direct.table('Shipment').get('s'), place(6.70) as any, 'buyer', KEY), /CALL_RIDER/);
+});

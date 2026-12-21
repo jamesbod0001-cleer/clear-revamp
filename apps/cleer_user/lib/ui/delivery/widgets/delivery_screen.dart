@@ -995,16 +995,16 @@ class _SellerActions extends ConsumerWidget {
         KeyedSubtree(key: const ValueKey('act:askCancelCourier'), child: _ActionButton(icon: PhosphorIconsBold.xCircle, label: tr.askCleerToCancel, onPressed: () => run('askCancelCourier', {}, tr.askCleerToCancelSent))),
       if (st.can('itemReturned'))
         KeyedSubtree(key: const ValueKey('act:itemReturned'), child: _ActionButton(icon: PhosphorIconsBold.arrowUUpLeft, label: tr.itemBackWithMe, onPressed: () async { final keys = await pickAndUploadPhotos(context, ref, scope: 'handover'); await run('itemReturned', {'photoKeys': keys ?? []}, tr.itemBackRecorded); })),
-      // After a failed try the buyer can send the rider to a new address instead (shared/rider-new-address.ts).
+      // The buyer changes the address: once before the first try, or after a failed try (shared/rider-new-address.ts).
       if (st.can('newAddress'))
-        KeyedSubtree(key: const ValueKey('act:newAddress'), child: _ActionButton(icon: PhosphorIconsBold.mapPin, label: tr.newAddrButton, onPressed: () async {
+        KeyedSubtree(key: const ValueKey('act:newAddress'), child: _ActionButton(icon: PhosphorIconsBold.mapPin, label: s.status == ShipmentStatus.returning ? tr.newAddrButton : tr.newAddrChange, onPressed: () async {
           if (ref.read(guestModeProvider)) { guestGuard(context, ref, () {}); return; }
           final place = await askNewDropoff(context);
           if (place == null) return;
           try {
             final r = await ctl.run('newAddress', {'dropoff': place});
             final extra = r['extra'];
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(extra is num && extra > 0 ? tr.newAddrSentExtra(naira(extra)) : tr.newAddrSent)));
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(extra is num && extra > 0 ? (r['pending'] == true ? tr.newAddrPayFirst(naira(extra)) : tr.newAddrSentExtra(naira(extra))) : tr.newAddrSent)));
           } catch (e) {
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
           }

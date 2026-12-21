@@ -18,6 +18,7 @@ import { RULES } from '../rules';
 import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { saleStart, saleStep } from './sale-flow';
 import { payInChat, payStep, type PayDeps, type PayResult } from './pay-flow';
+import { askNewAddress, newAddressTurn, NA_TITLE, type NewAddressDeps } from './new-address-flow';
 import { cardFile, type CardSpec } from '../wa-card';
 import { commerceRequest, promoButtons, type CommerceRequest, type CommerceReply } from './commerce-assistant';
 import { ADD_PRODUCT, OPEN_SHOP, addStart, openShop, shopOpened, shopStart, shopStep, type ShopDeps, type ShopResult } from './shop-flow';
@@ -117,6 +118,8 @@ export interface AssistantDeps {
   orders?: OrderDeps;
   /** A buyer's chat deal with a seller not on Cleer: the seller is told once (shared/deal-invite.ts inviteSellerToDeal). */
   inviteSeller?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
+  /** A buyer changes the delivery address in the chat (./new-address-flow.ts), through the app's delivery function. */
+  newAddress?: NewAddressDeps;
   now?: () => number;
 }
 
@@ -670,6 +673,12 @@ export class WhatsAppAssistant {
     let choice = m.choiceId;
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
     const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
+    // A new delivery address: the buyer's typed address, then YES (new-address-flow.ts). First, so no other flow reads the address.
+    if (this.d.newAddress) {
+      const r = await newAddressTurn(text, choice, session, userId, m.number, this.d.newAddress, p => this.link(p));
+      if (r) return { out: r.out.map(o => o.interactive ? { text: menuText(o.interactive), interactive: o.interactive } : o), session: r.session ? { ...r.session, options: r.session.options } as WaSession : null, handoff };
+      if (session?.step === 'na_addr' || session?.step === 'na_confirm') session = null;
+    }
     // The chat shop flow (OPEN MY SHOP, add product, shop menu) goes first, so its own steps keep their photos and replies.
     const shopped = await this.shopTurn(m, userId, text, session, choice, idle);
     if (shopped) return shopped;
@@ -822,6 +831,17 @@ export class WhatsAppAssistant {
       return { out, session: next as WaSession | null, handoff };
     }
 
+    // Typed "change my address" / "new address": the buyer's deals where that's possible now.
+    if (!choice && this.d.newAddress && /^(change|new|update)\s+(my\s+)?(delivery\s+)?address[.! ]*$/i.test(text.trim())) {
+      const ok: Row[] = [];
+      for (const a of (await this.d.deals(userId)).filter(a => roleOf(a, userId) === 'buyer' && ['FUNDED', 'IN_PROGRESS'].includes(a.status)).slice(0, 5))
+        if (await this.d.newAddress.can(userId, a.id).catch(() => false)) ok.push(a);
+      if (ok.length === 1) { const r = askNewAddress(ok[0].id, String(ok[0].shortCode)); return { out: r.out, session: r.session as WaSession, handoff }; }
+      if (!ok.length) { out.push({ text: 'None of your deliveries can change address right now. Before the rider has the parcel, ask the seller. Otherwise call your rider.' }); return { out, session: null, handoff }; }
+      show({ kind: 'list', body: '*Which delivery?*', button: 'Choose', footer: FOOTER, sections: [{ title: 'Change address', options: ok.map(a => ({ id: `wa_na:${a.id}`, ...dealLine(a, userId) })) }] });
+      return { out, session: next, handoff };
+    }
+
     // Find a product: the menu option, a typed request ("find iPhone 13 in Ikeja"), or an answer to its questions.
     const asked = !choice ? findRequest(text) : null;
     const inFind = !choice && (session?.step === 'f_item' || session?.step === 'f_area');
@@ -871,7 +891,8 @@ export class WhatsAppAssistant {
         if (!deal) { out.push({ text: 'We couldn’t find that deal on your account.' }); show(this.menu('')); break; }
         const role = roleOf(deal, userId)!;
         const actions = nextActions(deal, role);
-        const options: WhatsAppOption[] = [...actions.map(a => ({ id: `wa_act:${a}:${deal.id}`, title: ACTION_TITLES[a] })), { id: 'wa_menu', title: 'Main menu' }];
+        const canMove = role === 'buyer' && !!this.d.newAddress && ['FUNDED', 'IN_PROGRESS'].includes(deal.status) && await this.d.newAddress.can(userId, deal.id).catch(() => false);
+        const options: WhatsAppOption[] = [...actions.map(a => ({ id: `wa_act:${a}:${deal.id}`, title: ACTION_TITLES[a] })), ...(canMove ? [{ id: `wa_na:${deal.id}`, title: NA_TITLE }] : []), { id: 'wa_menu', title: 'Main menu' }];
         const body = `${dealSummary(deal, userId)}${actions.length ? '\n\n*Next step:* choose below.' : '\n\nNothing to do on this deal right now.'}`;
         show(options.length <= 3 ? { kind: 'buttons', header: `Deal ${deal.shortCode}`, body, footer: FOOTER, options }
           : { kind: 'list', body, button: 'Options', footer: FOOTER, sections: [{ title: deal.shortCode, options }] }, { dealId: deal.id });
@@ -931,6 +952,15 @@ export class WhatsAppAssistant {
         } else out.push(...await this.run(userId, action as 'accept' | 'remind', deal));
         // Remember which deal this was about, so a typed PROBLEM after it (as the release message invites) reaches it.
         if (!next) next = { step: 'menu', options: session?.options, dealId: deal.id };
+        break;
+      }
+      case 'wa_na': {
+        const deal = await this.ownDeal(arg, userId);
+        if (!deal || roleOf(deal, userId) !== 'buyer' || !this.d.newAddress || !(await this.d.newAddress.can(userId, deal.id).catch(() => false))) {
+          out.push({ text: 'The address can’t be changed on that delivery right now. Call your rider.' }); show(this.menu('')); break;
+        }
+        const r = askNewAddress(deal.id, String(deal.shortCode));
+        out.push(...r.out); next = r.session as WaSession;
         break;
       }
       case 'wa_do': {

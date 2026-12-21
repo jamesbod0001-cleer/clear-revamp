@@ -135,8 +135,8 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   markPickedUp: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['BOOKED'] } },
   // The parcel a rider couldn't deliver is back with the seller.
   itemReturned: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['RETURNING'] } },
-  // After a failed try the buyer can send the rider to a new address instead (shared/rider-new-address.ts).
-  newAddress: { roles: ['BUYER'], kinds: { RIDER: ['RETURNING'] } },
+  // The buyer changes the address: once before the first try, or after a failed try (shared/rider-new-address.ts).
+  newAddress: { roles: ['BUYER'], kinds: { RIDER: ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'RETURNING'] } },
   // At a meetup the seller types the buyer's code. A rider enters it through the rider link, never the seller's app.
   confirmCode: { roles: ['SELLER', 'STAFF'], kinds: { MEETUP: ['BOOKED'] } },
   resendCode: { roles: ['BUYER'], kinds: { MEETUP: ['BOOKED'], RIDER: ['CREATED', ...MOVING] } },

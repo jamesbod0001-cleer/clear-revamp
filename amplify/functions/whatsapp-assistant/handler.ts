@@ -596,6 +596,14 @@ function assistantFor() {
     mediaBase: cardBase(),
     cardKey: cardKey(),
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
+    // A buyer changing the delivery address in the chat: the app's own delivery function, as that buyer, so its rules apply.
+    newAddress: {
+      can: async (userId, dealId) => {
+        const r: any = await invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'get', payload: '{}' });
+        return Array.isArray(r?.actions) && r.actions.includes('newAddress');
+      },
+      give: async (userId, dealId, dropoff) => invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'newAddress', payload: JSON.stringify({ dropoff }) }),
+    },
     shop: shopAsk,
     // Find a product by typing: the same catalogue search as the app, for a signed-in (linked) customer.
     find: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? undefined : {
