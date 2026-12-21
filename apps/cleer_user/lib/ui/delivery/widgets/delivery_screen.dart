@@ -165,7 +165,20 @@ class DeliveryScreen extends ConsumerWidget {
                             const Gap(10),
                             AgreementCancelSection(agreement: agreement!),
                           ]
-                        : const [],
+                        // After paying and before anything is booked, the buyer changes the address once (shared/paid-address-change.ts).
+                        : st.can('changeAddress')
+                            ? [
+                                OutlinedButton.icon(
+                                  key: const ValueKey('act:changeAddress'),
+                                  onPressed: () async {
+                                    final place = await askNewDropoff(context, beforeBooking: true);
+                                    if (place != null && context.mounted) await _runDelivery(context, ref, agreementId, 'changeAddress', {'dropoff': place}, tr.paidAddrChanged);
+                                  },
+                                  icon: const PhosphorIcon(PhosphorIconsBold.mapPin, size: 18),
+                                  label: Text(tr.newAddrChange),
+                                ),
+                              ]
+                            : const [],
                     // Only when the server would take it: not in a dispute, a booking under review, or once delivered.
                     onMeetup: st.can('setMeetup') ? () => guestGuard(context, ref, () => CustomBottomSheet.show(context: context, child: MeetupSheet(sellerName: sellerName, onSet: setMeetup))) : null,
                   );
@@ -996,6 +1009,12 @@ class _SellerActions extends ConsumerWidget {
       if (st.can('itemReturned'))
         KeyedSubtree(key: const ValueKey('act:itemReturned'), child: _ActionButton(icon: PhosphorIconsBold.arrowUUpLeft, label: tr.itemBackWithMe, onPressed: () async { final keys = await pickAndUploadPhotos(context, ref, scope: 'handover'); await run('itemReturned', {'photoKeys': keys ?? []}, tr.itemBackRecorded); })),
       // The buyer changes the address: once before the first try, or after a failed try (shared/rider-new-address.ts).
+      // A rider the seller asked who hasn't accepted yet: the change before booking (changeAddress).
+      if (st.can('changeAddress') && !st.can('newAddress'))
+        KeyedSubtree(key: const ValueKey('act:changeAddress'), child: _ActionButton(icon: PhosphorIconsBold.mapPin, label: tr.newAddrChange, onPressed: () async {
+          final place = await askNewDropoff(context, beforeBooking: true);
+          if (place != null && context.mounted) await run('changeAddress', {'dropoff': place}, tr.paidAddrChanged);
+        })),
       if (st.can('newAddress'))
         KeyedSubtree(key: const ValueKey('act:newAddress'), child: _ActionButton(icon: PhosphorIconsBold.mapPin, label: s.status == ShipmentStatus.returning ? tr.newAddrButton : tr.newAddrChange, onPressed: () async {
           if (ref.read(guestModeProvider)) { guestGuard(context, ref, () {}); return; }

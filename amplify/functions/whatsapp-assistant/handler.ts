@@ -186,6 +186,12 @@ async function peer(which: Peer): Promise<string | undefined> {
   catch (e) { peersRead = undefined; throw e; }
 }
 
+/** Which address change the app's delivery function offers this buyer now, if any. */
+async function addressActionFor(userId: string, dealId: string): Promise<'newAddress' | 'changeAddress' | null> {
+  const r: any = await invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'get', payload: '{}' });
+  const actions: string[] = Array.isArray(r?.actions) ? r.actions : [];
+  return actions.includes('newAddress') ? 'newAddress' : actions.includes('changeAddress') ? 'changeAddress' : null;
+}
 /** Another Cleer function, run as this customer. Refusals come back as the app's own "CODE|message". */
 async function invokeAs(fn: string | undefined, sub: string, args: Record<string, unknown>) {
   if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
@@ -598,11 +604,13 @@ function assistantFor() {
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
     // A buyer changing the delivery address in the chat: the app's own delivery function, as that buyer, so its rules apply.
     newAddress: {
-      can: async (userId, dealId) => {
-        const r: any = await invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'get', payload: '{}' });
-        return Array.isArray(r?.actions) && r.actions.includes('newAddress');
+      // Before booking it is changeAddress (shared/paid-address-change.ts); once a rider has it, newAddress.
+      can: async (userId, dealId) => !!await addressActionFor(userId, dealId),
+      give: async (userId, dealId, dropoff) => {
+        const action = await addressActionFor(userId, dealId);
+        if (!action) throw new Error('TOO_LATE|The address can’t be changed on this order now.');
+        return invokeAs(await peer('delivery'), userId, { agreementId: dealId, action, payload: JSON.stringify({ dropoff }) });
       },
-      give: async (userId, dealId, dropoff) => invokeAs(await peer('delivery'), userId, { agreementId: dealId, action: 'newAddress', payload: JSON.stringify({ dropoff }) }),
     },
     shop: shopAsk,
     // Find a product by typing: the same catalogue search as the app, for a signed-in (linked) customer.

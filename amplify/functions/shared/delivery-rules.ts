@@ -183,6 +183,8 @@ export const START_ACTIONS: Record<string, { roles: readonly Role[]; startsDeliv
   paidCourierOptions: { roles: ['SELLER', 'STAFF'], startsDelivery: false },
   requestTopUp: { roles: ['SELLER'], startsDelivery: true },
   declineTopUp: { roles: ['BUYER'], startsDelivery: false },
+  // After paying and before anything is booked, the buyer changes the address once (shared/paid-address-change.ts).
+  changeAddress: { roles: ['BUYER'], startsDelivery: false },
   requestSellerPayment: { roles: ['SELLER'], startsDelivery: true },
   bookCourier: { roles: ['SELLER', 'STAFF'], startsDelivery: true },
   assignRider: { roles: ['SELLER', 'BUYER', 'STAFF'], startsDelivery: true },
@@ -239,6 +241,12 @@ export function refusalFor(i: GateInput): Refusal | null {
   // A starter, unless it is setMeetup on the buyer's own open meetup (then it is an update, checked below).
   if (start && !(action === 'setMeetup' && open && kindOf(shipment) === 'MEETUP')) {
     if (!start.roles.includes(role)) return { code: 'FORBIDDEN', message: ROLE_SENTENCE[start.roles[0]] };
+    if (action === 'changeAddress') {
+      if (!['FUNDED', 'IN_PROGRESS'].includes(a.status)) return { code: 'TOO_LATE', message: 'The address can’t be changed on this order now.' };
+      if (!a.deliveryDropoff || a.goodsDestination === 'shippedAbroad') return { code: 'NOT_AVAILABLE', message: 'Message the seller to change where this goes.' };
+      // Once a rider has the job or a courier is booked, the change goes through the delivery itself (newAddress).
+      if (open && !(kindOf(shipment) === 'RIDER' && shipment.status === 'CREATED' && !shipment.riderAcceptedAt)) return { code: 'USE_NEW_ADDRESS', message: 'Your delivery is already booked. Change the address on the delivery.' };
+    }
     if (start.startsDelivery) {
       // A new delivery is only for a paid deal that has not been delivered yet.
       if (!['FUNDED', 'IN_PROGRESS'].includes(a.status)) return { code: 'TOO_LATE', message: 'This order has already been delivered.' };

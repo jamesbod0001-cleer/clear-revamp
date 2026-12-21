@@ -58,6 +58,8 @@ const W: Record<L, Record<string, string>> = {
     noJobs: 'You have no Cleer jobs today.', jobsList: '*Your jobs today*\n{list}', earnings: '*Your earnings*\nToday: {today} from {n} job(s)\nPaid to your bank: {paid}{owed}', owed: '\nStill to come: {v}',
     staffOk: '*A Cleer team member will reply here.*\nTell us what happened and the job number.', closed: 'This job is closed. Type *menu* for your jobs.',
     sDone: 'delivered', sWay: 'on the way', sPick: 'to pick up', sNew: 'new', sBack: 'going back',
+    moveDone: 'ℹ️ The buyer changed the address{k}. The new address is below.', moveWait: 'ℹ️ The buyer wants to change the address{k}. They pay {f} extra first. Keep going to the first address until we tell you.',
+    moveKm: ' ({k} km from the first)', noMove: 'Can’t go there', noMoveOk: 'Noted. Take it to the first address. The buyer has been told.', options: 'Options',
   },
   pcm: {
     lang: 'Which language you want?\nTap one, or type the number.', langBtn: 'Choose language',
@@ -84,6 +86,8 @@ const W: Record<L, Record<string, string>> = {
     noJobs: 'You no get Cleer work today.', jobsList: '*Your work today*\n{list}', earnings: '*Your money*\nToday: {today} from {n} work\nDem don pay your bank: {paid}{owed}', owed: '\nWey still dey come: {v}',
     staffOk: '*Cleer person go reply you here.*\nTell us wetin happen and the work number.', closed: 'This work don close. Type *menu* to see your work.',
     sDone: 'delivered', sWay: 'on the way', sPick: 'to collect', sNew: 'new', sBack: 'dey go back',
+    moveDone: 'ℹ️ Buyer don change address{k}. The new address dey below.', moveWait: 'ℹ️ Buyer wan change address{k}. E go pay {f} extra first. Dey go the first address until we tell you.',
+    moveKm: ' ({k} km from the first one)', noMove: 'I no fit go there', noMoveOk: 'No wahala. Carry am go the first address. We don tell the buyer.', options: 'Options',
   },
 };
 const tr = (lang: string, k: string, v: Record<string, string | number> = {}) => {
@@ -91,6 +95,9 @@ const tr = (lang: string, k: string, v: Record<string, string | number> = {}) =>
   return (W[l][k] ?? W.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => String(v[n] ?? ''));
 };
 const cut = (s: string, n: number) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
+/** Buttons for up to three choices, a list for more (WhatsApp allows three buttons). */
+const choices = (body: string, options: WhatsAppOption[]): WhatsAppInteractive => options.length <= 3 ? buttons(body, options)
+  : { kind: 'list', body, button: 'Options', footer: FOOTER, sections: [{ title: 'Options', options: options.map(o => ({ ...o, title: cut(o.title, 24) })) }] };
 const buttons = (body: string, options: WhatsAppOption[]): WhatsAppInteractive => ({ kind: 'buttons', header: RULES.whatsapp.brand, body, footer: FOOTER, options: options.map(o => ({ ...o, title: cut(o.title, 20) })) });
 /** "9:53 AM" in Lagos (UTC+1). */
 export const lagosClock = (ms: number) => { const d = new Date(ms + 3_600_000), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -164,22 +171,26 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
       return keep(buttons(body, [{ id: `r_accept:${j.id}`, title: j.fee ? tr(lang, 'acceptFee', { f: naira(j.fee.amount) }) : tr(lang, 'accept') }, { id: `r_pass:${j.id}`, title: tr(lang, 'pass') }]));
     }
     if (j.status === 'CREATED') { step = 'rider'; return say(tr(lang, 'waitFee')); }
+    // The buyer changed the address before the first try (rider-new-address.ts): say so, and offer "Can't go there".
+    const mv = j.move && j.canAct && (j.status === 'BOOKED' || ON_THE_WAY.includes(j.status)) ? j.move : null;
+    if (mv) say(tr(lang, mv.state === 'MOVED' ? 'moveDone' : 'moveWait', { k: mv.km != null ? tr(lang, 'moveKm', { k: mv.km }) : '', f: naira(mv.extra ?? 0) }));
+    const noMove = mv ? [{ id: `r_nomove:${j.id}`, title: tr(lang, 'noMove') }] : [];
     if (j.status === 'BOOKED' && !j.arrived) {
       step = 'rider';
       const opts: WhatsAppOption[] = [{ id: `r_here:${j.id}`, title: tr(lang, 'here') }];
       if (mapLink(j.pickup)) opts.push({ id: `r_map:${j.id}`, title: tr(lang, 'map') });
       if (j.pickup?.phone) opts.push({ id: `r_callseller:${j.id}`, title: tr(lang, 'call', { n: s(j) }) });
       const addr = j.pickup?.address ? `\n${j.pickup.address}` : '';
-      return keep(buttons(j.fee ? tr(lang, 'secured', { addr }) : tr(lang, 'goPickup', { ref: j.ref, addr }), opts));
+      return keep(choices(j.fee ? tr(lang, 'secured', { addr }) : tr(lang, 'goPickup', { ref: j.ref, addr }), [...opts, ...noMove]));
     }
-    if (j.status === 'BOOKED') { step = 'rider:pickupCode'; return say(tr(lang, 'askPickup', { s: s(j) })); }
+    if (j.status === 'BOOKED') { step = 'rider:pickupCode'; if (mv) keep(choices(tr(lang, 'askPickup', { s: s(j) }), noMove)); else say(tr(lang, 'askPickup', { s: s(j) })); return; }
     if (ON_THE_WAY.includes(j.status) && j.atDoor) { step = 'rider:doorCode'; return say(tr(lang, 'askDoor', { b: b(j) })); }
     if (ON_THE_WAY.includes(j.status)) {
       step = 'rider';
       const opts: WhatsAppOption[] = [{ id: `r_gate:${j.id}`, title: tr(lang, 'gate') }];
       if (j.buyer?.phone) opts.push({ id: `r_callbuyer:${j.id}`, title: tr(lang, 'call', { n: b(j) }) });
-      opts.push({ id: `r_fail:${j.id}`, title: tr(lang, 'fail') });
-      return keep(buttons(tr(lang, 'toBuyer', { b: b(j), addr: j.buyer?.address ? `\n${j.buyer.address}` : '' }).replace(/^.*\n\n/, ''), opts));
+      opts.push({ id: `r_fail:${j.id}`, title: tr(lang, 'fail') }, ...noMove);
+      return keep(choices(tr(lang, 'toBuyer', { b: b(j), addr: j.buyer?.address ? `\n${j.buyer.address}` : '' }).replace(/^.*\n\n/, ''), opts));
     }
     if (j.status === 'RETURNING') {
       step = 'rider';
@@ -247,6 +258,13 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
       calling = /calling the buyer/i.test(r.message);
       say(tr(lang, 'neighbour'));
       await show({ ...job, status: 'RETURNING' });
+      break;
+    }
+    case 'r_nomove': {
+      if (!job) break;
+      const r = await act(job, 'noNewAddress');
+      say(r.ok ? tr(lang, 'noMoveOk') : r.message);
+      if (r.ok) await show({ ...((await d.jobs(phone)).find(j => j.id === job!.id) ?? job), move: null });
       break;
     }
     case 'r_resume': {
@@ -323,6 +341,11 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
         const r = await act(job, 'problem', { note: typed.slice(0, 500) });
         say(r.ok ? tr(lang, 'reported', { s: s(job) }) : r.message);
         step = 'rider';
+        break;
+      }
+      if (job?.move && /^(no ?address|can(no|’|')?t go( there)?|i no fit go( there)?)[.! ]*$/i.test(typed)) {
+        const r = await act(job, 'noNewAddress');
+        say(r.ok ? tr(lang, 'noMoveOk') : r.message);
         break;
       }
       if (/^(menu)[.! ]*$/i.test(typed)) { menu(); step = 'rider'; break; }

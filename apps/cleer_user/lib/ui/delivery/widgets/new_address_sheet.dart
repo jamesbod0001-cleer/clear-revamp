@@ -14,11 +14,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// After the rider couldn't deliver, the buyer can send them to a new address (CEO, 21 Dec 2026). Returns the address
 /// in the shape the server takes, or null if the buyer closes the sheet. "I'm there now" adds the phone's location, so
 /// Cleer can tell how far it is from the rider; further than the free distance, the buyer pays a small extra first.
-Future<Map<String, dynamic>?> askNewDropoff(BuildContext context) =>
-    CustomBottomSheet.show<Map<String, dynamic>>(context: context, child: const _NewAddressSheet());
+/// [beforeBooking]: after paying and before anything is booked, the seller prices the new address (no rider extra).
+Future<Map<String, dynamic>?> askNewDropoff(BuildContext context, {bool beforeBooking = false}) =>
+    CustomBottomSheet.show<Map<String, dynamic>>(context: context, child: _NewAddressSheet(beforeBooking: beforeBooking));
 
 class _NewAddressSheet extends HookConsumerWidget {
-  const _NewAddressSheet();
+  const _NewAddressSheet({required this.beforeBooking});
+  final bool beforeBooking;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +33,7 @@ class _NewAddressSheet extends HookConsumerWidget {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.newAddrTitle, style: context.typo.titleLarge),
         const Gap(6),
-        Text(tr.newAddrBody, style: context.typo.bodySmall.copyWith(color: AppColors.grey700, height: 1.4)),
+        Text(beforeBooking ? tr.newAddrBodyPaid : tr.newAddrBody, style: context.typo.bodySmall.copyWith(color: AppColors.grey700, height: 1.4)),
         const Gap(12),
         DeliveryAddressForm(
           key: form,
@@ -51,7 +53,7 @@ class _NewAddressSheet extends HookConsumerWidget {
         ),
         const Gap(8),
         KitPrimaryButton(
-          label: tr.newAddrSend,
+          label: beforeBooking ? tr.newAddrSave : tr.newAddrSend,
           busy: busy.value,
           onPressed: ready.value && !busy.value
               ? () async {

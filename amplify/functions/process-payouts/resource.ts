@@ -21,6 +21,8 @@ export const processPayouts = defineFunction({
         FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
         FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
         ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(resolveBusinessEnv() === 'prod' ? 'FLW_V3_LIVE_SECRET_KEY' : 'FLW_V3_SECRET_KEY') } : {}),
+        // Opens a buyer's changed address once its extra is paid, to text the rider the street (shared/rider-new-address.ts).
+        HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
         // A rider's fee payout is texted to them (they have no app). Same SMS settings as the rider gateway.
         MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
         MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',

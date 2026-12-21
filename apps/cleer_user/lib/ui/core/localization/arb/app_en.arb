@@ -17268,5 +17268,8 @@
   "@newAddrSentExtra": {"placeholders": {"amount": {"type": "String"}}},
   "newAddrChange": "Change the delivery address",
   "newAddrPayFirst": "Pay {amount} for the new address within 15 minutes: check your activity. Until then it goes to the first address.",
-  "@newAddrPayFirst": {"placeholders": {"amount": {"type": "String"}}}
+  "@newAddrPayFirst": {"placeholders": {"amount": {"type": "String"}}},
+  "paidAddrChanged": "Address changed. The seller is told and prices delivery to it. If it costs more than you paid, they may ask you to top up.",
+  "newAddrBodyPaid": "The seller prices delivery to the new address. If it costs more than you paid, they may ask you to top up; anything left over comes back to you. It must be in the same state, and you can change it once.",
+  "newAddrSave": "Change the address"
 }

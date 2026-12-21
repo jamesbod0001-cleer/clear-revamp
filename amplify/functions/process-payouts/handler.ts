@@ -572,7 +572,7 @@ export const handler = async (_event: any) => {
 
   try {
     // Rider-fee bookkeeping must never block seller payouts in the same run.
-    try { await advanceRiderFees(client); } catch (error) { logger.error('Rider fee sweep failed', { error }); }
+    try { await advanceRiderFees(client, env.HANDOVER_CODE_KEY); } catch (error) { logger.error('Rider fee sweep failed', { error }); }
     try { await advanceTopUps(client); } catch (error) { logger.error('Delivery top-up sweep failed', { error }); }
     await advanceSellerPayments(client).catch((error: unknown) => logger.error('seller courier payments failed', { error }));
     // A seller who hasn't paid for a return courier in time: the buyer keeps the item and is refunded (return-shipping.ts).

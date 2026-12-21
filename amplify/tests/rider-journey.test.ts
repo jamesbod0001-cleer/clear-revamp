@@ -354,7 +354,7 @@ test('before the first try the buyer can change the address once: near applies a
   const texts: string[] = [];
   const r = await giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.609) as any, 'buyer', KEY, { tell: async (_t, b) => { texts.push(b); } });
   assert.deepEqual([r.km, r.extra, r.pending], [1, null, false]);
-  assert.match(texts[0], /changed the delivery address \(1 km from the first\)/);
+  assert.match(texts[0], /the buyer changed the address \(1 km from the first\)\. Deliver to Tunde, 14 Allen Avenue, Ikeja, Lagos\. Call \+2348030000142 Can’t go there\? Reply NOADDRESS ABC123\./);
   assert.equal(near.table('Shipment').get('s')!.dropoff.lat, 6.609);
   assert.equal((await addressChange(near.client(), near.table('Shipment').get('s'), KEY))?.state, 'MOVED');
   await assert.rejects(giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.6) as any, 'buyer', KEY), /ALREADY_CHANGED/, 'once per delivery');
@@ -385,4 +385,57 @@ test('before the first try the buyer can change the address once: near applies a
   const direct = setUp();
   direct.seed('Shipment', { ...direct.table('Shipment').get('s')!, riderUserId: null });
   await assert.rejects(giveNewAddress(direct.client(), direct.table('Agreement').get('a'), direct.table('Shipment').get('s'), place(6.70) as any, 'buyer', KEY), /CALL_RIDER/);
+});
+
+test('a rider on SMS, USSD or WhatsApp can say no to a changed address with step 9 (SMS NOADDRESS)', async () => {
+  const { giveNewAddress, moveOpen } = await import('../functions/shared/rider-new-address');
+  const db = returning('OUT_FOR_DELIVERY');
+  db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', activeShipmentId: 's', senderId: 'buyer', recipientId: 'seller', amount: 28500, deliveryFee: 3500, shortCode: 'K7P2QX', participants: ['buyer', 'seller'] });
+  db.seed('Shipment', { ...db.table('Shipment').get('s')!, riderUserId: 'rider-1', dropoff: { name: 'Tunde', address: '3 Old Road, Yaba, Lagos', state: 'Lagos', lat: 6.60, lng: 3.35 } });
+  const s = () => db.table('Shipment').get('s')!;
+  assert.match(await quiet(() => applyRiderOp(db.client(), s(), '9', '', 'RIDER_SMS', KEY)), /hasn’t changed the address/);
+  await giveNewAddress(db.client(), db.table('Agreement').get('a'), s(), { name: 'Tunde', address: '14 Allen Avenue, Ikeja, Lagos', state: 'Lagos', phone: '+2348030000142', lat: 6.609, lng: 3.35 } as any, 'buyer', KEY);
+  assert.equal(await moveOpen(db.client(), 's'), true, 'USSD shows 9 while a change is open');
+  assert.equal(await quiet(() => applyRiderOp(db.client(), s(), '9', '', 'RIDER_SMS', KEY)), 'Noted. Deliver to the first address.');
+  assert.equal(s().dropoff.lat, 6.60);
+  assert.equal(await moveOpen(db.client(), 's'), false);
+  assert.ok(db.rows('DeliveryEvent').some((e: any) => e.source === 'RIDER_SMS' && /Rider can’t go to the new address/.test(e.note)));
+});
+
+test('a paid change is applied by the payout run and the rider texted the street, even if they never open the page', async () => {
+  const { giveNewAddress } = await import('../functions/shared/rider-new-address');
+  const { advanceRiderFees } = await import('../functions/shared/rider-payments');
+  const db = returning('OUT_FOR_DELIVERY');
+  db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', activeShipmentId: 's', senderId: 'buyer', recipientId: 'seller', amount: 28500, deliveryFee: 3500, shortCode: 'K7P2QX', participants: ['buyer', 'seller'] });
+  db.seed('Shipment', { ...db.table('Shipment').get('s')!, riderUserId: 'rider-1', dropoff: { name: 'Tunde', state: 'Lagos', lat: 6.60, lng: 3.35 } });
+  const f = await giveNewAddress(db.client(), db.table('Agreement').get('a'), db.table('Shipment').get('s'), { name: 'Tunde', address: '14 Allen Avenue, Ikeja, Lagos', state: 'Lagos', phone: '+2348030000142', lat: 6.70, lng: 3.35 } as any, 'buyer', KEY);
+  db.seed('Agreement', { ...db.table('Agreement').get(f.extraId!)!, status: 'FUNDED' });
+  const said: string[] = [];
+  await quiet(() => advanceRiderFees(db.client(), KEY), said);
+  assert.equal(db.table('Shipment').get('s')!.dropoff.lat, 6.70);
+  assert.ok(said.some(l => /the buyer paid the extra\. Deliver to Tunde, 14 Allen Avenue/.test(l)), 'the rider is texted the new street');
+});
+
+test('after paying and before booking, the buyer changes the address once, in the same state; the seller prices it again', async () => {
+  const { changeBeforeBooking } = await import('../functions/shared/paid-address-change');
+  const { sealAddress, openAddress } = await import('../functions/shared/courier-quote');
+  const db = new FakeDb();
+  const first = { name: 'Tunde', address: '3 Old Road, Yaba, Lagos', state: 'Lagos', phone: '+2348030000142' };
+  db.seed('Agreement', { id: 'a', status: 'FUNDED', senderId: 'buyer', recipientId: 'seller', amount: 28500, deliveryFee: 3500, deliveryFeeState: 'QUOTED', participants: ['buyer', 'seller'],
+    deliveryDropoff: sealAddress(KEY, first as any), deliveryDropoffArea: 'Lagos' });
+  const a = () => db.table('Agreement').get('a')!;
+  const next = { name: 'Tunde', address: '14 Allen Avenue, Ikeja, Lagos', state: 'Lagos', phone: '+2348030000142' };
+  await assert.rejects(changeBeforeBooking(db.client(), a(), null, { ...next, state: 'Ogun', address: '2 Abeokuta Road, Ogun' } as any, 'buyer', KEY), /OTHER_STATE/);
+  const r = await changeBeforeBooking(db.client(), a(), null, next as any, 'buyer', KEY);
+  assert.deepEqual([r.area, r.stage], ['Lagos', 'beforeBooking']);
+  assert.equal(openAddress(KEY, a().deliveryDropoff)?.address, '14 Allen Avenue, Ikeja, Lagos');
+  assert.ok(db.rows('Activity').some((x: any) => x.userId === 'seller' && /Get delivery prices again/.test(x.supportingText)));
+  await assert.rejects(changeBeforeBooking(db.client(), a(), null, first as any, 'buyer', KEY), /ALREADY_CHANGED/, 'once');
+  // Booked already: the change goes through the delivery itself.
+  db.seed('HandoverCode', { id: 'a:paidaddr', hash: 'void' });
+  await assert.rejects(changeBeforeBooking(db.client(), a(), { id: 's', method: 'RIDER', status: 'BOOKED' }, first as any, 'buyer', KEY), /USE_NEW_ADDRESS/);
+  // A rider the buyer asked who hasn't accepted yet sees the new address.
+  db.seed('Shipment', { id: 's', agreementId: 'a', method: 'RIDER', status: 'CREATED', orderedById: 'buyer', dropoff: { name: 'Tunde', address: '14 Allen Avenue', state: 'Lagos' } });
+  await changeBeforeBooking(db.client(), a(), db.table('Shipment').get('s'), { ...next, address: '9 Awolowo Way, Ikeja, Lagos' } as any, 'buyer', KEY);
+  assert.equal(db.table('Shipment').get('s')!.dropoff.address, '9 Awolowo Way, Ikeja, Lagos');
 });

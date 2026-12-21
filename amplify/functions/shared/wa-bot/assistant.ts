@@ -837,7 +837,7 @@ export class WhatsAppAssistant {
       for (const a of (await this.d.deals(userId)).filter(a => roleOf(a, userId) === 'buyer' && ['FUNDED', 'IN_PROGRESS'].includes(a.status)).slice(0, 5))
         if (await this.d.newAddress.can(userId, a.id).catch(() => false)) ok.push(a);
       if (ok.length === 1) { const r = askNewAddress(ok[0].id, String(ok[0].shortCode)); return { out: r.out, session: r.session as WaSession, handoff }; }
-      if (!ok.length) { out.push({ text: 'None of your deliveries can change address right now. Before the rider has the parcel, ask the seller. Otherwise call your rider.' }); return { out, session: null, handoff }; }
+      if (!ok.length) { out.push({ text: 'None of your orders can change address right now. You can change it once after paying, and once more when the rider has it. Otherwise call your rider or message the seller.' }); return { out, session: null, handoff }; }
       show({ kind: 'list', body: '*Which delivery?*', button: 'Choose', footer: FOOTER, sections: [{ title: 'Change address', options: ok.map(a => ({ id: `wa_na:${a.id}`, ...dealLine(a, userId) })) }] });
       return { out, session: next, handoff };
     }

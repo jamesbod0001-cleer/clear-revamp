@@ -1,5 +1,6 @@
 import { appendDeliveryEvent } from './proof-chain';
-import { isRiderExtra, isExtraFor, endExtraFee } from './rider-extra';
+import { isRiderExtra, isExtraFor, endExtraFee, riderExtraId } from './rider-extra';
+import { movedTo } from './rider-new-address';
 import { getMessaging } from './providers/messaging-provider';
 import { riderText } from './rider-texts';
 import { issueRiderLink } from './rider-link';
@@ -231,7 +232,7 @@ async function endAbandonedRiderFees(client: any, open: any[]) {
   return ended;
 }
 
-export async function advanceRiderFees(client: any) {
+export async function advanceRiderFees(client: any, codeKey = '') {
   const [awaitingRider, awaitingFunding, funded, inProgress, ready] = await Promise.all(
     ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].map(status => feesIn(client, status)));
   // Extras for a second trip end on their own rules (rider-extra.ts): lapsed unpaid, or the parcel went back.
@@ -240,6 +241,9 @@ export async function advanceRiderFees(client: any) {
       const s = (await client.models.Shipment.get({ id: fee.deliveryShipmentId })).data;
       const lapsed = fee.status === 'AWAITING_FUNDING' && Date.parse(fee.payBy ?? '') <= Date.now();
       if (lapsed || !s || ['RETURNED', 'CANCELLED', 'FAILED'].includes(s.status)) await endExtraFee(client, fee, 'RIDER_EXTRA_SWEEP');
+      // A paid change of address before the first try: applied now and the rider texted the new street, so a rider on
+      // SMS or USSD (who never opens the page) hears it within one run (rider-new-address.ts).
+      else if (codeKey && isExtraFor(fee, s.id) && fee.id !== riderExtraId(s.id) && ['FUNDED', 'IN_PROGRESS'].includes(fee.status)) await movedTo(client, s, codeKey);
     } catch { /* retried on the next sweep */ }
   }
   const ended = await endAbandonedRiderFees(client, [...awaitingRider, ...awaitingFunding, ...funded, ...inProgress].filter(f => !isRiderExtra(f)));

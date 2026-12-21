@@ -3,7 +3,7 @@ import { currentExtra, extraFor, extraState, requestRiderExtra, riderKmFromBuyer
 import { atDoorSince, attemptsFailed, makeReturnCode, parcelBack, returnCodeLive, shipmentEvents } from './rider-return';
 import { RULES } from './rules';
 import { CLEER_CALLED_NOTE, UNREACHABLE_REASON, WRONG_ADDRESS_REASON } from './rider-trip-back';
-import { newAddressSince } from './rider-new-address';
+import { newAddressSince, declineMove, BEFORE_FIRST_TRY } from './rider-new-address';
 import { getMessaging } from './providers/messaging-provider';
 import { appendDeliveryEvent } from './proof-chain';
 import { checkHandoverCode, checkSellerCode } from './handover-code';
@@ -18,6 +18,7 @@ import { riderFeeFunded, needsRiderBank } from './rider-payments';
  * One rider step, the same whichever way the rider sends it: USSD, SMS, a call, the rider page or WhatsApp.
  *  1 Picked up (seller's code) · 2 On the way · 3 Delivered (buyer's code) · 4 Problem · 5 At the gate
  *  6 Couldn't deliver (reason) · 7 Buyer called, going again · 8 Back with the seller (seller's code)
+ *  9 Can't go to the address the buyer changed to: deliver to the first one (rider-new-address.ts)
  */
 export async function applyRiderOp(client: any, s: any, op: string, arg: string | undefined, source: string, codeKey: string): Promise<string> {
   const { data: latest } = await client.models.Shipment.get({ id: s.id });
@@ -30,6 +31,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
   if (['2', '3', '5', '6'].includes(op) && !['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) return 'Record pickup first, or refresh for the current delivery status.';
   if (['7', '8'].includes(op) && s.status !== 'RETURNING') return 'This delivery is not on its way back.';
   if (op === '2' && s.status === 'OUT_FOR_DELIVERY') return 'Status: already on the way.';
+  if (op === '9' && !BEFORE_FIRST_TRY.includes(s.status)) return 'There is no address change to answer on this delivery.';
   const actor = `RIDER:${s.riderPhone}`;
   switch (op) {
     case '1':
@@ -193,6 +195,10 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Parcel back with you', `${s.riderName ?? 'The rider'} confirmed the return with your code.`, s.agreementId).catch(() => undefined);
       return 'Return confirmed. Thank you.';
     }
+    case '9':
+      // Every rider can say no to a changed address, not only on the page: SMS NOADDRESS, USSD or voice 9, WhatsApp.
+      try { return (await declineMove(client, s, codeKey, actor, source)).message; }
+      catch (e: any) { return String(e?.message ?? '').split('|')[1] || 'The buyer hasn’t changed the address.'; }
     default: return 'Unknown option.';
   }
 }

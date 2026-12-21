@@ -23,6 +23,8 @@ export type RiderJob = {
   pickup: { name: string | null; phone: string | null; address: string | null; lat?: number; lng?: number } | null;
   buyer: { name: string | null; phone: string | null; address: string | null; lat?: number; lng?: number } | null;
   fee: { amount: number; status: string; accepted: boolean; bankDue: boolean; bankLast4: string | null; bankName?: string | null; paidAt: string | null } | null;
+  /** The buyer changed the address before the first try (rider-new-address.ts addressChange). */
+  move?: { state: 'MOVED' | 'PENDING'; area: string | null; km: number | null; extra: number | null } | null;
 };
 
 const phoneOk = (p: unknown) => typeof p === 'string' && /^\+[1-9]\d{9,14}$/.test(p);
@@ -46,7 +48,7 @@ export async function riderChatOp(client: any, req: RiderChatRequest, apply: (s:
         const fee = view.payment ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
         jobs.push({ id: s.id, ref: view.ref ?? '', status: view.status, step: view.step, accepted: view.accepted, arrived: view.arrived, declined: !!view.declined,
           done: view.done, canAct: view.canAct, atDoor: view.atDoor, item: view.item, dropArea: view.dropArea, dropKm: view.dropKm ?? null, lang: riderLang(s.riderLang), deliveredAt: s.deliveredAt ?? null,
-          pickup: view.pickup, buyer: view.buyer,
+          pickup: view.pickup, buyer: view.buyer, move: view.move ?? null,
           fee: view.payment ? { amount: Number(view.payment.amount) || 0, status: view.payment.status, accepted: view.payment.accepted, bankDue: view.payment.bankDue,
             bankLast4: view.payment.bankLast4, bankName: view.payment.bankName ?? null, paidAt: fee && PAID.includes(fee.status) ? fee.releasedAt ?? fee.updatedAt ?? null : null } : null });
       }

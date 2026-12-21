@@ -36,6 +36,7 @@
     "buyerConfirm",
     "callRider",
     "cancel",
+    "changeAddress",
     "confirmCode",
     "confirmParcel",
     "declineTopUp",

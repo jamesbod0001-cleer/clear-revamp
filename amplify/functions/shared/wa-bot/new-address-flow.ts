@@ -3,15 +3,15 @@ import type { WhatsAppInteractive } from '../termii-whatsapp';
 
 /**
  * The buyer changes the delivery address in the chat (CEO, 21 Dec 2026), the same change as in the app: the app's own
- * delivery function, run as the buyer, so the same rules apply (shared/rider-new-address.ts). Offered on a deal only
- * when that function says the buyer may (its `actions` include newAddress): once before the first try, or on the way
- * back after the rider couldn't deliver.
+ * delivery function, run as the buyer, so the same rules apply. Offered on a deal only when that function says the
+ * buyer may: after paying and before booking (changeAddress, shared/paid-address-change.ts), once before the first try,
+ * or on the way back after the rider couldn't deliver (newAddress, shared/rider-new-address.ts).
  */
 export interface NewAddressDeps {
   /** Whether this buyer may change the address on this deal now. */
   can(userId: string, dealId: string): Promise<boolean>;
   /** Sends the new address. Throws the app's "CODE|message" on refusal. */
-  give(userId: string, dealId: string, dropoff: { address: string; state: string; phone: string }): Promise<{ area: string; km: number | null; extra: number | null; pending?: boolean; extraId?: string | null }>;
+  give(userId: string, dealId: string, dropoff: { address: string; state: string; phone: string }): Promise<{ area: string; km: number | null; extra: number | null; pending?: boolean; extraId?: string | null; stage?: 'beforeBooking' }>;
 }
 
 type Row = Record<string, any>;
@@ -42,13 +42,15 @@ export async function newAddressTurn(text: string, choice: string | undefined, s
     const state = parts.length > 1 ? nigerianState(parts.at(-1)!) : null;
     const address = parts.slice(0, -1).join(', ').slice(0, 200);
     if (!state || address.length < 8) return askNewAddress(dealId, code, 'I need the street, the area and the state.');
-    const confirm: WhatsAppInteractive = { kind: 'buttons', header: `Deal ${code}`, body: `*Send your rider to this address?*\n${address}, ${state}`,
+    const confirm: WhatsAppInteractive = { kind: 'buttons', header: `Deal ${code}`, body: `*Change the delivery address to this?*\n${address}, ${state}`,
       options: [{ id: 'wa_na_yes', title: 'Yes, send it' }, { id: 'wa_na_no', title: 'No, keep it' }] };
     return { out: [{ text: confirm.body, interactive: confirm }], session: { step: NA_CONFIRM, dealId, draft: { code, address, state }, options: ['wa_na_yes', 'wa_na_no'] } };
   }
   if (choice !== 'wa_na_yes' && !/^(yes|y|ok|send)[.! ]*$/i.test(text.trim())) return null;
   try {
     const r = await d.give(userId, dealId, { address: session.draft!.address, state: session.draft!.state, phone: number });
+    // Before anything is booked: the seller prices the new address (shared/paid-address-change.ts).
+    if (r.stage === 'beforeBooking') return { out: [{ text: `*Address changed* ✅\nThe seller is told and prices delivery to the new address in ${r.area}. If it costs more than you paid, they may ask you to top up; anything left over comes back to you.` }], session: null };
     const where = r.km != null ? ` (${r.km} km away)` : '';
     if (r.extra && r.extra > 0) {
       const pay = r.extraId ? link(`/agreements/details/${r.extraId}?action=pay`) : link(`/agreements/details/${dealId}?tab=delivery`);

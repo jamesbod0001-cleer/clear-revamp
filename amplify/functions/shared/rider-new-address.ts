@@ -7,6 +7,8 @@ import type { Addr } from './providers/courier-provider';
 import { attemptsFailed, shipmentEvents } from './rider-return';
 import { currentExtra, extraState, extraFor, requestRiderExtra, riderKmFromBuyer, riderMoveId, riderExtraId, endRiderExtra } from './rider-extra';
 import { kmBetween } from './rider-web';
+import { getMessaging } from './providers/messaging-provider';
+import { riderText } from './rider-texts';
 
 /**
  * The buyer changes where the parcel goes (CEO, 21 Dec 2026), in the app or on WhatsApp.
@@ -43,6 +45,18 @@ const asPlace = (p: any, area?: string) => {
   return out;
 };
 
+/** The rider's text for a changed address: the street, who to give it to and their number, and how to say no. */
+function riderMoveText(s: any, key: 'moved' | 'movePaid', place: any, km: number | null) {
+  return riderText(s.riderLang, key, { ref: s.riderRef ?? '', km: km != null ? ` (${km} km from the first)` : '', who: firstName(place?.contactName ?? place?.name) ?? 'the buyer',
+    address: place?.address ? `, ${[place.address, place.landmark].filter(Boolean).join(' · ').slice(0, 110)}` : '', call: place?.phone ? ` Call ${place.phone}` : '' });
+}
+const firstName = (v: unknown) => typeof v === 'string' && v.trim() ? v.trim().split(/\s+/)[0] : null;
+/** Whether the buyer has changed the address before the first try and the rider hasn't answered it yet: step 9 applies. */
+export async function moveOpen(client: any, shipmentId: string) {
+  const row = await rowOf(client, newAddressRow(shipmentId));
+  return !!row && ['moved', 'pending'].includes(row.hash);
+}
+
 async function rowOf(client: any, id: string) {
   try { return (await client.models.HandoverCode.get({ id })).data ?? null; } catch { return null; }
 }
@@ -76,6 +90,8 @@ export async function movedTo(client: any, s: any, codeKey: string): Promise<any
   await saveRow(client, { id: row.id, hash: 'moved' }).catch(() => undefined);
   await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'SYSTEM', note: `${NEW_ADDRESS_NOTE} · ${dropoffArea(place)}`, ...(pinOf(place) ?? {}) }).catch(() => undefined);
   await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is going to your new address', `${s.riderName ?? 'Your rider'} has the new address.`, s.agreementId).catch(() => undefined);
+  // Every rider is texted the new street, whether they use the page, WhatsApp, SMS or USSD.
+  if (s.riderPhone) await getMessaging().sendSms(s.riderPhone, riderMoveText(s, 'movePaid', place, null)).catch(() => undefined);
   return place;
 }
 
@@ -93,7 +109,7 @@ export async function addressChange(client: any, s: any, codeKey: string) {
 }
 
 /** The rider says no to a change made before the first try: the parcel goes to the first address; any extra comes back. */
-export async function declineMove(client: any, s: any, codeKey: string, actor: string) {
+export async function declineMove(client: any, s: any, codeKey: string, actor: string, source = 'RIDER_WEB') {
   if (!BEFORE_FIRST_TRY.includes(s.status)) fail('NOT_ACTIVE');
   const row = await rowOf(client, newAddressRow(s.id));
   if (!row || !['moved', 'pending'].includes(row.hash)) fail('NO_CHANGE', 'The buyer hasn’t changed the address.');
@@ -104,7 +120,7 @@ export async function declineMove(client: any, s: any, codeKey: string, actor: s
   }
   await saveRow(client, { id: row.id, hash: 'declined' });
   await endRiderExtra(client, s.id, actor, 'move').catch(() => undefined);
-  await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'RIDER_WEB', actorId: actor, note: MOVE_DECLINED_NOTE });
+  await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source, actorId: actor, note: MOVE_DECLINED_NOTE });
   await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider can’t go to the new address',
     `${s.riderName ?? 'Your rider'} is bringing it to the first address. Call them if you need to meet somewhere else.${row.hash === 'pending' ? ' Nothing extra is taken.' : ''}`, s.agreementId).catch(() => undefined);
   return { ok: true, message: 'Noted. Deliver to the first address.' };
@@ -213,12 +229,11 @@ async function changeBeforeTry(client: any, agreement: any, s: any, place: Addr,
     await saveRow(client, { id: newAddressRow(s.id), hash: 'moved', sealed: sealAddress(codeKey, full) });
     await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'BUYER_APP', actorId: actor, note: `${NEW_ADDRESS_NOTE} · ${area}`, ...(pin ?? {}) });
   }
-  const where = km != null ? `${km} km from the first` : `in ${area}`;
+  // One text for every rider (page, WhatsApp, SMS or USSD): the new street when it applies, or that it waits for payment.
   if (deps.tell && s.riderPhone) {
-    const money = `₦${amount.toLocaleString('en-NG')}`;
     await deps.tell(s.riderPhone, far
-      ? `Cleer: the buyer wants to change the delivery address (${where}). They pay ${money} extra first. Keep going to the first address until your Cleer link says it is paid.`
-      : `Cleer: the buyer changed the delivery address (${where}). Open your Cleer link for the new address. Can’t go there? Tap “Can’t go to the new address” and deliver to the first one.`).catch(() => undefined);
+      ? riderText(s.riderLang, 'moveWait', { ref: s.riderRef ?? '', km: km != null ? ` (${km} km from the first)` : '', fee: `₦${amount.toLocaleString('en-NG')}` })
+      : riderMoveText(s, 'moved', full, km)).catch(() => undefined);
   }
   await createActivityRecord(client, s.sellerId, 'DELIVERY', 'The buyer changed the delivery address',
     far ? `They asked for ${area}, paying the rider an extra first. Nothing changes for you.` : `The rider is told to take it to ${area} instead. Nothing changes for you.`, s.agreementId).catch(() => undefined);

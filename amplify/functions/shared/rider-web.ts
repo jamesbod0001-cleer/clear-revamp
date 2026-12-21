@@ -152,7 +152,7 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
 }
 
 /** Actions a rider can take in WhatsApp chat. Location, ID and bank stay on the secure web page. */
-export const RIDER_CHAT_ACTIONS = ['get', 'accept', 'decline', 'acceptFee', 'arrived', 'pickup', 'atGate', 'delivered', 'couldntDeliver', 'resume', 'returned', 'problem'];
+export const RIDER_CHAT_ACTIONS = ['get', 'accept', 'decline', 'acceptFee', 'arrived', 'pickup', 'atGate', 'delivered', 'couldntDeliver', 'resume', 'returned', 'problem', 'noNewAddress'];
 
 /**
  * One rider action on one job, once the rider is known: by the link's secret (the web page) or by the WhatsApp number
@@ -210,7 +210,7 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
   // The rider can't go to the address the buyer changed to before the first try: back to the first one (rider-new-address.ts).
   if (input.action === 'noNewAddress') {
     if (!canAct) fail('NOT_ACTIVE');
-    return declineMove(client, s, codeKey, `RIDER:${s.riderPhone}`);
+    return declineMove(client, s, codeKey, `RIDER:${s.riderPhone}`, source);
   }
   // Back at the seller's with the parcel: recorded with the rider's location, and the seller is told to give the code.
   if (input.action === 'atSeller') {

@@ -1,6 +1,7 @@
 import { moneyUpdate } from '../shared/payment-settlement';
 import { parcelBack } from '../shared/rider-return';
 import { giveNewAddress } from '../shared/rider-new-address';
+import { changeBeforeBooking, paidAddressChanged } from '../shared/paid-address-change';
 import { EXPIRED_CHECKOUT_ACTOR, CHECKOUT_EDIT_LOCK_MS } from '../shared/checkout-attempt-policy';
 import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
@@ -375,7 +376,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // paidTotal: all the seller's payments not yet used by a booking (a second one covers only a further price rise).
     const sellerPayment = sp && !['CANCELLED', 'REJECTED'].includes(sp.status!) ? { id: sp.id, amount: sp.amount, status: sp.status, used: !!c.agreement.deliverySellerPaymentUsed, paidTotal: await fundedSellerPayment(client, c.agreement) } : null;
     // What this caller may do now. The app draws its buttons from this list and nothing else.
-    const actions = allowedActions({ role: c.role, actor: c.sub, agreement: c.agreement, shipment: c.shipment, staffActions: STAFF_DELIVERY_ACTIONS });
+    const allowed = allowedActions({ role: c.role, actor: c.sub, agreement: c.agreement, shipment: c.shipment, staffActions: STAFF_DELIVERY_ACTIONS });
+    // Changing the address after paying is once only (shared/paid-address-change.ts): not offered again.
+    const actions = allowed.includes('changeAddress') && await paidAddressChanged(client, c.agreement.id) ? allowed.filter(a => a !== 'changeAddress') : allowed;
     const agreementStatus = c.agreement.status;
     const buyerAddress = sellerMaySeeAddress(c) ? openAddress(env.HANDOVER_CODE_KEY, c.agreement.deliveryDropoff) : null;
     // Seller's "Paid & locked" card: when Cleer confirmed the payment, and whether the number on the address is one
@@ -927,6 +930,12 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       locate: async (address) => { const r = await configuredPlaceSearch(address); return r.places[0] ? { lat: r.places[0].lat, lng: r.places[0].lng } : null; },
     });
     return { ok: true, ...out };
+  },
+  async changeAddress(c) {
+    if (!await withinRateLimit('paid-address-change', c.sub, 5, 3600)) fail('RATE_LIMITED', 'Too many tries. Message the seller instead.');
+    const { data: me } = await client.models.User.get({ id: c.sub });
+    const place = dropoffPlace(c.p.dropoff, { abroad: false, phoneFallback: me?.phoneNumber });
+    return { ok: true, ...await changeBeforeBooking(client, c.agreement, c.shipment, place, c.sub, env.HANDOVER_CODE_KEY) };
   },
   async notArrived(c) {
     const s = needShipment(c);

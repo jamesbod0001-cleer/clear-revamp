@@ -36,3 +36,10 @@ test('a far address gets a pay link for the extra; a refusal shows the app’s w
   assert.match(stop!.out[0].text, /stays as it was/);
   assert.equal(await newAddressTurn('hello', undefined, { step: 'menu' }, 'buyer', '+234803', no, link), null, 'other chats are left alone');
 });
+
+test('before booking the chat says the seller prices the new address', async () => {
+  const session = { step: NA_CONFIRM, dealId: 'deal-1', draft: { code: 'K7P2QX', address: '14 Allen Avenue, Ikeja', state: 'Lagos' } };
+  const d = { can: async () => true, give: async () => ({ area: 'Lagos', km: null, extra: null, stage: 'beforeBooking' as const }) };
+  const r = await newAddressTurn('yes', undefined, session, 'buyer', '+234803', d, link);
+  assert.match(r!.out[0].text, /Address changed.*\n.*prices delivery to the new address in Lagos.*top up/s);
+});
