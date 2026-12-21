@@ -1,3 +1,4 @@
+import { tripBackOf } from './rider-trip-back';
 import { RULES } from './rules';
 import { createHash } from 'node:crypto';
 import { restockStorefrontHandle } from './restock-watch';
@@ -37,6 +38,8 @@ type Notice = { heading: string; text: string };
 export function releaseNotices(newItem: any, oldItem: any, nowMs: number): { buyer: Notice; seller: Notice } | null {
   // Meetup handover: startInspection released on the buyer's code and wrote both messages.
   if (newItem?.inspectionWindowSec === 0 && oldItem?.inspectionWindowSec !== 0) return null;
+  // A parcel sent back (rider-trip-back.ts): settleTripBack already told both sides who gets what.
+  if (tripBackOf(newItem?.statusReason) != null) return null;
   const left = Date.parse(newItem?.releaseEligibleAt ?? '') - nowMs;
   const waits = Number.isFinite(left) && left >= 5 * 60_000;
   const buyerWhen = waits ? `Funds will be released in ${about(left)}.` : 'The payout to the seller is now being processed.';

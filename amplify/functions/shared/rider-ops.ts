@@ -1,4 +1,5 @@
 import { moveRiderShipment } from './rider-state';
+import { CLEER_CALLED_NOTE, UNREACHABLE_REASON } from './rider-trip-back';
 import { getMessaging } from './providers/messaging-provider';
 import { appendDeliveryEvent } from './proof-chain';
 import { checkHandoverCode, checkSellerCode } from './handover-code';
@@ -98,7 +99,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     }
     case '6': {
       // Couldn't deliver. The money stays held, the buyer gets an hour to call the rider, then the parcel goes back.
-      const reason = ({ UNREACHABLE: 'Buyer not picking up', REFUSED: 'Buyer refused the item', WRONG_ADDRESS: 'Wrong address', ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
+      const reason = ({ UNREACHABLE: UNREACHABLE_REASON, REFUSED: 'Buyer refused the item', WRONG_ADDRESS: 'Wrong address', ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
       await moveRiderShipment(client, s, 'RETURNING', { issueOpenAt: new Date().toISOString() });
       await appendDeliveryEvent(client, s, { type: 'NOT_DELIVERED', source, actorId: actor, note: reason });
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
@@ -109,6 +110,8 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
         suggestedAction: 'Find out who caused it. Buyer unreachable, wrong address or refused without cause: the buyer pays the trip back (use a split so the seller is repaid from the buyer’s refund). Item wrong or damaged: the seller pays it. Then arrange a new delivery or cancel. Cleer pays nothing.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
       // The buyer who isn't picking up gets a call from Cleer too, so the rider isn't the only one trying.
       const calling = (arg ?? '').toUpperCase() === 'UNREACHABLE' && await callBuyer(client, s);
+      // Kept in the proof chain: a trip back is only charged to a buyer Cleer itself tried to reach (rider-trip-back.ts).
+      if (calling) await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'SYSTEM', note: CLEER_CALLED_NOTE }).catch(() => undefined);
       return calling ? RIDER_CALLING_BUYER : `Recorded. Wait up to an hour for the buyer to call you, then take it back to the seller.`;
     }
     case '7':

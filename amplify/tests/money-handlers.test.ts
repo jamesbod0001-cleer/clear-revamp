@@ -454,6 +454,17 @@ test('a refused split refund holds the seller share, and Retry payout sends the 
   assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.splitRefundDone, true);
 });
 
+test('a parcel sent back (trip back): the seller is paid the trip back, the buyer refunded the rest, once', async () => {
+  seed({ statusReason: 'TRIPBACK:20000' });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  refundsAnswer(flw, () => 'accept');
+  await payouts({});
+  await payouts({});
+  assert.deepEqual(flw.refunds.map(r => r.amount), [800], 'the buyer gets the item price less the trip back');
+  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [200], 'the seller gets the trip back only');
+  assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.splitRefundDone, true);
+});
+
 test('a split refund with no answer keeps the seller share back even after Retry payout', async () => {
   seed({ statusReason: 'SPLIT:50' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
