@@ -147,7 +147,7 @@ test('rider page: "Accept job" sends accept, and a job with a fee is accepted in
   const go = loadRiderPage(body => body.action === 'get' ? { ...unpaid, status: 'BOOKED', canAct: true, payment: { ...unpaid.payment, status: 'FUNDED' } } : { ok: true });
   await go.settle();
   assert.equal(go.elements.get('secured').hidden, false);
-  assert.equal(go.elements.get('stepLine').textContent, 'Step 1 of 3 · Go to pickup');
+  assert.equal(go.elements.get('stepLine').textContent, 'Step 2 of 5 · Go to the seller');
 
   // After delivery the fee card asks for the bank, with the ID check for a rider not yet verified.
   const delivered = { ...booked, status: 'DELIVERED', canAct: false, done: true, step: 3, payment: { amount: 1500, currency: 'NGN', status: 'READY_FOR_RELEASE', accepted: true, needsIdentity: true, needsBank: true, bankDue: true, bankLast4: null } };
@@ -156,7 +156,7 @@ test('rider page: "Accept job" sends accept, and a job with a fee is accepted in
   assert.equal(bank.elements.get('bankFields').hidden, false);
   assert.equal(bank.elements.get('idFields').hidden, false);
   assert.equal(bank.elements.get('bankNext').hidden, false, 'tells the rider they won’t be asked again');
-  assert.equal(bank.elements.get('stepLine').textContent, 'Step 3 of 3 · Done');
+  assert.equal(bank.elements.get('stepLine').textContent, 'All done');
   bank.elements.get('bank').value = '058'; bank.elements.get('account').value = '0123456789';
   await bank.elements.get('payee').onclick();
   await bank.settle();
@@ -182,7 +182,7 @@ test('rider page: "I couldn’t deliver" asks why, needs a reason or words, and 
   assert.match(page.elements.get('jobTable').innerHTML, /Person<\/span><b>Tunde · 0803 ••• 0142/, 'the buyer’s number is shown masked');
   page.elements.get('cantDeliver').onclick();
   assert.equal(page.elements.get('title').textContent, 'I couldn’t deliver');
-  assert.equal(page.elements.get('stepLine').textContent, 'Step 3 of 3 · On hold');
+  assert.equal(page.elements.get('stepLine').textContent, 'Step 5 of 5 · On hold');
   assert.equal(page.elements.get('gateRow').hidden, true);
   assert.equal(page.elements.get('cantNote').textContent, 'Taking it back: if Tunde calls you, tap “Buyer called, go again”. If not, take it back to Adaeze.');
   await page.elements.get('reportCant').onclick();
@@ -195,6 +195,8 @@ test('rider page: "I couldn’t deliver" asks why, needs a reason or words, and 
   const back = loadRiderPage(body => body.action === 'get' ? { ...onWay, status: 'RETURNING' } : { ok: true, message: 'Parcel returned. Thank you.' });
   await back.settle();
   assert.equal(back.elements.get('backRow').hidden, false);
+  assert.equal(back.elements.get('stepLine').textContent, 'Return trip · back to Adaeze', 'the return is its own path, not one of the five steps');
+  assert.equal(back.elements.get('steps').hidden, true);
   assert.equal(back.elements.get('locRow').hidden, true, 'location stops once not delivering');
   assert.equal(back.elements.get('backAsk').textContent, 'Give the parcel back to Adaeze. Ask for their 4-digit return code and type it here.');
   assert.equal(back.elements.get('rcodeL').textContent, 'Seller’s 4-digit return code');
@@ -281,7 +283,7 @@ test('a job with no delivery address at all still tells the rider who to call, n
   const html = riderWebPage().body;
   // The page asks the rider to call when there is no address, shows directions from the first step, and draws no fake map.
   assert.match(html, /askDrop:'No address yet\. Call \{s\} to ask where to deliver it\.'/);
-  assert.match(html, /if\(bk&&d\.accepted&&!d\.arrived\)nav=/);
+  assert.match(html, /if\(fresh\|\|wait\|\|bk\)nav=/, 'directions to the seller from the very first step');
   assert.match(html, /nav\.askDrop\?t\('askDrop'/);
   assert.doesNotMatch(html, /class="map"/);
   for (const lang of ['pcm', 'yo', 'ha', 'ig']) assert.equal(html.split("askDrop:'").length, 6, lang);
