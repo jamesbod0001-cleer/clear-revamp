@@ -2,7 +2,7 @@ import { RULES } from './rules';
 import { fail } from './auth.utils';
 import { appendDeliveryEvent } from './proof-chain';
 import { createActivityRecord } from './activity.utils';
-import { sealAddress, dropoffArea } from './courier-quote';
+import { sealAddress, openAddress, dropoffArea } from './courier-quote';
 import type { Addr } from './providers/courier-provider';
 import { attemptsFailed, shipmentEvents } from './rider-return';
 import { currentExtra, extraState, extraFor, requestRiderExtra, riderKmFromBuyer } from './rider-extra';
@@ -14,6 +14,21 @@ import { currentExtra, extraState, extraFor, requestRiderExtra, riderKmFromBuyer
  * no and carry on back to the seller.
  */
 export const NEW_ADDRESS_NOTE = 'Buyer gave a new address';
+
+/**
+ * Where the full new address is kept: sealed, in the HandoverCode table no app user can read (a field on Shipment
+ * would grow the generated data types past what TypeScript can check). Only the rider's page opens it.
+ */
+export const newAddressRow = (shipmentId: string) => `${shipmentId}:newaddr`;
+
+/** The buyer's new address, opened for the rider; null when there is none. */
+export async function movedTo(client: any, s: any, codeKey: string): Promise<any> {
+  if (!codeKey || !s?.id) return null;
+  try {
+    const { data } = await client.models.HandoverCode.get({ id: newAddressRow(s.id) });
+    return data?.sealed ? openAddress(codeKey, data.sealed) : null;
+  } catch { return null; }
+}
 
 type Ev = { type?: string | null; note?: string | null; lat?: number | null; lng?: number | null; occurredAt?: string | null };
 const time = (e: Ev) => Date.parse(e.occurredAt ?? '') || 0;
@@ -39,8 +54,8 @@ export function needsExtra(km: number | null): boolean {
 export type NewAddressResult = { area: string; km: number | null; extra: number | null };
 
 /**
- * Saves the buyer's new address on the shipment: the full address sealed (only the rider sees it, on the next trip),
- * and the pin in `dropoff` so distance, the door check and "rider is near" all follow the new place.
+ * Saves the buyer's new address: the full address sealed (only the rider sees it, on the next trip), and the pin in
+ * the shipment's `dropoff` so distance, the door check and "rider is near" all follow the new place.
  */
 export async function giveNewAddress(client: any, agreement: any, s: any, place: Addr, actor: string, codeKey: string,
   deps: { tell?: (phone: string, body: string) => Promise<unknown>; locate?: (address: string) => Promise<{ lat: number; lng: number } | null> } = {}): Promise<NewAddressResult> {
@@ -60,9 +75,15 @@ export async function giveNewAddress(client: any, agreement: any, s: any, place:
   // Saved only while the parcel is still on its way back: a rider who has just handed it in isn't sent anywhere.
   const sealed = sealAddress(codeKey, place);
   const r = await client.graphql({ query: `mutation NewDropoff($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id } }`, variables: {
-    input: { id: s.id, newDropoff: sealed, dropoff: { name: area, state: place.state ?? s.dropoff?.state ?? null, ...(pin ?? {}) } },
+    input: { id: s.id, dropoff: { name: area, state: place.state ?? s.dropoff?.state ?? null, ...(pin ?? {}) } },
     condition: { status: { eq: 'RETURNING' } } } });
   if (r.errors?.length) fail('CHANGED', 'The delivery has just changed. Refresh and try again.');
+  const row = { id: newAddressRow(s.id), hash: 'new-address', sealed };
+  const saved = await client.models.HandoverCode.update(row).catch(() => null);
+  if (!saved?.data) {
+    const made = await client.models.HandoverCode.create(row);
+    if (made.errors?.length || !made.data) fail('TRY_AGAIN', 'The address couldn’t be saved. Try again.');
+  }
   await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'BUYER_APP', actorId: actor, note: `${NEW_ADDRESS_NOTE} · ${area}`, ...(pin ?? {}) });
 
   if (state === 'NONE' && needsExtra(km)) {

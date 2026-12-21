@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { currentExtra, extraState, riderKmFromBuyer } from './rider-extra';
-import { newAddressSince } from './rider-new-address';
+import { newAddressSince, movedTo } from './rider-new-address';
 import { sha256, appendDeliveryEvent, hashHandoverCode } from './proof-chain';
 import { createActivityRecord } from './activity.utils';
 import { fail } from './auth.utils';
@@ -179,6 +179,7 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
     const events = onTheWay || s.status === 'RETURNING' ? await eventsOf(client, s.id) : [];
     const atDoor = events.some((e: any) => e.type === 'AT_DOOR');
     const pickup = await pickupForRider(client, agreement, s);
+    const moved = s.status === 'RETURNING' || onTheWay ? await movedTo(client, s, codeKey) : null;
     return { ref: s.riderRef, status: s.status, agreementStatus: agreement.status, canAct: canAct && !current.riderDeclinedAt, declined: !!current.riderDeclinedAt,
       canPass: !replaced && ['BOOKED', 'CREATED'].includes(s.status) && PAYABLE.includes(agreement.status) && !current.riderAcceptedAt && !current.riderDeclinedAt && !(await riderPayment(client, s))?.accepted,
       payment: await riderPayment(client, s),
@@ -198,10 +199,10 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
       // buyer's own address was typed for the rider).
       pickup,
       // How far the parcel goes, pin to pin, so the rider can judge the fee before taking the job. Only a number: no street.
-      dropKm: kmBetween(pickup, dropPin(agreement, s, codeKey)),
+      dropKm: kmBetween(pickup, dropPin(agreement, s, codeKey, moved)),
       buyer: onTheWay || s.status === 'RETURNING' ? await buyerForRider(client, agreement, s, codeKey) : null,
       // Before pickup the rider only learns the area the parcel is going to, never the street: enough to decide.
-      dropArea: onTheWay ? null : dropAreaForRider(agreement, s, codeKey) };
+      dropArea: onTheWay ? null : dropAreaForRider(agreement, s, codeKey, moved) };
   }
   // Back at the seller's with the parcel: recorded with the rider's location, and the seller is told to give the code.
   if (input.action === 'atSeller') {
@@ -389,7 +390,7 @@ async function pickupForRider(client: any, agreement: any, s: any) {
  */
 export async function buyerForRider(client: any, agreement: any, s: any, codeKey: string) {
   const sellerOrdered = !!s.orderedById && s.orderedById === s.sellerId;
-  const held: any = movedTo(s, codeKey) ?? (sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null);
+  const held: any = (await movedTo(client, s, codeKey)) ?? (sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null);
   const place: any = held ?? s.dropoff ?? null;
   // An address the seller typed for the rider carries no name or phone of its own (its name is the address), so the
   // buyer's first name and number come from their account. Never blank: with no address at all the rider is still
@@ -403,18 +404,15 @@ export async function buyerForRider(client: any, agreement: any, s: any, codeKey
     phone: place?.phone ?? account?.phoneNumber ?? null, altPhone: place?.altPhone ?? null, ...pin(place) };
 }
 /** The area a parcel is going to (town and state, never the street), for a rider deciding whether to take the job. */
-/** The new address the buyer gave after a failed try (rider-new-address.ts), when there is one: it wins over the first. */
-function movedTo(s: any, codeKey: string): any {
-  return codeKey && s.newDropoff ? openAddress(codeKey, s.newDropoff) : null;
-}
-function dropPin(agreement: any, s: any, codeKey: string) {
+// `moved`: the new address the buyer gave after a failed try (rider-new-address.ts), when there is one: it wins.
+function dropPin(agreement: any, s: any, codeKey: string, moved: any = null) {
   const sellerOrdered = !!s.orderedById && s.orderedById === s.sellerId;
-  const held: any = movedTo(s, codeKey) ?? (sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null);
+  const held: any = moved ?? (sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null);
   return pin(held ?? s.dropoff ?? null);
 }
-function dropAreaForRider(agreement: any, s: any, codeKey: string): string | null {
+function dropAreaForRider(agreement: any, s: any, codeKey: string, moved: any = null): string | null {
   const sellerOrdered = !!s.orderedById && s.orderedById === s.sellerId;
-  const held: any = movedTo(s, codeKey) ?? (sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null);
+  const held: any = moved ?? (sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null);
   const place: any = held ?? s.dropoff ?? null;
   if (!place) return null;
   return [...new Set([place.city, place.state].map((v: any) => typeof v === 'string' ? v.trim() : '').filter(Boolean))].join(', ') || null;

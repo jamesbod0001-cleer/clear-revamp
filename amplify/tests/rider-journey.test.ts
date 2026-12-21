@@ -312,7 +312,7 @@ test('the buyer gives a new address after a failed try: close by it is free and 
   assert.deepEqual([out.area, out.km, out.extra], ['Lagos', 1, null]);
   assert.match(texts[0], /new address 1 km from you\. Open your Cleer link/);
   const saved = near.table('Shipment').get('s')!;
-  assert.equal(openAddress(KEY, saved.newDropoff)?.address, '14 Allen Avenue, Ikeja, Lagos');
+  assert.equal(openAddress(KEY, near.table('HandoverCode').get('s:newaddr')!.sealed)?.address, '14 Allen Avenue, Ikeja, Lagos', 'sealed where no app user can read it');
   assert.deepEqual([saved.dropoff.lat, saved.dropoff.address], [6.609, undefined], 'only the pin and area are kept in the open');
   const events = near.rows('DeliveryEvent');
   assert.equal(newAddressSince(events)?.area, 'Lagos');
