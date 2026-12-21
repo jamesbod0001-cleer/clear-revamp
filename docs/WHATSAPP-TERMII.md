@@ -97,6 +97,28 @@ Submitted 2026-12-10 on the CleerPayments device as `cleer_deal_invite` (Utility
 
 {{1}} seller, {{2}} item, {{3}} deal link. Once Meta approves it, deploy testing with `WHATSAPP_DEAL_INVITE_TEMPLATE=<that ID>` and `WHATSAPP_VOICE_DEALS_ENABLED=true`. Until then invites go by text (testing sets `OTP_DELIVERY=aws`).
 
+## The seller invite template (not submitted yet; shared/deal-invite.ts inviteSellerToDeal)
+A buyer started a deal in chat with a seller who is not on Cleer. Name `cleer_seller_invite`, Utility, English, no buttons:
+
+> Hi, {{1}} wants to pay you {{2}} for {{3}} on Cleer. The money is held safely until the buyer has the item.
+>
+> See the deal: {{4}}
+>
+> Reply STOP to opt out.
+
+Samples: {{1}} = `Ada`, {{2}} = `₦25,000`, {{3}} = `Ankara dress`, {{4}} = `https://testing.cleerpayments.com/a/ABCD-1234`. Once approved, deploy with `WHATSAPP_SELLER_INVITE_TEMPLATE=<Termii id>` (it goes into the assistant's `WA_PEERS` parameter, not its settings). Until then the seller gets a text message.
+
+## The daily summary template (not submitted yet; shared/wa-bot/daily-summary.ts)
+Until it is approved the 8pm summary goes as `cleer_deal_update` ({{2}} = `Your day on Cleer`). A dedicated one, `cleer_daily_summary`, Utility, English, same three variables:
+
+> Hi {{1}}, here is {{2}}:
+>
+> {{3}}
+>
+> Reply MENU to see your deals on Cleer.
+
+Once approved, deploy with `WA_TPL_DAILY=<Termii id>`.
+
 ## The shop question template (shared/shop-ask.ts; not submitted yet, owner to approve the wording)
 Cleer asks a shop found on Google, for a buyer, whether it has an item. Name: `cleer_shop_ask`, English, no buttons, no link.
 

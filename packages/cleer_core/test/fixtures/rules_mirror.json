@@ -49,7 +49,10 @@
     "underpaidTopUp": 2880,
     "debitWatch": 1440,
     "reversalRepay": 1440,
-    "courierQuoteHold": 30
+    "courierQuoteHold": 30,
+    "bookingNoShowWait": 30,
+    "serviceCodeLock": 30,
+    "serviceCodeValid": 4320
   },
   "counts": {
     "defaultDeliveryDays": 5,
@@ -65,6 +68,8 @@
     "suggestionsPerDay": 1,
     "lowStockAt": 3,
     "buyAgainCandidates": 12,
-    "buyAgainShown": 3
+    "buyAgainShown": 3,
+    "bookingNoShowPercent": 30,
+    "serviceCodeAttempts": 5
   }
 }

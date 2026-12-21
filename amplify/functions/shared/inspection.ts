@@ -10,7 +10,7 @@ import { kindOf, usesHandoverCode } from './delivery-rules';
  *  - MEETUP → PROCESSING_RELEASE now (buyer inspected before giving the code).
  *  - Others → READY_FOR_RELEASE with releaseEligibleAt = now + window; reminders reset.
  */
-export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null; minWindowMs?: number; codeUsed?: boolean } = {}) {
+export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null; minWindowMs?: number; codeUsed?: boolean; service?: boolean } = {}) {
   const method = opts.deliveryMethod ?? agreement.deliveryMethod ?? null;
   let sellerLevel: string | null = null;
   if (agreement.recipientId) {
@@ -31,7 +31,9 @@ export async function startInspection(client: any, agreement: any, actor: string
 
   const eligible = new Date(now.getTime() + windowMs).toISOString();
   if (!(await moveAgreement(client, agreement, 'READY_FOR_RELEASE', { releaseEligibleAt: eligible, inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [] }, actor))) return { windowMs, releaseEligibleAt: null }; // a dispute beats proof of delivery
-  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Your parcel has arrived · check it, then release the money',
+  // Svc-6: the customer gave their service code, so the work is done; the same check time follows.
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, opts.service ? 'PAYMENT' : 'DELIVERY',
+    opts.service ? 'You gave your service code · the job is done' : 'Your parcel has arrived · check it, then release the money',
     `You have ${humanWindow(windowMs)} to report a problem. After that the money is released to the seller and can’t be reversed.`, agreement.id);
   return { windowMs, releaseEligibleAt: eligible };
 }

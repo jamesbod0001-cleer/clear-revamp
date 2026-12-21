@@ -19,8 +19,9 @@ export const Dispute = a.model({
   respondBy: a.datetime(),            // respondent has 48h; then admin decides on available evidence
   isLateClaim: a.boolean(),           // raised after delivery confirmed / auto-release window
   priority: a.enum(['LOW', 'NORMAL', 'HIGH']),
-  assigneeId: a.id(),
-  assigneeName: a.string(),
+  // The staff member's id and full name are for staff only (read through admin-query); the parties get "Funmi A." from dispute-action 'reviewer' (shared/dispute-reviewer.ts).
+  assigneeId: a.id().authorization(allow => [allow.groups(['ADMIN']).to(['read'])]),
+  assigneeName: a.string().authorization(allow => [allow.groups(['ADMIN']).to(['read'])]),
   decision: a.enum(['RELEASE_TO_SELLER', 'REFUND_BUYER', 'SPLIT']),
   splitPercentToSeller: a.integer(),
   // The seller agreed to refund after the item was sent: the buyer sends it back first, and staff arrange the return.

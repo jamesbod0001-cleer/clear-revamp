@@ -108,7 +108,8 @@ void main() {
       tester.view.physicalSize = const Size(390, 4000);
       await tester.pumpAndSettle();
       expect(find.text('Waiting on the team'), findsOneWidget);
-      expect(find.text('Names or selfies that need a person'), findsOneWidget);
+      // ID reviews are counted inside "Awaiting review" with business checks and waiting support chats.
+      expect(find.text('Awaiting review'), findsOneWidget);
       expect(find.text('2 with a reply overdue'), findsOneWidget);
       expect(find.byKey(const Key('overview-updated')), findsOneWidget);
       expect(tester.takeException(), isNull);

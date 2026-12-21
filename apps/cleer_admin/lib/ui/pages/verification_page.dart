@@ -1,5 +1,6 @@
 import 'package:cleer_admin/l10n/tr.dart';
 import 'package:cleer_admin/data/admin_api.dart';
+import 'package:cleer_admin/ui/widgets/bulk_select.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:cleer_admin/ui/widgets/kit.dart';
 import 'package:cleer_admin/ui/widgets/labels.dart';
@@ -57,9 +58,10 @@ String _cap(Object? s) {
 
 /// One record inside a tile: a heading with its status, then facts and actions (side by side on a wide screen).
 class _Record extends StatelessWidget {
-  const _Record({required this.title, required this.pill, required this.facts, required this.actions, this.first = false});
+  const _Record({required this.title, required this.pill, required this.facts, required this.actions, this.first = false, this.check});
   final String title;
   final Widget pill;
+  final Widget? check;
   final List<Widget> facts, actions;
   final bool first;
   @override
@@ -72,6 +74,7 @@ class _Record extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: kitLine), borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (check != null) check!,
           Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kitInk)),
           pill,
         ]),
@@ -90,6 +93,8 @@ class VerificationPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final revealReason = useState<String?>(null);
+    final chosenIds = useState(<String>{});
+    final chosenLocked = useState(<String>{});
     final revealed = revealReason.value != null;
     final narrow = MediaQuery.sizeOf(context).width < 480;
     final labelWidth = narrow ? 104.0 : 160.0;
@@ -107,6 +112,9 @@ class VerificationPage extends HookConsumerWidget {
           final ids = List<Map>.from(d['identity']);
           final biz = List<Map>.from(d['business']);
           final locked = List<Map>.from(d['locked'] ?? const []);
+          // A case that left the queue (decided elsewhere) drops out of the selection.
+          final pickedIds = stillListed(chosenIds.value, ids.map((v) => '${v['id']}'));
+          final pickedLocked = stillListed(chosenLocked.value, locked.map((l) => '${l['userId']}'));
           return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
             KitRow(perRow: 3, children: [
               KitStat(label: 'ID checks waiting', value: '${ids.length}', hint: 'Need a person to decide', icon: Icons.badge_outlined, tone: ids.isEmpty ? PillTone.neutral : PillTone.warn),
@@ -123,11 +131,21 @@ class VerificationPage extends HookConsumerWidget {
                 icon: Icons.lock_outline, tone: PillTone.bad,
                 title: 'Locked out of ID verification',
                 help: 'These customers failed 5 times in 7 days, so they cannot try again. Open the customer to look at their attempts. Unlock only if the person is genuine.',
-                child: KitTable(
-                  columns: const ['Customer', 'Locked since', 'Status', ''], flex: const [4, 3, 2, 5],
+                child: Column(children: [
+                  BulkBar(count: pickedLocked.length, total: locked.length,
+                      onToggleAll: () => chosenLocked.value = toggleAll(pickedLocked, [for (final l in locked) '${l['userId']}']),
+                      actions: [
+                        FilledButton.tonal(onPressed: pickedLocked.isEmpty ? null : () async {
+                          if (await runBulkIdentityAction(context, ref, 'identity.unlock', pickedLocked, confirmText: 'Unlock ID verification for ${pickedLocked.length} customers? A second admin must approve. Each one gets 3 new tries.')) { chosenLocked.value = {}; refresh(); }
+                        }, child: Text('Unlock ${pickedLocked.length} chosen')),
+                      ]),
+                  KitTable(
+                  columns: const ['', 'Customer', 'Locked since', 'Status', ''], flex: const [1, 4, 3, 2, 5],
                   rows: [
                     for (final l in locked)
                       KitTableRow([
+                        Align(alignment: Alignment.centerLeft, child: BulkCheck(id: '${l['userId']}', selected: pickedLocked.contains('${l['userId']}'), full: pickedLocked.length >= bulkLimit,
+                            onChanged: () => chosenLocked.value = toggleSelected(pickedLocked, '${l['userId']}'))),
                         KitTable.cell('${(l['user'] as Map?)?['name'] ?? 'Customer ${l['userId']}'}', strong: true),
                         KitTable.cell(when(l['lockedAt'])),
                         const Align(alignment: Alignment.centerLeft, child: Pill('Cannot retry', tone: PillTone.bad)),
@@ -138,6 +156,7 @@ class VerificationPage extends HookConsumerWidget {
                       ]),
                   ],
                 ),
+                ]),
               ),
               _gap,
             ],
@@ -147,9 +166,19 @@ class VerificationPage extends HookConsumerWidget {
               help: 'The automatic check was not sure about these people. Compare the name and selfie with the ID record, then approve or reject.',
               note: ids.isEmpty ? null : '${ids.length} waiting',
               child: ids.isEmpty ? const KitEmpty('No ID checks are waiting.') : Column(children: [
+                BulkBar(count: pickedIds.length, total: ids.length,
+                    onToggleAll: () => chosenIds.value = toggleAll(pickedIds, [for (final v in ids) '${v['id']}']),
+                    actions: [
+                      // Approving stays one at a time: each legal name and selfie must be compared by a person.
+                      FilledButton.tonal(style: FilledButton.styleFrom(foregroundColor: AppColors.error), onPressed: pickedIds.isEmpty ? null : () async {
+                        if (await runBulkIdentityAction(context, ref, 'kyc.reject', pickedIds, confirmText: 'Reject ${pickedIds.length} ID checks? Each customer is told to try again.')) { chosenIds.value = {}; refresh(); }
+                      }, child: Text('Reject ${pickedIds.length} chosen')),
+                    ]),
                 for (final (i, v) in ids.indexed)
                   _Record(
                     first: i == 0,
+                    check: BulkCheck(id: '${v['id']}', selected: pickedIds.contains('${v['id']}'), full: pickedIds.length >= bulkLimit,
+                        onChanged: () => chosenIds.value = toggleSelected(pickedIds, '${v['id']}')),
                     title: '${v['idType'] ?? 'NIN'} ending ${v['ninLast4'] ?? '••••'}',
                     pill: Pill(_idStatus(v['status'] ?? 'MANUAL_REVIEW'), tone: PillTone.warn),
                     facts: [

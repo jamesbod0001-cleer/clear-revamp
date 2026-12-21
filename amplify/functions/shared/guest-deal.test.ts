@@ -160,3 +160,9 @@ test('guest retries resume the original deal even if the link closed', async () 
   assert.deepEqual(b,a);
   assert.equal(db.table('Agreement').size,1);
 });
+
+test('the guest’s page learns who carries the Cleer fee (buyer unless the deal splits it)', async () => {
+  const db = seed();
+  const r: any = await createGuestDeal(db.client(), NG, 'Ngozi', { linkId: 'l1', delivery: 'COLLECT', address: ADDRESS }, { secret: 's' });
+  assert.equal(r.feeBearer, 'SENDER');
+});

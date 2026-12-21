@@ -130,6 +130,209 @@ class HomeScreen extends HookConsumerWidget {
       ref.invalidate(accountLimitProvider);
     }
 
+    final header = _Header(
+      greeting: greeting,
+      name: name,
+      initials: initials.isEmpty ? '·' : initials,
+      onProfile: () => ProfileRoute().go(context),
+    );
+    // What needs the user, the notices, the two actions and the balance card.
+    final top = <Widget>[
+      // Prototype v2 order: what needs you first, then the two actions, then the balance card.
+      // Shops the buyer asked on Find a product, while any request is open.
+      const ProductRequestsHomeCard(),
+      if (legacyGate) ...[
+        LegacyNinBanner(firstTime: limit.idRequired && limit.used == 0),
+        const Gap(20),
+      ],
+      if (needsAction.isNotEmpty) ...[
+        _SectionTitle(
+          title: tr.needsYourActionTitle,
+          count: needsAction.length,
+          action: tr.viewAllLower,
+          onAction: () => openAgreements(OngoingAgreementFilter.needsAction),
+        ),
+        const Gap(12),
+        _Card(children: [
+          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id, hideAmounts: amountsHidden),
+        ]),
+        const Gap(20),
+      ],
+      // What the Cleer team is telling everyone right now (slow banks, late codes, paused couriers).
+      const ServiceNoticeBanner(),
+      const QuickActionsSection(),
+      const Gap(20),
+      // The balance card carries the held amount and the two counts only. Deal stages, level and
+      // limit are under "More".
+      EscrowSummaryCard(
+        currentlyProtectedAmount: summary.paidByYou,
+        paidDealCount: summary.paidDealCount,
+        comingToYouAmount: summary.comingToYou,
+        onComingToYouTap: () => openAgreements(OngoingAgreementFilter.receiving),
+        amountsHidden: amountsHidden,
+        onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
+        trustScore: score,
+        needsActionCount: needsAction.length,
+        awaitingOtherPartyCount: awaiting.length,
+        isNewAccount: isNewUser,
+        isLoading: isLoading,
+        hasError: (ongoingState.hasError && !ongoingState.hasValue) || (protectedState.hasError && !protectedState.hasValue),
+        onRetry: refresh,
+        onNeedsActionTap: () => openAgreements(OngoingAgreementFilter.needsAction),
+        onAwaitingTap: () => openAgreements(OngoingAgreementFilter.awaitingOtherParty),
+        onTrustScoreTap: openTrust,
+        onWalletTap: () => WalletRoute().push(context),
+      ),
+      const Gap(12),
+      // Only while Cleer answers on WhatsApp (the number comes with the payment settings).
+      if (whatsAppChat != null) ...[
+        _WhatsAppBanner(number: whatsAppChat),
+        const Gap(12),
+      ],
+    ];
+    // The guided first deal for someone new, or recent activity for everyone else.
+    final activity = <Widget>[
+      if (isNewUser) ...[
+        // Someone with no deals yet is offered the guided first deal.
+        _LinkRow(
+          key: const Key('home-guide'),
+          icon: PhosphorIconsBold.compass,
+          title: tr.home2Guide,
+          subtitle: tr.home2GuideSub,
+          onTap: () => openGuides(context),
+        ),
+        const Gap(12),
+        FirstDealCard(firstName: guest || isPlaceholderName(user?.firstName) ? null : user?.firstName),
+        const Gap(12),
+        const SetupChecklistCard(),
+        const Gap(12),
+        const _NoActivity(),
+      ] else ...[
+        _SectionTitle(
+          title: tr.recentActivityTitle,
+          action: tr.seeAll,
+          onAction: () => const ActivityTimelineRoute().push(context),
+        ),
+        const Gap(12),
+        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.brandDeep))
+        else if (activityState.hasError) TextButton(onPressed: () => ref.invalidate(userActivitiesProvider), child: Text(tr.retryActivity))
+        else if (activities.isEmpty)
+          const _NoActivity()
+        else
+          _Card(children: [
+            for (final a in activities.take(3))
+              _ActivityRow(activity: a, onTap: a.id == null ? null : () => ActivityDetailRoute(id: a.id!).push(context)),
+          ]),
+      ],
+    ];
+    final help = _LinkRow(
+      key: const Key('home-help'),
+      icon: PhosphorIconsBold.headset,
+      title: tr.home2Help,
+      subtitle: tr.home2HelpSub,
+      onTap: () => HelpSupportRoute().push(context),
+    );
+    // Search, the tool links, deals, level and limit: behind "More" on a phone, shown as they are on a wide screen.
+    final more = <Widget>[
+      const FindProductBar(),
+      const Gap(12),
+      const HomeToolLinks(),
+      const Gap(12),
+      _Card(children: [
+        _MoreTile(icon: PhosphorIconsBold.handshake, title: tr.home2AllDeals, onTap: () => openAgreements(OngoingAgreementFilter.all)),
+        if (!isNewUser && level != null)
+          _MoreTile(icon: PhosphorIconsBold.medal, title: tr.cleerLevel, value: level.name, onTap: () => LevelsRoute().push(context)),
+        if (limit != null && !amountsHidden)
+          _MoreTile(
+            key: const Key('home-limit-used'),
+            icon: PhosphorIconsBold.gauge,
+            title: tr.home2Limit,
+            value: limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+            // Verifying is what raises a limit, so the row leads there: ID first, then the business check.
+            onTap: limit.tier == KycTier.business
+                ? null
+                : () => limit.tier == KycTier.phone ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context),
+          ),
+      ]),
+      // For someone who has used Cleer before: the next level, shop orders to repeat, and what is
+      // coming up. Each shows only when it has something to say.
+      if (!isNewUser && !isLoading) ...[
+        const Gap(12),
+        HomeLevelProgress(current: currentLevel, completed: completed),
+        const HomeBuyAgain(),
+        const HomeComingUp(),
+      ],
+    ];
+    final footer = Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: AppColors.green700),
+      const Gap(6),
+      Text(tr.homeProtectedByCleer, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey500)),
+      const Gap(6),
+      GestureDetector(
+        key: const Key('home-how-it-works'),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowItWorksScreen())),
+        child: Text(tr.howItWorks,
+            style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
+      ),
+    ]);
+
+    // A phone (or a narrow window): one column, as the prototype draws it.
+    Widget narrow() => Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+              children: [
+                header,
+                const Gap(20),
+                ...top,
+                const Gap(8),
+                ...activity,
+                const Gap(12),
+                help,
+                const Gap(12),
+                _More(children: more),
+                const Gap(20),
+                footer,
+              ],
+            ),
+          ),
+        );
+
+    // Web-Home: what to do now on the left; activity, the "More" tools (open) and help on the right.
+    Widget wide() => ListView(
+          key: const Key('home-wide'),
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 28),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: homeWideMaxWidth),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      key: const Key('home-wide-left'),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, const Gap(20), ...top]),
+                    ),
+                    const Gap(24),
+                    Expanded(
+                      key: const Key('home-wide-right'),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        ...activity,
+                        const Gap(12),
+                        ...more,
+                        const Gap(12),
+                        help,
+                      ]),
+                    ),
+                  ]),
+                  const Gap(20),
+                  footer,
+                ]),
+              ),
+            ),
+          ],
+        );
+
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       body: SafeArea(
@@ -140,159 +343,8 @@ class HomeScreen extends HookConsumerWidget {
           Expanded(
             child: RefreshIndicator(
               onRefresh: refresh,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-                    children: [
-                      _Header(
-                        greeting: greeting,
-                        name: name,
-                        initials: initials.isEmpty ? '·' : initials,
-                        onProfile: () => ProfileRoute().go(context),
-                      ),
-                      const Gap(20),
-                      // Prototype v2 order: what needs you first, then the two actions, then the balance card.
-                      // Shops the buyer asked on Find a product, while any request is open.
-                      const ProductRequestsHomeCard(),
-                      if (legacyGate) ...[
-                        LegacyNinBanner(firstTime: (limit?.idRequired ?? false) && limit?.used == 0),
-                        const Gap(20),
-                      ],
-                      if (needsAction.isNotEmpty) ...[
-                        _SectionTitle(
-                          title: tr.needsYourActionTitle,
-                          count: needsAction.length,
-                          action: tr.viewAllLower,
-                          onAction: () => openAgreements(OngoingAgreementFilter.needsAction),
-                        ),
-                        const Gap(12),
-                        _Card(children: [
-                          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id, hideAmounts: amountsHidden),
-                        ]),
-                        const Gap(20),
-                      ],
-                      // What the Cleer team is telling everyone right now (slow banks, late codes, paused couriers).
-                      const ServiceNoticeBanner(),
-                      const QuickActionsSection(),
-                      const Gap(20),
-                      // The balance card carries the held amount and the two counts only. Deal stages, level and
-                      // limit are under "More".
-                      EscrowSummaryCard(
-                        currentlyProtectedAmount: summary.paidByYou,
-                        paidDealCount: summary.paidDealCount,
-                        comingToYouAmount: summary.comingToYou,
-                        onComingToYouTap: () => openAgreements(OngoingAgreementFilter.receiving),
-                        amountsHidden: amountsHidden,
-                        onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
-                        trustScore: score,
-                        needsActionCount: needsAction.length,
-                        awaitingOtherPartyCount: awaiting.length,
-                        isNewAccount: isNewUser,
-                        isLoading: isLoading,
-                        hasError: (ongoingState.hasError && !ongoingState.hasValue) || (protectedState.hasError && !protectedState.hasValue),
-                        onRetry: refresh,
-                        onNeedsActionTap: () => openAgreements(OngoingAgreementFilter.needsAction),
-                        onAwaitingTap: () => openAgreements(OngoingAgreementFilter.awaitingOtherParty),
-                        onTrustScoreTap: openTrust,
-                        onWalletTap: () => WalletRoute().push(context),
-                      ),
-                      const Gap(12),
-                      // Only while Cleer answers on WhatsApp (the number comes with the payment settings).
-                      if (whatsAppChat != null) ...[
-                        _WhatsAppBanner(number: whatsAppChat),
-                        const Gap(12),
-                      ],
-                      const Gap(8),
-                      if (isNewUser) ...[
-                        // Someone with no deals yet is offered the guided first deal.
-                        _LinkRow(
-                          key: const Key('home-guide'),
-                          icon: PhosphorIconsBold.compass,
-                          title: tr.home2Guide,
-                          subtitle: tr.home2GuideSub,
-                          onTap: () => openGuides(context),
-                        ),
-                        const Gap(12),
-                        FirstDealCard(firstName: guest || isPlaceholderName(user?.firstName) ? null : user?.firstName),
-                        const Gap(12),
-                        const SetupChecklistCard(),
-                        const Gap(12),
-                        const _NoActivity(),
-                      ] else ...[
-                        _SectionTitle(
-                          title: tr.recentActivityTitle,
-                          action: tr.seeAll,
-                          onAction: () => const ActivityTimelineRoute().push(context),
-                        ),
-                        const Gap(12),
-                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.brandDeep))
-                        else if (activityState.hasError) TextButton(onPressed: () => ref.invalidate(userActivitiesProvider), child: Text(tr.retryActivity))
-                        else if (activities.isEmpty)
-                          const _NoActivity()
-                        else
-                          _Card(children: [
-                            for (final a in activities.take(3))
-                              _ActivityRow(activity: a, onTap: a.id == null ? null : () => ActivityDetailRoute(id: a.id!).push(context)),
-                          ]),
-                      ],
-                      const Gap(12),
-                      _LinkRow(
-                        key: const Key('home-help'),
-                        icon: PhosphorIconsBold.headset,
-                        title: tr.home2Help,
-                        subtitle: tr.home2HelpSub,
-                        onTap: () => HelpSupportRoute().push(context),
-                      ),
-                      const Gap(12),
-                      _More(children: [
-                        const FindProductBar(),
-                        const Gap(12),
-                        const HomeToolLinks(),
-                        const Gap(12),
-                        _Card(children: [
-                          _MoreTile(icon: PhosphorIconsBold.handshake, title: tr.home2AllDeals, onTap: () => openAgreements(OngoingAgreementFilter.all)),
-                          if (!isNewUser && level != null)
-                            _MoreTile(icon: PhosphorIconsBold.medal, title: tr.cleerLevel, value: level.name, onTap: () => LevelsRoute().push(context)),
-                          if (limit != null && !amountsHidden)
-                            _MoreTile(
-                              key: const Key('home-limit-used'),
-                              icon: PhosphorIconsBold.gauge,
-                              title: tr.home2Limit,
-                              value: limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
-                              // Verifying is what raises a limit, so the row leads there: ID first, then the business check.
-                              onTap: limit.tier == KycTier.business
-                                  ? null
-                                  : () => limit.tier == KycTier.phone ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context),
-                            ),
-                        ]),
-                        // For someone who has used Cleer before: the next level, shop orders to repeat, and what is
-                        // coming up. Each shows only when it has something to say.
-                        if (!isNewUser && !isLoading) ...[
-                          const Gap(12),
-                          HomeLevelProgress(current: currentLevel, completed: completed),
-                          const HomeBuyAgain(),
-                          const HomeComingUp(),
-                        ],
-                      ]),
-                      const Gap(20),
-                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: AppColors.green700),
-                        const Gap(6),
-                        Text(tr.homeProtectedByCleer, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey500)),
-                        const Gap(6),
-                        GestureDetector(
-                          key: const Key('home-how-it-works'),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowItWorksScreen())),
-                          child: Text(tr.howItWorks,
-                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
-                        ),
-                      ]),
-                    ],
-                  ),
-                ),
-              ),
+              // The space Home actually gets (the sidebar on tablet and desktop takes its share), not the window.
+              child: LayoutBuilder(builder: (context, box) => box.maxWidth >= homeWideMinWidth ? wide() : narrow()),
             ),
           ),
         ]),
@@ -300,6 +352,12 @@ class HomeScreen extends HookConsumerWidget {
     );
   }
 }
+
+/// Content width from which Home lays out in two columns.
+const homeWideMinWidth = 900.0;
+
+/// The widest the two-column Home grows.
+const homeWideMaxWidth = 1200.0;
 
 class _Header extends StatelessWidget {
   const _Header({required this.greeting, required this.name, required this.initials, required this.onProfile});

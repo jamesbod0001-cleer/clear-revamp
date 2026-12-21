@@ -13,7 +13,9 @@ import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery, type QuoteCont
 import { fundedTopUp, useTopUp, currentTopUp, releaseTopUp, declineTopUp as declineTopUpRequest } from '../shared/delivery-topup';
 import { requestSellerPayment, fundedSellerPayment, spendSellerPayment, unspendSellerPayment, currentSellerPayment } from '../shared/delivery-seller-payment';
 import { holdRelease } from '../shared/dispute-holds';
-import { finishAcceptanceAfterDeliveryChoice } from '../shared/cancel';
+import { finishAcceptanceAfterDeliveryChoice, finalizeCancel } from '../shared/cancel';
+import { isSellerFault, isBuyerChoice, lateEnough, refusedStatusReason, doorView, REFUSAL_LABELS, type RefusalReason } from '../shared/door-outcome';
+import { RULES } from '../shared/rules';
 import { issueRiderLink as issueSharedRiderLink } from '../shared/rider-link';
 import { heldForRider, paidFromHeld } from '../shared/held-rider-fee';
 import { needsRiderBank, BANK_OPEN, createRiderFee, riderPayee, riderFeeFunded, bookFundedRiderShipment, endRiderFee } from '../shared/rider-payments';
@@ -27,6 +29,7 @@ import { recordDeliveryPrice, deliveryEstimate } from '../shared/delivery-estima
 import { cleanQuery, configuredPlaceSearch, venuePoint } from '../shared/place-search';
 import { riderText, riderLang, ussdCode } from '../shared/rider-texts';
 import { ensurePickupCode, pickupCodeFor } from '../shared/rider-web';
+import { buyerPhoneChecked } from '../shared/paid-locked';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -374,6 +377,14 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const actions = allowedActions({ role: c.role, actor: c.sub, agreement: c.agreement, shipment: c.shipment, staffActions: STAFF_DELIVERY_ACTIONS });
     const agreementStatus = c.agreement.status;
     const buyerAddress = sellerMaySeeAddress(c) ? openAddress(env.HANDOVER_CODE_KEY, c.agreement.deliveryDropoff) : null;
+    // Seller's "Paid & locked" card: when Cleer confirmed the payment, and whether the number on the address is one
+    // Cleer checked (the buyer's verified account number, or a guest's texted-code number). Never sent to the buyer.
+    const buyerId = c.agreement.senderId as string | null | undefined;
+    const buyerPhoneOk = buyerAddress && buyerId ? buyerPhoneChecked((buyerAddress as any).phone, {
+      isGuest: buyerId.startsWith('guest-'), invitedPhone: (c.agreement as any).invitedPhone,
+      account: buyerId.startsWith('guest-') ? null : (await client.models.User.get({ id: buyerId }).catch(() => ({ data: null }))).data as any,
+    }) : false;
+    const paidLocked = c.role !== 'BUYER' ? { fundedAt: (c.agreement as any).fundedAt ?? null, buyerPhoneChecked: buyerPhoneOk } : {};
     const deliveryArea = c.agreement.deliveryDropoffArea ?? null;
     // Whether the buyer gave Cleer their address (it is used for couriers and riders without the seller typing it).
     // Shop staff can't read the deal, so they are told here.
@@ -383,7 +394,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // Release is on hold (a dispute, a report, a review): the screen says the money waits for Cleer's check, not that it is paid.
     const releaseHeld = !!(c.agreement.autoReleaseBlocked || c.agreement.payoutHold);
     // A courier booking Cleer could not confirm: staff are checking it with the courier, so nobody books again.
-    if (!c.shipment) return { shipment: null, events: [], bookingPending: !!c.agreement.activeShipmentId, deliveryTopUp, paidDeliveryFee, sellerPayment, actions, agreementStatus, buyerAddress, deliveryArea, addressHeld, releaseHeld, shopPickup };
+    // At the door (shared/door-outcome.ts): the item list the buyer can tick, a split already made, and the refusal rule.
+    const door = doorView(c.agreement);
+    if (!c.shipment) return { shipment: null, events: [], bookingPending: !!c.agreement.activeShipmentId, deliveryTopUp, paidDeliveryFee, sellerPayment, actions, agreementStatus, buyerAddress, deliveryArea, addressHeld, releaseHeld, shopPickup, ...paidLocked, ...door };
     const kind = kindOf(c.shipment);
     const about = { kind, proof: proofOf(kind), usesHandoverCode: usesHandoverCode(kind), courierName: courierName(c.shipment) };
     const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: c.shipment.id }, { sortDirection: 'ASC', nextToken }));
@@ -397,7 +410,10 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const shown = cancelRequested ? actions.filter(a => a !== 'askCancelCourier') : actions;
     // The courier has gone quiet on a parcel in transit: both sides see when it last moved and that Cleer is chasing it.
     const courierQuietAt = courierQuietSince(c.agreement, c.shipment, events);
-    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, courierQuietAt, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
+    // "verified" next to the rider's name only when Cleer checked their identity (rider-payee.ts: NIN and selfie).
+    const riderVerified = kind === 'RIDER' && !!c.shipment.riderUserId
+      ? !!((await client.models.User.get({ id: c.shipment.riderUserId }).catch(() => ({ data: null }))).data as any)?.ninVerifiedAt : false;
+    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, courierQuietAt, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup, ...paidLocked, ...door, riderVerified,
       // Only the one who ordered the rider sees the fee, and only a yes/no about the rider's bank, once delivered.
       riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,fromHeld:paidFromHeld(fee),
         waitingForRiderBank: ['DELIVERED','CONFIRMED','RETURNED'].includes(c.shipment.status) && needsRiderBank(fee) && BANK_OPEN.includes(fee.status ?? "")} : null };
@@ -978,6 +994,51 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       `The ${fromSeller ? 'seller' : 'buyer'} reported a problem with the delivery. The money stays held while Cleer checks it.`, c.agreement);
     return { ok: true };
   },
+  /**
+   * The buyer refuses the parcel at the door, with a reason (shared/door-outcome.ts). The seller's fault: the money is
+   * held and the app opens a dispute (the seller can agree there, or Cleer decides with the rider's photos); nothing is
+   * refunded on the buyer's word. The buyer's own choice: the deal settles at once, with the delivery fee kept out of
+   * the refund (the parcel was picked up: the gate allows this only while the rider has it).
+   */
+  async refuseParcel(c) {
+    buyer(c);
+    const s = needShipment(c);
+    const reason = c.p.reason;
+    if (!isSellerFault(reason) && !isBuyerChoice(reason)) fail('INVALID_REQUEST', 'Choose why you are refusing the parcel.');
+    if (reason === 'LATE' && !lateEnough(c.agreement.deliverBy, Date.now())) {
+      fail('NOT_LATE', 'It is not yet more than 24 hours past the promised delivery time. Choose another reason, or accept the parcel.');
+    }
+    assertMedia(c.p.photoKeys);
+    const now = new Date().toISOString(), a = c.agreement;
+    const note = `Refused at the door: ${REFUSAL_LABELS[reason as RefusalReason]}`;
+    let next: 'DISPUTE' | 'REFUND' | 'SETTLE';
+    if (isSellerFault(reason)) {
+      // Held first, so nothing can pay out while the dispute is opened.
+      await holdRelease(client, a, `REFUSED:${reason}`, c.sub);
+      next = 'DISPUTE';
+    } else {
+      // The seller carried it themselves (their own rider's fee was paid with the item): that fee is theirs, the item
+      // price comes back, settled as a split release. Otherwise an ordinary cancellation: courier money already spent
+      // stays out of the refund (shared/rules.ts refundBreakdown), the rest comes back.
+      const sellerShipping = a.deliveryFeeState === 'SELLER_SHIPS' && a.activeShipmentId ? deliveryFeeOf(a) : 0;
+      if (sellerShipping > 0) {
+        const releaseEligibleAt = new Date(Date.now() + RULES.release.coolOffMs).toISOString();
+        if (!(await moveAgreement(client, a, 'PROCESSING_RELEASE', { statusReason: refusedStatusReason(reason), releaseEligibleAt }, c.sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+        next = 'SETTLE';
+      } else {
+        await finalizeCancel(client, a, 'BUYER_REFUSED', c.sub);
+        next = 'REFUND';
+      }
+    }
+    // The decision is written; the rider is now taking it back. A failure from here on never undoes it.
+    await moveShipment(client, s, 'RETURNING', { issueOpenAt: s.issueOpenAt ?? now }).catch(() => logger.warn('refused parcel: shipment not moved', { shipmentId: s.id }));
+    await appendDeliveryEvent(client, s, { type: 'ISSUE', source: 'BUYER_APP', actorId: c.sub, note, mediaKeys: c.p.photoKeys }).catch(() => undefined);
+    if (s.riderPhone) await bestEffortSms(s.riderPhone, `Cleer delivery ${s.riderRef ?? ''}: the buyer refused the parcel. Take it back to the seller.`.replace('  ', ' '));
+    await tell(a.recipientId, 'Buyer refused the parcel', next === 'DISPUTE'
+      ? `${note}. The rider is bringing it back. The money stays held: answer the buyer’s case with your side and any proof.`
+      : `${note}. The rider is bringing it back. ${next === 'SETTLE' ? 'Your delivery fee is paid to you; the item price goes back to the buyer.' : 'The buyer is refunded, less the delivery already paid for.'}`, a);
+    return { ok: true, next, reason };
+  },
   async cancel(c) {
     // The gate has already checked the kind, the stage (before the parcel leaves) and who may cancel.
     const s = needShipment(c);
@@ -1351,7 +1412,8 @@ async function prequote(sub: string, agreementId: string, p: any) {
       price: q.price, cover: q.coverNgn ?? 0, markup: q.markupNgn ?? 0, eta: q.etaHours, weightKg: ctx.weightKg, dims: ctx.dims, dropoff, ph, ...(ctx.valueBound ? { val: ctx.valueNgn } : {}) }, q.expiresAt),
   }));
   if (routed.quotes.length) await recordDeliveryPrice(ctx.pickup.state, dropoff.state, Math.min(...routed.quotes.map(q => q.totalNgn)));
-  return { quotes, itemNgn: ctx.valueNgn, unavailable: results.filter(r => r.status === 'rejected').length, hidden: routed.hidden };
+  // The two areas (states only, never addresses) for the buyer's "Delivery (Ikeja → Lekki)" line.
+  return { quotes, itemNgn: ctx.valueNgn, fromArea: ctx.pickup?.state ?? null, toArea: dropoff.state ?? null, unavailable: results.filter(r => r.status === 'rejected').length, hidden: routed.hidden };
 }
 
 /**

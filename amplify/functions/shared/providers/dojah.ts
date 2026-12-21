@@ -4,6 +4,7 @@ const temporary = new Set([408, 424, 429, 500, 502, 503, 504]);
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 const SANDBOX_BASE = 'https://sandbox.dojah.io';
+const firstText = (...values: unknown[]) => values.find((v): v is string => typeof v === 'string' && v.trim() !== '');
 
 /**
  * Selfie match threshold sent to Dojah (50–100; Dojah's own default is 90). Dojah sets `selfie_verification.match`
@@ -109,7 +110,8 @@ export class DojahIdentityProvider implements IdentityProvider {
     if (!r) return { found: false };
     const e = r.entity;
     const phones = [e.phone_number1, e.phone_number2].filter((p: unknown): p is string => typeof p === 'string' && p.trim() !== '');
-    return { found: true, phones, firstName: e.first_name, lastName: e.last_name, dob: e.date_of_birth };
+    return { found: true, phones, firstName: e.first_name, lastName: e.last_name, dob: e.date_of_birth,
+      middleName: e.middle_name ?? undefined, state: firstText(e.state_of_residence, e.state_of_origin) };
   }
 
   async verifyBvnWithSelfie(bvn: string, selfie: Buffer): Promise<NinResult> {
@@ -171,6 +173,7 @@ export class DojahIdentityProvider implements IdentityProvider {
     const e = r.entity;
     return { found: true, firstName: e.first_name ?? e.firstname, middleName: e.middle_name ?? e.middlename,
       lastName: e.last_name ?? e.surname, dob: e.date_of_birth ?? e.birthdate, nin,
+      state: firstText(e.residence_state, e.state_of_residence, e.self_origin_state, e.state_of_origin),
       photo: typeof e.photo === 'string' && e.photo.length > 100 ? e.photo.replace(/^data:image\/\w+;base64,/, '') : undefined };
   }
 

@@ -9,8 +9,7 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/join-agreement';
 import type { Schema } from '../../data/resource';
-import { assertWithinLimit } from '../shared/limits';
-import { itemAmountOf } from '../shared/rules';
+import { checkSellerLimit, recordOverLimitAcceptance } from '../shared/over-limit-hold';
 import { PENDING_PAYOUT } from '../shared/cancel';
 import { holdForNewBank } from '../shared/new-bank-hold';
 import { blockedEitherWay } from '../shared/blocks';
@@ -23,6 +22,7 @@ const client = generateClient<Schema>();
  * v5 full replacement (v3 link security + original payout/milestone linking + account-limit check).
  * Errors are "CODE|message"; the app's LinkLockedView maps the codes.
  */
+const safeJson = (s: string) => { try { return JSON.parse(s); } catch { return {}; } };
 const err = (code: string, msg: string): never => { const e = new Error(`${code}|${msg}`); e.name = code; throw e; };
 
 export const handler: Schema['joinAgreement']['functionHandler'] = async (event) => {
@@ -79,10 +79,14 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   const assignmentError = invitationAssignmentError(item!, callerId!);
   if (assignmentError) err(assignmentError, 'This invitation is assigned to another Cleer account. Sign in with the assigned account or ask the sender for a corrected agreement.');
 
-  // v5 — account limit (₦50k / ₦1m / ₦20m lifetime), on the item price only (delivery passes through to the courier).
-  await assertWithinLimit(client, callerId!, itemAmountOf(item as any));
+  // Account limit (daily, limits.ts), on the item price only (delivery passes through to the courier). A seller over
+  // it may accept anyway (Edge-Limit-Mid): the part over is worked out here, and their payout waits for it.
+  const rawOptions = (event.arguments as any).options;
+  const acceptOverLimit = isCallerRecipient && (typeof rawOptions === 'string' ? safeJson(rawOptions) : rawOptions ?? {})?.acceptOverLimit === true;
+  const overLimit = await checkSellerLimit(client, callerId!, item as any, acceptOverLimit);
 
   await claimInvitation(client, item!, callerId!);
+  if (overLimit) await recordOverLimitAcceptance(client, callerId!, item as any, overLimit);
   await log('ACCEPTED');
   await courierOnAccept(item!, callerId!, (event.arguments as any).options);
   await ensurePayoutDestinationUser();

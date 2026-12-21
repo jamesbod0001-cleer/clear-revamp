@@ -84,7 +84,7 @@ abstract final class SampleBuy2 {
         {'agreementId': 'again-rice', ...reorder(), 'title': 'Rice, 50kg', 'category': 'physical_goods', 'price': 82000},
       ];
 
-  /// Back-3-Reminders: suggestions the preview shows. Real accounts have none yet (needs backend).
+  /// Back-3-Reminders: suggestions the preview shows. Signed-in buyers get theirs from growth action reminderSuggestions.
   static List<({String title, String sub, String tag})> suggestions() => const [
         (title: 'Amaka’s birthday', sub: 'You ordered her cake from Bimbo last year', tag: 'In 2 weeks'),
         (title: 'Haircut at Sunny Cuts', sub: 'You usually go every 3 weeks', tag: 'This week'),

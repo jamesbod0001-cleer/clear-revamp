@@ -542,7 +542,7 @@ test('garbled text, out-of-range numbers, someone else’s deal and stale button
   assert.deepEqual(ids(last(await say(TUNDE_WA, '😀'))), MAIN);
   for (const garbled of ['asdf qwerty', '9', 'qq', 'x'.repeat(2000)]) {
     const out = await say(TUNDE_WA, garbled);
-    assert.equal(out[0].text, 'Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.\n\nTo find something to buy, reply *FIND* and what you want, for example _FIND iPhone 13 in Ikeja_.', garbled.slice(0, 10));
+    assert.equal(out[0].text, 'Sorry, we didn’t understand that. Choose an option below, reply *ALL* to see everything you can do here, or reply *AGENT* to chat with the Cleer team.\n\nTo find something to buy, reply *FIND* and what you want, for example _FIND iPhone 13 in Ikeja_.', garbled.slice(0, 10));
     assert.deepEqual(ids(out[1]), MAIN);
   }
   // Another person's deal, by button or by code: never shown, never acted on.
@@ -555,7 +555,7 @@ test('garbled text, out-of-range numbers, someone else’s deal and stale button
   // A made-up or malformed id.
   assert.equal(words(await tap(TUNDE_WA, 'wa_deal:x')).split('\n')[0], 'We couldn’t find that deal on your account.');
   assert.match(words(await tap(TUNDE_WA, 'wa_deal:../../etc')), /didn’t understand/, 'an id Termii would never send is just text');
-  assert.equal(words(await tap(TUNDE_WA, 'wa_nonsense:1')).split('\n')[0], 'Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.');
+  assert.equal(words(await tap(TUNDE_WA, 'wa_nonsense:1')).split('\n')[0], 'Sorry, we didn’t understand that. Choose an option below, reply *ALL* to see everything you can do here, or reply *AGENT* to chat with the Cleer team.');
   // A button from an old message after the deal moved on.
   db.seed('Agreement', { ...deal('deal-phone-0001'), status: 'RELEASED' });
   assert.equal(words(await tap(TUNDE_WA, 'wa_act:release:deal-phone-0001')).split('\n')[0], 'That isn’t available any more. The deal is now: Completed.');

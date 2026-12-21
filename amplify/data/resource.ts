@@ -44,7 +44,7 @@ import { LinkEvent } from "./models/agreement.link-security";
 import { CashbackCredit, Promo, ExitSurvey, ScamReport } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
-import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
+import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup } from "./models/kyc";
 import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
@@ -84,7 +84,7 @@ const schema = a.schema({
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
-  IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
+  IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup,
   HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice,
   Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
   AgreementMessage,
@@ -136,6 +136,11 @@ const schema = a.schema({
   // ---- v5: identity + limits ----
   verifyIdentity: a.mutation().arguments({ nin: a.string().required(), selfieKey: a.string().required(), idType: a.string(), purpose: a.string() })
     .returns(a.ref('IdentityResult'))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(verifyIdentity)),
+  // "Is this you?" before the selfie: the record masked (initials, age band, state, last 3 digits). 3 a day.
+  previewIdentity: a.mutation().arguments({ nin: a.string().required(), idType: a.string() })
+    .returns(a.ref('IdentityPreview'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyIdentity)),
   lookupBusiness: a.query().arguments({ type: a.string().required(), number: a.string().required() })

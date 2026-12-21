@@ -3,7 +3,14 @@ import { RULES } from './rules';
 
 export const bookingNoShowReason = 'booking_no_show';
 export const bookingNoShowPercent = RULES.orders.bookingNoShowPercent;
-export const bookingNoShowTerms = 'If you miss the appointment, the seller can claim 30% of the booking price. Cleer reviews the claim before any money moves.';
+const waitMinutes = RULES.orders.bookingNoShowWaitMs / 60_000;
+export const bookingNoShowTerms = `If you miss the appointment, the seller can claim ${bookingNoShowPercent}% of the booking price from ${waitMinutes} minutes after the start time. Cleer reviews the claim before any money moves.`;
+
+/**
+ * Biz-Bookings: whether a new booking at this shop carries the no-show terms. A seller can turn them off
+ * (Storefront.bookingNoShowOff); a booking keeps what its customer agreed to (Agreement.bookingNoShowPercent).
+ */
+export const shopChargesNoShows = (store: any) => store?.bookingNoShowOff !== true;
 
 export const bookingLateCancelTerms = 'If you cancel less than 48 hours before your booking, the seller keeps 30% of the booking price and you get 70% back. The original payment fee is kept.';
 export const bookingLateCancelReason = 'BUYER_LATE_BOOKING_CANCEL';
@@ -19,7 +26,7 @@ export function requireBookingNoShowClaim(agreement: any, sellerId: string | nul
   }
   const start = Date.parse(agreement.bookingStartsAt);
   if (!Number.isFinite(start) || now < start + RULES.orders.bookingNoShowWaitMs) {
-    fail('BOOKING_TOO_EARLY', 'Wait until 30 minutes after the booking time to report a missed appointment.');
+    fail('BOOKING_TOO_EARLY', `Wait until ${waitMinutes} minutes after the booking time to report a missed appointment.`);
   }
 }
 

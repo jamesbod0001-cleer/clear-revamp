@@ -1,5 +1,6 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
+import 'package:cleer/ui/core/widgets/refuse_delivery_note.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show feeOfferProvider;
 // import 'package:cleer/config/assets.gen.dart';
@@ -115,6 +116,9 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
                   if (deliverySummaryLine(state.value!.agreement) case final line?)
                     Padding(padding: const EdgeInsets.only(top: 8), child: Text(line, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4))),
                   if (state.value!.agreement.breakdown.buyerFee > 0) CheckoutFeeNote(fee: state.value!.agreement.breakdown.buyerFee),
+                  // Who keeps the delivery fee if the buyer refuses the parcel: said before paying, not at the door.
+                  if (state.value!.agreement.breakdown.delivery > 0)
+                    Padding(padding: const EdgeInsets.only(top: 8), child: RefuseDeliveryNote(fee: state.value!.agreement.breakdown.delivery)),
                 ])),
               Gap(Dimens.spacing.sp24),
               ...methods.map(

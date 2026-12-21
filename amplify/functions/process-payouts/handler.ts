@@ -37,6 +37,7 @@ import { isDefiniteFailure } from '../shared/payout-outcome';
 import { insurancePayoutsToSend } from '../shared/insurance-payout';
 import { refreshOutflow, verifiedRefundStatus } from '../shared/outflow-refresh';
 import { stuckItems } from '../shared/ledger';
+import { doorItemShare, doorRefundReason } from '../shared/door-outcome';
 
 const logger = new Logger({ serviceName: "process-payouts-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -57,6 +58,8 @@ function generateReference(entityType: string, id: string, retryCount = 0): stri
 }
 
 import { payoutReviewGate } from '../shared/payout-review';
+import { liftOverLimitHold, overLimitPayoutWaits } from '../shared/over-limit-hold';
+import { OVER_LIMIT_HOLD } from '../shared/limits';
 import { releaseStore, holdForNewBank, newBankHoldAfterResetCheck, isFirstBank } from '../shared/new-bank-hold';
 import { passwordResetAtMs } from '../shared/password-reset-guard';
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -287,10 +290,11 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   if (agreement.serviceKind === 'RIDER_DELIVERY') await textRiderPaid(agreement, amount, destination);
   // The seller sees what was sent and what the bank charge was. A fixed id, so a repeat run says it once.
   const paidTo = payeeId ?? agreement.recipientId;
-  if (paidTo && sendCost > 0) {
+  // Back-4: every payout is announced with what it was for, also when no transfer charge was taken.
+  if (paidTo) {
     try {
       await createActivityRecord(client, paidTo, 'PAYMENT', 'Payout sent',
-        `${plainMoney(amount, agreement.currency)} sent to your bank account${payoutFor(agreement.description)}. ${plainMoney(sendCost, agreement.currency)} bank transfer charge taken.`,
+        `${plainMoney(amount, agreement.currency)} sent to your bank account${payoutFor(agreement.description)}.${sendCost > 0 ? ` ${plainMoney(sendCost, agreement.currency)} bank transfer charge taken.` : ''}`,
         agreementId, formatCurrency(amount, agreement.currency), agreement.description ?? undefined,
         `payout-sent-${reference}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120));
     } catch { /* a notice never fails a payout that was sent */ }
@@ -584,11 +588,15 @@ export const handler = async (_event: any) => {
     const agreements = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
     for (const a of agreements) {
       try {
-        if (!a.releaseEligibleAt || new Date(a.releaseEligibleAt) > now || a.payoutHold || a.autoReleaseBlocked) continue;
+        if (!a.releaseEligibleAt || new Date(a.releaseEligibleAt) > now || a.autoReleaseBlocked) continue;
+        // A payout held for the seller's limit (Edge-Limit-Mid accept anyway) is let go once the part that was over
+        // fits within a day's limit; the next sweep pays it.
+        if (a.payoutHold) { if (a.payoutHoldReason === OVER_LIMIT_HOLD) await liftOverLimitHold(client, a); continue; }
         // Read it again: a problem reported in the pause after release (shared/release-pause.ts) moves it out of
         // PROCESSING_RELEASE, and the list above may be older than that.
         const fresh = (await client.models.Agreement.get({ id: a.id })).data;
         if (!fresh || fresh.status !== 'PROCESSING_RELEASE' || fresh.payoutHold || fresh.autoReleaseBlocked || fresh.releaseEligibleAt !== a.releaseEligibleAt) continue;
+        if (await overLimitPayoutWaits(client, fresh)) continue;
         if (!await riderServiceDelivered(client, a)) continue;
         const payouts = await listPayouts(client, a.id);
         const prior = payouts.filter(p => !p.milestoneId);
@@ -632,20 +640,25 @@ export const handler = async (_event: any) => {
         const sellerShipping = a.deliveryFeeState === 'SELLER_SHIPS' && a.activeShipmentId ? delivery : 0;
         const unusedDelivery = a.deliveryFeeState === 'RETURNED' ? 0 : round2(delivery - deliverySpentOf(a) - sellerShipping);
         if (milestonesPaid > 0 && item <= 0) { await blockPayout(a, 'NOTHING_LEFT_AFTER_MILESTONES'); continue; }
-        const itemShare = pct ? round2(item * pct / 100) : trip != null ? round2(Math.min(item, trip)) : item;
+        // The buyer accepted only some items at the door, or refused a parcel the seller carried themselves
+        // (shared/door-outcome.ts): the seller's item share is fixed to the kobo, and settles exactly like a SPLIT.
+        // A deal carries one outcome code, so a door outcome and a trip back never both apply.
+        const doorShare = milestonesPaid > 0 ? null : doorItemShare(item, a.statusReason);
+        const shared = partial || doorShare != null;
+        const itemShare = doorShare != null ? doorShare : pct ? round2(item * pct / 100) : trip != null ? round2(Math.min(item, trip)) : item;
         const sellerAmount = round2(itemShare + sellerShipping);
         const gate = await fundingGate(a, sellerAmount, token, businessEnv);
         if ('blocked' in gate) { await blockPayout(a, gate.blocked); continue; }
         // Sending money back costs a bank charge, and the buyer may owe courier charges. Both come out of what
         // returns to them, so neither lands on Cleer. Anything the buyer still owes after that stays as their debt.
-        const wholeSellerFee = partial ? feeShares(item + delivery, a.feeBearer, a.feeWaived).seller : 0;
+        const wholeSellerFee = shared ? feeShares(item + delivery, a.feeBearer, a.feeWaived).seller : 0;
         const sellerFeeCap = Math.max(0, round2(sellerAmount - payoutSendCost(sellerAmount) - 1));
-        const splitSellerFee = partial ? Math.min(wholeSellerFee, sellerFeeCap) : undefined;
+        const splitSellerFee = shared ? Math.min(wholeSellerFee, sellerFeeCap) : undefined;
         const feeFromRefund = splitSellerFee == null ? 0 : round2(wholeSellerFee - splitSellerFee);
-        const owedToBuyer = Math.max(0, round2((partial ? item - itemShare : 0) + unusedDelivery - feeFromRefund));
+        const owedToBuyer = Math.max(0, round2((shared ? item - itemShare : 0) + unusedDelivery - feeFromRefund));
         if (!await settleDeliveryAndBuyer(a, owedToBuyer, unusedDelivery, gate.charge, token, businessEnv,
-          trip != null ? 'Parcel came back: the trip back went to the seller, the rest to you' : pct ? undefined : 'Delivery fee not used')) continue;
-        await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number, undefined, partial || !delivery ? undefined : round2(a.amount - milestonesPaid), splitSellerFee);
+          doorShare != null ? doorRefundReason(a.statusReason) : trip != null ? 'Parcel came back: the trip back went to the seller, the rest to you' : pct ? undefined : 'Delivery fee not used')) continue;
+        await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number, undefined, shared || !delivery ? undefined : round2(a.amount - milestonesPaid), splitSellerFee);
       } catch (error) { logger.error(`Agreement ${a.id} failed`, { error }); }
     }
 

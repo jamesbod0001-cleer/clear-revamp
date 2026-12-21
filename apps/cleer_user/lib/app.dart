@@ -8,7 +8,7 @@ import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/utils/keys.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cleer/ui/core/localization/english_system_text.dart';
 import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:cleer/ui/core/accessibility/reading_settings.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -32,12 +32,13 @@ class MainApp extends ConsumerWidget {
     return MaterialApp.router(
       scaffoldMessengerKey: scaffoldMessengerKey,
       locale: locale,
-      // System widgets (date pickers, text selection) fall back to English where Flutter has no translation.
+      // System widgets (date pickers, text selection) are in English: Flutter has none of the app's other
+      // languages, and carrying its ~80 keeps the web app over its size limit (english_system_text.dart).
       localizationsDelegates: const [
         TrDelegate(),
-        FallbackLocalizationsDelegate(GlobalMaterialLocalizations.delegate),
-        FallbackLocalizationsDelegate(GlobalCupertinoLocalizations.delegate),
-        FallbackLocalizationsDelegate(GlobalWidgetsLocalizations.delegate),
+        EnglishMaterialLocalizationsDelegate(),
+        EnglishCupertinoLocalizationsDelegate(),
+        EnglishWidgetsLocalizationsDelegate(),
         FallbackLocalizationsDelegate(UiLocalizations.delegate),
       ],
       supportedLocales: AppLocalizations.supportedLocales,

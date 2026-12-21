@@ -7,6 +7,8 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer/ui/disputes/widgets/dispute_confirm.dart';
+import 'package:cleer/ui/disputes/widgets/dispute_complaint_pack.dart';
+import 'package:cleer/ui/disputes/widgets/dispute_progress.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -106,6 +108,10 @@ class DisputeScreen extends HookConsumerWidget {
               ],
               _StatusCard(d: d, awaitingMe: awaitingMe),
               const Gap(12),
+              if (d.isOpen && d.decisionBy != null) ...[
+                DisputeDecisionCard(dispute: d, lockedAmount: agreement?.amount ?? 0, reviewerName: v.reviewerName),
+                const Gap(12),
+              ],
               if (agreement != null && iAmSeller != null && d.isOpen && d.awaitingReturn) ...[
                 DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller, dispute: d, onAction: (action, done) async {
                   if (action != 'bookReturn') return run(action, const {}, done);
@@ -132,7 +138,8 @@ class DisputeScreen extends HookConsumerWidget {
                 Text(d.description!.trim(), style: context.typo.bodyMedium),
                 const Gap(12),
               ],
-              _IssueStatus(d: d, raisedByMe: d.raisedById == me?.id, otherName: agreement?.counterpartyName(me) ?? tr.disputeOtherPartyFallback),
+              DisputeTimeline(dispute: d, evidence: v.evidence, reasonLabel: disputeReasonLabel(d.reason), raisedByMe: d.raisedById == me?.id, iAmRespondent: iAmRespondent,
+                  otherName: (agreement?.counterpartyName(me) ?? tr.disputeOtherPartyFallback).split(' ').first),
               const Gap(12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -181,6 +188,25 @@ class DisputeScreen extends HookConsumerWidget {
                   title: Text(e.note ?? e.kind.toLowerCase()),
                   subtitle: Text('${e.side == 'SYSTEM' ? tr.cleerDeliveryRecord : e.side.toLowerCase()} · ${DateFormat('d MMM, h:mm a').format(e.createdAt)}'),
                   trailing: e.key != null ? SizedBox(width: 64, child: ProofThumbs(keys: [e.key!])) : null,
+                ),
+              // Only the deal's buyer and seller can make the pack (the data is theirs to read anyway).
+              if (agreement != null && complaintPackAllowed(agreement, me?.id))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('dispute-pack'),
+                    onPressed: () async {
+                      final buyer = agreement.senderName ?? agreement.sender?.fullName ?? tr.packBuyer;
+                      try {
+                        await shareComplaintPack(agreement: agreement, dispute: d, evidence: v.evidence, messages: v.messages, reasonLabel: disputeReasonLabel(d.reason),
+                            buyerName: buyer, sellerName: agreement.recipientName ?? agreement.recipient?.fullName ?? tr.packSeller);
+                      } catch (_) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.disputePackFailed)));
+                      }
+                    },
+                    icon: const PhosphorIcon(PhosphorIconsRegular.filePdf, size: 18),
+                    label: Text(tr.disputeDownloadPack),
+                  ),
                 ),
               const Gap(16),
               KeyedSubtree(key: messagesKey, child: Text(tr.messages, style: context.typo.titleMedium)),
@@ -316,37 +342,5 @@ class _Composer extends HookWidget {
         IconButton.filled(onPressed: c.text.trim().isEmpty ? null : () async { final t = c.text.trim(); c.clear(); await onSend(t); }, icon: const Icon(Icons.send)),
       ]),
     ));
-  }
-}
-
-/// Prototype "Issue Status": report, review and resolution, with the state of each step.
-class _IssueStatus extends StatelessWidget {
-  const _IssueStatus({required this.d, required this.raisedByMe, required this.otherName});
-  final DisputeCase d;
-  final bool raisedByMe;
-  final String otherName;
-
-  @override
-  Widget build(BuildContext context) {
-    final decided = !d.isOpen;
-    final inReview = d.stage == 'IN_REVIEW' || decided;
-    Widget step(bool done, String title, String? sub) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 20, color: done ? AppColors.success : AppColors.border),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-              if (sub != null) Text(sub, style: context.typo.bodySmall),
-            ])),
-          ]),
-        );
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr.disputeIssueStatus, style: context.typo.titleMedium),
-      const SizedBox(height: 8),
-      step(true, tr.disputeReportSubmitted, raisedByMe ? null : tr.disputeIssueReportedBy(otherName)),
-      step(inReview, tr.disputeInReview, null),
-      step(decided, tr.disputeResolution, tr.disputeNotifyWhenDecided),
-    ]);
   }
 }

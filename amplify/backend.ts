@@ -71,7 +71,7 @@ import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { CfnOutput, Stack } from 'aws-cdk-lib';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
-import { pinpointAppId, pushEnabled } from './config';
+import { pinpointAppId, pushEnabled, notificationFromEmail } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
@@ -386,8 +386,9 @@ onStream(backend.logDisputeStatus, tables['Dispute']);
 for (const model of ['Transaction', 'Payout', 'Refund']) onStream(backend.logMoneyStatus, tables[model]);
 onStream(backend.scanChatMessage, tables['AgreementMessage'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
-// track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction)
-for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy, backend.growthAction]) {
+// track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction). process-payouts does too: it
+// counts a deal's over-limit part (shared/over-limit-hold.ts) against the seller's day before paying it out.
+for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy, backend.growthAction, backend.processPayouts]) {
   const vol = fn.resources.lambda as any;
   tables['User'].grantReadWriteData(vol);
   tables['VolumeLedger'].grantReadWriteData(vol);
@@ -420,9 +421,9 @@ tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotifi
 // WhatsApp deal alerts name the deal, the other side and (for the seller only) their bank: read-only.
 tables['Agreement'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('AGREEMENT_TABLE_NAME', tables['Agreement'].tableName);
-if (process.env.NOTIFICATION_FROM_EMAIL) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+if (notificationFromEmail()) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
-if (process.env.NOTIFICATION_FROM_EMAIL) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+if (notificationFromEmail()) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 if (pushEnabled()) {
   backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
     actions: ['mobiletargeting:SendMessages'],
@@ -475,8 +476,18 @@ backend.storefrontAction.resources.lambda.grantInvoke(backend.whatsappAssistant.
       shop: backend.storefrontAction.resources.lambda.functionName,
       // Not growth-action: it depends on the WhatsApp webhook, which depends on the assistant, so naming it here is a circle.
       vault: bucket.bucketName,
+      // Shop items from a photo and ORDER <n> in chat run the app's own listing save and "Buy safely", as that customer.
+      storefront: backend.storefrontAction.resources.lambda.functionName,
+      // AVA OFF / AVA ON and the growth posts (vendorAiAction, as that seller); only where the vendor assistant is on.
+      ...(process.env.VENDOR_AI_ENABLED === 'true' ? { vendor: vendorAiLambda.functionName } : {}),
+      // The seller-invite template (shared/deal-invite.ts inviteSellerToDeal), once approved. Kept here: 4 KB settings cap.
+      ...(process.env.WHATSAPP_SELLER_INVITE_TEMPLATE ? { sellerInviteTemplate: process.env.WHATSAPP_SELLER_INVITE_TEMPLATE } : {}),
     }),
   });
+  backend.storefrontAction.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+  if (process.env.VENDOR_AI_ENABLED === 'true') vendorAiLambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+  // A shop item's photo sent in chat is kept in the seller's own shop folder, as the app keeps one (photo-listing.ts).
+  backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [`${bucket.bucketArn}/storefronts/*`] }));
   waPeers.grantRead(backend.whatsappAssistant.resources.lambda);
   (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('WA_PEERS', waPeers.parameterName);
 }
@@ -524,7 +535,8 @@ otpLimits.grantReadWriteData(backend.verifyIdentity.resources.lambda);
 // Compact cost-control records live separately from customer/financial source tables.
 const costStack = backend.createStack('CostControlsStack');
 const overviewProjection = new Table(costStack, 'OverviewProjection', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
-const overviewAggregate = new Table(costStack, 'OverviewAggregate', { partitionKey: { name: 'scope', type: AttributeType.STRING }, sortKey: { name: 'bucket', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, removalPolicy: RemovalPolicy.RETAIN });
+// expiresAt: only the Admin-Overview activity lines (scope FEED, 7 days) carry it; totals never expire.
+const overviewAggregate = new Table(costStack, 'OverviewAggregate', { partitionKey: { name: 'scope', type: AttributeType.STRING }, sortKey: { name: 'bucket', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
 const vendorAiTable = new Table(costStack, 'VendorAiControl', { partitionKey: { name: 'pk', type: AttributeType.STRING }, sortKey: { name: 'sk', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, encryption: TableEncryption.AWS_MANAGED, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN, pointInTimeRecovery: true });
 vendorAiTable.grantReadWriteData(vendorAiLambda);
 vendorAiLambda.addEnvironment('VENDOR_AI_TABLE', vendorAiTable.tableName);
@@ -560,6 +572,9 @@ for (const fn of [backend.publishLiveChange, backend.adminQuery]) {
 }
 overviewAggregate.grantReadWriteData(backend.publishLiveChange.resources.lambda);
 overviewAggregate.grantReadData(backend.adminQuery.resources.lambda);
+// Admin "WhatsApp sales": the assistant marks each deal made or joined in chat (scope WADEAL).
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_AGGREGATE_TABLE', overviewAggregate.tableName);
+overviewAggregate.grantWriteData(backend.whatsappAssistant.resources.lambda);
 // Public "Cleer in numbers" page reads the same totals, read-only.
 (backend.publicLookup.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_AGGREGATE_TABLE', overviewAggregate.tableName);
 overviewAggregate.grantReadData(backend.publicLookup.resources.lambda);
@@ -589,6 +604,10 @@ new CfnOutput(costStack, 'AiAllowanceTable', { value: aiBudget.tableName });
 // Notifications read which WhatsApp number a customer connected (shared/wa-bot/store.ts).
 aiBudget.grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Sellers' 8pm WhatsApp summaries (shared/wa-bot/daily-summary.ts): who asked (DAILY ON), their connected number, STOP,
+// and a once-a-day claim, all in the assistant's records. Runs inside the existing restock schedule.
+aiBudget.grantReadWriteData(backend.evaluateDeadlines.resources.lambda);
+(backend.evaluateDeadlines.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
 
 // --- Schedules ---
 const stack = backend.createStack('CustomInfrastructureStack');

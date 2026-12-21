@@ -23,19 +23,29 @@ class GuestPayApi {
 
   /// Rider prices to the guest's address for this link: the courier, how long and the price, each with a token only
   /// this guest can commit.
-  Future<List<GuestRider>> quote(String session, {required String linkId, required Map<String, dynamic> address}) async {
+  Future<List<GuestRider>> quote(String session, {required String linkId, required Map<String, dynamic> address}) async =>
+      (await quoteWithAreas(session, linkId: linkId, address: address)).riders;
+
+  /// The same prices, with the two areas (states, never addresses) for "Delivery (Ikeja → Lekki)".
+  Future<({List<GuestRider> riders, String? from, String? to})> quoteWithAreas(String session, {required String linkId, required Map<String, dynamic> address}) async {
     final j = (await _run('guestQuote', {'session': session, 'linkId': linkId, 'dropoff': address})) as Map;
-    return [
-      for (final q in (j['quotes'] as List? ?? const []))
-        (name: '${(q as Map)['providerName'] ?? q['provider'] ?? ''}', etaHours: (q['etaHours'] as num?)?.toInt(), price: (q['price'] as num).toDouble(), token: '${q['quoteToken']}'),
-    ];
+    String? area(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    return (
+      riders: [
+        for (final q in (j['quotes'] as List? ?? const []))
+          (name: '${(q as Map)['providerName'] ?? q['provider'] ?? ''}', etaHours: (q['etaHours'] as num?)?.toInt(), price: (q['price'] as num).toDouble(), token: '${q['quoteToken']}'),
+      ],
+      from: area(j['fromArea']),
+      to: area(j['toArea']),
+    );
   }
 
   /// [quoteToken] null: the guest collects it.
-  Future<({String id, String shortCode, double total})> createDeal(String session, {required String linkId, required Map<String, dynamic> address, required String channel, String? quoteToken, String? requestId, double? expectedAmount}) async {
+  /// [feeBearer]: who carries the Cleer fee on the deal (SENDER, SPLIT or RECIPIENT).
+  Future<({String id, String shortCode, double total, String feeBearer})> createDeal(String session, {required String linkId, required Map<String, dynamic> address, required String channel, String? quoteToken, String? requestId, double? expectedAmount}) async {
     final j = (await _run('guestCreateDeal', {'session': session, 'linkId': linkId, 'address': address, 'channel': channel, if (requestId != null) 'requestId': requestId, if (expectedAmount != null) 'expectedAmount': expectedAmount,
       if (quoteToken == null) 'delivery': 'COLLECT' else 'quoteToken': quoteToken})) as Map;
-    return (id: '${j['id']}', shortCode: '${j['shortCode']}', total: (j['total'] as num).toDouble());
+    return (id: '${j['id']}', shortCode: '${j['shortCode']}', total: (j['total'] as num).toDouble(), feeBearer: '${j['feeBearer'] ?? 'SENDER'}');
   }
 
   /// Flutterwave's page for the deal: card, bank transfer, USSD or OPay.

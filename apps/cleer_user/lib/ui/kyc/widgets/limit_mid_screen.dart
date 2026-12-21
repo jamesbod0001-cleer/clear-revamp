@@ -13,11 +13,16 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/legacy.dart';
 
-/// For the seller accepting a deal: true when the item price fits their account limit. Otherwise Edge-Limit-Mid
-/// opens (what is over, and how to raise the limit or split the deal) and this returns false. join-agreement
-/// enforces the same limit on the server.
-Future<bool> ensureSellerWithinLimit(BuildContext context, WidgetRef ref, double amount, {String? dealCode}) async {
+/// The seller chose "accept anyway" on Edge-Limit-Mid for this deal (by its short code): the acceptance asks the server
+/// for it (acceptOverLimit). The server works out the part over itself and may still refuse.
+final acceptOverLimitProvider = StateProvider.family<bool, String>((ref, shortCode) => false);
+
+/// For the seller accepting a deal: true when the item price fits their account limit, or when they chose to accept
+/// anyway (then [acceptOverLimitProvider] is set for [dealCode]). Otherwise Edge-Limit-Mid opens (what is over, and how
+/// to raise the limit, split the deal or accept anyway) and this returns false. The server enforces the same limit.
+Future<bool> ensureSellerWithinLimit(BuildContext context, WidgetRef ref, double amount, {String? dealCode, bool staged = false}) async {
   late AccountLimit limit;
   try {
     limit = await ref.refresh(accountLimitProvider.future);
@@ -25,24 +30,34 @@ Future<bool> ensureSellerWithinLimit(BuildContext context, WidgetRef ref, double
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.limitCheckFailed)));
     return false;
   }
+  if (dealCode != null) ref.read(acceptOverLimitProvider(dealCode).notifier).state = false;
   if (limit.allows(amount)) return true;
   if (!context.mounted) return false;
-  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LimitMidScreen(limit: limit, amount: amount, dealCode: dealCode)));
-  return false;
+  final anyway = await Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => LimitMidScreen(limit: limit, amount: amount, dealCode: dealCode, canAcceptAnyway: dealCode != null && !staged)));
+  if (anyway != true || dealCode == null) return false;
+  ref.read(acceptOverLimitProvider(dealCode).notifier).state = true;
+  return true;
 }
 
 /// Edge-Limit-Mid: a deal the seller is accepting would take them over their account limit. Shows the limit, what
-/// is used, the deal and the part over, and the two things that work today: raise the limit, or ask the buyer to
-/// split it into a deal that fits now and one for later. (Accepting with part of the payout held needs backend.)
+/// is used, the deal and the part over, and what works: raise the limit, ask the buyer to split it into a deal that
+/// fits now and one for later, or accept anyway. Accepting anyway holds the WHOLE payout (the payout engine pays a deal
+/// in one transfer) until the part over fits within a day's limit; this screen says exactly that.
 class LimitMidScreen extends StatelessWidget {
-  const LimitMidScreen({super.key, required this.limit, required this.amount, this.dealCode});
+  const LimitMidScreen({super.key, required this.limit, required this.amount, this.dealCode, this.canAcceptAnyway = false});
   final AccountLimit limit;
   final double amount;
   final String? dealCode;
 
+  /// Whether this acceptance may go ahead over the limit (one payout, not stages). Choosing it pops `true`.
+  final bool canAcceptAnyway;
+
   @override
   Widget build(BuildContext context) {
     final o = limitOverage(limit, amount);
+    final anyway = canAcceptAnyway && canAcceptOverLimit(limit, o, staged: false);
+    void acceptAnyway() => Navigator.of(context).pop(true);
     final next = limit.nextTier;
     final raiseTitle = switch (next) { KycTier.nin => tr.buy2LimitVerifyNin, KycTier.business => tr.buy2LimitAddCac, _ => tr.buy2LimitTopTier };
     final raiseSub = next == null ? tr.buy2LimitTopTierSub : tr.buy2LimitRaisesTo(naira(limit.nextLimit ?? 0));
@@ -88,6 +103,11 @@ class LimitMidScreen extends StatelessWidget {
         if (o.canSplit) ...[
           const Gap(8),
           _Option(key: const Key('limit-mid-option-split'), n: 2, title: tr.buy2LimitSplit, sub: tr.buy2LimitSplitSub(naira(o.fits), naira(o.overBy)), onTap: split),
+        ],
+        if (anyway) ...[
+          const Gap(8),
+          _Option(key: const Key('limit-mid-option-anyway'), n: o.canSplit ? 3 : 2, title: tr.buy2LimitAnyway,
+              sub: tr.buy2LimitAnywaySub(naira(o.overBy), naira(o.amount)), onTap: acceptAnyway),
         ],
       ],
     );

@@ -1,4 +1,5 @@
 import { projectOverview } from '../shared/overview-rollup';
+import { recordFeed } from '../shared/overview-feed';
 import type { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -18,6 +19,8 @@ export const handler: DynamoDBStreamHandler = async event => {
     const current = record.dynamodb.NewImage ? unmarshall(record.dynamodb.NewImage as any) : {};
     const previous = record.dynamodb.OldImage ? unmarshall(record.dynamodb.OldImage as any) : {};
     await projectOverview(kind, current, previous, record.dynamodb.SequenceNumber, record.eventSourceARN);
+    // Admin-Overview live activity line (no personal data); same stream record → same line.
+    await recordFeed(kind, current, previous, record.eventID!, Number(record.dynamodb.ApproximateCreationDateTime));
     await publishChange(client, await liveChange(client, kind, current, previous, record.eventID!));
   }
 };

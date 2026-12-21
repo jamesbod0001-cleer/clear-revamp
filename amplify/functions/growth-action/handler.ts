@@ -15,6 +15,7 @@ import { askShopForBuyer, productRequestAction } from '../shared/product-request
 import { ShopAskStore } from '../shared/shop-ask';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { buyAgain, reorderInfo } from '../shared/reorder';
+import { reminderSuggestionsFor } from '../shared/reminder-suggestions';
 import { sellerMayAcceptOrders } from '../shared/public-seller';
 import { alreadyRatedDeal, canRateCompletedDeal, completedDealRatingDeadline, completedDealRatingView, dealRatingId, findDealRating, ratingEditable, ratingTags, ratingTagsFor } from '../shared/completed-deal-followup';
 import { maskedPayeeName } from '../shared/collaborator-payouts';
@@ -51,6 +52,7 @@ import { submitDealRating } from '../shared/deal-rating';
 import { createActivityRecord } from '../shared/activity.utils';
 import { complaintNotice, fileComplaint, readComplaint } from '../shared/complaint';
 import { v6Action } from './v6-actions';
+import { enterServiceCode, showServiceCode } from '../shared/service-code';
 import { PAY_CODE_ACTIONS, payCodeAction, startPayCode } from '../shared/pay-code-actions';
 import { SELLER_CASH_ACTIONS, sellerCashAction } from '../shared/seller-cash-actions';
 import { BRING_ACTIONS, bringAction } from '../shared/bring-buyers';
@@ -58,6 +60,7 @@ import { feeOfferFor, nextProposedLevel, proposedLevel } from '../shared/proposa
 import { payCodeAmountAllowed, payCodeBand, payCodeMaxPerBuyer, payCodeOpen } from '../shared/pay-code-guard';
 import { linkChannel } from '../shared/link-sales';
 import { answerPayer, parsePaymentIssue, paymentIssueView } from '../shared/payment-issue';
+import { tellSellerNameCheckDone } from '../shared/deal-nudges';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -115,6 +118,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     }
     case 'reorderInfo': return out(await reorderInfo(client, sub, p));
     case 'buyAgain': return out(await buyAgain(client, sub, p));
+    // Back-3-Reminders "Dates you might want": from the caller's own finished shop orders, off when they turned suggestions off.
+    case 'reminderSuggestions': return out(await reminderSuggestionsFor(client, me, sub));
     case 'scamReport': return out(await addScamReport(client, sub, p));
     case 'nearbyVoiceParse': return out(await parseSpokenSearch(sub, p));
     // Ava: the words so far while the buyer is still speaking, then one call per turn that hears the words and replies.
@@ -238,6 +243,13 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const result = await client.models.User.update({ id: sub, bookingReminders: p.enabled });
       if (result.errors?.length || !result.data) fail('SAVE_FAILED', 'We could not save this setting. Try again.');
       return out({ enabled: result.data!.bookingReminders === true });
+    }
+    // Svc-6: the customer's 4-digit service code (shared/service-code.ts). Shown only to the customer; the seller types it.
+    case 'serviceCode':
+      return out(await showServiceCode(client, sub, p.agreementId, env.HANDOVER_CODE_KEY));
+    case 'enterServiceCode': {
+      if (!(await withinRateLimit('serviceCode', sub, 20, 3600))) fail('TOO_MANY', 'Too many tries. Wait a while and try again.');
+      return out(await enterServiceCode(client, sub, p, env.HANDOVER_CODE_KEY));
     }
     case 'completionFollowupSettings':
       return out({ enabled: me!.completionFollowups === true });
@@ -654,6 +666,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
           ...(next!.state === 'RESOLVED' ? { status: 'RESOLVED', resolution: `Buyer confirmed the sender (${next!.answer === 'FAMILY' ? 'spouse or family' : 'their business account'}).` }
             : { severity: 'HIGH', suggestedAction: 'The buyer does not know this sender. Refund the payment in full to the account it came from and cancel the deal.' }) } as any);
       }
+      // The seller was told the money is held for this check; now they hear how it ended (once per charge).
+      await tellSellerNameCheckDone(client, ag, next!.state === 'REFUNDING' ? 'REFUNDING' : 'RESOLVED', issue!.chargeId).catch(() => undefined);
       return out(paymentIssueView(next!, 'BUYER', Date.now()));
     }
     // Large or unusual deals (property, cars, bulk stock) go to a person. This opens a support thread a human picks up.

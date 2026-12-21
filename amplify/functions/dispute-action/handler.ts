@@ -1,4 +1,5 @@
 import { disputeTriage } from '../shared/dispute-triage';
+import { disputeForParty } from '../shared/dispute-reviewer';
 import { requireBookingNoShowClaim, bookingNoShowReason } from '../shared/booking-no-show';
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { randomUUID, createHash } from 'node:crypto';
@@ -42,6 +43,7 @@ function requireActiveCase(a: any, d: any) {
  *   message   {body}
  *   respond   {accept: boolean, body}      respondent accepts (→ refund/release) or contests (→ IN_REVIEW)
  *   withdraw  {}                           raiser withdraws → agreement back to READY_FOR_RELEASE
+ *   reviewer  {}                           the reviewing staff member as "Funmi A." (null while unassigned)
  * Admin decisions live in admin-action ('dispute.decide').
  */
 /** Whether the item had been sent (or delivered/confirmed) before the dispute opened. */
@@ -67,7 +69,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
         if (existing.errors?.length) fail('LOOKUP_FAILED');
         if (existing.data) {
           if (existing.data.raisedById !== sub) fail('ALREADY_OPEN');
-          return JSON.stringify(existing.data);
+          return JSON.stringify(disputeForParty(existing.data as any));
         }
       }
       if (!pending || pending.raisedById !== sub) fail('ALREADY_OPEN');
@@ -117,9 +119,16 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     if (created.errors?.length || !d) {
       const existing = await client.models.Dispute.get({ id: pending.id });
       if (existing.errors?.length || !existing.data) fail('CASE_RETRY_REQUIRED', 'Funds are held. Retry opening this case to finish saving it.');
-      return JSON.stringify(existing.data);
+      return JSON.stringify(disputeForParty(existing.data as any));
     }
     if (shipment) await client.models.DisputeEvidence.create({ disputeId: d!.id, agreementId: a.id, submittedById: 'SYSTEM', side: 'SYSTEM', kind: 'DELIVERY_PROOF', note: `Shipment ${shipment.id} · ${shipment.method} · ${shipment.status}${shipment.packingVideoKey ? ' · packing video on file' : ''}`, participants: a.participants, createdAt: new Date().toISOString() });
+    // A parcel refused at the door (shared/door-outcome.ts): the photos the rider and seller took on the way are put in
+    // front of Cleer with the case, so "damaged" or "wrong item" is checked against them. Best effort, at most 10.
+    if (shipment && [a.autoReleaseBlockReason, (pending as any)?.priorReleaseBlockReason].some(r => /^REFUSED:/.test(String(r ?? '')))) {
+      const evs = await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: shipment.id }).catch(() => ({ data: [] as any[] }));
+      const photos = (evs.data ?? []).filter((e: any) => e?.mediaKeys?.length && e.source !== 'BUYER_APP').flatMap((e: any) => e.mediaKeys.map((key: string) => ({ key, e }))).slice(0, 10);
+      for (const { key, e } of photos) await client.models.DisputeEvidence.create({ disputeId: d!.id, agreementId: a.id, submittedById: 'SYSTEM', side: 'SYSTEM', kind: 'PHOTO', key, note: `${e.type} · ${e.source} · ${e.occurredAt ?? ''}`, participants: a.participants, createdAt: new Date().toISOString() }).catch(() => undefined);
+    }
     if (late) await client.models.ExceptionCase.create({ kind: 'LATE_CLAIM', severity: 'HIGH', status: 'OPEN', agreementId: a.id, userId: sub, summary: 'Dispute raised after delivery confirmation / release window', suggestedAction: shipment?.packingVideoKey ? 'Seller has a packing video — compare with buyer evidence' : 'No packing video. Weigh photos, GPS and waybill; ask seller for more proof', createdAt: new Date().toISOString() });
     if (respondentId) await createActivityRecord(client, respondentId, 'DISPUTE', 'A problem was reported', `Respond within ${RESPOND_HOURS} hours with your side and any proof. Funds stay held safely.`, a.id);
     return JSON.stringify(d);
@@ -127,6 +136,9 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
 
   const { data: d } = await client.models.Dispute.get({ id: event.arguments.disputeId });
   if (!d || !(d.participants ?? []).includes(sub)) fail('NOT_FOUND');
+  // Who is reviewing it, as the two parties may see them ("Funmi A."): never the staff id or full name, which only
+  // staff can read on the record itself.
+  if (action === 'reviewer') return JSON.stringify({ reviewerName: disputeForParty(d as any).reviewerName });
   if (d.status === 'RESOLVED' || d.status === 'DISMISSED') fail('CLOSED');
   const { data: a } = await client.models.Agreement.get({ id: d.agreementId });
   const side = isBuyer(a, sub) ? 'BUYER' : isSeller(a, sub) ? 'SELLER' : fail('FORBIDDEN');

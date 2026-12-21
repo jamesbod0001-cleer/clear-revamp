@@ -1,7 +1,7 @@
 import { deploymentPublicWebBase } from '../shared/public-web-base';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
-import { pinpointAppId } from '../../config';
+import { pinpointAppId, notificationFromEmail, messagingProvider, termiiSmsEnv } from '../../config';
 
 // This function sits at Lambda's 4 KB settings limit: a setting with nothing in it still takes room, so those are left out.
 const only = (name: string, value: string | undefined): Record<string, string> => (value ? { [name]: value } : {});
@@ -18,8 +18,9 @@ export const growthAction = defineFunction({
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     PINPOINT_APP_ID: pinpointAppId(),
-    ...only('NOTIFICATION_FROM_EMAIL', process.env.NOTIFICATION_FROM_EMAIL),
-    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+    ...only('NOTIFICATION_FROM_EMAIL', notificationFromEmail()),
+    MESSAGING_PROVIDER: messagingProvider(),
+    ...termiiSmsEnv(secret),
     ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME),
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
     ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL),

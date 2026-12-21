@@ -60,7 +60,8 @@ void main() {
     await tester.tap(find.byKey(const Key('svc-today-start')));
     await settle(tester);
     expect(find.text(tr.svcFinishedWith(next.customer!)), findsOneWidget);
-    await tester.tap(find.byKey(const Key('svc-collect')));
+    // No code from the customer: the seller can still mark it finished.
+    await tester.tap(find.text(tr.svcNoCode));
     await settle(tester);
     expect(find.byKey(const Key('svc-collect-sent')), findsOneWidget);
   });

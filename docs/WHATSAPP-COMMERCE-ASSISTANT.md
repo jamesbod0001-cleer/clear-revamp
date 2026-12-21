@@ -63,6 +63,24 @@ Enable only on a testing Amplify branch with the existing WhatsApp assistant, li
 
 Roll back by setting both flags false and redeploying the test branch. Existing deals stay in the normal lifecycle. No credentials, live cloud calls, production deploy, GitHub changes or provider-side settings are included in this package.
 
+## Chat gaps closed (21 Dec 2026)
+
+Every keyword below is for a connected (linked) number; replies are in English and the Pidgin forms shown are understood.
+
+| Send | What happens | Code |
+|---|---|---|
+| `ALL` (`MENU ALL`, `COMMANDS`, "wetin I fit do") | Everything the chat can do here, grouped Selling / Buying / Your shop / Riders / Help, with the word to send. Only switched-on services are listed. The "didn't understand" reply points to it. | `wa-bot/chat-tools.ts` |
+| `PICKUP` (`PICKUP CODE`) | The seller's 4-digit rider pickup code for up to 3 paid deals with a booked rider, read through delivery-action `get` as the seller (the same rule as the app's delivery screen; never to the buyer). The "Rider pickup code" notice now says to reply PICKUP. | `chat-tools.ts`, `rider-web.ts` |
+| A buyer's deal (Start a deal → I'm buying) with a seller not on Cleer | One invite to the seller naming the buyer's first name, item and amount, with how to opt out. One per deal (claimed), 2 a day per number, the buyer's daily invite cap, never to a number on the chat's STOP lists (`WAQUIET#`, `SHOPSTOP#`). Template `cleer_seller_invite` once approved, else SMS. | `deal-invite.ts inviteSellerToDeal` |
+| A photo with caption `Ankara dress 25000` (optional stock: `… 25000 5`) | Preview, then YES publishes through storefront-action `upsertListing` as the seller (minimum price, new-seller cap, photo-ownership rule, search labels). The picture is kept in the seller's own `storefronts/<identityId>/` folder; JPEG/PNG/WebP only, 1.4 MB max, provider media hosts only, 20 a day. | `wa-bot/photo-listing.ts` |
+| After `SHOP <handle>`: `ORDER 2` | The app's "Buy safely" (storefront-action `buyListing`, as the buyer; price from the shop), then the pay link. | `wa-bot/shop-orders.ts` |
+| After `SHOP <handle>`: `OFFER 2 15000` | An offer below the shown price (≥30% of it). The seller is told (activity: app + WhatsApp). Seller: `ACCEPT`, `COUNTER 17000` (each confirmed with YES) or `DECLINE`; buyer answers a counter with `ACCEPT` / `DECLINE`. An agreed offer becomes a deal through createAgreement as the seller, to the buyer's number, paid into the seller's newest saved account. Offers live 48 h in the chat store (`WAOFFER#`); no stock is reserved. | `shop-orders.ts` |
+| `DAILY ON` / `DAILY OFF` | 8pm Lagos summary on days with orders or payouts: new orders, money held, paid out today, low stock. Sent from the existing half-hourly restock run of evaluate-deadlines (only the 20:00–20:29 run), claimed once per seller per day, never after STOP. | `wa-bot/daily-summary.ts` |
+| `AVA OFF` / `AVA ON` | vendorAiAction `pause`, and a new seller `resume` that only undoes the seller's own pause of a line Cleer already verified (a pause by Cleer stays). | `vendor-ai/service.ts` |
+| `POSTS`, `APPROVE 1`, `SKIP 1` | The growth agent's drafted posts. APPROVE records `sellerApprovedAt` only; Cleer staff approval (operator `approve`) is still what queues a send. SKIP is the seller's `cancel`. | `chat-tools.ts`, `vendor-ai/service.ts` |
+
+Wiring: `WA_PEERS` now also names storefront-action (and vendor-ai when `VENDOR_AI_ENABLED`, and `WHATSAPP_SELLER_INVITE_TEMPLATE` when set); the assistant may invoke both and write `storefronts/*`. evaluate-deadlines gets the assistant's records table and, with Termii notifications on, the template settings (`WA_TPL_DAILY`, else `WA_TPL_UPDATE`). Photos and ORDER/OFFER are on with `WHATSAPP_COMMERCE_ASSISTANT_ENABLED`. Tests: `amplify/tests/whatsapp-chat-gaps.test.ts`.
+
 ## Known scope limits
 
 This is implementation-level source code, not evidence of successful live deployment. Seller-specific assistants are isolated sessions on one shared Cleer WhatsApp number. No standalone vendor-number onboarding, multi-draft workflow, background marketing automation, generative advertising visuals, inventory sync from third-party stores, or accounting/forecasting dashboards are introduced. The feature does not change the current mobile/web UI or the payment provider's checkout experience.

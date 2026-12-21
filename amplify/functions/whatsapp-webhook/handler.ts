@@ -43,7 +43,7 @@ export const handler: LambdaFunctionURLHandler = async event => {
     if (assistant) {
       // The assistant answers separately, so a slow reply never delays this acknowledgement or causes a Termii retry.
       await lambda.send(new InvokeCommand({ FunctionName: assistant, InvocationType: 'Event', Payload: Buffer.from(JSON.stringify({
-        messageId: m.id, threadId: waThreadId(m.accountId, m.phoneId, m.address), number: m.address, name: m.name, text: m.text, choiceId: m.choiceId, audio: m.audio,
+        messageId: m.id, threadId: waThreadId(m.accountId, m.phoneId, m.address), number: m.address, name: m.name, text: m.text, choiceId: m.choiceId, audio: m.audio, photo: m.photo,
       })) }));
       return;
     }

@@ -1,7 +1,7 @@
 // A service seller's day: bookings and made-to-order collections in a window, and money made, sent and still held.
 // Read by the app's Today, Bookings and My money screens (growth-action serviceDay / serviceMoney).
 import { listAll } from './list-all';
-import { itemAmountOf } from './rules';
+import { itemAmountOf, RULES } from './rules';
 
 const LAGOS = 3_600_000;
 const DAY = 86_400_000;
@@ -33,6 +33,8 @@ export function dealTime(a: any): { at: string; kind: 'BOOKING' | 'ORDER' } | nu
 export type DeskRow = {
   id: string; code: string; at: string; kind: 'BOOKING' | 'ORDER'; item: string; customer: string | null; amount: number;
   paid: boolean; state: 'WAITING' | 'CONFIRMED' | 'REMINDED' | 'FINISHED' | 'DONE'; deposit: number | null; terms: string | null;
+  /** A booking the customer agreed no-show terms for: the minutes to wait before claiming. Null when there are none. */
+  noShowMinutes: number | null;
 };
 
 /** The seller's bookings and orders between `from` and `to`, soonest first. Cancelled ones are left out. */
@@ -51,7 +53,8 @@ export function deskRows(rows: any[], sellerId: string, from: number, to: number
       : ['READY_FOR_RELEASE', 'PROCESSING_RELEASE'].includes(a.status) ? 'FINISHED' : a.bookingReminderStage ? 'REMINDED' : 'CONFIRMED';
     out.push({ id: a.id, code: a.shortCode, at: when.at, kind: when.kind, item: String(a.description ?? '').split('\n')[0].split(' · ')[0].slice(0, 80),
       customer: a.senderId ? names.get(a.senderId) ?? null : null, amount: itemAmountOf(a), paid, state,
-      deposit: terms?.kind === 'DEPOSIT' && Number.isFinite(Number(terms.deposit)) ? Number(terms.deposit) : null, terms: terms?.kind ?? null });
+      deposit: terms?.kind === 'DEPOSIT' && Number.isFinite(Number(terms.deposit)) ? Number(terms.deposit) : null, terms: terms?.kind ?? null,
+      noShowMinutes: a.bookingNoShowPercent === RULES.orders.bookingNoShowPercent ? RULES.orders.bookingNoShowWaitMs / 60_000 : null });
   }
   return out.sort((x, y) => x.at.localeCompare(y.at));
 }
