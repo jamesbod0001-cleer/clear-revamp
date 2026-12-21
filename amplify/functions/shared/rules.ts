@@ -161,6 +161,11 @@ export const RULES = {
   // Edge-Del-Return (shared/returns.ts): a seller who owes the return courier has this long to pay for it.
   // priceMarginPercent: added to what the seller pays, for a dearer price at booking; what isn't used goes back to them.
   returns: { sellerPayMs: 48 * H, priceMarginPercent: 10 },
+  // The seller's own rider couldn't deliver because the buyer didn't answer the rider or Cleer's call, and brought the
+  // parcel back (shared/rider-trip-back.ts; CEO, 21 Dec 2026). riderTripBack: the deal then settles at once: the seller
+  // gets the trip back (the deal's delivery fee, or the rider fee they paid) from the held money and the buyer the rest.
+  // A buyer who refused it in person, a wrong address or a problem with the item stays with staff.
+  deliveryReturns: { riderTripBack: true },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   // Cleer on WhatsApp (shared/wa-bot/assistant.ts, design boards WA-Chat-*). brand: the header on every button message;

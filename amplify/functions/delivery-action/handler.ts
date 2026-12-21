@@ -1,4 +1,5 @@
 import { moneyUpdate } from '../shared/payment-settlement';
+import { parcelBack } from '../shared/rider-return';
 import { EXPIRED_CHECKOUT_ACTOR, CHECKOUT_EDIT_LOCK_MS } from '../shared/checkout-attempt-policy';
 import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
@@ -911,9 +912,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
   async itemReturned(c) {
     const s = needShipment(c);
     await moveShipment(client, s, 'RETURNED', { issueOpenAt: s.issueOpenAt ?? new Date().toISOString() });
-    await appendDeliveryEvent(client, s, { type: 'RETURNED', source: 'SELLER_APP', actorId: c.sub, mediaKeys: c.p.photoKeys });
-    await tell(c.agreement.senderId, 'Parcel back with the seller', 'The rider couldn’t deliver, so the parcel went back to the seller. Your money stays held. Cleer will contact you about delivering it again or cancelling.', c.agreement);
-    return { ok: true };
+    // The proof event, then the trip-back settlement when it applies, or a message to the buyer (shared/rider-return.ts).
+    const tripBack = await parcelBack(client, s, c.agreement, c.sub, 'SELLER_APP', c.p.photoKeys);
+    return tripBack != null ? { ok: true, tripBack } : { ok: true };
   },
   async notArrived(c) {
     const s = needShipment(c);

@@ -7451,7 +7451,7 @@
   "statusReturned": "Back with the seller",
   "itemBackWithMe": "Item is back with me",
   "itemBackRecorded": "Recorded. Cleer will contact you both about what happens next.",
-  "riderReturningSeller": "The rider couldn’t deliver. If the buyer doesn’t call them within the hour, they’re bringing it back to you. Tap “Item is back with me” when you have it.",
+  "riderReturningSeller": "The rider couldn’t deliver. If the buyer doesn’t call them within the hour, they’re bringing it back to you. When it’s in your hands, check it, then show the rider your return code below.",
   "riderReturningBuyer": "The rider couldn’t deliver. Call {name} on {phone} now, or the parcel goes back to the seller. Your money stays held.",
   "@riderReturningBuyer": {
     "placeholders": {
@@ -8705,6 +8705,13 @@
   "bnTheBuyer": "The buyer",
   "detailsAccountNumber": "Account number",
   "releaseSheetReceives": "{seller} receives {amount}",
+  "releaseSheetTitleAmount": "Release {amount}?",
+  "@releaseSheetTitleAmount": {"placeholders": {"amount": {"type": "String"}}},
+  "releaseSheetYes": "Yes, release funds",
+  "releaseSheetNotYet": "Not yet",
+  "releaseSheetReload": "Reload payment stage",
+  "releaseSheetHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@releaseSheetHours": {"placeholders": {"count": {"type": "int"}}},
   "@releaseSheetReceives": {
     "placeholders": {
       "seller": {
@@ -8729,9 +8736,12 @@
       }
     }
   },
-  "releaseSheetBodyGoods": "Only release if you've received your item. You can still report a problem for 2 hours.",
-  "releaseSheetBodyService": "Only release if the work is done as agreed. You can still report a problem for 2 hours.",
-  "releaseSheetBodyStage": "Only release if this stage is done as agreed. You can still report a problem for 2 hours.",
+  "releaseSheetBodyGoods": "Only release if you’ve received and checked your item. After this you can only report a problem for {hours}.",
+  "@releaseSheetBodyGoods": {"placeholders": {"hours": {"type": "String"}}},
+  "releaseSheetBodyService": "Only release if the work is done as agreed. After this you can only report a problem for {hours}.",
+  "@releaseSheetBodyService": {"placeholders": {"hours": {"type": "String"}}},
+  "releaseSheetBodyStage": "Only release if this stage is done as agreed. After this you can only report a problem for {hours}.",
+  "@releaseSheetBodyStage": {"placeholders": {"hours": {"type": "String"}}},
   "cancelDeal": "Cancel deal",
   "checkoutFeeNote": "The {fee} payment fee isn't refunded if you cancel. You get it back if the seller doesn't deliver.",
   "@checkoutFeeNote": {
@@ -16399,6 +16409,23 @@
     }
   },
   "dlvStepPaidSeller": "You’re paid",
+  "riderStepPack": "Pack it and take a photo",
+  "riderStepPackSub": "Seal the parcel and write {code} on it. The photo proves what you sent.",
+  "@riderStepPackSub": {"placeholders": {"code": {"type": "String"}}},
+  "riderStepPackSubNoCode": "Seal the parcel. The photo proves what you sent.",
+  "riderStepComes": "{rider} comes to you",
+  "@riderStepComes": {"placeholders": {"rider": {"type": "String"}}},
+  "riderStepComesSub": "They get the job by WhatsApp or text, no app needed. You get an alert when they arrive.",
+  "riderStepPickupCode": "Give {rider} the pickup code",
+  "@riderStepPickupCode": {"placeholders": {"rider": {"type": "String"}}},
+  "riderStepPickupCodeSub": "Only when they are holding the parcel. Without it they can’t mark it as picked up.",
+  "riderStepOnTheWay": "On the way to {buyer}",
+  "@riderStepOnTheWay": {"placeholders": {"buyer": {"type": "String"}}},
+  "riderStepOnTheWaySub": "You and the buyer can both follow the trip.",
+  "riderStepBuyerCode": "{buyer} gives their code",
+  "@riderStepBuyerCode": {"placeholders": {"buyer": {"type": "String"}}},
+  "riderStepBuyerCodeSub": "The buyer checks the parcel, then gives the rider their code.",
+  "riderStepPaidSub": "After the buyer’s code and their time to check it, or sooner if they accept.",
   "dlvStepPaidBuyer": "{seller} is paid",
   "@dlvStepPaidBuyer": {
     "placeholders": {
@@ -16963,7 +16990,7 @@
   "noteShop": "This is your shop. Add products and share your link so buyers can pay you safely.",
   "noteGrow": "Ways to get more buyers: see what sells, remind people who nearly bought, share your products, run offers and boost an item.",
   "noteEditShop": "Change your shop's picture, name and area. Buyers see these when they find you.",
-  "noteTools": "Everything for running your business, grouped by what you want to do.",
+  "noteTools": "Your everyday tools first. Tap More tools for the rest, when you need them.",
   "noteAuto": "Autopilot does the routine work for you. Turn each rule on or off here.",
   "noteToday": "What happened in your business today, and what is waiting for you.",
   "noteCustomers": "Everyone who has bought from you, so you can sell to them again.",
@@ -17152,5 +17179,46 @@
   "dealPartSplitBuyer": "You accepted {n} of {m} items. {back} is coming back to your bank.",
   "@dealPartSplitBuyer": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}, "back": {"type": "String"}}},
   "paidLockedRefuse": "If the buyer refuses delivery: you get the {fee} delivery fee back from their refund, unless the refusal is your fault. The buyer agreed to this before paying.",
-  "@paidLockedRefuse": {"placeholders": {"fee": {"type": "String"}}}
+  "@paidLockedRefuse": {"placeholders": {"fee": {"type": "String"}}},
+  "profSelling": "Selling",
+  "profSellOnWhatsApp": "Sell on WhatsApp",
+  "profSellOnWhatsAppSub": "Free to sell · paid when your buyer gives you the code",
+  "profNewTag": "NEW",
+  "profBizToolsCard": "Business tools",
+  "profBizToolsCardSub": "Products, bookings, quotes, stock and payouts",
+  "sellFreeTitle": "Selling on Cleer is free",
+  "sellFreeSub": "Your buyer pays the small Cleer fee. Tap to see what you get.",
+  "sellFreePaidFast": "You’re paid the moment your buyer gives you the code.",
+  "sellFreeNoFakeAlerts": "No fake alerts. Cleer only says paid when the bank has confirmed the money.",
+  "sellFreeBuyerPays": "No monthly fee and no fee for you. Your buyer pays the Cleer fee unless you choose to share it.",
+  "sellFreeToolsTitle": "Free selling tools",
+  "sellFreeToolShop": "A shop on WhatsApp and the web, open in two minutes",
+  "sellFreeToolAva": "Ava answers your buyers day and night, and only offers what is in stock",
+  "sellFreeToolEdit": "Change prices and stock in plain words, like “canvas now 18000”",
+  "sellFreeToolStatus": "Ready-made posts for your WhatsApp Status",
+  "sellFreeToolBadge": "Your verified badge and trust score to share with buyers",
+  "profAutopilot": "Autopilot",
+  "profAutopilotOn": "Autopilot is on. Cleer sends the reminders and follow-ups for you.",
+  "profAutopilotOff": "Autopilot is off. Cleer won’t send reminders or follow-ups for you.",
+  "profAutopilotFailed": "That didn’t save. Check your connection and try again.",
+  "profStartWhatsApp": "Start a deal on WhatsApp",
+  "profStartWhatsAppSub": "Chat with Cleer, no app needed",
+  "toolsMore": "More tools",
+  "toolsMoreSub": "{count} more, when you need them",
+  "toolsFewer": "Show fewer",
+  "profGroupItems": "{count, plural, =1{1 item} other{{count} items}}",
+  "@profGroupItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@toolsMoreSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -124,6 +124,7 @@ void main() {
 
   testWidgets('signed-in hub hides unbuilt tools and shows real Autopilot status', (tester) async {
     await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2000), overrides: _real);
+    await openAllTools(tester);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('My storefront'), findsOneWidget);
     expect(find.text('Get paid in USDT'), findsNothing);

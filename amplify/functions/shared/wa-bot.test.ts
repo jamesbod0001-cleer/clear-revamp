@@ -706,7 +706,7 @@ test('with the PIN page on, Confirm & release sends a one-time /w/pin link bound
   await h.say('', `wa_act:release:${ready.id}`);
   const text = h.sent.at(-1).text;
   assert.match(text, /release \*₦450,000\*/);
-  const token = /\/w\/pin\/([A-Za-z0-9_-]{24})\b/.exec(text)?.[1];
+  const token = /\/w\/pin\/([A-Za-z0-9_-]{24})(?![A-Za-z0-9_-])/.exec(text)?.[1];
   assert.ok(token, text);
   assert.doesNotMatch(text, /agreements\/details/, 'no sign-in page for chat customers');
   assert.deepEqual(await h.store.pinToken(token!), { number: NUMBER, userId: USER, action: 'release', dealId: ready.id, tries: 0 });

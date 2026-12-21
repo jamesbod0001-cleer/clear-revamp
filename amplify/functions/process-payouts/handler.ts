@@ -1,4 +1,5 @@
 import { getMessaging } from '../shared/providers/messaging-provider';
+import { tripBackOf } from '../shared/rider-trip-back';
 import { riderText } from '../shared/rider-texts';
 import { advanceSellerPayments } from '../shared/delivery-seller-payment';
 import { expireUnpaidReturns } from '../shared/return-shipping';
@@ -248,7 +249,7 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
     recipientAccountNumber: destination.accountNumber, recipientBankCode: destination.bankCode,
     ...(payeeId ? { payeeId } : {}),
     ...(entityType === 'MILESTONE' ? { milestoneId: entityId } : {}),
-    narration: splitOf(agreement.statusReason) ? `Cleer split settlement ${agreement.shortCode}` : `Cleer ${agreement.shortCode}`,
+    narration: splitOf(agreement.statusReason) || tripBackOf(agreement.statusReason) != null ? `Cleer split settlement ${agreement.shortCode}` : `Cleer ${agreement.shortCode}`,
   }, verifiedChargeAmount);
   if (errors?.includes('ALREADY_RESERVED')) return true;
   if (errors || !payout) { logger.error('Could not claim payout, not sending', { reference, errors }); return false; }
@@ -624,6 +625,8 @@ export const handler = async (_event: any) => {
         const nm = await nameAllowed(a.recipientId, bankName, dest);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller (score ${nm.score.toFixed(2)})`, a.recipientId); continue; }
         const pct = splitOf(a.statusReason);
+        // A trip back for the seller's own rider (shared/rider-trip-back.ts): a fixed amount to the seller, the rest to the buyer.
+        const trip = tripBackOf(a.statusReason), partial = !!pct || trip != null;
         // The seller is paid from the item price only. A courier fee held with it goes to the courier if one was
         // booked, and back to the buyer if not: it is never the seller's and never Cleer's.
         // A decision on a milestone deal covers only what earlier milestones have not already paid out.
@@ -639,9 +642,10 @@ export const handler = async (_event: any) => {
         if (milestonesPaid > 0 && item <= 0) { await blockPayout(a, 'NOTHING_LEFT_AFTER_MILESTONES'); continue; }
         // The buyer accepted only some items at the door, or refused a parcel the seller carried themselves
         // (shared/door-outcome.ts): the seller's item share is fixed to the kobo, and settles exactly like a SPLIT.
+        // A deal carries one outcome code, so a door outcome and a trip back never both apply.
         const doorShare = milestonesPaid > 0 ? null : doorItemShare(item, a.statusReason);
-        const shared = !!pct || doorShare != null;
-        const itemShare = doorShare != null ? doorShare : pct ? round2(item * pct / 100) : item;
+        const shared = partial || doorShare != null;
+        const itemShare = doorShare != null ? doorShare : pct ? round2(item * pct / 100) : trip != null ? round2(Math.min(item, trip)) : item;
         const sellerAmount = round2(itemShare + sellerShipping);
         const gate = await fundingGate(a, sellerAmount, token, businessEnv);
         if ('blocked' in gate) { await blockPayout(a, gate.blocked); continue; }
@@ -653,7 +657,7 @@ export const handler = async (_event: any) => {
         const feeFromRefund = splitSellerFee == null ? 0 : round2(wholeSellerFee - splitSellerFee);
         const owedToBuyer = Math.max(0, round2((shared ? item - itemShare : 0) + unusedDelivery - feeFromRefund));
         if (!await settleDeliveryAndBuyer(a, owedToBuyer, unusedDelivery, gate.charge, token, businessEnv,
-          doorShare != null ? doorRefundReason(a.statusReason) : pct ? undefined : 'Delivery fee not used')) continue;
+          doorShare != null ? doorRefundReason(a.statusReason) : trip != null ? 'Parcel came back: the trip back went to the seller, the rest to you' : pct ? undefined : 'Delivery fee not used')) continue;
         await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number, undefined, shared || !delivery ? undefined : round2(a.amount - milestonesPaid), splitSellerFee);
       } catch (error) { logger.error(`Agreement ${a.id} failed`, { error }); }
     }

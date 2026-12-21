@@ -50,7 +50,7 @@ const refusal = (e: any, fallback: string) => { const m = /^[A-Z_]+\|(.{1,200})$
 export function orderRequest(text: string, session: WaSession | null): OrderRequest | null {
   const t = text.normalize('NFKC').trim().replace(/[.!]+$/, '').replace(/\s+/g, ' ');
   if (t.length > 60) return null;
-  if (session?.step === 'o_confirm') {
+  if (session?.step === 'ord_confirm') {
     if (/^(yes|y|ok|okay|confirm|oya|sure)$/i.test(t)) return { kind: 'confirm', yes: true };
     if (/^(no|n|cancel)$/i.test(t)) return { kind: 'confirm', yes: false };
   }
@@ -137,10 +137,10 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
   if (r.verb === 'counter') {
     if (r.price == null || !(r.price > o.price) || r.price < RULES.orders.listingMinPrice) return { text: `Send your price above the buyer’s ${MONEY(o.price)}, like *COUNTER ${Math.round(Math.min(o.listPrice, o.price * 1.1))}*.`, session: keep };
     return { text: `*Send a counter-offer of ${MONEY(r.price)}* for ${o.title}? If the buyer accepts, a deal is made at that price in your name.\n\nReply *YES* to send it, or *NO*.`,
-      session: { step: 'o_confirm', draft: { ref: o.ref, verb: 'counter', price: r.price, at: now } } };
+      session: { step: 'ord_confirm', draft: { ref: o.ref, verb: 'counter', price: r.price, at: now } } };
   }
   return { text: `*Accept ${MONEY(o.price)}* for ${o.title}? A deal is made at that price in your name for the buyer to pay, paid into your saved bank account.\n\nReply *YES* to accept, or *NO*.`,
-    session: { step: 'o_confirm', draft: { ref: o.ref, verb: 'accept', at: now } } };
+    session: { step: 'ord_confirm', draft: { ref: o.ref, verb: 'accept', at: now } } };
 }
 
 /** The agreed price becomes a deal, made once: the offer is moved first, so two answers can't make two deals. */

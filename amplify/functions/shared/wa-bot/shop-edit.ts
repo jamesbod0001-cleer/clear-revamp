@@ -11,7 +11,8 @@ import type { WaSession } from './store';
  * editor uses, so a sale or an edit in the app in between is never overwritten. The owner only: staff use the app.
  */
 type Row = Record<string, any>;
-export type ShopEdit = { item: string; field: 'price' | 'stock'; value: number };
+/** add: `value` more items on top of the number left ("add 10 canvas"), not a new number left. */
+export type ShopEdit = { item: string; field: 'price' | 'stock'; value: number; add?: boolean };
 export type EditDraft = { listingId: string; field: 'price' | 'stock'; value: number; at: number };
 /** How long a question "Change X?" stays answerable. After it, YES means nothing. */
 export const EDIT_CONFIRM_MS = 10 * 60_000;
@@ -28,6 +29,8 @@ const LEFT = [new RegExp(`^${NAME}\\s+(?:now\\s+)?(\\d{1,6})\\s+(?:left|remainin
 export function parseShopEdit(text: string): ShopEdit | null {
   const t = text.normalize('NFKC').trim().replace(/[.!]+$/, '').replace(/\s+/g, ' ');
   if (t.length < 5 || t.length > 120) return null;
+  const more = new RegExp(`^add\\s+(\\d{1,5})\\s+(?:more\\s+)?${NAME}$`, 'iu').exec(t);
+  if (more && Number(more[1]) > 0) return { item: more[2].trim(), field: 'stock', value: Number(more[1]), add: true };
   const sold = SOLD_OUT.exec(t);
   if (sold) return { item: sold[1].trim(), field: 'stock', value: 0 };
   for (const r of LEFT) { const m = r.exec(t); if (m) return { item: m[1].trim(), field: 'stock', value: Number(m[2]) }; }
@@ -76,6 +79,10 @@ export function proposeShopEdit(e: ShopEdit, rows: Row[], partial: boolean, comp
   if (!found.length) return { text: `I couldn’t find “${e.item}” in your shop${partial ? ' in the items I could check' : ''}. Use the item’s name as it is in your shop. Nothing was changed.\n${MENU_HINT}`, session: null };
   if (found.length > 1) return { text: [`More than one item matches “${e.item}”:`, ...found.slice(0, 5).map(l => `• ${l.title}`), 'Send it again with the full name. Nothing was changed.'].join('\n'), session: null };
   const l = found[0];
+  if (e.add) {
+    if (!Number.isInteger(l.stock)) return { text: `*${l.title}* has no number left counted. Send the total instead, like *${String(l.title).toLowerCase()} ${e.value} left*. Nothing was changed.`, session: null };
+    e = { ...e, value: l.stock + e.value, add: false };
+  }
   const no = refusal(l, e, completedCount, now);
   if (no) return { text: `*${l.title}*\n${no}\nNothing was changed.`, session: null };
   const was = e.field === 'price' ? l.price : l.stock ?? null;

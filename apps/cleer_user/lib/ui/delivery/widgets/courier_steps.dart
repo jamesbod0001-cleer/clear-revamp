@@ -184,3 +184,76 @@ class CourierBookingCard extends StatelessWidget {
     );
   }
 }
+
+/// The seller's own rider, step by step (prototype v2, "Dispatch · seller, step by step"): pack, the rider comes,
+/// the pickup code, on the way, the buyer's code, paid. Worded for the seller; the buyer keeps the tracking card.
+enum RiderStep { pack, riderComes, pickupCode, onTheWay, buyerCode, paid }
+
+/// The step happening now, from the shipment and its events. Returning or returned parcels stay on "on the way",
+/// with the banners above saying what is happening.
+RiderStep riderStepNow(ShipmentStatus status, List<DeliveryEvent> events) {
+  bool has(String type) => events.any((e) => e.type == type);
+  final atDoor = events.where((e) => e.type == 'AT_DOOR').lastOrNull, notDelivered = events.where((e) => e.type == 'NOT_DELIVERED').lastOrNull;
+  return switch (status) {
+    ShipmentStatus.created || ShipmentStatus.booked =>
+      !has('PACKING_PHOTO') && !has('PACKING_VIDEO') ? RiderStep.pack : has('RIDER_AT_PICKUP') ? RiderStep.pickupCode : RiderStep.riderComes,
+    ShipmentStatus.pickedUp || ShipmentStatus.inTransit || ShipmentStatus.outForDelivery =>
+      atDoor != null && (notDelivered == null || atDoor.occurredAt.isAfter(notDelivered.occurredAt)) ? RiderStep.buyerCode : RiderStep.onTheWay,
+    ShipmentStatus.delivered || ShipmentStatus.confirmed => RiderStep.paid,
+    _ => RiderStep.onTheWay,
+  };
+}
+
+class RiderStepsCard extends StatelessWidget {
+  const RiderStepsCard({super.key, required this.shipment, required this.events, this.shortCode, this.buyerName, this.releaseHeld = false, this.checkBy});
+  final Shipment shipment;
+  final List<DeliveryEvent> events;
+  final String? shortCode, buyerName;
+  final bool releaseHeld;
+
+  /// When the buyer's check time ends, while that clock is running.
+  final DateTime? checkBy;
+
+  @override
+  Widget build(BuildContext context) {
+    final rider = shipment.riderName ?? tr.theRider, buyer = buyerName ?? tr.shipTheBuyer;
+    final now = riderStepNow(shipment.status, events);
+    final allDone = shipment.status == ShipmentStatus.confirmed && !releaseHeld;
+    DateTime? at(String type) => events.where((e) => e.type == type).lastOrNull?.occurredAt;
+    final f = DateFormat('d MMM, h:mm a');
+    String? when(DateTime? t) => t == null ? null : f.format(t.toLocal());
+    final steps = <({RiderStep step, String title, String? sub, String? time})>[
+      (step: RiderStep.pack, title: tr.riderStepPack, sub: (shortCode ?? '').isEmpty ? tr.riderStepPackSubNoCode : tr.riderStepPackSub(shortCode!), time: when(at('PACKING_PHOTO') ?? at('PACKING_VIDEO'))),
+      (step: RiderStep.riderComes, title: tr.riderStepComes(rider), sub: tr.riderStepComesSub, time: when(at('RIDER_AT_PICKUP'))),
+      (step: RiderStep.pickupCode, title: tr.riderStepPickupCode(rider), sub: tr.riderStepPickupCodeSub, time: when(at('PICKED_UP'))),
+      (step: RiderStep.onTheWay, title: tr.riderStepOnTheWay(buyer), sub: tr.riderStepOnTheWaySub, time: when(at('AT_DOOR'))),
+      (step: RiderStep.buyerCode, title: tr.riderStepBuyerCode(buyer), sub: tr.riderStepBuyerCodeSub, time: when(at('CODE_CONFIRMED') ?? shipment.deliveredAt)),
+      (
+        step: RiderStep.paid,
+        title: tr.dlvStepPaidSeller,
+        sub: releaseHeld && shipment.status == ShipmentStatus.confirmed
+            ? tr.dlvConfirmedHeldForCheck
+            : checkBy != null && now == RiderStep.paid ? tr.dlvStepCheckSellerBy(f.format(checkBy!.toLocal())) : tr.riderStepPaidSub,
+        time: when(shipment.confirmedAt),
+      ),
+    ];
+    return Container(
+      key: const ValueKey('riderSteps'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr.dlvStepsTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+        const Gap(12),
+        for (final (i, s) in steps.indexed)
+          _StepRow(
+            key: ValueKey('riderStep:${s.step.name}'),
+            title: s.title,
+            sub: s.sub,
+            time: s.time,
+            state: allDone || s.step.index < now.index ? _StepState.done : s.step == now ? _StepState.now : _StepState.later,
+            last: i == steps.length - 1,
+          ),
+      ]),
+    );
+  }
+}

@@ -73,6 +73,7 @@ void main() {
 
   testWidgets('the Business tools hub opens Getting paid', (tester) async {
     await pumpScreen(tester, const BusinessToolsScreen(), size: _tall, overrides: _guest);
+    await openAllTools(tester);
     final tile = find.text('Getting paid');
     expect(tile, findsOneWidget);
     await _tap(tester, tile);

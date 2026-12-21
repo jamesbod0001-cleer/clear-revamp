@@ -48,11 +48,11 @@ const W: Record<L, Record<string, string>> = {
     delivered: '✅ *Delivered. Thank you.*\n{ref} · handed to {b} at {t}.',
     bank: '*Add your bank to receive {f}*\nUse an account in your own name. We check your NIN or BVN once, with a selfie, on a secure Cleer page.\n\nAdd bank on a secure Cleer page: {link}\n\n🔒 We never ask for bank details, NIN or a PIN in this chat.',
     paid: '💸 *{f} sent to your bank*\n{bank}\nJob {ref} · {t}', receipt: 'Get receipt', receiptText: '*Cleer receipt*\nJob {ref}\nDelivery fee: {f}\nPaid to: {bank}\nSent: {t}', paidNext: 'From now on your fee goes straight to this account. No need to add it again.',
-    backCalling: '*Taking it back*\nWe’re calling {b} now. If {b} calls you, tap the button below. If not, take it back to {s} and ask them to confirm they have it in Cleer.', returnWrong: '❌ That code isn’t right. Ask {s} for their 4-digit code again.', returned: '✅ *Parcel returned. Thank you.*\n{s} has it back. Cleer will sort out what happens next.', staffD: 'A person will reply here',
+    backCalling: '*Taking it back*\nWe’re calling {b} now. If {b} calls you, tap the button below. If not, take it back to {s}. Ask for their 4-digit return code and type it here.', returnWrong: '❌ That code isn’t right. Ask {s} for their 4-digit code again.', returned: '✅ *Parcel returned. Thank you.*\n{s} has it back. Cleer will sort out what happens next.', staffD: 'A person will reply here',
     why: 'Why couldn’t you deliver?\nTap one, or type its number. Keep the parcel safe.', whyBtn: 'Choose a reason',
     rUNREACHABLE: 'Buyer not picking up', rREFUSED: 'Buyer refused it', rWRONG_ADDRESS: 'Wrong address', rITEM_PROBLEM: 'Problem with parcel', rOTHER: 'Something else', rOTHERd: 'Type it here',
     typeIt: 'Tell us what happened in a few words.', reported: 'Problem recorded. {s} and the buyer have been told. A Cleer team member may call you.',
-    back: '*Taking it back*\nIf {b} calls you, tap the button below. If not, take it back to {s} and ask them to confirm they have it in Cleer.', resume: 'Buyer called, go again', staff: 'Talk to Cleer',
+    back: '*Taking it back*\nIf {b} calls you, tap the button below. If not, take it back to {s}. Ask for their 4-digit return code and type it here.', resume: 'Buyer called, go again', staff: 'Talk to Cleer',
     neighbour: '⚠️ Never leave the parcel with a neighbour or gateman without the buyer’s code.',
     menu: 'What do you need?', jobs: 'My jobs today', earn: 'My earnings', earnD: '{f} today',
     noJobs: 'You have no Cleer jobs today.', jobsList: '*Your jobs today*\n{list}', earnings: '*Your earnings*\nToday: {today} from {n} job(s)\nPaid to your bank: {paid}{owed}', owed: '\nStill to come: {v}',
@@ -74,11 +74,11 @@ const W: Record<L, Record<string, string>> = {
     delivered: '✅ *E don deliver. Thank you.*\n{ref} · {b} collect am {t}.',
     bank: '*Add your bank make you collect {f}*\nUse account wey dey your own name. We go check your NIN or BVN one time, with selfie, for secure Cleer page.\n\nAdd bank for secure Cleer page: {link}\n\n🔒 We no dey ask for bank details, NIN or PIN for this chat.',
     paid: '💸 *Dem don send {f} enter your bank*\n{bank}\nWork {ref} · {t}', receipt: 'Get receipt', receiptText: '*Cleer receipt*\nWork {ref}\nDelivery money: {f}\nPaid to: {bank}\nSent: {t}', paidNext: 'From now your money go enter this account straight. You no need add am again.',
-    backCalling: '*Dey carry am back*\nWe dey call {b} now. If {b} call you, press the button for down. If e no call, carry am back to {s} and ask am to confirm for Cleer say e don collect am.', returnWrong: '❌ The code no correct. Ask {s} for their 4-digit code again.', returned: '✅ *Parcel don go back. Thank you.*\n{s} don collect am back. Cleer go sort wetin go happen next.', staffD: 'Person go reply you here',
+    backCalling: '*Dey carry am back*\nWe dey call {b} now. If {b} call you, press the button for down. If e no call, carry am back to {s}. Ask dem for their 4-digit return code, type am here.', returnWrong: '❌ The code no correct. Ask {s} for their 4-digit code again.', returned: '✅ *Parcel don go back. Thank you.*\n{s} don collect am back. Cleer go sort wetin go happen next.', staffD: 'Person go reply you here',
     why: 'Why you no fit deliver?\nTap one, or type the number. Keep the parcel safe.', whyBtn: 'Choose reason',
     rUNREACHABLE: 'Buyer no dey pick call', rREFUSED: 'Buyer no gree collect', rWRONG_ADDRESS: 'Address no correct', rITEM_PROBLEM: 'Parcel get problem', rOTHER: 'Another thing', rOTHERd: 'Type am here',
     typeIt: 'Tell us wetin happen for few words.', reported: 'We don record the problem. We don tell {s} and the buyer. Cleer fit call you.',
-    back: '*Dey carry am back*\nIf {b} call you, press the button for down. If e no call, carry am back to {s} and ask am to confirm for Cleer say e don collect am.', resume: 'Buyer don call', staff: 'Talk to Cleer',
+    back: '*Dey carry am back*\nIf {b} call you, press the button for down. If e no call, carry am back to {s}. Ask dem for their 4-digit return code, type am here.', resume: 'Buyer don call', staff: 'Talk to Cleer',
     neighbour: '⚠️ No ever leave the parcel with neighbour or gateman without buyer code.',
     menu: 'Wetin you need?', jobs: 'My work today', earn: 'My money', earnD: '{f} today',
     noJobs: 'You no get Cleer work today.', jobsList: '*Your work today*\n{list}', earnings: '*Your money*\nToday: {today} from {n} work\nDem don pay your bank: {paid}{owed}', owed: '\nWey still dey come: {v}',
@@ -299,6 +299,12 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
         const fresh = (await d.jobs(phone)).find(j => j.id === job!.id) ?? { ...job, status: 'PICKED_UP' };
         await show(fresh);
         say(tr(lang, 'live', { b: b(fresh) }));
+        break;
+      }
+      // Back with the seller: the seller's 4-digit return code confirms it (shared/rider-return.ts).
+      if (job && job.status === 'RETURNING' && /^\d{4}$/.test(digits)) {
+        const r = await act(job, 'returned', { code: digits });
+        say(/^Return confirmed/.test(r.message ?? '') ? tr(lang, 'returned', { s: s(job) }) : /doesn’t match/.test(r.message ?? '') ? tr(lang, 'returnWrong', { s: s(job) }) : r.message);
         break;
       }
       if (step === 'rider:doorCode' && job && /^\d{6}$/.test(digits)) {

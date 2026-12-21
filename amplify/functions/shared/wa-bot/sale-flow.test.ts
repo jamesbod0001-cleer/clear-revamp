@@ -26,7 +26,8 @@ test('one message is the item and the price: the last number is the price', () =
 
 test('item and price, how it reaches the buyer, one tap, then three messages: ready, the one to forward, wait for PAID', async () => {
   const { d, calls } = deps();
-  assert.match(saleStart().replies[0].text, /^\*What are you selling, and for how much\?\*\nExample: Ankara dress 25000/);
+  assert.match(saleStart().replies[0].text, /\n\*What are you selling, and for how much\?\*\nExample: Ankara dress 25000/);
+  assert.match(saleStart().replies[0].text, /^✅ Selling on Cleer is free\. Your buyer pays the small Cleer fee\.\n⚡ You’re paid the moment your buyer gives you the code\. If they release without the code, it’s sent 2 hours later\.\n🛡️ No fake alerts/);
   const how = await saleStep('q_item', {}, 'Ankara dress 25000', undefined, 'user-1', d);
   assert.equal(how.replies[0].text, '*Ankara dress* · ₦25,000\nHow will it reach the buyer?');
   assert.deepEqual((how.replies[0].interactive as any).options.map((o: any) => o.title), ['Cleer books a rider', 'My own rider', 'We meet in person']);

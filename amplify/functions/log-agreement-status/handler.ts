@@ -1,4 +1,5 @@
 import { sendRatingReminders } from '../shared/completed-deal-followup';
+import { tripBackOf } from '../shared/rider-trip-back';
 import { isLateBookingSettlement } from '../shared/booking-no-show';
 import { storefrontStockStore } from '../shared/storefront-stock';
 import { formatCurrency } from '../shared/currency.utils';
@@ -132,7 +133,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const nd = n.physicalDeliveryContext?.status, od = o?.physicalDeliveryContext?.status;
       if (nd && nd !== od) await logStatusChange(client, n.id, 'AGREEMENT', 'DELIVERY_STATUS', od || null, nd, n.lastUpdatedBy || 'SYSTEM', n.participants ?? [], historyId('DELIVERY'));
 
-      const isDeal = !n.serviceKind && !isLateBookingSettlement(n);
+      // A late booking cancellation or a parcel sent back (trip-back settlement) is not a completed sale.
+      const isDeal = !n.serviceKind && !isLateBookingSettlement(n) && tripBackOf(n.statusReason) == null;
       if (isDeal && n.status === 'RELEASED' && o?.status !== 'RELEASED' && n.storefrontListingId) {
         await storefrontStockStore().countSale(n as { id: string; storefrontListingId: string; storefrontQuantity?: number });
       }

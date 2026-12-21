@@ -4,6 +4,7 @@ import { naira } from './deals';
 import { RULES } from '../rules';
 import { parseAmount, type CreateDeps, type Payout } from './create-flow';
 import { nigerianState } from '../nigerian-states';
+import { sellerPromiseLines } from './seller-promise';
 
 /**
  * A sale in one message (prototype v2, "Seller · create a deal and send it"): "Ankara dress 25000", one tap, and a
@@ -32,7 +33,7 @@ const lagosDate = (ms: number) => new Date(ms + 3600_000).toISOString().slice(0,
 const ask = (step: string, draft: SaleDraft, reply: SaleReply): SaleResult => ({ replies: [reply], next: { step, draft } });
 
 export function saleStart(): SaleResult {
-  return ask('q_item', {}, { text: `*What are you selling, and for how much?*\n${SALE_EXAMPLE}\n\n_Reply CANCEL to stop._` });
+  return ask('q_item', {}, { text: `${sellerPromiseLines().join('\n')}\n\n*What are you selling, and for how much?*\n${SALE_EXAMPLE}\n\n_Reply CANCEL to stop._` });
 }
 
 /** "Ankara dress 25000", "iPhone 12, ₦250,000", "2 bags of rice 85k" → what it is and the price (the last number). */
