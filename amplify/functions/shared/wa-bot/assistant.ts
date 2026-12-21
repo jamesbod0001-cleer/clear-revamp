@@ -191,7 +191,9 @@ export class WhatsAppAssistant {
     // Questions Cleer sent this number for buyers and that it has not answered yet (none for nearly everyone).
     const asks: PendingAsk[] = this.d.shop && !m.choiceId && !session ? await this.d.shop.store.pending(m.number).catch(() => []) : [];
 
-    const commerce = this.d.commerce && !m.choiceId && !m.audio && (!session || ['menu','shop_scope'].includes(session.step)) ? commerceRequest(text, session) : null;
+    const commerce = this.d.commerce && !m.choiceId && !m.audio && (!session || ['menu','shop_scope','shop_edit'].includes(session.step)) ? commerceRequest(text, session) : null;
+    // A question "Change this item?" is only for the very next message: anything else drops it.
+    if (session?.step === 'shop_edit' && !commerce) session = null;
     const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
     if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
       out.push({ text: await this.payCodeReply(m.number, payCode) }); session = null;

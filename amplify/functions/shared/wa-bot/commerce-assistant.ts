@@ -4,6 +4,7 @@ import { cleanUserText } from '../product-requests';
 import { roleOf, STATUS_WORDS } from './deals';
 import type { WaSession } from './store';
 import { parseAmount } from './create-flow';
+import { applyShopEdit, parseShopEdit, proposeShopEdit, type ShopEdit } from './shop-edit';
 
 type Row = Record<string, any>;
 type Page = { data?: Row[] | null; errors?: unknown[]; nextToken?: string | null };
@@ -11,7 +12,9 @@ type Query = (token?: string) => Promise<Page>;
 export type CommerceRequest =
   | { kind: 'shop'; handle: string; query: string; budget?: number; invalidBudget?: boolean; faq?: 'delivery' | 'returns' | 'hours' }
   | { kind: 'status' | 'track' | 'followup'; code: string }
-  | { kind: 'mine' | 'links' | 'stock' | 'help' | 'setup' }
+  | { kind: 'mine' | 'links' | 'stock' | 'help' | 'setup' | 'shopMenu' }
+  | { kind: 'edit'; edit: ShopEdit }
+  | { kind: 'editAnswer'; yes: boolean; draft?: Record<string, unknown> }
   | { kind: 'report'; period?: 'today' | 'month' }
   | { kind: 'promo'; query: string };
 export type CommerceReply = { text: string; session: WaSession | null };
@@ -37,6 +40,13 @@ const unavailable = 'We couldn’t check this right now. Please try again or rep
 export function commerceRequest(text: string, session: WaSession | null): CommerceRequest | null {
   if (text.length > 300) return null;
   const t = text.normalize('NFKC').trim();
+  if (session?.step === 'shop_edit') {
+    if (/^(yes|y|yes please|ok|okay|confirm|change it|oya)[.!]*$/i.test(t)) return { kind: 'editAnswer', yes: true, draft: session.draft };
+    if (/^(no|n|cancel|leave it|stop it)[.!]*$/i.test(t)) return { kind: 'editAnswer', yes: false };
+  }
+  if (/^(shop|shop menu|my shop menu)[?.!]*$/i.test(t)) return { kind: 'shopMenu' };
+  const edit = session?.step === 'shop_scope' ? null : parseShopEdit(t);
+  if (edit) return { kind: 'edit', edit };
   const match = /^shop\s+([a-z0-9-]{3,24})(?:\s+(.+))?$/i.exec(t);
   if (match) return shopQuery(match[1].toLowerCase(), match[2] ?? '');
   const deal = new RegExp(`^(track|status|follow[ -]?up)\\s+(${CODE})[?.!]*$`, 'i').exec(t);
@@ -137,7 +147,12 @@ async function scopedDeal(c: any, code: string, uid: string) {
 const SHIPMENT: Record<string, string> = { CREATED:'Awaiting booking', BOOKED:'Delivery booked', PICKED_UP:'Picked up', IN_TRANSIT:'In transit', AT_PARK:'At bus park', OUT_FOR_DELIVERY:'Out for delivery', DELIVERED:'Reported delivered', CONFIRMED:'Delivery confirmed', ISSUE:'Delivery issue', FAILED:'Delivery failed', CANCELLED:'Delivery cancelled', RETURNING:'Returning to seller', RETURNED:'Returned to seller' };
 const NOT_FOUND = 'We couldn’t find that deal on your account. Check the code or sign in to the account that owns it.';
 const PRIVATE = 'Connect your Cleer account before asking for private transaction or business details. Reply MENU to connect.';
-const HELP = '*Cleer business assistant*\nSHOP <seller handle> — view only that seller’s products\nPRODUCT <item> / DELIVERY / RETURNS / HOURS — in a selected shop\nTRACK <deal code> / STATUS <deal code> — your deal only\nSETUP SHOP — get help with seller setup\nMY SHOP / MY LINKS / LOW STOCK / SALES REPORT (or SALES REPORT TODAY) — your business\nDRAFT PROMO <item> / FOLLOW UP <deal code> — drafts to review and share yourself\nAGENT — human support.';
+const HELP = '*Cleer business assistant*\nSHOP <seller handle> — view only that seller’s products\nPRODUCT <item> / DELIVERY / RETURNS / HOURS — in a selected shop\nTRACK <deal code> / STATUS <deal code> — your deal only\nSETUP SHOP — get help with seller setup\nSHOP — your shop menu: change a price or the number left by saying it\nMY SHOP / MY LINKS / LOW STOCK / SALES REPORT (or SALES REPORT TODAY) — your business\nDRAFT PROMO <item> / FOLLOW UP <deal code> — drafts to review and share yourself\nAGENT — human support.';
+
+const SHOP_MENU = (name: string) => [`*${name} · shop menu*`, 'Say what changed and I’ll ask before changing it:',
+  '• *white sneakers sold out*', '• *white sneakers 5 left*', '• *canvas bag now 17000*', '',
+  '*MY SHOP* — your page and its status', '*LOW STOCK* — items with 0 to 3 left', '*SALES REPORT* — this month, or *SALES REPORT TODAY*',
+  '*DRAFT PROMO* <item> — a post to review and share yourself', '', 'New items and photos are added in the Cleer app.'].join('\n');
 
 export async function commerceTurn(request: CommerceRequest, uid: string | null, d: CommerceDeps): Promise<CommerceReply> {
   const c = d.client, now = (d.now ?? Date.now)();
@@ -224,9 +239,13 @@ export async function commerceTurn(request: CommerceRequest, uid: string | null,
       const tasks=[!publicSeller(user)?.verified?'Complete identity verification in Cleer.':'',!s.logoKey?'Add a seller photo or logo.':'',!s.city?'Add your dispatch area.':'',!all.rows.some(l=>l.active)?'Add your first product or service.':'',s.status!=='LIVE'?'Review and publish your page when eligible.':'Share your own link with your existing customers.'].filter(Boolean);
       return reply('*Your seller setup*\n'+tasks.map((t,i)=>`${i+1}. ${t}`).join('\n')+'\nOpen Cleer: '+path(d.base,'/')+'\nNo sensitive details in chat.');
     }
+    if (request.kind === 'editAnswer' && !request.yes) return reply('OK, nothing was changed.');
     if (!s) return reply('No shop is linked to your account. Set up your Cleer seller page or use your existing deal/payment links.');
+    if (request.kind === 'shopMenu') return reply(SHOP_MENU(safe(s.name) || s.handle));
+    if (request.kind === 'editAnswer') return reply(await applyShopEdit(c, uid, s.id, request.draft, user?.completedCount, now));
     if (request.kind === 'mine') return reply(`*Your seller page*\n${safe(s.name) || s.handle}\nStatus: ${['LIVE','DRAFT','PAUSED','SUSPENDED'].includes(s.status) ? s.status : 'Check in Cleer'}\n${s.status === 'LIVE' && sellerMayAcceptOrders(user) && publicSeller(user)?.verified ? path(d.base,'/s/'+s.handle)+'\nTell customers to message Cleer: SHOP '+s.handle+ (/^[1-9]\d{9,14}$/.test(d.chatNumber ?? '') ? '\nShare seller assistant: https://wa.me/'+d.chatNumber+'?'+new URLSearchParams({text:'SHOP '+s.handle}) : '') : 'Publish and verify your page before sharing.'}`);
     const all = await items(c, s);
+    if (request.kind === 'edit') { const r = proposeShopEdit(request.edit, all.rows, all.partial, user?.completedCount, now); return reply(r.text, r.session); }
     if (request.kind === 'stock') {
       const low = all.rows.filter(l => l.active === true && Number.isInteger(l.stock) && l.stock >= 0 && l.stock <= 3 && safe(l.title));
       return reply(['*Your low-stock listings (0–3)*', ...low.slice(0,10).map(l => `${safe(l.title)}: ${l.stock} left`), !low.length ? 'None in the records checked.' : 'Review stock in your seller dashboard.', all.partial || low.length>10 ? 'Partial list.' : ''].filter(Boolean).join('\n'));
