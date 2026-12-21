@@ -45,10 +45,11 @@ export function commerceRequest(text: string, session: WaSession | null): Commer
     if (/^(no|n|cancel|leave it|stop it)[.!]*$/i.test(t)) return { kind: 'editAnswer', yes: false };
   }
   if (/^(shop|shop menu|my shop menu)[?.!]*$/i.test(t)) return { kind: 'shopMenu' };
-  const edit = session?.step === 'shop_scope' ? null : parseShopEdit(t);
-  if (edit) return { kind: 'edit', edit };
   const match = /^shop\s+([a-z0-9-]{3,24})(?:\s+(.+))?$/i.exec(t);
   if (match) return shopQuery(match[1].toLowerCase(), match[2] ?? '');
+  // After "SHOP <seller>": a buyer's words about another seller's shop are never read as a change.
+  const edit = session?.step === 'shop_scope' ? null : parseShopEdit(t);
+  if (edit) return { kind: 'edit', edit };
   const deal = new RegExp(`^(track|status|follow[ -]?up)\\s+(${CODE})[?.!]*$`, 'i').exec(t);
   if (deal) return { kind: /^follow/i.test(deal[1]) ? 'followup' : deal[1].toLowerCase() as 'track'|'status', code: deal[2].toUpperCase() };
   const promo = /^draft\s+promo\s+(.+)$/i.exec(t);

@@ -79,6 +79,7 @@ test('through the business assistant: SHOP shows the menu, a change is asked the
   // Not connected, or no shop: nothing is read or changed.
   assert.match((await commerceTurn(commerceRequest('white sneakers sold out', null)!, null, d)).text, /^Connect your Cleer account/);
   assert.match((await commerceTurn(commerceRequest('white sneakers sold out', null)!, 'buyer', d)).text, /^No shop is linked/);
-  // While looking at another seller's shop, the same words are not a change.
+  // Named with a seller's handle (how a seller's own number asks for buyers), or while looking at a shop: a search, never a change.
+  assert.equal(commerceRequest('SHOP bella-fashion white sneakers sold out', null)?.kind, 'shop');
   assert.equal(commerceRequest('white sneakers sold out', { step: 'shop_scope', draft: { handle: 'bella-fashion' } }), null);
 });
