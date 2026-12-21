@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FakeDb } from '../test-support/fake-backend';
 import { applyRiderOp, RIDER_CALLING_BUYER } from '../functions/shared/rider-ops';
 import { hashHandoverCode } from '../functions/shared/proof-chain';
-import { kmBetween, riderWebAction } from '../functions/shared/rider-web';
+import { kmBetween, riderWebAction, pickupCodeFor } from '../functions/shared/rider-web';
 import { savedRiderBank } from '../functions/shared/rider-payments';
 import { riderText } from '../functions/shared/rider-texts';
 import { sha256 } from '../functions/shared/proof-chain';
@@ -27,14 +27,15 @@ const quiet = async <T>(run: () => Promise<T>, said: string[] = []) => {
   try { return await run(); } finally { console.log = log; }
 };
 
-test('the rider cannot confirm a return with the pickup code over SMS or the web', async () => {
+test('the rider cannot confirm a return with the old pickup code over SMS or the web', async () => {
   const db = returning();
   const client = db.client();
   const shipment = db.table('Shipment').get('s')!;
   assert.match(await applyRiderOp(client, shipment, '8', '4829', 'RIDER_SMS', KEY), /Ask the seller/);
-  const apply = async () => { assert.fail('Rider confirmation must not reach the shipment update'); };
+  // The page passes the code on; the pickup code is refused there because no return code was ever made.
+  const apply = (sh: any, op: string, arg: string, src: string) => applyRiderOp(client, sh, op, arg, src, KEY);
   const result = await riderWebAction(client, { riderToken: token, action: 'returned', code: '4829' }, apply, undefined, KEY);
-  assert.equal(result.ok, false);
+  assert.match(result.message, /Ask the seller/);
   assert.equal(db.table('Shipment').get('s')!.status, 'RETURNING');
 });
 
@@ -65,7 +66,7 @@ test('a buyer who isn’t picking up gets a call from Cleer; other reasons don�
   const said2: string[] = [];
   await quiet(() => applyRiderOp(refused.client(), refused.table('Shipment').get('s'), '6', 'REFUSED', 'RIDER_WEB', KEY), said2);
   assert.ok(!said2.some(l => l.startsWith('[VOICE mock]')), 'a refusal is not a reason to call');
-  assert.ok(!refused.rows('DeliveryEvent').some((e: any) => e.type === 'ADMIN_NOTE'));
+  assert.ok(!refused.rows('DeliveryEvent').some((e: any) => e.note === 'Cleer called the buyer'));
   // A buyer whose number isn't verified is never called.
   const unverified = returning('OUT_FOR_DELIVERY');
   unverified.seed('User', { id: 'buyer', firstName: 'Tunde', phoneNumber: '+2348030000142', isPhoneVerified: false });
@@ -122,12 +123,12 @@ test('the rider’s wait wording is plain: no “secured held safely” before t
   assert.equal(db.table('Shipment').get('s')!.status, 'BOOKED');
 });
 
-test('rider chat asks for seller confirmation even when given the correct pickup code', async () => {
+test('rider chat never confirms a return with the pickup code', async () => {
   const { riderChatOp } = await import('../functions/shared/rider-chat-ops');
   const db = returning();
-  const apply = async () => { assert.fail('Rider confirmation must not reach the shipment update'); };
-  const result = await riderChatOp(db.client(), { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '4829' }, apply, KEY);
-  assert.equal(result.ok, false);
+  const client = db.client();
+  const apply = (sh: any, op: string, arg: string, src: string) => applyRiderOp(client, sh, op, arg, src, KEY);
+  const result = await riderChatOp(client, { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '4829' }, apply, KEY);
   assert.match(result.message, /Ask the seller/);
   assert.equal(db.table('Shipment').get('s')!.status, 'RETURNING');
 });
@@ -168,4 +169,22 @@ test('before pickup the rider can say the seller isn’t ready, or that they can
   // Once the parcel is collected, these are not the right buttons.
   const later = returning('PICKED_UP');
   assert.match(await quiet(() => applyRiderOp(later.client(), later.table('Shipment').get('s'), '4', 'RIDER_CANT_GO', 'RIDER_WEB', KEY)), /problems before pickup/);
+});
+
+test('the return code: a new code is made when the rider couldn’t deliver; the old pickup code never confirms a return', async () => {
+  const db = returning('OUT_FOR_DELIVERY');
+  db.seed('HandoverCode', { id: 'x', hash: 'x' });
+  const client = db.client();
+  await quiet(() => applyRiderOp(client, db.table('Shipment').get('s'), '6', 'REFUSED', 'RIDER_WEB', KEY));
+  const s = () => db.table('Shipment').get('s')!;
+  assert.equal(s().status, 'RETURNING');
+  assert.notEqual(s().pickupCodeHash, hashHandoverCode('4829', KEY), 'the pickup code is replaced');
+  assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'ADMIN_NOTE' && e.note === 'Return code made'));
+  const code = await pickupCodeFor(client, s(), KEY);
+  assert.match(code ?? '', /^\d{4}$/, 'the seller’s app can show the new code');
+  if (code !== '4829') assert.match(await quiet(() => applyRiderOp(client, s(), '8', '4829', 'RIDER_WEB', KEY)), /doesn’t match/);
+  assert.match(await quiet(() => applyRiderOp(client, s(), '8', '', 'RIDER_WEB', KEY)), /return code/);
+  assert.equal(await quiet(() => applyRiderOp(client, s(), '8', code!, 'RIDER_WEB', KEY)), 'Return confirmed. Thank you.');
+  assert.equal(s().status, 'RETURNED');
+  assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'RETURNED' && e.source === 'RIDER_WEB'));
 });

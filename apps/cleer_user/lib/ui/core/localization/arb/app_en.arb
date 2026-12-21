@@ -7433,7 +7433,7 @@
   "statusReturned": "Back with the seller",
   "itemBackWithMe": "Item is back with me",
   "itemBackRecorded": "Recorded. Cleer will contact you both about what happens next.",
-  "riderReturningSeller": "The rider couldn’t deliver. If the buyer doesn’t call them within the hour, they’re bringing it back to you. Tap “Item is back with me” when you have it.",
+  "riderReturningSeller": "The rider couldn’t deliver. If the buyer doesn’t call them within the hour, they’re bringing it back to you. When it’s in your hands, check it, then show the rider your return code below.",
   "riderReturningBuyer": "The rider couldn’t deliver. Call {name} on {phone} now, or the parcel goes back to the seller. Your money stays held.",
   "@riderReturningBuyer": {
     "placeholders": {

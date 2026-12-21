@@ -1,4 +1,5 @@
 import { moveRiderShipment } from './rider-state';
+import { makeReturnCode, parcelBack, returnCodeLive, shipmentEvents } from './rider-return';
 import { CLEER_CALLED_NOTE, UNREACHABLE_REASON } from './rider-trip-back';
 import { getMessaging } from './providers/messaging-provider';
 import { appendDeliveryEvent } from './proof-chain';
@@ -119,10 +120,12 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       const reason = ({ UNREACHABLE: UNREACHABLE_REASON, REFUSED: 'Buyer refused the item', WRONG_ADDRESS: 'Wrong address', ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
       await moveRiderShipment(client, s, 'RETURNING', { issueOpenAt: new Date().toISOString() });
       await appendDeliveryEvent(client, s, { type: 'NOT_DELIVERED', source, actorId: actor, note: reason });
+      // A new code the rider has never seen: the seller shows it only once the parcel is back with them.
+      await makeReturnCode(client, s, codeKey).catch(() => false);
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
       if (ag) await holdRelease(client, ag, 'DELIVERY_FAILED', actor).catch(() => undefined);
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. Call ${s.riderName ?? 'the rider'} on ${s.riderPhone} within the hour, or the parcel goes back to the seller. Your money stays held.`, s.agreementId);
-      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. If the buyer doesn’t call within the hour, the rider brings it back to you. Tap “Item is back with me” when you have it.`, s.agreementId);
+      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. If the buyer doesn’t call within the hour, the rider brings it back to you. When it’s in your hands, check it, then show the rider the return code in Cleer.`, s.agreementId);
       await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: 'MEDIUM', status: 'OPEN', agreementId: s.agreementId, userId: s.sellerId, summary: `Rider couldn’t deliver: ${reason}`,
         suggestedAction: 'Find out who caused it. Buyer unreachable, wrong address or refused without cause: the buyer pays the trip back (use a split so the seller is repaid from the buyer’s refund). Item wrong or damaged: the seller pays it. Then arrange a new delivery or cancel. Cleer pays nothing.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
       // The buyer who isn't picking up gets a call from Cleer too, so the rider isn't the only one trying.
@@ -137,8 +140,18 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);
       return 'Back on the way to the buyer.';
-    case '8':
-      return 'Ask the seller to tap “Item is back with me” in Cleer.';
+    case '8': {
+      // The seller's return code proves the parcel is back. The pickup code the rider typed earlier never works here.
+      if (!returnCodeLive(await shipmentEvents(client, s.id))) return 'Ask the seller to tap “Item is back with me” in Cleer.';
+      if (!(arg ?? '').trim()) return 'Ask the seller for their 4-digit return code when you hand the parcel back.';
+      const check = await checkSellerCode(client, s, arg ?? '', codeKey);
+      if (check === 'LOCKED') return 'Too many wrong codes. Wait 30 minutes, or ask the seller to tap “Item is back with me” in Cleer.';
+      if (check !== 'OK') return 'That return code doesn’t match. Ask the seller for the code in their Cleer app.';
+      await moveRiderShipment(client, s, 'RETURNED', { issueOpenAt: s.issueOpenAt ?? new Date().toISOString() });
+      await parcelBack(client, s, agreement, actor, source);
+      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Parcel back with you', `${s.riderName ?? 'The rider'} confirmed the return with your code.`, s.agreementId).catch(() => undefined);
+      return 'Return confirmed. Thank you.';
+    }
     default: return 'Unknown option.';
   }
 }
