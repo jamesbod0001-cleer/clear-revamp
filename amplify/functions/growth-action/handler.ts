@@ -220,10 +220,11 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
 
     // Pay to a bank account: shared with the WhatsApp assistant (shared/bank-recipient.ts).
     case 'bankRecipientLookup': {
+      // The Flutterwave keys are read from process.env: only this environment's pair is set (resource.ts, 4 KB cap).
       const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
       return out(await bankRecipientLookup(client, sub, p, { businessEnv, token: () => getAccessToken({
-        clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
-        clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv }) }));
+        clientId: businessEnv === 'prod' ? process.env.FLW_PROD_CLIENT_ID! : process.env.FLW_SANDBOX_CLIENT_ID!,
+        clientSecret: businessEnv === 'prod' ? process.env.FLW_PROD_CLIENT_SECRET! : process.env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv }) }));
     }
 
     case 'sendReminder':
@@ -312,7 +313,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
       let token: string;
       try {
-        token = await getAccessToken({ clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!, clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv });
+        token = await getAccessToken({ clientId: businessEnv === 'prod' ? process.env.FLW_PROD_CLIENT_ID! : process.env.FLW_SANDBOX_CLIENT_ID!, clientSecret: businessEnv === 'prod' ? process.env.FLW_PROD_CLIENT_SECRET! : process.env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv });
       } catch { return fail('TRY_AGAIN', 'Please try again.'); }
       const dests = (await listAll((nextToken) => client.models.PayoutDestination.list({ filter: { userId: { eq: sub } }, nextToken }))).filter(d => d.userId === sub && (d.currency ?? 'NGN') === 'NGN');
       const legal = `${me.legalFirstName} ${me.legalLastName}`;
