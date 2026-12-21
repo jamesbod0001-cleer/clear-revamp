@@ -2,6 +2,7 @@ import { deploymentPublicWebBase, deploymentCheckoutHosts } from '../shared/publ
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, identitySandbox, identityLiveOnTesting, idRequiredFromDayOne } from '../shared/business-env';
+import { smsEnv } from '../../config';
 
 /**
  * Lambda allows 4 KB of settings per function and this one is at the limit, so a setting that is empty is left out:
@@ -19,7 +20,8 @@ export const publicLookup = defineFunction({
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     NUMBER_RECOVERY_ENABLED: process.env.NUMBER_RECOVERY_ENABLED ?? 'false', TAKEOVER_LOCK_ENABLED: process.env.TAKEOVER_LOCK_ENABLED ?? 'false', EMAIL_SIGNUP_ENABLED: process.env.EMAIL_SIGNUP_ENABLED ?? 'false', EMAIL_SIGNUP_DAILY_CAP: process.env.EMAIL_SIGNUP_DAILY_CAP ?? '40', WHATSAPP_OTP_ENABLED: process.env.WHATSAPP_OTP_ENABLED ?? 'false', VOICE_OTP_ENABLED: process.env.VOICE_OTP_ENABLED ?? 'false', NANP_SMS_READY: process.env.NANP_SMS_READY ?? 'false', FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false', FLW_HOSTED_CARDS_ENABLED: String(hostedCardsEnabled()), FLW_INTERNATIONAL_CARDS_ENABLED: process.env.FLW_INTERNATIONAL_CARDS_ENABLED ?? 'false', PUBLIC_WEB_BASE: deploymentPublicWebBase(), MIN_APP_BUILD: process.env.MIN_APP_BUILD ?? '0', AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Texting the in-page code that unlocks a shared link (link-otp.ts).
-    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock', ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME), MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer', ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL), MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+    // Guest checkout codes by SMS: Termii's settings only when it is the provider (config.ts smsEnv, 4 KB cap).
+    ...smsEnv(secret, () => ({ MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock', ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME), MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer', ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL), MESSAGING_API_KEY: secret('MESSAGING_API_KEY'), })),
     // Pay without an account (shared/guest-session.ts): dark until the checkout steps ship. Signed with the existing
     // HANDOVER_CODE_KEY (set below) under its own label ("guest-session:"), so no new secret has to be set before a deploy.
     // The key is not repeated here as GUEST_SESSION_KEY: a second copy took about 220 bytes of the 4 KB settings limit.

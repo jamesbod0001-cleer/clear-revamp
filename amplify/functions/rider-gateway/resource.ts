@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { messagingProvider, termiiSmsEnv } from '../../config';
 import { resolveBusinessEnv, identitySandbox, identityLiveOnTesting, idRequiredFromDayOne } from '../shared/business-env';
 
 export const riderGateway = defineFunction({
@@ -11,7 +12,9 @@ export const riderGateway = defineFunction({
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
-    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+    // Termii texts when it is the provider; the generic settings stay for inbound replies and voice.
+    MESSAGING_PROVIDER: messagingProvider(),
+    ...termiiSmsEnv(secret),
     MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
     MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),

@@ -1,6 +1,6 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode, practiceCourierOnLive } from '../shared/business-env';
-import { notificationFromEmail } from '../../config';
+import { notificationFromEmail, smsEnv } from '../../config';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -49,14 +49,17 @@ export const deliveryAction = defineFunction({
       WA_TPL_UPDATE: process.env.WA_TPL_UPDATE, WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
       WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', WHATSAPP_API_KEY: secret('WHATSAPP_API_KEY'),
     } : {}),
-    ...only('MESSAGING_PROVIDER', process.env.MESSAGING_PROVIDER, 'mock'),
-    ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL),
-    ...only('MESSAGING_VOICE_URL', process.env.MESSAGING_VOICE_URL),
-    MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
-    ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME),
-    ...only('MESSAGING_VOICE_NUMBER', process.env.MESSAGING_VOICE_NUMBER),
+    // Texts to riders and buyers: Termii's settings only when it is the provider (config.ts smsEnv, 4 KB cap).
+    ...smsEnv(secret, () => ({
+      ...only('MESSAGING_PROVIDER', process.env.MESSAGING_PROVIDER, 'mock'),
+      ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL),
+      ...only('MESSAGING_VOICE_URL', process.env.MESSAGING_VOICE_URL),
+      MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+      ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME),
+      ...only('MESSAGING_VOICE_NUMBER', process.env.MESSAGING_VOICE_NUMBER),
+      ...only('MESSAGING_SENDER_ID', process.env.MESSAGING_SENDER_ID, 'Cleer'),
+      MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
+    })),
     ...only('USSD_CODE', process.env.USSD_CODE),
-    ...only('MESSAGING_SENDER_ID', process.env.MESSAGING_SENDER_ID, 'Cleer'),
-    MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
   },
 });

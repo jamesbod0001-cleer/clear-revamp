@@ -30,3 +30,11 @@ export const termiiSmsEnv = (secretRef: (name: string) => any): Record<string, a
   ...(process.env.TERMII_SMS_SENDER_ID && process.env.TERMII_SMS_SENDER_ID !== 'Cleer' ? { TERMII_SMS_SENDER_ID: process.env.TERMII_SMS_SENDER_ID } : {}),
   TERMII_API_KEY: secretRef('TERMII_API_KEY'),
 };
+
+/**
+ * SMS settings for a function that texts people. With Termii as the provider: only Termii's, because the generic
+ * provider's key and inbound secret are then unread, and dropping them keeps functions near Lambda's 4 KB settings cap
+ * under it. Otherwise the generic provider's settings, as given.
+ */
+export const smsEnv = (secretRef: (name: string) => any, generic: () => Record<string, any>): Record<string, any> =>
+  messagingProvider() === 'termii' ? { MESSAGING_PROVIDER: 'termii', ...termiiSmsEnv(secretRef) } : generic();
