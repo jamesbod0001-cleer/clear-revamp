@@ -158,7 +158,7 @@ test('couldn’t deliver: when Cleer is calling the buyer the rider is told, and
   const { d, acts } = deps([onWay], { couldntDeliver: { ok: true, message: 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.' } });
   const r = await riderChat(PHONE, '', 'r_reason:UNREACHABLE', { step: 'rider:reason', draft: { lang: 'en', jobId: 'ship-1' } }, d);
   const back = r.out.find(o => o.interactive)!;
-  assert.match(back.text, /ask them to confirm they have it in Cleer/);
+  assert.match(back.text, /Ask for their 4-digit return code and type it here/);
   assert.equal(r.session?.step, 'rider');
   await riderChat(PHONE, '1111', undefined, r.session, d);
   assert.equal(acts.some(([, action]) => action === 'returned'), false);

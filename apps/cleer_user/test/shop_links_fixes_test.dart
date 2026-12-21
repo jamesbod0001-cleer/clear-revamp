@@ -347,6 +347,7 @@ void main() {
 
     testWidgets('no sample names, and tiles promise only what the app does', (tester) async {
       await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2200), overrides: [...real()]);
+      await openAllTools(tester);
       expect(find.textContaining('Adaeze'), findsNothing);
       expect(find.text('AS'), findsNothing);
       expect(find.textContaining(RegExp(r'^Good (morning|afternoon|evening)$')), findsOneWidget);
@@ -361,6 +362,7 @@ void main() {
       await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2200), overrides: [...real()], extraRoutes: [
         GoRoute(path: '/profile/storefront', builder: (_, _) => const Scaffold(body: Text('Storefront page'))),
       ]);
+      await openAllTools(tester);
       for (final tile in ['Voice note to listing', 'Pre-orders', 'Staff']) {
         await tester.ensureVisible(find.text(tile));
         await tester.tap(find.text(tile));
@@ -383,6 +385,7 @@ void main() {
         await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2200), overrides: [...real(store: _shopFixture)], extraRoutes: [
           GoRoute(path: '/profile/storefront', builder: (_, s) => Scaffold(body: Text('Storefront page ${s.uri.queryParameters['add']}'))),
         ]);
+        await openAllTools(tester);
         await tester.ensureVisible(find.text(tile));
         await tester.tap(find.text(tile));
         await tester.pumpAndSettle();
@@ -409,6 +412,7 @@ void main() {
       String? copied;
       _noShareSheet(tester, (text) => copied = text);
       await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2200), overrides: [...real(store: _shopFixture)]);
+      await openAllTools(tester);
       await tester.ensureVisible(find.text('Promote'));
       await tester.tap(find.text('Promote'));
       await tester.pumpAndSettle();

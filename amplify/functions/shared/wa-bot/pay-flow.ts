@@ -52,7 +52,8 @@ function lagosTime(iso: string | undefined): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-const refusal = (e: any) => { const m = /^([A-Z_0-9]+)\|(.{1,200})$/s.exec(String(e?.message ?? '')); return m ? { code: m[1], message: m[2] } : null; };
+// "CODE|words for the customer". A refusal that carries only its code (NOT_FOUND|NOT_FOUND) has no words to show.
+const refusal = (e: any) => { const m = /^([A-Z_0-9]+)\|(.{1,200})$/s.exec(String(e?.message ?? '')); return m && !/^[A-Z_0-9]+$/.test(m[2]) ? { code: m[1], message: m[2] } : null; };
 
 const FOOTER = RULES.whatsapp.footer;
 const ADDRESS_EXAMPLE = 'Example: 12 Allen Avenue, Ikeja, Lagos';
@@ -87,13 +88,14 @@ function refused(e: any, link: string): PayReply[] {
   return [{ text: [r.message, needsId ? 'Send *ID* to confirm who you are, then send the code again.' : `You can also open it on Cleer: ${link}`].join('\n') }];
 }
 
-export async function payInChat(userId: string, shortCode: string, d: PayDeps): Promise<PayResult> {
+/** `known`: the deal's id when this buyer made it themselves (a shop order in the chat), so there is nothing to join. */
+export async function payInChat(userId: string, shortCode: string, d: PayDeps, known?: string): Promise<PayResult> {
   const page = (id: string) => `${d.webBase}/agreements/details/${id}?action=pay`;
   const say = (text: string): PayResult => ({ replies: [{ text }], next: null });
   if (!(await d.limit('waPayAccount', userId, 6, 3600))) return say('Too many tries just now. Try again in an hour, or reply *AGENT*.');
   let dealId = '';
   try {
-    dealId = await d.join(userId, shortCode);
+    dealId = known ?? await d.join(userId, shortCode);
     const deal = dealId ? await d.deal(dealId) : null;
     if (!deal || deal.senderId !== userId) return say(`I couldn’t open deal *${shortCode}* for you. Check the code with the seller, or reply *AGENT*.`);
     if (deal.status !== 'AWAITING_FUNDING') return say(`Deal *${shortCode}* isn’t waiting for payment any more. Send *MENU* → My deals to see it.`);

@@ -174,7 +174,9 @@ class AuthUseCase extends _$AuthUseCase {
 
     // Error reports carry the account's opaque id only. Never the email, name or phone: main.dart turns
     // sendDefaultPii off, but that does not cover details set here by hand.
-    Sentry.configureScope((scope) => scope.setUser(SentryUser(id: identity.userId)));
+    Sentry.configureScope(
+      (scope) => scope.setUser(SentryUser(id: identity.userId)),
+    );
     return AuthState.signedIn(
       identity: identity,
       isRegistrationComplete: !isCompilingRegistration,
@@ -186,36 +188,50 @@ class AuthUseCase extends _$AuthUseCase {
     _log.info('Initialising auth status');
     state = const AsyncValue.loading();
 
-    final isSignedInResult = await _authRepository.isSignedIn();
-
     state = await AsyncValue.guard(() async {
-      final isSignedIn = isSignedInResult.getOrDefault(false);
+      try {
+        final isSignedInResult = await _authRepository.isSignedIn().timeout(
+          const Duration(seconds: 8),
+        );
+        final isSignedIn = isSignedInResult.getOrDefault(false);
 
-      if (isSignedIn) {
+        if (!isSignedIn) {
+          _log.info('User is not signed in');
+          return AuthState.signedOut();
+        }
+
         _log.info('User is signed in');
-
-        // 1. Try to sync with network (Fastest/Latest)
         try {
           return await _syncUserProfile().timeout(const Duration(seconds: 5));
         } catch (e) {
           _log.warn('Network sync timed out or failed. Checking cache...', e);
-
-          // 2. Fallback to Cached Passport (Offline Access)
           if (!kIsWeb) {
-            final cachedIdentity = await _secureStorageService
-                .getCachedPassport();
-            if (cachedIdentity != null) {
-              _log.info('Entering app using cached Passport');
-              return AuthState.signedIn(identity: cachedIdentity);
+            try {
+              final cachedIdentity = await _secureStorageService
+                  .getCachedPassport()
+                  .timeout(const Duration(seconds: 2));
+              if (cachedIdentity != null) {
+                _log.info('Entering app using cached Passport');
+                return AuthState.signedIn(identity: cachedIdentity);
+              }
+            } catch (cacheError) {
+              _log.warn('Cached Passport unavailable', cacheError);
             }
           }
-
-          // 3. Last Resort: Try sync again without timeout if no cache
-          // If this fails, it will throw and be caught by AsyncValue.guard
-          return await _syncUserProfile();
+          return AuthState.signedOut();
         }
-      } else {
-        _log.info('User is not signed in');
+      } catch (e) {
+        _log.warn('Auth startup timed out or failed', e);
+        if (!kIsWeb) {
+          try {
+            final cachedIdentity = await _secureStorageService
+                .getCachedPassport()
+                .timeout(const Duration(seconds: 2));
+            if (cachedIdentity != null) {
+              return AuthState.signedIn(identity: cachedIdentity);
+            }
+          } catch (_) {}
+        }
         return AuthState.signedOut();
       }
     });
@@ -238,7 +254,26 @@ class AuthUseCase extends _$AuthUseCase {
               break;
             }
             state = const AsyncValue.loading();
-            state = AsyncValue.data(await _syncUserProfile());
+            state = await AsyncValue.guard(() async {
+              try {
+                return await _syncUserProfile().timeout(
+                  const Duration(seconds: 5),
+                );
+              } catch (e) {
+                _log.warn('Auth Hub profile sync failed', e);
+                if (!kIsWeb) {
+                  try {
+                    final cachedIdentity = await _secureStorageService
+                        .getCachedPassport()
+                        .timeout(const Duration(seconds: 2));
+                    if (cachedIdentity != null) {
+                      return AuthState.signedIn(identity: cachedIdentity);
+                    }
+                  } catch (_) {}
+                }
+                return AuthState.signedOut();
+              }
+            });
             break;
           case AppAuthStatus.signedOut:
             _log.info('User signed out');
@@ -282,7 +317,11 @@ class AuthUseCase extends _$AuthUseCase {
         _pendingLogin = params;
       } else if (result.getOrNull() is SignInSuccess) {
         // Kept on the phone so "Forgot password" opens the way this person signs in (an email, for many abroad).
-        unawaited(ref.read(signInMemoryProvider).remember(email: params.identifier.contains('@')));
+        unawaited(
+          ref
+              .read(signInMemoryProvider)
+              .remember(email: params.identifier.contains('@')),
+        );
         final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
         await _secureStorageService.deleteTempPassword(identity.phoneNumber);
         await _secureStorageService.deleteHiddenUsername(identity.phoneNumber);
@@ -297,7 +336,9 @@ class AuthUseCase extends _$AuthUseCase {
               .read(kycRepositoryProvider)
               .accountAction('resume', {'onSignIn': true})
               .then<void>((_) {})
-              .catchError((_) => _log.warn('Could not check for a paused account.')),
+              .catchError(
+                (_) => _log.warn('Could not check for a paused account.'),
+              ),
         );
       }
       return result;
@@ -314,7 +355,11 @@ class AuthUseCase extends _$AuthUseCase {
         ? await _emailSignup.start(params)
         : await _signupSession.start(params);
     if (result.isSuccess()) {
-      unawaited(ref.read(signInMemoryProvider).remember(email: params.otpChannel == 'EMAIL'));
+      unawaited(
+        ref
+            .read(signInMemoryProvider)
+            .remember(email: params.otpChannel == 'EMAIL'),
+      );
       await _secureStorageService.saveSignupChannel(
         params.phoneNumber,
         params.otpChannel ?? 'SMS',
@@ -547,58 +592,59 @@ class AuthUseCase extends _$AuthUseCase {
           await _secureStorageService.clearSignupDelivery(phoneNumber);
 
           try {
-          final identityResult = await _authRepository.getAuthIdentity();
+            final identityResult = await _authRepository.getAuthIdentity();
 
-          return await identityResult.fold(
-            (identity) async {
-              final verifiedUser = (await _userRepository.getUser(
-                identity.userId,
-              )).getOrNull();
-              _log.info(
-                'Creating mandatory Flutterwave customer for: ${identity.userId}',
-              );
-              final customerResult = await _flutterwaveRepository
-                  .createCustomer(
-                    params: CreateCustomerParams(
-                      firstName: verifiedUser?.firstName ?? identity.firstName,
-                      lastName: verifiedUser?.lastName ?? identity.lastName,
-                      phoneNumber: phoneNumber,
-                    ),
-                    userId: identity.userId,
-                  );
+            return await identityResult.fold(
+              (identity) async {
+                final verifiedUser = (await _userRepository.getUser(
+                  identity.userId,
+                )).getOrNull();
+                _log.info(
+                  'Creating mandatory Flutterwave customer for: ${identity.userId}',
+                );
+                final customerResult = await _flutterwaveRepository
+                    .createCustomer(
+                      params: CreateCustomerParams(
+                        firstName:
+                            verifiedUser?.firstName ?? identity.firstName,
+                        lastName: verifiedUser?.lastName ?? identity.lastName,
+                        phoneNumber: phoneNumber,
+                      ),
+                      userId: identity.userId,
+                    );
 
-              return await customerResult.fold(
-                (customer) async {
-                  _log.info(
-                    'Successfully created mandatory Flutterwave customer for: ${identity.userId}',
-                  );
-                  final newState = await _syncUserProfile(
-                    isCompilingRegistration: true,
-                    flutterwaveCustomerId: customer.id, // Passing the ID
-                  );
-                  _log.info('New state: $newState');
-                  state = AsyncValue.data(newState);
-                  return Success.unit();
-                },
-                // Map PaymentFailure to AuthFailure if necessary
-                (paymentFailure) async {
-                  // The account is already created. The customer is created again when they first pay.
-                  _log.error(
-                    'Flutterwave customer creation failed; will retry at first payment.',
-                    paymentFailure,
-                  );
-                  state = AsyncValue.data(
-                    await _syncUserProfile(isCompilingRegistration: true),
-                  );
-                  return Success.unit();
-                },
-              );
-            },
-            (failure) {
-              _log.error('Error getting auth identity', failure);
-              throw failure;
-            },
-          );
+                return await customerResult.fold(
+                  (customer) async {
+                    _log.info(
+                      'Successfully created mandatory Flutterwave customer for: ${identity.userId}',
+                    );
+                    final newState = await _syncUserProfile(
+                      isCompilingRegistration: true,
+                      flutterwaveCustomerId: customer.id, // Passing the ID
+                    );
+                    _log.info('New state: $newState');
+                    state = AsyncValue.data(newState);
+                    return Success.unit();
+                  },
+                  // Map PaymentFailure to AuthFailure if necessary
+                  (paymentFailure) async {
+                    // The account is already created. The customer is created again when they first pay.
+                    _log.error(
+                      'Flutterwave customer creation failed; will retry at first payment.',
+                      paymentFailure,
+                    );
+                    state = AsyncValue.data(
+                      await _syncUserProfile(isCompilingRegistration: true),
+                    );
+                    return Success.unit();
+                  },
+                );
+              },
+              (failure) {
+                _log.error('Error getting auth identity', failure);
+                throw failure;
+              },
+            );
           } catch (e) {
             // The password is already changed, so this step is done. The profile syncs again on the next start.
             _log.error('Profile sync failed after the password was set', e);

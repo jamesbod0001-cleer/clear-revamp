@@ -16,7 +16,7 @@ export type CardStage = typeof WA_CARD_STAGES[number];
 export type CardSpec = { stage: CardStage; amount?: unknown };
 export const CARD_STAGES: readonly CardStage[] = WA_CARD_STAGES;
 /** Changes when the drawn cards change, so a cached old card is never served for a new address. */
-export const CARD_VERSION = 'c1';
+export const CARD_VERSION = 'c2';
 /** Largest amount drawn: ₦999,999,999,999 (the smallest size fits it). Anything larger goes without an amount. */
 export const CARD_MAX_AMOUNT = 999_999_999_999;
 
@@ -53,7 +53,7 @@ export function cardUrl(spec: CardSpec, base: string, key: string): string {
 /** The stage and amount from a card's address (/wa/card/…), or null when it isn't one Cleer signed. */
 export function parseCardPath(path: string, key: string): { stage: CardStage; amount: number } | null {
   if (!key) return null;
-  const m = /^\/wa\/card\/c1-([a-z]{3,12})-([1-9]\d{0,11})-([A-Za-z0-9_-]{22})\.png$/.exec(path);
+  const m = new RegExp(`^/wa/card/${CARD_VERSION}-([a-z]{3,12})-([1-9]\\d{0,11})-([A-Za-z0-9_-]{22})\\.png$`).exec(path);
   if (!m || !isStage(m[1])) return null;
   const amount = cardAmount(m[2]);
   if (amount === null || String(amount) !== m[2]) return null;

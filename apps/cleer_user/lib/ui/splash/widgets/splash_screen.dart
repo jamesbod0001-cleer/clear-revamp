@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/onboarding/widgets/onboarding_screen.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/config/app_config.dart';
@@ -13,14 +16,43 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class SplashScreen extends ConsumerWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key, this.redirectTo});
 
   /// Where a reload or direct link was heading (already checked to be an in-app path).
   final String? redirectTo;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  Timer? _startupWatchdog;
+
+  @override
+  void initState() {
+    super.initState();
+    _startupWatchdog = Timer(const Duration(seconds: 15), () {
+      if (!mounted) return;
+      final startup = ref.read(authUseCaseProvider);
+      if (!startup.isLoading) return;
+      if (MediaQuery.sizeOf(context).width >= Breakpoints.tablet) {
+        CreateAccountRoute().go(context);
+      } else {
+        OnboardingRoute().go(context);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _startupWatchdog?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     ref.listen(authUseCaseProvider, (previous, next) {
       if (next.isLoading) return;
 
@@ -32,8 +64,10 @@ class SplashScreen extends ConsumerWidget {
 
       // Handle Success
       if (authState is SignedIn) {
-        final target = redirectTo;
-        target != null && target.isNotEmpty ? context.go(target) : HomeRoute().go(context);
+        final target = widget.redirectTo;
+        target != null && target.isNotEmpty
+            ? context.go(target)
+            : HomeRoute().go(context);
         return;
       }
 
@@ -48,6 +82,9 @@ class SplashScreen extends ConsumerWidget {
 
     final startup = ref.watch(authUseCaseProvider);
     final failed = startup.hasError && !startup.isLoading;
+    if (startup.isLoading) {
+      return const OnboardingScreen();
+    }
 
     // Prototype v2: the mark on a glass tile, the two-part promise, one line under it and a short progress bar.
     final brand = Column(
@@ -66,23 +103,42 @@ class SplashScreen extends ConsumerWidget {
           child: Assets.icons.cleerPrimaryLogo.svg(
             width: 68,
             semanticsLabel: tr.cleer,
-            colorFilter: const ColorFilter.mode(AppColors.onHero, BlendMode.srcIn),
+            colorFilter: const ColorFilter.mode(
+              AppColors.onHero,
+              BlendMode.srcIn,
+            ),
           ),
         ),
         const Gap(18),
         Text.rich(
-          TextSpan(children: [
-            TextSpan(text: '${tr.splashPay} '),
-            TextSpan(text: tr.splashGetPaid, style: const TextStyle(color: AppColors.primary)),
-          ]),
+          TextSpan(
+            children: [
+              TextSpan(text: '${tr.splashPay} '),
+              TextSpan(
+                text: tr.splashGetPaid,
+                style: const TextStyle(color: AppColors.primary),
+              ),
+            ],
+          ),
           textAlign: TextAlign.center,
-          style: context.typo.headlineSmall.copyWith(fontSize: 24, height: 1.25, letterSpacing: -0.24, fontWeight: FontWeight.w600, color: AppColors.onHero),
+          style: context.typo.headlineSmall.copyWith(
+            fontSize: 24,
+            height: 1.25,
+            letterSpacing: -0.24,
+            fontWeight: FontWeight.w600,
+            color: AppColors.onHero,
+          ),
         ),
         const Gap(6),
         Text(
           tr.splashTagline,
           textAlign: TextAlign.center,
-          style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.onSplashSoft),
+          style: context.typo.bodyMedium.copyWith(
+            fontSize: 14,
+            height: 1.4,
+            fontWeight: FontWeight.w400,
+            color: AppColors.onSplashSoft,
+          ),
         ),
         const Gap(32),
         const _Progress(),
@@ -92,11 +148,20 @@ class SplashScreen extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 14, color: AppColors.primary),
+        const PhosphorIcon(
+          PhosphorIconsFill.lockSimple,
+          size: 14,
+          color: AppColors.primary,
+        ),
         const Gap(8),
         Text(
           AppConfig.brandDomain,
-          style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w400, color: AppColors.onSplashFaint),
+          style: context.typo.bodySmall.copyWith(
+            fontSize: 12,
+            height: 1.3,
+            fontWeight: FontWeight.w400,
+            color: AppColors.onSplashFaint,
+          ),
         ),
       ],
     );
@@ -104,9 +169,7 @@ class SplashScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.secondary,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: AppColors.splashGradient,
-        ),
+        decoration: const BoxDecoration(gradient: AppColors.splashGradient),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -116,25 +179,40 @@ class SplashScreen extends ConsumerWidget {
             ] else
               SafeArea(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: Dimens.spacing.sp24),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: Dimens.spacing.sp24,
+                  ),
                   child: Column(
                     children: [
-                      Expanded(child: Center(child: SingleChildScrollView(child: brand))),
+                      Expanded(
+                        child: Center(
+                          child: SingleChildScrollView(child: brand),
+                        ),
+                      ),
                       Text(
                         tr.startupCheckFailed,
                         textAlign: TextAlign.center,
-                        style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.onHero),
+                        style: context.typo.bodyMedium.copyWith(
+                          fontSize: 14,
+                          height: 1.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.onHero,
+                        ),
                       ),
                       Gap(Dimens.spacing.sp16),
                       SizedBox(
                         width: double.infinity,
                         height: 48,
                         child: FilledButton(
-                          onPressed: () => ref.read(authUseCaseProvider.notifier).retryStartup(),
+                          onPressed: () => ref
+                              .read(authUseCaseProvider.notifier)
+                              .retryStartup(),
                           style: FilledButton.styleFrom(
                             backgroundColor: context.color.primary,
                             foregroundColor: AppColors.secondary,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                           child: Text(tr.tryAgain),
                         ),
@@ -143,8 +221,12 @@ class SplashScreen extends ConsumerWidget {
                         width: double.infinity,
                         height: 48,
                         child: TextButton(
-                          onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
-                          style: TextButton.styleFrom(foregroundColor: AppColors.onHero),
+                          onPressed: () => LoginRoute(
+                            redirectTo: widget.redirectTo,
+                          ).go(context),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.onHero,
+                          ),
                           child: Text(tr.logIn),
                         ),
                       ),
@@ -168,18 +250,22 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: SizedBox(
-            width: 72,
-            height: 3,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.15, end: 1),
-              duration: const Duration(milliseconds: 1400),
-              curve: Curves.easeOut,
-              builder: (context, v, _) => LinearProgressIndicator(value: v, backgroundColor: AppColors.onHeroFaint, color: AppColors.primary),
-            ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: SizedBox(
+        width: 72,
+        height: 3,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.15, end: 1),
+          duration: const Duration(milliseconds: 1400),
+          curve: Curves.easeOut,
+          builder: (context, v, _) => LinearProgressIndicator(
+            value: v,
+            backgroundColor: AppColors.onHeroFaint,
+            color: AppColors.primary,
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

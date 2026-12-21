@@ -67,7 +67,7 @@ export function findResults(product: string, city: string, found: { sellers: Fou
       `${s.name}${s.city ? `, ${s.city}` : ''}${how ? ` · ${how}` : ''}`, `Buy safely: ${link(buy)}`, '');
   });
   if (items.length > shown.length || found.outside > 0) lines.push(`See all results: ${link(all)}`, '');
-  lines.push('_Cleer holds your payment until you confirm you got it. Only pay on the Cleer link._');
+  lines.push('_Your payment is held safely until you confirm you got it. Only pay on the Cleer link._');
   return lines.join('\n');
 }
 

@@ -20,7 +20,7 @@ class StartupAuth extends AuthUseCase {
 }
 
 void main() {
-  for (final path in ['/login', '/signup/abroad'])
+  for (final path in ['/login', '/signup/abroad', '/preview'])
     testWidgets('public $path survives startup and signed-out resolution', (
       tester,
     ) async {

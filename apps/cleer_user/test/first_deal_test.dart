@@ -33,10 +33,10 @@ void main() {
     testWidgets('the four steps and where to read more, as designed', (tester) async {
       await pumpScreen(tester, const HowItWorksScreen(), size: const Size(390, 1400));
       expect(find.text('How it works'), findsOneWidget);
-      for (final party in ['Buyer', 'Cleer holds it', 'Seller']) {
+      for (final party in ['Buyer', 'Held safely', 'Seller']) {
         expect(find.text(party), findsOneWidget, reason: party);
       }
-      expect(find.text('Cleer holds the money in the middle until the buyer says the item is right.'), findsOneWidget);
+      expect(find.text('The money is held safely in the middle until the buyer says the item is right.'), findsOneWidget);
       expect(find.text('Every deal, in four steps'), findsOneWidget);
       final steps = [
         ('Agree the deal', 'The item, the price and the delivery date. Both of you see the same thing.'),

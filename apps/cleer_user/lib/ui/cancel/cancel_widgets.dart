@@ -1,3 +1,4 @@
+import 'package:cleer/ui/preview/guest_gate.dart' show blockedInPreview;
 import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/linked_bank_accounts_bottom_sheet.dart';
@@ -302,6 +303,8 @@ class AgreementCancelSection extends ConsumerWidget {
 
 /// [destructive] (the default) paints the confirm red: it cancels or declines the deal. The way back is outlined.
 Future<void> _confirm(BuildContext context, {required String title, required String body, required String cta, required Future<void> Function() onYes, String? dismissLabel, String? warningTitle, String? warningBody, bool destructive = true}) async {
+  // Look-around mode: every cancel, decline and refund here asks the guest to sign up instead.
+  if (blockedInPreview(context)) return;
   final ok = await showModalBottomSheet<bool>(context: context, showDragHandle: true, backgroundColor: Colors.white, builder: (c) => SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -337,8 +340,10 @@ class RequestCancelSheet extends HookConsumerWidget {
   final String agreementId;
   final CancelOptions options;
 
-  static Future<void> show(BuildContext context, {required String agreementId, required CancelOptions options}) =>
-      showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, backgroundColor: Colors.white, builder: (_) => RequestCancelSheet(agreementId: agreementId, options: options));
+  static Future<void> show(BuildContext context, {required String agreementId, required CancelOptions options}) async {
+    if (blockedInPreview(context)) return;
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, backgroundColor: Colors.white, builder: (_) => RequestCancelSheet(agreementId: agreementId, options: options));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -517,9 +522,13 @@ class _Card extends StatelessWidget {
 
 /// The buyer's "Pay" step on an accepted deal. Also opened by a `?action=pay` link (WhatsApp).
 /// Ava's floating button stays hidden while it is open, so it never sits on the bank-transfer footer.
-Future<void> openPayIntoEscrow(BuildContext context, Agreement agreement) => pushOverAppActions<void>(Navigator.of(context), MaterialPageRoute(fullscreenDialog: true,
+Future<void> openPayIntoEscrow(BuildContext context, Agreement agreement) async {
+  // Look-around mode: the sample deal can't be paid; the guest is asked to sign up.
+  if (blockedInPreview(context)) return;
+  await pushOverAppActions<void>(Navigator.of(context), MaterialPageRoute(fullscreenDialog: true,
     settings: const RouteSettings(name: payOverDealRouteName),
     builder: (_) => Scaffold(appBar: AppBar(title: Text(tr.payIntoEscrow)), body: SafeArea(child: PaymentOrchestratorView(agreement: agreement)))));
+}
 
 
 /// What the buyer is told about delivery before paying: the courier and its price (held for them), the seller

@@ -30,7 +30,6 @@ class MainApp extends ConsumerWidget {
     final locale = ref.watch(appLanguageProvider);
     final reading = ref.watch(readingSettingsProvider);
     return MaterialApp.router(
-      restorationScopeId: 'cleer-app',
       scaffoldMessengerKey: scaffoldMessengerKey,
       locale: locale,
       // System widgets (date pickers, text selection) fall back to English where Flutter has no translation.
@@ -50,7 +49,9 @@ class MainApp extends ConsumerWidget {
         // "Bigger text and buttons" (Profile → Language) raises the text size everywhere, never below the phone's own.
         final media = MediaQuery.of(context);
         return MediaQuery(
-          data: media.copyWith(textScaler: appTextScaler(media.textScaler, reading)),
+          data: media.copyWith(
+            textScaler: appTextScaler(media.textScaler, reading),
+          ),
           child: KeyedSubtree(
             key: ValueKey(locale?.languageCode ?? 'device'),
             child: GlobalNotificationListener(child: child!),

@@ -220,7 +220,8 @@ async function processChargeback(data: any, eventType: string, isV3Event: boolea
         logger.error('CHARGEBACK_UNMATCHED', { eventType, id: data?.id ?? null, chargeId: data?.charge_id ?? data?.transaction_id ?? null, reference: data?.tx_ref ?? data?.reference ?? null, amount: data?.amount ?? null });
         return;
     }
-    const outcome = await db.openChargeback(found.transaction, found.agreement, data);
+    // Hosted (v3) events carry only a shared code, not a signature over the body: the payout is held, nobody is told.
+    const outcome = await db.openChargeback(found.transaction, found.agreement, data, !isV3Event);
     if (outcome === 'ALREADY_OPEN') { logger.info('Chargeback already recorded. Skipping.', { agreementId: found.agreement.id }); return; }
     logger.error('CHARGEBACK_OPENED', { eventType, outcome, agreementId: found.agreement.id, transactionId: found.transaction.id, chargeId: found.transaction.flutterwaveId });
 }

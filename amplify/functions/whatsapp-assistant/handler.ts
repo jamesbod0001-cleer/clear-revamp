@@ -1,4 +1,6 @@
-import { commerceTurn, type PromoTone } from '../shared/wa-bot/commerce-assistant';
+import { commerceTurn, shopChatText, type PromoTone } from '../shared/wa-bot/commerce-assistant';
+import { ensureReferralCode } from '../shared/referral-code';
+import type { ShopDeps } from '../shared/wa-bot/shop-flow';
 import { dealFromWords } from '../shared/wa-bot/voice-deal';
 import { nearbySearch } from '../shared/nearby-search';
 import { parseSpokenSearch } from '../shared/voice-search';
@@ -33,7 +35,7 @@ import type { PayDeps } from '../shared/wa-bot/pay-flow';
 import { collectTotal } from '../shared/level-perks';
 import type { BankDeps } from '../shared/wa-bot/bank-flow';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
 import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
@@ -163,9 +165,9 @@ const s3 = new S3Client({});
  * (backend.ts, WA_PEERS) because this function's settings are at Lambda's 4 KB cap. A setting of the old name, where
  * one is present (tests, an older deploy), is used first.
  */
-type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'vault';
+type Peer = 'verify' | 'join' | 'pay' | 'delivery' | 'vault' | 'shop';
 const PEER_SETTING: Record<Peer, string> = { verify: 'VERIFY_IDENTITY_FUNCTION', join: 'JOIN_AGREEMENT_FUNCTION', pay: 'PAYMENT_PROXY_FUNCTION',
-  delivery: 'DELIVERY_ACTION_FUNCTION', vault: 'VAULT_BUCKET' };
+  delivery: 'DELIVERY_ACTION_FUNCTION', vault: 'VAULT_BUCKET', shop: 'STOREFRONT_ACTION_FUNCTION' };
 let peersRead: Promise<Record<string, unknown>> | undefined;
 async function peer(which: Peer): Promise<string | undefined> {
   const set = process.env[PEER_SETTING[which]];
@@ -291,6 +293,41 @@ const payDeps: Omit<PayDeps, 'limit' | 'webBase' | 'now'> = {
     if (!/^\d{10}$/.test(String(v.account_number ?? ''))) throw new Error('PAYMENT_ACCOUNT_MISSING');
     return { accountNumber: String(v.account_number), bankName: String(v.account_bank_name ?? '').slice(0, 60),
       ...(typeof v.account_expiration_datetime === 'string' ? { expiresAt: v.account_expiration_datetime } : {}), ...(Number.isFinite(Number(v.amount)) ? { amount: Number(v.amount) } : {}) };
+  },
+};
+/** The app's shop function (storefront-action), as this customer: its own rules for opening a shop and its items. */
+const shopAs = async (sub: string, action: string, payload: Record<string, unknown>) =>
+  invokeAs(await peer('shop'), sub, { action, payload: JSON.stringify(payload) });
+const ownShop = async (userId: string) =>
+  ((await client.models.Storefront.storefrontByOwner({ ownerId: userId }, { limit: 5 })).data ?? []).find((s: any) => s?.ownerId === userId) ?? null;
+/** Opening a shop and adding items in the chat (shared/wa-bot/shop-flow.ts). */
+const shopFlowDeps: ShopDeps = {
+  mine: async userId => { const s: any = await ownShop(userId); return s ? { handle: String(s.handle), name: String(s.name ?? s.handle), status: String(s.status ?? 'DRAFT') } : null; },
+  create: async (userId, name, handle) => { await shopAs(userId, 'create', { name, handle }); },
+  addItem: async (userId, item) => { await shopAs(userId, 'upsertListing', { title: item.title, description: '', price: item.price, category: 'physical_goods', photos: [], ...(item.stock != null ? { stock: item.stock } : {}) }); },
+  open: async userId => { await shopAs(userId, 'setStatus', { status: 'LIVE' }); },
+  links: (handle, name) => {
+    const n = process.env.WHATSAPP_CHAT_NUMBER ?? '';
+    return { page: `${publicWebBase()}/s/${handle}`, chat: /^[1-9]\d{9,14}$/.test(n) ? `https://wa.me/${n}?${new URLSearchParams({ text: shopChatText(name, handle) })}` : null };
+  },
+};
+/** A shop's item, as the buyer is shown it in the chat, and the app's own checkout for it (storefront-action buyListing). */
+const shopBuyDeps = {
+  item: async (listingId: string) => {
+    const l: any = (await client.models.Listing.get({ id: listingId })).data;
+    if (!l?.active || l.bookingStartsAt || l.preOrderDeliveryDate || (l.stock != null && !(l.stock > 0))) return null;
+    const s: any = (await client.models.Storefront.get({ id: l.storefrontId })).data;
+    if (!s || s.status !== 'LIVE' || s.ownerId !== l.ownerId) return null;
+    const drop = typeof l.priceDropAmount === 'number' && l.priceDropAmount >= 100 && l.priceDropEndsAt && Date.parse(l.priceDropEndsAt) > Date.now();
+    const price = drop ? l.priceDropAmount : l.price;
+    if (!(typeof price === 'number' && price > 0)) return null;
+    return { id: String(l.id), title: String(l.title ?? 'Item').slice(0, 80), price, stock: Number.isInteger(l.stock) ? l.stock : null, shop: String(s.name ?? s.handle).slice(0, 40) };
+  },
+  buy: async (userId: string, listingId: string, price: number) => {
+    const r: any = await shopAs(userId, 'buyListing', { listingId, quantity: 1, expectedUnitPrice: price, requestId: randomUUID(), expectedBookingStartsAt: null, expectedPreOrderDate: null });
+    const id = (typeof r === 'string' ? JSON.parse(r) : r)?.id;
+    if (typeof id !== 'string' || !id) throw new Error('CHECKOUT_UNAVAILABLE|I couldn’t start that order. Try again, or reply *AGENT*.');
+    return id;
   },
 };
 const bankDeps: BankDeps = {
@@ -461,6 +498,14 @@ function assistantFor() {
     rate: async (userId, dealId, stars) => { await asUser(userId, 'submitRating', { agreementId: dealId, stars, tags: [] }); },
     // Off unless this environment's deploy turned it on (WHATSAPP_PAY_IN_CHAT).
     pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' ? payDeps : undefined,
+    // The shop chats ride on the business assistant's switch (WHATSAPP_COMMERCE_ASSISTANT_ENABLED).
+    shopFlow: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? shopFlowDeps : undefined,
+    shopBuy: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? shopBuyDeps : undefined,
+    inviteCode: async userId => {
+      const { data: me } = await client.models.User.get({ id: userId });
+      if (!me) throw new Error('USER_NOT_FOUND');
+      return ensureReferralCode(client, me, userId);
+    },
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
     mediaBase: cardBase(),
@@ -495,6 +540,7 @@ function assistantFor() {
       return { title: String(l.title ?? ''), seller: String(publicSeller(seller)?.name ?? seller?.firstName ?? 'the seller'), url: `${webBase()}/p/${l.handle}/${l.slug}?c=code` };
     },
     commerce: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? (request, userId) => commerceTurn(request, userId, {
+      inviteSeller: true, paused: id => store.avaPaused(id), setPaused: (id, on) => store.setAvaPaused(id, on),
       client, base: publicWebBase(), chatNumber: process.env.WHATSAPP_CHAT_NUMBER, rank: async (query, choices) => {
         const bedrock = new AnthropicBedrock({ awsRegion: process.env.AWS_REGION, timeout: 4000, maxRetries: 0 });
         const response = await meteredInference({ model: chooseAiModel('LISTING'), max_tokens: 55,

@@ -4,10 +4,10 @@ import 'package:cleer/app.dart';
 import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:cleer/config/amplify_setup.dart';
 import 'package:cleer/config/push_notifications_config.dart';
-import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -22,36 +22,46 @@ Future<void> main() async {
     runApp(const BuildNotConfiguredApp());
     return;
   }
-  await configureAmplify();
-  if (await isUpdateRequired()) {
-    runApp(const UpdateRequiredApp());
-    return;
-  }
+  runApp(const StartupLoadingApp());
+  await configureAmplify().timeout(
+    const Duration(seconds: 8),
+    onTimeout: () => debugPrint('Amplify startup timed out'),
+  );
   registerBackgroundNotificationHandler();
-  await loadSavedLanguage();
-  await loadReadingSettings();
-  await SentryFlutter.init((options) {
-    options.dsn = const String.fromEnvironment('SENTRY_DSN'); // Empty turns reporting off.
-    // Payment app: no user data, screenshots or session replay leave the device.
-    options.sendDefaultPii = false;
-    options.attachScreenshot = false;
-    options.attachViewHierarchy = false;
-    options.enableLogs = false;
-    options.replay.sessionSampleRate = 0;
-    options.replay.onErrorSampleRate = 0;
-    options.tracesSampleRate = 0.05;
-    options.profilesSampleRate = 0;
-    options.environment = AppConfig.environment;
-  });
-  // v5: warm biometric flag so the first router redirect can send to /unlock.
+  await loadSavedLanguage().timeout(
+    const Duration(seconds: 5),
+    onTimeout: () {},
+  );
+  await loadReadingSettings().timeout(
+    const Duration(seconds: 5),
+    onTimeout: () {},
+  );
+  // A build without SENTRY_DSN has reporting off. Sentry.init throws "DSN is required" when given none, and that
+  // stopped main() here: the iPhone app stayed on the loading spinner (TestFlight testing builds have no DSN).
+  // Reporting is optional, so nothing it does may stop the app from opening.
+  final sentryDsn = const String.fromEnvironment('SENTRY_DSN');
+  if (sentryDsn.isNotEmpty) {
+    try {
+      await SentryFlutter.init((options) {
+        options.dsn = sentryDsn;
+        options.sendDefaultPii = false;
+        options.attachScreenshot = false;
+        options.attachViewHierarchy = false;
+        options.enableLogs = false;
+        options.replay.sessionSampleRate = 0;
+        options.replay.onErrorSampleRate = 0;
+        options.tracesSampleRate = 0.05;
+        options.profilesSampleRate = 0;
+        options.environment = AppConfig.environment;
+      }).timeout(const Duration(seconds: 5), onTimeout: () {});
+    } catch (e) {
+      debugPrint('Sentry startup failed: $e');
+    }
+  }
   final container = ProviderContainer(observers: [CleerSentryObserver()]);
-  await container.read(biometricEnabledProvider.future).catchError((_) => false);
   runApp(
     SentryWidget(
-      child: UncontrolledProviderScope(
-        container: container,
-        child: MainApp(),
-      ),
+      child: UncontrolledProviderScope(container: container, child: MainApp()),
     ),
   );
 }

@@ -16,8 +16,10 @@ import { bankStart, bankStep, type BankDeps } from './bank-flow';
 import { saleStart, saleStep } from './sale-flow';
 import { payInChat, payStep, type PayDeps, type PayResult } from './pay-flow';
 import { cardFile, type CardSpec } from '../wa-card';
-import { commerceRequest, type CommerceRequest, type CommerceReply } from './commerce-assistant';
+import { commerceRequest, promoButtons, type CommerceRequest, type CommerceReply } from './commerce-assistant';
+import { ADD_PRODUCT, OPEN_SHOP, addStart, openShop, shopOpened, shopStart, shopStep, type ShopDeps, type ShopResult } from './shop-flow';
 import { sellerOrderRequest, transactionMenuRequest } from './seller-text';
+import { inviteSellerMessages } from './seller-promise';
 import { FIND_HINT, findRequest, findTurn, WA_FIND, type FindDeps } from './find-flow';
 import { plainAnswer, SHOP_REPLIES, shopReplyTurn, shopStopTurn, type PendingAsk, type ShopAskDeps } from '../shop-ask';
 
@@ -85,6 +87,16 @@ export interface AssistantDeps {
   /** Optional seller text-to-draft, using the same metered and redacted extraction as voice. */
   sellerText?: (text: string, today: string) => ReturnType<typeof dealFromWords>;
   commerce?: (request: CommerceRequest, userId: string | null) => Promise<CommerceReply>;
+  /** Opening a shop and adding products in the chat (shop-flow.ts), as the seller, through the app's shop function. */
+  shopFlow?: ShopDeps;
+  /** The person's own referral code (created if missing), for "Invite a seller" (seller-promise.ts). */
+  inviteCode?: (userId: string) => Promise<string>;
+  /** Buying a shop's product in the chat (prototype v2, chat 13): the app's own checkout as the buyer, then pay-flow. */
+  shopBuy?: {
+    item(listingId: string): Promise<{ id: string; title: string; price: number; stock: number | null; shop: string } | null>;
+    /** The deal's id. The price is the one the buyer was shown: a changed price refuses (LISTING_CHANGED). */
+    buy(userId: string, listingId: string, price: number): Promise<string>;
+  };
   /** Sends a deal made in chat to the other person (shared/deal-invite.ts). Without it, the seller shares the link. */
   invite?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
   /**
@@ -191,7 +203,9 @@ export class WhatsAppAssistant {
     // Questions Cleer sent this number for buyers and that it has not answered yet (none for nearly everyone).
     const asks: PendingAsk[] = this.d.shop && !m.choiceId && !session ? await this.d.shop.store.pending(m.number).catch(() => []) : [];
 
-    const commerce = this.d.commerce && !m.choiceId && !m.audio && (!session || ['menu','shop_scope'].includes(session.step)) ? commerceRequest(text, session) : null;
+    const commerce = this.d.commerce && !m.choiceId && !m.audio && (!session || ['menu','shop_scope','shop_edit'].includes(session.step)) ? commerceRequest(text, session) : null;
+    // A question "Change this item?" is only for the very next message: anything else drops it.
+    if (session?.step === 'shop_edit' && !commerce) session = null;
     const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
     if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
       out.push({ text: await this.payCodeReply(m.number, payCode) }); session = null;
@@ -220,7 +234,19 @@ export class WhatsAppAssistant {
       out.push(...r.out); session = r.session; handoff = r.handoff;
     } else if (commerce) {
       if (!(await this.d.limit('waCommerce', m.number, 40, 3600))) out.push({ text: 'Too many requests just now. Try again later or reply AGENT.' });
-      else { const result = await this.d.commerce!(commerce, link?.userId ?? null); out.push({ text: result.text }); session = result.session; }
+      else {
+        const result = await this.d.commerce!(commerce, link?.userId ?? null);
+        out.push(result.interactive ? { text: menuText(result.interactive), interactive: result.interactive } : { text: result.text });
+        session = result.session;
+        if (result.interactive) session = { ...(session ?? { step: 'menu' }), options: optionIds(result.interactive) };
+        // A shop's products this buyer can buy right here (prototype v2, chat 13).
+        if (result.items?.length && link && this.d.shopBuy && this.d.pay) {
+          const pick: WhatsAppInteractive = { kind: 'list', body: '*Buy here in the chat?* Choose one to see the total and pay safely.', button: 'Choose', footer: FOOTER,
+            sections: [{ title: 'In stock', options: result.items.slice(0, 5).map(i => ({ id: `wa_buy:${i.id}`, title: i.title.slice(0, 24), description: naira(i.price) })) }] };
+          out.push({ text: menuText(pick), interactive: pick });
+          session = { ...(session ?? { step: 'shop_scope' }), options: optionIds(pick) };
+        }
+      }
     } else if (asks.length && !JOIN_WORDS.test(text) && (plainAnswer(text) !== null || (link ? !isGreeting(text) : !ASK_FOR_MENU.test(text)))) {
       // A shop answering a buyer's question: read here, never met with the "connect your account" card.
       for (const line of await shopReplyTurn(m.number, text, asks, this.d.shop!)) out.push({ text: line });
@@ -400,7 +426,7 @@ export class WhatsAppAssistant {
     try { found = await this.d.payCode!(code); } catch { found = null; }
     const site = /^https:\/\/[^/]+$/.test(this.d.webBase) ? this.d.webBase : '';
     if (!found || !site || !found.url.startsWith(`${site}/`)) return `We couldn’t find an open pay code *${code}*. Check it against the video or picture${site ? `, and only ever pay on ${site.replace(/^https:\/\//, '')}` : ''}.`;
-    return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held by Cleer until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
+    return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held safely until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
   }
 
   /** What a buyer is told about a seller's deal before paying, and the one place to pay. */
@@ -515,7 +541,7 @@ export class WhatsAppAssistant {
     const token = await this.d.store.newLinkToken(m.number);
     // WA-Chat-Welcome: one message, the Cleer card at the top and the words as its caption.
     return { image: WA.cards.welcome, text: [`*Welcome to ${WA.brand}*`,
-      `Buy and sell with anyone, safely. ${WA.brand} holds the payment until the buyer confirms delivery.`, '',
+      `Buy and sell with anyone, safely. The payment is held safely until the buyer confirms delivery.`, '',
       `Connect your ${WA.brand} account to check your deals, start new ones and get updates right here.`, '',
       '*Connect your account:*', this.link(`/w/${token}`), '',
       `New to ${WA.brand}? The same link lets you sign up${this.d.signup ? ', or reply *JOIN* to sign up right here' : ''}.`,
@@ -529,13 +555,94 @@ export class WhatsAppAssistant {
   }
   private more(): WhatsAppInteractive {
     return { kind: 'list', body: '*More options*\nChoose what you need.', button: 'See options', footer: FOOTER, sections: [{ title: WA.brand, options: [
-      ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Item and price in one message' }] : []),
+      ...(this.d.create ? [{ id: 'wa_sell', title: 'Sell something', description: 'Free to sell · paid on the code' }] : []),
       ...(this.d.bank ? [{ id: 'wa_bank', title: 'Bank account', description: 'Where Cleer pays you' }] : []),
-      { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely into Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
+      { id: 'wa_pick:pay', title: 'Pay for a deal', description: 'Pay safely through Cleer' }, { id: 'wa_pick:release', title: 'Confirm delivery', description: 'Release the payment to the seller' },
       { id: 'wa_pick:problem', title: 'Report a problem', description: 'We pause the payment and help' }, { id: 'wa_pick:receipt', title: 'Receipts', description: 'Get a receipt for a deal' },
       ...(this.d.find ? [{ id: 'wa_find', title: 'Find a product', description: 'Search shops on Cleer' }] : []),
-      ...(this.d.commerce ? [{ id: 'wa_business', title: 'Business assistant', description: 'Your shop, links and reports' }] : []),
+      ...(this.d.commerce ? [{ id: 'wa_sh_menu', title: 'Your shop', description: 'Open a shop, products, posts' }] : []),
       { id: 'wa_agent', title: 'Talk to the Cleer team', description: 'A person replies here' }, { id: 'wa_unlink', title: 'Disconnect WhatsApp', description: 'Stop using Cleer on this number' } ] }] };
+  }
+
+  /** The shop chats (prototype v2, chats 12, 13, 15, 16): open a shop, add products, the shop menu, buy, posts. */
+  private async shopTurn(m: Incoming, userId: string, text: string, session: WaSession | null, choice: string | undefined, idle: boolean) {
+    const t = text.trim();
+    const done = (r: ShopResult) => {
+      const last = r.replies.at(-1)?.interactive;
+      return { out: r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : { text: x.text }),
+        session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } as WaSession : null, handoff: false };
+    };
+    const f = this.d.shopFlow;
+    if (f) {
+      const inFlow = !!session?.step?.startsWith('o_') && (!choice || choice.startsWith('wa_o_'));
+      if (inFlow) return done(await shopStep(session!.step, session!.draft ?? {}, text, choice, userId, f));
+      if (choice === 'wa_o_start' || (!choice && idle && OPEN_SHOP.test(t))) return done(await shopStart(userId, f));
+      if (choice === 'wa_o_add' || (!choice && idle && ADD_PRODUCT.test(t))) return done(await addStart(userId, f));
+      if (choice === 'wa_o_open' || (!choice && idle && /^(open my shop|go live|publish (my )?shop)[.! ]*$/i.test(t))) return done(await openShop(userId, f));
+      if (choice === 'wa_sh_share') {
+        const shop = await f.mine(userId);
+        if (!shop) return done(await shopStart(userId, f));
+        if (shop.status !== 'LIVE') return { out: [{ text: 'Your shop isn’t open yet. Send *OPEN MY SHOP* first, then share it.' }], session: null, handoff: false };
+        return done({ replies: shopOpened(shop, f, true), next: null });
+      }
+    }
+    if (choice === 'wa_sh_menu' && this.d.commerce) {
+      const r = await this.d.commerce({ kind: 'shopMenu' }, userId);
+      return { out: [r.interactive ? { text: menuText(r.interactive), interactive: r.interactive } : { text: r.text }],
+        session: r.interactive ? { step: 'menu', options: optionIds(r.interactive) } : null, handoff: false };
+    }
+    if (choice === 'wa_sh_change') return { out: [{ text: '*Tell me what changed*\nPlain words work, for example:\n• *white sneakers sold out*\n• *white sneakers 5 left*\n• *canvas bag now 17000*\nI’ll ask before changing anything.' }], session: null, handoff: false };
+    if (this.d.commerce && ['wa_sh_low', 'wa_sh_report', 'wa_sh_pause', 'wa_sh_resume'].includes(choice ?? '')) {
+      const kinds = { wa_sh_low: 'stock', wa_sh_report: 'report', wa_sh_pause: 'avaPause', wa_sh_resume: 'avaResume' } as const;
+      const r = await this.d.commerce({ kind: kinds[choice as keyof typeof kinds] }, userId);
+      return { out: [{ text: r.text }], session: null, handoff: false };
+    }
+    if (choice === 'wa_sh_invite') {
+      if (!this.d.inviteCode) return { out: [{ text: 'Inviting sellers from the chat isn’t available yet. Open Referrals in the Cleer app for your link.' }], session: null, handoff: false };
+      const code = await this.d.inviteCode(userId);
+      return { out: inviteSellerMessages(this.link(`/r/${encodeURIComponent(code)}`)), session: null, handoff: false };
+    }
+    if (choice === 'wa_sh_post') return { out: [{ text: '*Write a post*\nSend *POST* and the item, for example *POST canvas bag*. I’ll write it, and you approve it before anything is shared.' }], session: null, handoff: false };
+    // A drafted post: approve it (it comes as a message to forward to Status), another wording, or no.
+    if (session?.step === 'promo_draft' && ['wa_pr_ok', 'wa_pr_alt', 'wa_pr_no'].includes(choice ?? '')) {
+      const posts = Array.isArray(session.draft?.posts) ? session.draft!.posts as string[] : [];
+      const i = Number(session.draft?.i) || 0;
+      if (!posts.length || choice === 'wa_pr_no') return { out: [{ text: 'Okay, nothing was posted.' }], session: null, handoff: false };
+      if (choice === 'wa_pr_alt') {
+        const n = (i + 1) % posts.length, card = promoButtons(posts[n]);
+        return { out: [{ text: menuText(card), interactive: card }], session: { step: 'promo_draft', draft: { posts, i: n }, options: optionIds(card) }, handoff: false };
+      }
+      return { out: [{ text: '*Approved.* Forward the next message to *My status*, or to the chats you choose: long-press it, then tap Forward.' }, { text: posts[i] }], session: null, handoff: false };
+    }
+    // Buying a shop's product in the chat: the item and its total, then agree and pay by transfer (pay-flow.ts).
+    const buy = /^wa_buy(ok)?:([A-Za-z0-9-]{1,100})(?::(\d{1,12}(?:\.\d{1,2})?))?$/.exec(choice ?? '');
+    if (buy && this.d.shopBuy && this.d.pay) {
+      const item = await this.d.shopBuy.item(buy[2]).catch(() => null);
+      if (!item) return { out: [{ text: 'That item isn’t available any more. Send *MENU* to start again.' }], session: null, handoff: false };
+      if (!buy[1]) {
+        const body = [`*${item.title}* from *${item.shop}*`, `${naira(item.price)}${item.stock != null ? ` · ${item.stock} left` : ''}`, '',
+          'Buy at this price? You’ll see the exact total before you pay, and your money is held safely until you get it.'].join('\n');
+        const card: WhatsAppInteractive = { kind: 'buttons', body, footer: FOOTER, options: [
+          { id: `wa_buyok:${item.id}:${item.price}`, title: `Buy · ${naira(item.price)}`.slice(0, 20) }, { id: 'wa_menu', title: 'Not now' }] };
+        return { out: [{ text: menuText(card), interactive: card }], session: { step: 'menu', options: optionIds(card) }, handoff: false };
+      }
+      if (!(await this.d.limit('waShopBuy', userId, 10, 3600))) return { out: [{ text: 'Too many orders started just now. Try again in an hour, or reply *AGENT*.' }], session: null, handoff: false };
+      let dealId = '';
+      try { dealId = await this.d.shopBuy.buy(userId, item.id, Number(buy[3])); }
+      catch (e: any) {
+        const r = /^([A-Z_]+)\|([\s\S]{1,300})$/.exec(String(e?.message ?? ''));
+        const said = r?.[1] === 'LISTING_CHANGED' ? 'The price changed a moment ago. Look at the shop again before you buy.' : r && r[2] !== r[1] ? r[2] : 'I couldn’t start that order. Try again, or reply *AGENT*.';
+        return { out: [{ text: said }], session: null, handoff: false };
+      }
+      const deal = await this.d.pay.deal(dealId);
+      if (!deal?.shortCode) return { out: [{ text: `Your order is started. Open it on Cleer to pay: ${this.link('/agreements/details/' + dealId)}` }], session: null, handoff: false };
+      const deps: PayDeps = { ...this.d.pay, limit: this.d.limit, webBase: this.d.webBase, now: this.d.now };
+      const r = await payInChat(userId, String(deal.shortCode), deps, dealId);
+      const last = r.replies.at(-1)?.interactive;
+      return { out: r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x),
+        session: r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null, handoff: false };
+    }
+    return null;
   }
 
   private async linked(m: Incoming, userId: string, text: string, session: WaSession | null) {
@@ -547,6 +654,8 @@ export class WhatsAppAssistant {
     let choice = m.choiceId;
     if (!choice && /^\d{1,2}$/.test(text) && session?.options?.[Number(text) - 1]) choice = session.options[Number(text) - 1];
     const idle = !session || session.step === 'menu' || session.step === 'shop_scope';
+    const shopped = await this.shopTurn(m, userId, text, session, choice, idle);
+    if (shopped) return shopped;
     // "RATE 5" (prototype v2: "How was it, 1 to 5?"): the newest finished deal, rated with the app's own rule.
     const stars = !choice && idle && this.d.rate ? /^(?:rate\s*([1-5])|([1-5])\s*stars?)[.! ]*$/i.exec(text.trim()) : null;
     if (stars) {
@@ -750,9 +859,9 @@ export class WhatsAppAssistant {
           // The total the checkout will collect (amount plus the buyer's share of the fee), so the chat and the payment page agree.
           // WA-Chat-Pay: the card, then "Pay securely:" and the link for the total the checkout collects.
           const total = collectTotal({ amount: Number(deal.amount), feeBearer: deal.feeBearer });
-          out.push({ image: { stage: 'pay', amount: deal.amount }, text: [`*Pay safely into ${WA.brand}*`,
+          out.push({ image: { stage: 'pay', amount: deal.amount }, text: [`*Pay safely through ${WA.brand}*`,
             `Pay for deal *${deal.shortCode}*`,
-            `Your payment is held by ${WA.brand}, not sent to the seller, until you confirm delivery. Pay by card, bank transfer or USSD.`, '',
+            `Your payment is held safely, not sent to the seller, until you confirm delivery. Pay by card, bank transfer or USSD.`, '',
             '*Pay securely:*', `Pay ${naira(total)} on ${WA.brand}: ${this.link(`${page}?action=pay`)}`].join('\n') });
         }
         else if (action === 'release' && this.d.pinPage && this.d.store.newPinToken) {

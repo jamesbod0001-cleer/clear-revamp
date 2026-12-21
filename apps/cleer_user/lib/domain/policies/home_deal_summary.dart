@@ -67,6 +67,9 @@ HomeDealSummary summariseHomeDeals(
     if (!agreementHoldsMoney(agreement.status)) continue;
     final held = heldAmount == null ? agreement.amount : heldAmount(agreement);
     final isSeller = userId != null && (agreement.recipientId ?? agreement.recipient?.id) == userId;
+    // Money the buyer has already released is on its way to the seller. It is still coming to the seller, but it is
+    // no longer "yours until you confirm", so it leaves the buyer's protected total.
+    if (!isSeller && agreement.status == AgreementStatus.processingRelease) continue;
     if (isSeller) {
       comingToYou += held;
     } else {

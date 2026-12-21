@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_api/src/mappers/flutterwave_mappers.dart';
@@ -21,6 +22,7 @@ import 'package:cleer_core/models/customer/customer.dart';
 import 'package:cleer_core/models/payment_method/payment_method.dart';
 import 'package:cleer_core/models/virtual_account/virtual_account.dart';
 import 'package:cleer_core/utils/reference_generator.dart';
+import 'package:cleer_api/src/repositories/api/flutterwave/unanswered_charge_store.dart';
 import 'package:cleer_core/utils/security_utils.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:cleer_api/src/repositories/api/mixins/amplify_api_repository_mixin.dart';
@@ -29,10 +31,13 @@ class AmplifyFlutterwaveRepositoryImpl
     with AmplifyApiRepositoryMixin
     implements FlutterwaveRepository {
   final AmplifyFlutterwaveProxyServiceClient _proxyServiceClient;
+  final UnansweredChargeStore _unansweredStore;
 
   AmplifyFlutterwaveRepositoryImpl({
     required AmplifyFlutterwaveProxyServiceClient proxyServiceClient,
-  }) : _proxyServiceClient = proxyServiceClient;
+    UnansweredChargeStore? unansweredStore,
+  }) : _proxyServiceClient = proxyServiceClient,
+       _unansweredStore = unansweredStore ?? SecureUnansweredChargeStore();
 
   @override
   AmplifyLogger get log => AmplifyLogger('AmplifyFlutterwaveRepositoryImpl');
@@ -245,6 +250,10 @@ class AmplifyFlutterwaveRepositoryImpl
   static final Map<String, ({String reference, DateTime firstSentAt})> _unansweredCharges = {};
   static const _unansweredChargeWindow = Duration(minutes: 10);
 
+  /// Tests: what an app restart loses (the memory copy), leaving only the phone's stored one.
+  @visibleForTesting
+  static void forgetUnansweredInMemory() => _unansweredCharges.clear();
+
   @override
   Future<ResultDart<Charge, DataFailure>> createCharge(
       CreateChargeParams params,
@@ -259,10 +268,15 @@ class AmplifyFlutterwaveRepositoryImpl
 
         final attemptKey = '${params.agreementId}|${params.paymentMethodId}';
         final now = DateTime.now();
-        final unanswered = _unansweredCharges[attemptKey];
+        // Memory first; the phone's copy covers an app closed between the two taps. A storage problem never blocks
+        // paying: it only means a new reference.
+        final unanswered = _unansweredCharges[attemptKey] ?? await _unansweredStore.read(attemptKey).catchError((_) => null);
         final live = unanswered != null && now.difference(unanswered.firstSentAt) < _unansweredChargeWindow ? unanswered : null;
         final reference = live?.reference ?? ReferenceGenerator.generate(params.agreementId);
-        _unansweredCharges[attemptKey] = (reference: reference, firstSentAt: live?.firstSentAt ?? now);
+        final firstSentAt = live?.firstSentAt ?? now;
+        _unansweredCharges[attemptKey] = (reference: reference, firstSentAt: firstSentAt);
+        // Saved before sending: if the app is closed while waiting, the next tap still sends this reference.
+        await _unansweredStore.write(attemptKey, reference, firstSentAt).catchError((_) {});
 
         final request = CreateChargeRequest(
           amount: params.amount,
@@ -276,6 +290,7 @@ class AmplifyFlutterwaveRepositoryImpl
         final response = await _proxyServiceClient.createCharge(request);
         // The provider answered, so this attempt is settled: a new tap starts a new charge.
         _unansweredCharges.remove(attemptKey);
+        await _unansweredStore.delete(attemptKey).catchError((_) {});
         return response.data.toDomain(params.agreementId);
       },
     );

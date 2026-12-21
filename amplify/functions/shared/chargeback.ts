@@ -45,7 +45,7 @@ export type ChargebackOutcome = 'HELD' | 'ALREADY_PAID_OUT' | 'DEAL_CLOSED' | 'A
  * The staff case is written last and is the "done" marker: a repeat of the event after it exists changes nothing, so
  * a hold staff have lifted is never put back by a late copy of the same event.
  */
-export async function openChargeback(client: any, tx: any, agreement: any, data: any, actor = 'FLUTTERWAVE_WEBHOOK'): Promise<ChargebackOutcome> {
+export async function openChargeback(client: any, tx: any, agreement: any, data: any, actor = 'FLUTTERWAVE_WEBHOOK', { verified = true }: { verified?: boolean } = {}): Promise<ChargebackOutcome> {
   const chargeId = String(tx.flutterwaveId ?? tx.id);
   const id = `CHARGEBACK-${chargeId}`;
   const existing = await client.models.ExceptionCase.get({ id });
@@ -68,13 +68,17 @@ export async function openChargeback(client: any, tx: any, agreement: any, data:
         if (latest?.payoutHold !== true) throw new Error('Chargeback hold could not be placed; retry required');
       }
     }
-    // Both people see it on the deal: the seller is told not to send, the buyer is asked to pay again.
-    try {
-      await client.models.Agreement.update({ id: agreement.id, paymentIssue: JSON.stringify(reversedIssue(amount, Number(agreement.amount ?? amount), currency, Date.now(), chargeId)), lastUpdatedBy: actor });
-    } catch { /* the hold and the staff case are what protect the money; the screen can wait for staff */ }
-    const say = reversalAlertText(amount, currency);
-    await tellOnce(client, `${id}-SELLER`, seller, say.seller.heading, say.seller.body, agreement);
-    await tellOnce(client, `${id}-BUYER`, buyer, say.buyer.heading, say.buyer.body, agreement);
+    // An unverified event (hosted checkout's shared code, no signature) only holds the payout: holding is safe, but a
+    // forged one must not tell either person their payment was reversed. Staff confirm it with Flutterwave first.
+    if (verified) {
+      // Both people see it on the deal: the seller is told not to send, the buyer is asked to pay again.
+      try {
+        await client.models.Agreement.update({ id: agreement.id, paymentIssue: JSON.stringify(reversedIssue(amount, Number(agreement.amount ?? amount), currency, Date.now(), chargeId)), lastUpdatedBy: actor });
+      } catch { /* the hold and the staff case are what protect the money; the screen can wait for staff */ }
+      const say = reversalAlertText(amount, currency);
+      await tellOnce(client, `${id}-SELLER`, seller, say.seller.heading, say.seller.body, agreement);
+      await tellOnce(client, `${id}-BUYER`, buyer, say.buyer.heading, say.buyer.body, agreement);
+    }
   }
 
   const state = paidOut
@@ -83,8 +87,10 @@ export async function openChargeback(client: any, tx: any, agreement: any, data:
     : closed ? ` The deal is ${String(agreement.status).toLowerCase()}, so there is no payout to hold. Check whether a refund already went back to the buyer, so they are not paid twice.`
     : ' The payout is on hold.';
   const created = await client.models.ExceptionCase.create({ id, kind: 'CHARGEBACK', severity: 'HIGH', status: 'OPEN', agreementId: agreement.id, userId: buyer ?? undefined,
-    summary: `The buyer's bank opened a chargeback on charge ${chargeId} for ${plainMoney(amount, currency)}.${state}`,
-    suggestedAction: 'Answer the chargeback in the Flutterwave dashboard with the delivery proof on this deal. Do not release or refund until it is decided.',
+    summary: `${verified ? 'The buyer\'s bank opened a chargeback' : 'UNVERIFIED: a hosted-checkout message reported a chargeback'} on charge ${chargeId} for ${plainMoney(amount, currency)}.${state}${verified ? '' : ' Neither person has been told.'}`,
+    suggestedAction: verified
+      ? 'Answer the chargeback in the Flutterwave dashboard with the delivery proof on this deal. Do not release or refund until it is decided.'
+      : 'Check the Flutterwave dashboard for this chargeback first. If it is real, tell both people and answer it with the delivery proof. If there is none, lift the payout hold and treat the message as forged: the hosted-checkout webhook code may have leaked.',
     createdAt: new Date().toISOString() });
   if (created.errors?.length) {
     const check = await client.models.ExceptionCase.get({ id });

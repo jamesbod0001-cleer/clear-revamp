@@ -166,5 +166,13 @@ abstract final class SampleData {
 
   static const eligibility = StorefrontEligibility(
       eligible: true, ninVerified: true, completedCount: 34, trustScore: 92, lostDisputes: 0, missing: []);
+  /// The preview's payout bank, shown on Profile as "SAMPLE ACCOUNT · preview" with a Sample tag, as in the prototype.
+  static const payoutBank = PayoutDestination(
+    accountNumber: '0000004821',
+    bankCode: '058',
+    bankName: 'GTBank',
+    accountName: 'Sample account',
+  );
+
   static const accountLimit = AccountLimit(tier: KycTier.nin, limit: 1000000, used: 0, remaining: 1000000);
 }

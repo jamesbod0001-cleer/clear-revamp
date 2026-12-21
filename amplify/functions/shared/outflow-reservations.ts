@@ -170,10 +170,11 @@ export async function reserveOutflow(client: any, model: 'Payout' | 'Refund', in
       }
       if (paid + amount > moneyKobo(a.amount)) throw new Error('PAYOUT_EXCEEDS_PRINCIPAL');
     } else {
-      // At release, money goes back to the buyer only for a dispute split or a courier fee that was held but never used.
+      // At release, money goes back to the buyer only for a dispute split, a trip-back settlement or a courier fee that was held but never used.
       // A carrier price the seller entered is theirs once they shipped (tracking added); before that it is unused.
       const unusedDelivery = a.deliveryFeeState === 'RETURNED' || (a.deliveryFeeState === 'SELLER_SHIPS' && a.activeShipmentId) ? 0 : deliveryFeeOf(a) - deliverySpentOf(a);
-      const releaseRefund = a.status === 'PROCESSING_RELEASE' && (/^SPLIT:/.test(a.statusReason ?? '') || (unusedDelivery > 0 && amount <= moneyKobo(unusedDelivery)));
+      // A trip-back settlement (rider-trip-back.ts) refunds the buyer everything but the seller's trip back.
+      const releaseRefund = a.status === 'PROCESSING_RELEASE' && (/^(?:SPLIT|TRIPBACK):/.test(a.statusReason ?? '') || (unusedDelivery > 0 && amount <= moneyKobo(unusedDelivery)));
       const failed = input.retriesRefundId && s.refunds.find(r => r.id === input.retriesRefundId);
       const retry = a.status === 'RELEASED' && failed && failed.status === 'FAILED' && String(failed.lastUpdatedBy ?? '').startsWith('REFUND_RETRY_APPROVED:') &&
         String(failed.id).startsWith(`REF-${a.id}-SPLIT`) && input.id === `${failed.id}-RETRY` &&

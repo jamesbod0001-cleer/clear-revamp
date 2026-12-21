@@ -118,7 +118,14 @@ test('a hosted-card (v3) chargeback is tied by transaction id or tx_ref, never b
   assert.equal((await sendV3('chargeback.created', { id: 777, transaction_id: 4455, amount: 102000, currency: 'NGN' })).statusCode, 200);
   assert.equal(db.table('Agreement').get('other')!.payoutHold, undefined);
   assert.equal(db.table('Agreement').get(id)!.payoutHoldReason, 'CHARGEBACK');
-  assert.ok(db.table('ExceptionCase').get('CHARGEBACK-v3_4455'));
+  const c = db.table('ExceptionCase').get('CHARGEBACK-v3_4455')!;
+  // A hosted event carries only a shared code, not a signature: the payout is held, but nobody is told and the deal
+  // is not marked reversed until staff confirm it with Flutterwave. A leaked code can't message buyers and sellers.
+  assert.match(c.summary, /^UNVERIFIED: /);
+  assert.match(c.summary, /Neither person has been told\.$/);
+  assert.match(c.suggestedAction, /^Check the Flutterwave dashboard/);
+  assert.equal(db.rows('Activity').length, 0);
+  assert.equal(db.table('Agreement').get(id)!.paymentIssue, undefined);
   // A wrong hash is refused before anything is read.
   assert.equal((await sendV3('chargeback.created', { transaction_id: 4455 }, 'wrong')).statusCode, 401);
 });

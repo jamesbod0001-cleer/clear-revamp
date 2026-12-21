@@ -90,7 +90,7 @@ void main() {
         referrerProvider('TUNDE8K2').overrideWith((ref) async => _tunde),
       ]);
       expect(find.text('Tunde invited you to Cleer'), findsOneWidget);
-      expect(find.text('Buy and sell with anyone, safely. Cleer holds the payment until the buyer confirms delivery.'), findsOneWidget);
+      expect(find.text('Buy and sell with anyone, safely. The payment is held safely until the buyer confirms delivery.'), findsOneWidget);
       final card = find.byKey(const Key('ref-land-referrer'));
       expect(find.descendant(of: card, matching: find.text('Tunde A.')), findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('TA')), findsOneWidget);

@@ -7,7 +7,7 @@ export type DealAction = 'accept' | 'decline' | 'pay' | 'remind' | 'track' | 'pr
 /** Plain words for each deal status, the same everywhere in chat. */
 export const STATUS_WORDS: Record<string, string> = {
   DRAFT: 'Draft', AWAITING_RECIPIENT: 'Waiting to be accepted', AWAITING_FUNDING: 'Waiting for payment',
-  FUNDED: 'Paid · held by Cleer', IN_PROGRESS: 'Paid · in progress', READY_FOR_RELEASE: 'Delivered · ready to release',
+  FUNDED: 'Paid · held safely', IN_PROGRESS: 'Paid · in progress', READY_FOR_RELEASE: 'Delivered · ready to release',
   PROCESSING_RELEASE: 'Releasing payment', RELEASED: 'Completed', CANCELLED: 'Cancelled', REJECTED: 'Declined',
   DISPUTED: 'Problem reported',
 };

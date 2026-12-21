@@ -15,7 +15,8 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:go_router/go_router.dart';
-import 'package:cleer/ui/payment_links/guest/guest_checkout_screens.dart' show GuestOrderScreen;
+import 'package:cleer/ui/payment_links/guest/guest_checkout_screens.dart'
+    show GuestOrderScreen;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -28,17 +29,28 @@ GoRouter router(Ref ref) {
 
   late final GoRouter router;
   return router = GoRouter(
-    restorationScopeId: 'cleer-router',
     navigatorKey: cleerNavigatorKey,
     observers: [SentryNavigatorObserver()],
-    initialLocation: const SplashRoute().location,
+    // Do not make the splash the initial route. Its auth check is allowed to
+    // remain loading on a cold start; landing on onboarding prevents that
+    // state from trapping the app while auth is retried in the background.
+    initialLocation: '/onboarding',
     refreshListenable: authNotifier,
     debugLogDiagnostics: kDebugMode,
     routes: [
       ...$appRoutes,
       // A guest buyer's own order page, the link in their texts (pay without an account, shared/guest-texts.ts).
-      GoRoute(path: '/o/:code', builder: (context, state) => GuestOrderScreen(shortCode: state.pathParameters['code'] ?? '', trackKey: state.uri.queryParameters['k'] ?? '')),
-      GoRoute(path: NotFoundScreen.path, builder: (context, state) => const NotFoundScreen()),
+      GoRoute(
+        path: '/o/:code',
+        builder: (context, state) => GuestOrderScreen(
+          shortCode: state.pathParameters['code'] ?? '',
+          trackKey: state.uri.queryParameters['k'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: NotFoundScreen.path,
+        builder: (context, state) => const NotFoundScreen(),
+      ),
     ],
     onException: (context, state, router) {
       if (state.uri.path.contains('close_payment.html')) return;
@@ -50,15 +62,24 @@ GoRouter router(Ref ref) {
       final authStateValue = ref.read(authUseCaseProvider);
       final authState = authStateValue.value;
       final path = state.uri.path;
+      // Never allow the root splash route to become the cold-start destination.
+      // Restoration, launch URLs and stale navigation state can otherwise return
+      // to "/" even after initialLocation/onboarding and leave auth checking.
+      if (path == '/' || path == const SplashRoute().location) {
+        return '/onboarding';
+      }
       // A mistyped address says so in every sign-in state, instead of quietly landing on onboarding or Home.
-      if (path != NotFoundScreen.path && router.configuration.findMatch(state.uri).isError) return NotFoundScreen.path;
+      if (path != NotFoundScreen.path &&
+          router.configuration.findMatch(state.uri).isError)
+        return NotFoundScreen.path;
       final intentPath = safeInternalPath(
         state.uri.queryParameters['redirect-to'] ??
             state.uri.queryParameters['redirectTo'],
       );
       // The code page is handed its details in memory. After a reload or a direct visit they are gone, so start again
       // from Create account rather than open a page that cannot be built.
-      if (path.startsWith('/verify_phone') && state.extra is! VerificationDetails) {
+      if (path.startsWith('/verify_phone') &&
+          state.extra is! VerificationDetails) {
         return CreateAccountRoute(redirectTo: intentPath).location;
       }
       final pendingRoute = ref.read(pendingRouteProvider);
@@ -89,6 +110,9 @@ GoRouter router(Ref ref) {
       bool isAbroadSetup(String p) => p.startsWith('/signup/abroad/');
       bool isPublicPath(String p) =>
           p == onboardingPath ||
+          // The look-around intro, opened by onboarding's "Look around" button. Without it here a visitor was sent
+          // straight back to onboarding and the button seemed to do nothing.
+          p == const PreviewRoute().location ||
           p == '/unlock' ||
           p.startsWith('/login') ||
           p.startsWith('/create_account') ||
@@ -125,12 +149,17 @@ GoRouter router(Ref ref) {
         if (isPublicPath(path)) return null;
         // A link to one deal (from WhatsApp, an email or a notification) signs in and comes back to that deal, with its
         // ?action=pay|release|receipt or ?tab=delivery kept. Also after the splash check on a fresh page load.
-        final dealLink = path == const SplashRoute().location ? intentPath : state.uri.toString();
-        if (!guest && dealLink != null && dealLink.startsWith('/agreements/details/')) {
+        final dealLink = path == const SplashRoute().location
+            ? intentPath
+            : state.uri.toString();
+        if (!guest &&
+            dealLink != null &&
+            dealLink.startsWith('/agreements/details/')) {
           return LoginRoute(redirectTo: dealLink).location;
         }
-        if (guest && (path == const BusinessToolsRoute().location ||
-            path == const BusinessBooksRoute().location)) {
+        if (guest &&
+            (path == const BusinessToolsRoute().location ||
+                path == const BusinessBooksRoute().location)) {
           return ProfileRoute().location;
         }
         if (guest && isShellPath(path))
@@ -142,8 +171,10 @@ GoRouter router(Ref ref) {
       if (!isReadyForHome) {
         const verifyIdPath = '/signup/verify_id';
         // The ID check compares the ID with the name on the account, which is only entered with the password.
-        final nameNotEntered = authState is SignedIn && authState.requiresPasswordSetup;
-        if ((path == verifyIdPath && !nameNotEntered) || isAbroadSetup(path)) return null;
+        final nameNotEntered =
+            authState is SignedIn && authState.requiresPasswordSetup;
+        if ((path == verifyIdPath && !nameNotEntered) || isAbroadSetup(path))
+          return null;
         // The terms and privacy policy are linked from the Create password page and must open from it.
         if (path.startsWith('/policy/')) return null;
         // Identity verification may be deferred for accounts below the cumulative PHONE limit.

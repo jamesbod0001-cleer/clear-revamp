@@ -84,6 +84,7 @@ void main() {
   for (final tile in ['Tracking link', 'Split payouts']) {
     testWidgets('Business tools → $tile opens its deal list, not the Agreements page', (tester) async {
       await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2400), overrides: _overrides);
+      await openAllTools(tester);
       await tester.pump(const Duration(milliseconds: 300));
       final t = find.text(tile);
       await tester.ensureVisible(t);

@@ -236,6 +236,14 @@ class DeliveryScreen extends ConsumerWidget {
                     ),
                     if (isSeller) ...[const Gap(12), CourierBookingCard(shipment: s, courierName: courierName, deliveryArea: st.deliveryArea, paidDeliveryFee: st.paidDeliveryFee)],
                   ],
+                  // The seller's own rider: the six steps from packing to paid (prototype v2, "Dispatch · seller").
+                  if (isSeller && s.kind == DeliveryKind.rider) ...[
+                    const Gap(12),
+                    RiderStepsCard(
+                      shipment: s, events: st.events, shortCode: agreement?.shortCode, buyerName: buyerName, releaseHeld: st.releaseHeld,
+                      checkBy: s.status == ShipmentStatus.delivered && !st.releaseHeld && !st.disputed ? agreement?.releaseEligibleAt : null,
+                    ),
+                  ],
                   if (st.can('meetupLate')) ...[
                     const Gap(12),
                     _MeetupCard(agreementId: agreementId, s: s, events: st.events, isSeller: isSeller, asStaff: asStaff, canReschedule: st.can('setMeetup'), otherName: isSeller ? buyerName : sellerName, onReschedule: setMeetup),

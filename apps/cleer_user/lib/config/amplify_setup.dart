@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -10,6 +12,16 @@ import 'package:cleer/amplify_outputs.dart' deferred as outputs;
 import 'package:cleer_api/src/models/ModelProvider.dart';
 import 'package:flutter/foundation.dart';
 
+/// Whether this backend has push notifications set up. Testing does not: its settings carry no "notifications" part.
+bool backendHasPush(String amplifyConfig) {
+  try {
+    final settings = jsonDecode(amplifyConfig);
+    return settings is Map && settings['notifications'] != null;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<void> configureAmplify() async {
   try {
     final auth = AmplifyAuthCognito();
@@ -17,16 +29,17 @@ Future<void> configureAmplify() async {
       options: APIPluginOptions(modelProvider: ModelProvider.instance),
     );
     final storage = AmplifyStorageS3();
-    if (!kIsWeb) {
-      final notifications = AmplifyPushNotificationsPinpoint();
-      await Amplify.addPlugins([auth, api, storage, notifications]);
-    } else {
-      await Amplify.addPlugins([auth, api, storage]);
-    }
     await outputs.loadLibrary();
-    await Amplify.configure(outputs.amplifyConfig);
+    final config = outputs.amplifyConfig;
+    // The push plugin is added only where the backend has push. Added without its settings, Amplify.configure throws
+    // a ConfigurationError, which is an Error and not an Exception: it used to escape this function and stop main()
+    // before the first screen, so the iPhone app opened to a blank page against a backend without push (testing).
+    final push = !kIsWeb && backendHasPush(config);
+    await Amplify.addPlugins([auth, api, storage, if (push) AmplifyPushNotificationsPinpoint()]);
+    await Amplify.configure(config);
     safePrint('Successfully configured');
-  } on Exception catch (e) {
+  } catch (e) {
+    // Everything, Errors included: a start-up that cannot reach its backend must still show a screen.
     safePrint('Error configuring Amplify: $e');
   }
 }

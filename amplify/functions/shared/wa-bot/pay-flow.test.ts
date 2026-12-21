@@ -113,3 +113,10 @@ test('delivery in chat: a price that ran out is said in the app’s words and th
   const empty = await payStep('p_addr', draft, '12 Allen Avenue, Ikeja, Lagos', undefined, 'buyer', '+2348030000009', none.d);
   assert.equal(empty.next?.step, 'p_addr'); assert.match(empty.replies[0].text, /^No courier gave a price to that address just now\./);
 });
+
+test('a refusal that is only a code is never shown to the customer as it is', async () => {
+  const { d } = deps({ join: async () => { throw new Error('NOT_FOUND|NOT_FOUND'); } });
+  const out = await payInChat('buyer', '7Q2K-ABCD', d);
+  assert.match(out.replies[0].text, /^That didn’t go through just now\. Nothing was charged\./);
+  assert.doesNotMatch(out.replies[0].text, /NOT_FOUND/);
+});

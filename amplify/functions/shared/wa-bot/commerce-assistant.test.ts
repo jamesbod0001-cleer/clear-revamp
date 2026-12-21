@@ -79,7 +79,7 @@ test('public paused shop, private commands for unknown buyer, exact authorizatio
   const good=await f.run('TRACK TEST-0001','buyer-a');
   assert.match(good.text,/In transit/);assert.match(good.text,/2026-12-15T08:00:00/);
   assert.doesNotMatch(good.text,/evil.example|08061232210|private/);
-  assert.match((await f.run('STATUS TEST-0001','seller-a')).text,/Paid · held by Cleer/);
+  assert.match((await f.run('STATUS TEST-0001','seller-a')).text,/Paid · held safely/);
   f.db.models.Shipment.get=async()=>({data:{...shipment,buyerId:'buyer-b'}});
   assert.match((await f.run('TRACK TEST-0001','buyer-a')).text,/couldn’t check/);
 });
@@ -96,7 +96,7 @@ test('seller reports, low stock and open payment links only use their own record
 test('seller promotion and follow-up drafts are read-only and use actual links, not model claims',async()=>{
   const f=fixture();f.d.tone=async()=> 'friendly';
   const p=await f.run('DRAFT PROMO leather bag','seller-a');
-  assert.match(p.text,/Hi! Take a look at Leather bag · ₦30,000/);assert.match(p.text,/not sent/);
+  assert.match(p.text,/“Hi! Leather bag, ₦30,000 is in stock now\. Order here and pay safely through Cleer: https:\/\/testing\.cleerpayments\.com\/s\/bella-fashion\?listing=bag-1”/);assert.match(p.text,/Nothing is posted until you share it yourself/);assert.equal(p.session?.step,'promo_draft');
   assert.match((await f.run('DRAFT PROMO phone','seller-a')).text,/unique item/);
   assert.match((await f.run('FOLLOW UP TEST-0002','seller-b')).text,/couldn’t find/);
   assert.match((await f.run('FOLLOW UP TEST-0001','seller-a')).text,/not waiting/);

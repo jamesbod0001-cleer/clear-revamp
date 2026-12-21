@@ -7,7 +7,7 @@
 
 export const GENERAL_PREVIEW = {
   title: 'Cleer · held safely until delivery',
-  description: 'Pay or get paid safely. Cleer holds the money until the item or job is delivered.',
+  description: 'Pay or get paid safely. The money is held safely until the item or job is delivered.',
 };
 
 const CLOSED = ['DRAFT', 'CANCELLED', 'REJECTED', 'RELEASED', 'PROCESSING_RELEASE'];
@@ -34,8 +34,8 @@ export function dealPreview(agreement: any, creatorFirstName: unknown, now = Dat
   // The creator is the buyer (the sender) when they made it to pay; otherwise the seller asking to be paid.
   const creatorPays = agreement.initiatorId && agreement.initiatorId === agreement.senderId;
   return creatorPays
-    ? { title: `${name} wants to pay you through Cleer`, description: 'Held safely by Cleer until delivery. Open the link to see the deal and accept.' }
-    : { title: `${name} asked you to pay through Cleer`, description: 'Your money is held safely by Cleer until you have what you paid for. Open the link to see the deal.' };
+    ? { title: `${name} wants to pay you through Cleer`, description: 'Held safely until delivery. Open the link to see the deal and accept.' }
+    : { title: `${name} asked you to pay through Cleer`, description: 'Your money is held safely until you have what you paid for. Open the link to see the deal.' };
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -126,7 +126,7 @@ test('Pay shows what the checkout will collect: the amount plus the buyer’s sh
   await h.say('', 'wa_act:pay:deal-0001-aaaa');
   const text = h.sent[0].text;
   // WA-Chat-Pay: title, the deal, held by Cleer, then "Pay securely:" with the total the checkout collects.
-  assert.match(text, /^\*Pay safely into Cleer\*\nPay for deal \*ABCD-1234\*\nYour payment is held by Cleer, not sent to the seller, until you confirm delivery\./);
+  assert.match(text, /^\*Pay safely through Cleer\*\nPay for deal \*ABCD-1234\*\nYour payment is held safely, not sent to the seller, until you confirm delivery\./);
   assert.match(text, /\*Pay securely:\*\nPay ₦455,000 on Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay$/);
   const sellerPays = harness({ deal: async () => deal({ feeBearer: 'RECIPIENT' }) });
   await sellerPays.say('', 'wa_act:pay:deal-0001-aaaa');
@@ -459,7 +459,7 @@ const cardOf = (url: string) => parseCardPath(new URL(url).pathname, CARD_KEY);
 test('deal cards carry the deal’s amount and step, signed so only Cleer’s own cards are drawn', async () => {
   const pay = harness({ mediaBase: CARDS, cardKey: CARD_KEY });
   await pay.say('', 'wa_act:pay:deal-0001-aaaa');
-  assert.match(pay.sent[0].interactive.url, /^https:\/\/testing\.cleerpayments\.com\/wa\/card\/c1-pay-450000-[A-Za-z0-9_-]{22}\.png$/);
+  assert.match(pay.sent[0].interactive.url, /^https:\/\/testing\.cleerpayments\.com\/wa\/card\/c2-pay-450000-[A-Za-z0-9_-]{22}\.png$/);
   assert.deepEqual(cardOf(pay.sent[0].interactive.url), { stage: 'pay', amount: 450000 });
   const ready = deal({ status: 'READY_FOR_RELEASE', amount: 1250000 });
   const release = harness({ mediaBase: CARDS, cardKey: CARD_KEY, deal: async () => ready, deals: async () => [ready] });
@@ -706,7 +706,7 @@ test('with the PIN page on, Confirm & release sends a one-time /w/pin link bound
   await h.say('', `wa_act:release:${ready.id}`);
   const text = h.sent.at(-1).text;
   assert.match(text, /release \*₦450,000\*/);
-  const token = /\/w\/pin\/([A-Za-z0-9_-]{24})\b/.exec(text)?.[1];
+  const token = /\/w\/pin\/([A-Za-z0-9_-]{24})(?![A-Za-z0-9_-])/.exec(text)?.[1];
   assert.ok(token, text);
   assert.doesNotMatch(text, /agreements\/details/, 'no sign-in page for chat customers');
   assert.deepEqual(await h.store.pinToken(token!), { number: NUMBER, userId: USER, action: 'release', dealId: ready.id, tries: 0 });

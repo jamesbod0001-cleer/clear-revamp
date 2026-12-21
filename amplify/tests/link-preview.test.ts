@@ -8,7 +8,7 @@ const open = { id: 'a', status: 'AWAITING_RECIPIENT', initiatorId: 'tunde', send
 test('WA-Share: a buyer’s link names them by first name and says the money is held; no amount, no item, no surname', () => {
   const p = dealPreview(open, 'Tunde Adeyemi');
   assert.equal(p.title, 'Tunde wants to pay you through Cleer');
-  assert.match(p.description, /Held safely by Cleer until delivery/);
+  assert.match(p.description, /Held safely until delivery/);
   const all = p.title + p.description;
   assert.doesNotMatch(all, /450|₦|iPhone|Adeyemi/);
 });
@@ -16,7 +16,7 @@ test('WA-Share: a buyer’s link names them by first name and says the money is 
 test('a seller’s request names the seller and says the buyer’s money is held', () => {
   const p = dealPreview({ ...open, initiatorId: 'adaeze', senderId: null, recipientId: 'adaeze' }, 'Adaeze');
   assert.equal(p.title, 'Adaeze asked you to pay through Cleer');
-  assert.match(p.description, /held safely by Cleer until you have what you paid for/);
+  assert.match(p.description, /held safely until you have what you paid for/);
 });
 
 test('closed, revoked, expired or nameless deals get the general preview', () => {

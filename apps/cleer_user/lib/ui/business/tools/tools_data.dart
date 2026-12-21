@@ -760,15 +760,6 @@ final promoData = <BizMode, PromoData>{
 };
 
 /// Hub: tool key, name, sub, icon.
-/// The hub's sections, in order, with the tools under each. A tool shows only when the business type has it.
-const toolGroups = <(String, List<String>)>[
-  ('sell', ['store', 'import', 'voice', 'pre', 'booking', 'stock', 'promote']),
-  ('paid', ['today', 'paid', 'split', 'plans', 'quote', 'supplier', 'crypto']),
-  ('customers', ['customers', 'bring', 'warn']),
-  ('delivery', ['delivery', 'track', 'deliver', 'job']),
-  ('records', ['books', 'statement', 'staff']),
-];
-
 const toolDefs = <String, (String, String, IconData)>{
   'import': (
     'Import products',
@@ -869,25 +860,25 @@ const toolDefs = <String, (String, String, IconData)>{
 const modeDefs = <BizMode, (String, String, String, String)>{
   BizMode.products: (
     'Products',
-    'store today paid customers bring promote supplier pre voice warn stock delivery track split crypto books statement staff',
+    'today stock customers promote supplier pre voice warn delivery track split crypto books statement staff paid bring store',
     'Adaeze',
     'AS',
   ),
   BizMode.services: (
     'Services',
-    'store today paid booking plans customers bring promote quote warn split crypto books statement staff',
+    'today booking plans customers promote quote warn split crypto books statement staff paid bring store',
     'Ife · Glam by Ife',
     'IF',
   ),
   BizMode.contractors: (
     'Contractors',
-    'store today paid quote job plans customers bring supplier split crypto books statement staff',
+    'today quote job plans customers supplier split crypto books statement staff paid bring store',
     'Kola · Kola Builds',
     'KB',
   ),
   BizMode.freelance: (
     'Freelance & gigs',
-    'store today paid quote deliver plans customers bring promote split crypto warn books statement',
+    'today quote deliver plans customers promote split crypto warn books statement paid bring store',
     'Tobi · Tobi Designs',
     'TD',
   ),
