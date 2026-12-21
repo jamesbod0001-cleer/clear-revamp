@@ -25,10 +25,11 @@ export const growthAction = defineFunction({
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
     ...only('MESSAGING_SMS_URL', process.env.MESSAGING_SMS_URL),
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
-    FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
-    FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
-    FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
-    FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
+    // Only the pair for this environment's mode (the handler picks by AMPLIFY_DATA_BUSINESS_ENV), as whatsapp-assistant
+    // does: carrying both pushed this function past Lambda's 4 KB settings cap on the testing deploy of 21 Dec 2026.
+    ...(resolveBusinessEnv() === 'prod'
+      ? { FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'), FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET') }
+      : { FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'), FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET') }),
     PUBLIC_WEB_BASE: deploymentPublicWebBase(),
     // v6-actions.ts reads these as empty when they are not set, and names the account 'Cleer Verify' by default.
     ...only('BANK_CHECK_ACCOUNT_NUMBER', process.env.BANK_CHECK_ACCOUNT_NUMBER),
