@@ -58,6 +58,7 @@ void main() {
       growthRepositoryProvider.overrideWithValue(_Growth()),
       deliveryRepositoryProvider.overrideWithValue(couriers),
     ]);
+    await openAllTools(tester);
     await tester.pump(const Duration(milliseconds: 300));
     final tile = find.text('Delivery prices');
     await tester.ensureVisible(tile);

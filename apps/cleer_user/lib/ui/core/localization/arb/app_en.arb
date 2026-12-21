@@ -16861,7 +16861,7 @@
   "noteShop": "This is your shop. Add products and share your link so buyers can pay you safely.",
   "noteGrow": "Ways to get more buyers: see what sells, remind people who nearly bought, share your products, run offers and boost an item.",
   "noteEditShop": "Change your shop's picture, name and area. Buyers see these when they find you.",
-  "noteTools": "Everything for running your business, grouped by what you want to do.",
+  "noteTools": "Your everyday tools first. Tap More tools for the rest, when you need them.",
   "noteAuto": "Autopilot does the routine work for you. Turn each rule on or off here.",
   "noteToday": "What happened in your business today, and what is waiting for you.",
   "noteCustomers": "Everyone who has bought from you, so you can sell to them again.",
@@ -16915,6 +16915,36 @@
   "@avaCallTimeUp": {
     "placeholders": {
       "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "profSelling": "Selling",
+  "profSellOnWhatsApp": "Sell on WhatsApp",
+  "profSellOnWhatsAppSub": "Sell and get paid in one chat · no monthly fee",
+  "profNewTag": "NEW",
+  "profBizToolsCard": "Business tools",
+  "profBizToolsCardSub": "Products, bookings, quotes, stock and payouts",
+  "profAutopilot": "Autopilot",
+  "profAutopilotOn": "Autopilot is on. Cleer sends the reminders and follow-ups for you.",
+  "profAutopilotOff": "Autopilot is off. Cleer won’t send reminders or follow-ups for you.",
+  "profAutopilotFailed": "That didn’t save. Check your connection and try again.",
+  "profStartWhatsApp": "Start a deal on WhatsApp",
+  "profStartWhatsAppSub": "Chat with Cleer, no app needed",
+  "toolsMore": "More tools",
+  "toolsMoreSub": "{count} more, when you need them",
+  "toolsFewer": "Show fewer",
+  "profGroupItems": "{count, plural, =1{1 item} other{{count} items}}",
+  "@profGroupItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@toolsMoreSub": {
+    "placeholders": {
+      "count": {
         "type": "int"
       }
     }

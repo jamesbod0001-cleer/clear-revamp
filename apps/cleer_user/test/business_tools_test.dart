@@ -28,6 +28,7 @@ void main() {
     expect(find.text('Business tools'), findsOneWidget);
     expect(find.text('Autopilot is on'), findsOneWidget);
     expect(find.text('A gown sold, packed, delivered and paid while you slept'), findsOneWidget);
+    await openAllTools(tester);
     expect(find.text('My storefront'), findsOneWidget);
     for (final k in modeDefs[BizMode.products]!.$2.split(' ')) {
       expect(find.text(toolDefs[k]!.$1), findsOneWidget, reason: k);
@@ -44,44 +45,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('every tool on any business type sits under one hub heading', () {
-    final grouped = [for (final g in toolGroups) ...g.$2];
-    expect(grouped.toSet().length, grouped.length, reason: 'a tool is listed under two headings');
-    for (final m in BizMode.values) {
-      for (final k in modeDefs[m]!.$2.split(' ')) {
-        expect(grouped, contains(k), reason: '$k has no heading');
-      }
+  testWidgets('hub: three tools first as in the prototype; More tools opens the rest, Show fewer folds them', (tester) async {
+    await _open(tester, const BusinessToolsScreen(), size: const Size(390, 2600));
+    final keys = modeDefs[BizMode.products]!.$2.split(' ');
+    expect(keys.take(3), ['today', 'stock', 'customers'], reason: 'the prototype\'s first three for Products');
+    for (final k in keys.take(3)) {
+      expect(find.text(toolDefs[k]!.$1), findsOneWidget, reason: k);
     }
-    for (final k in grouped) {
-      expect(toolDefs.keys, contains(k));
-    }
-  });
-
-  testWidgets('hub: Products shows the five headings in order with every tool under its own heading', (tester) async {
-    await pumpScreen(tester, const BusinessToolsScreen(), size: const Size(390, 2600), overrides: [...guestOverrides, localFlagsProvider.overrideWithValue(LocalFlags(read: (_) async => null, write: (_, _) async {}))]);
-    await tester.pump();
-    double top(Finder f) => tester.getTopLeft(f).dy;
-    final heads = [for (final id in ['sell', 'paid', 'customers', 'delivery', 'records']) top(find.byKey(ValueKey('tools-group-$id')))];
-    expect(heads, [...heads]..sort());
-    expect(find.text('Sell'), findsOneWidget);
-    expect(find.text('Get paid'), findsOneWidget);
-    expect(find.text('Records'), findsOneWidget);
-    final shown = modeDefs[BizMode.products]!.$2.split(' ');
-    for (final (i, (_, keys)) in toolGroups.indexed) {
-      for (final k in keys.where(shown.contains)) {
-        final y = top(find.text(toolDefs[k]!.$1));
-        expect(y, greaterThan(heads[i]), reason: k);
-        if (i + 1 < heads.length) expect(y, lessThan(heads[i + 1]), reason: k);
-      }
-    }
-    // Bringing products in needs a signed-in seller, so the preview does not offer it.
-    expect(find.text('Import products'), findsNothing);
-    expect(find.text('Everything for running your business, grouped by what you want to do.'), findsOneWidget);
-    await snap(tester, 'tools_hub_grouped');
+    expect(find.text('Promote'), findsNothing);
+    expect(find.text('More tools'), findsOneWidget);
+    expect(find.text('${keys.length - 3} more, when you need them'), findsOneWidget);
+    await snap(tester, 'tools_hub_folded');
+    await _tap(tester, 'More tools');
+    expect(find.text('Promote'), findsOneWidget);
+    expect(find.text('Show fewer'), findsOneWidget);
+    await _tap(tester, 'Show fewer');
+    expect(find.text('Promote'), findsNothing);
+    // Another business type starts folded again, with its own first three.
+    await _tap(tester, 'Services');
+    expect(find.text('Bookings'), findsOneWidget);
+    expect(find.text('More tools'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('every hub card opens its screen', (tester) async {
     await _open(tester, const BusinessToolsScreen(), size: const Size(390, 2800));
+    await openAllTools(tester);
     const titles = {
       'today': 'While you were away', 'customers': 'Your best week is coming', 'promote': 'Post now', 'supplier': 'Buying stock', 'pre': 'Pre-order',
       'voice': 'Now say what it is', 'warn': 'Orders waiting to ship', 'stock': 'Try it: a buyer pays for a gown', 'delivery': 'From Lekki to', 'track': 'Order #8F2K',

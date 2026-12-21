@@ -20,7 +20,6 @@ import 'package:cleer/ui/auth/log_out/view_model/log_out_view_model.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/domain/providers/referral/referral_provider.dart';
-import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer/domain/providers/trust/trust_history_provider.dart';
 import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
@@ -37,6 +36,8 @@ import 'package:flutter/material.dart';
 import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer/ui/business/tools/real_tools.dart' show realRules, realRuleProvider;
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
@@ -81,7 +82,6 @@ class ProfileScreen extends ConsumerWidget {
     final myRating = myHistory?.rating;
     final myRatings = myHistory?.ratings ?? 0;
     final referral = guest ? null : ref.watch(referralSummaryProvider).value;
-    final links = guest ? null : ref.watch(userPaymentLinksProvider).value;
     final completedDeals = eligibility?.completedCount ?? stats.$1;
     final currentLevel = cleerLevelFor(
       completed: completedDeals,
@@ -228,27 +228,15 @@ class ProfileScreen extends ConsumerWidget {
             () => WalletRoute().push(context),
           ),
           _Item(
-            PhosphorIconsDuotone.sealCheck,
-            tr.sellerBadge,
-            tr.stickersStoryForInstagram,
-            AppColors.brandTint,
-            c.secondary,
+            PhosphorIconsDuotone.whatsappLogo,
+            tr.profStartWhatsApp,
+            tr.profStartWhatsAppSub,
+            c.successLight,
+            c.success,
             () => guestGuard(
               context,
               ref,
-              () => SellerBadgeRoute().push(context),
-            ),
-          ),
-          _Item(
-            PhosphorIconsDuotone.linkSimple,
-            tr.paymentLinks,
-            links == null || links.isEmpty ? tr.forYourWebsiteAds : tr.profileLinksActive(links.where((l) => l.active).length),
-            AppColors.brandTint,
-            c.secondary,
-            () => guestGuard(
-              context,
-              ref,
-              () => PaymentLinksRoute().push(context),
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen())),
             ),
           ),
         ],
@@ -321,10 +309,10 @@ class ProfileScreen extends ConsumerWidget {
         [
           _Item(PhosphorIconsDuotone.bank, tr.trustWhereMoneyIs, tr.profileMoneySub, c.successLight, c.success, () => const WhereMoneyIsRoute().push(context)),
           _Item(PhosphorIconsDuotone.shieldCheck, tr.trustGuarantee, tr.profileGuaranteeSub, c.successLight, c.success, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GuaranteeScreen()))),
-          _Item(PhosphorIconsDuotone.receipt, tr.trustFeesDeadlines, tr.profileFeesSub, AppColors.brandTint, c.secondary, () => const FeesDeadlinesRoute().push(context)),
           _Item(PhosphorIconsDuotone.chartBar, tr.trustNumbers, tr.profileNumbersSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CleerNumbersScreen()))),
-          _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
+          _Item(PhosphorIconsDuotone.receipt, tr.trustFeesDeadlines, tr.profileFeesSub, AppColors.brandTint, c.secondary, () => const FeesDeadlinesRoute().push(context)),
           _Item(PhosphorIconsDuotone.shieldWarning, tr.scamShieldTitle, tr.profileScamShieldSub, c.errorLight, c.error, () => const ScamShieldRoute().push(context)),
+          _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
           _Item(PhosphorIconsDuotone.prohibit, tr.blockedTitle, tr.profileBlockedSub, c.grayComponent, c.grey800, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BlockedPeopleScreen()))),
           _Item(PhosphorIconsDuotone.megaphone, tr.trustMakeComplaint, tr.profileComplaintSub, c.grayComponent, c.grey800, () => const ComplaintRoute().push(context)),
         ],
@@ -332,6 +320,14 @@ class ProfileScreen extends ConsumerWidget {
       (
         tr.preferencesSection,
         [
+          _Item(
+            PhosphorIconsDuotone.translate,
+            tr.languageLabel,
+            appLanguages.firstWhere((l) => l.$1 == ref.watch(appLanguageProvider)?.languageCode, orElse: () => ('', tr.languagePhone)).$2,
+            AppColors.brandTint,
+            c.secondary,
+            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LanguageSettingsScreen())),
+          ),
           _Item(
             PhosphorIconsDuotone.bellRinging,
             tr.notificationsLabel,
@@ -343,26 +339,6 @@ class ProfileScreen extends ConsumerWidget {
               ref,
               () => ManageNotificationsRoute().push(context),
             ),
-          ),
-          _Item(
-            PhosphorIconsDuotone.whatsappLogo,
-            tr.whatsAppHeroTitle,
-            tr.whatsAppHeroSubtitle,
-            c.successLight,
-            c.success,
-            () => guestGuard(
-              context,
-              ref,
-              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen())),
-            ),
-          ),
-          _Item(
-            PhosphorIconsDuotone.translate,
-            tr.languageLabel,
-            appLanguages.firstWhere((l) => l.$1 == ref.watch(appLanguageProvider)?.languageCode, orElse: () => ('', tr.languagePhone)).$2,
-            AppColors.brandTint,
-            c.secondary,
-            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LanguageSettingsScreen())),
           ),
           _Item(
             PhosphorIconsDuotone.receipt,
@@ -432,6 +408,7 @@ class ProfileScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
+                  // Prototype v2: "Profile" with My storefront beside it. Business tools sits under Selling, below.
                   Row(
                     children: [
                       Expanded(
@@ -440,38 +417,15 @@ class ProfileScreen extends ConsumerWidget {
                           style: context.typo.headlineSmall,
                         ),
                       ),
+                      _Pill(
+                        key: const ValueKey('profile-my-storefront'),
+                        label: tr.myStorefront,
+                        icon: PhosphorIconsBold.storefront,
+                        onTap: () => StorefrontRoute().push(context),
+                      ),
                     ],
                   ),
                   const Gap(14),
-                  Material(
-                    color: AppColors.brandTint,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.brandLine)),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => const BusinessToolsRoute().push(context),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
-                            child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: AppColors.secondary)),
-                          ),
-                          const Gap(12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(tr.profileBusinessTools, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.secondary)),
-                              const Gap(2),
-                              Text(tr.profileBusinessToolsSub, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
-                            ]),
-                          ),
-                          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.brandDeep),
-                        ]),
-                      ),
-                    ),
-                  ),
-                  const Gap(16),
                   if (legacyGate) ...[LegacyNinBanner(firstTime: isNew && idRequired), const Gap(16)],
                   Container(
                     decoration: HeroCard.decoration(radius: 20),
@@ -862,11 +816,14 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  for (final g in groups) ...[
-                    const Gap(22),
-                    Text(g.$1, style: context.typo.titleSmall),
+                  const Gap(22),
+                  Text(tr.profSelling, style: context.typo.titleSmall),
+                  const Gap(12),
+                  _Selling(guest: guest),
+                  // Prototype v2: each group folded, with how many items it holds.
+                  for (final (i, g) in groups.indexed) ...[
                     const Gap(12),
-                    _Card(children: [for (final m in g.$2) _MenuRow(item: m)]),
+                    _FoldGroup(key: ValueKey('profile-group-$i'), title: g.$1, items: g.$2),
                   ],
                   const Gap(22),
                   SizedBox(
@@ -1077,12 +1034,15 @@ class _Stat extends StatelessWidget {
 
 class _Pill extends StatelessWidget {
   const _Pill({
+    super.key,
     required this.label,
     this.dark = false,
+    this.icon,
     required this.onTap,
   });
   final String label;
   final bool dark;
+  final PhosphorIconData? icon;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -1100,6 +1060,10 @@ class _Pill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (icon != null) ...[
+                PhosphorIcon(icon!, size: 16, color: dark ? c.secondary : AppColors.brandDeep),
+                const Gap(6),
+              ],
               Text(
                 label,
                 style: context.typo.labelMedium.copyWith(
@@ -1109,6 +1073,169 @@ class _Pill extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Profile → Selling (prototype v2): sell on WhatsApp, and Business tools with its Autopilot switch.
+/// The switch turns every Autopilot rule on or off together; the rules one by one are on the Autopilot screen.
+class _Selling extends HookConsumerWidget {
+  const _Selling({required this.guest});
+  final bool guest;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.color;
+    final rules = guest ? const <(String, String, String, String)>[] : realRules();
+    final states = [for (final r in rules) ref.watch(realRuleProvider(r.$1))];
+    final on = guest || states.any((s) => s.value == true);
+    final saving = useState(false);
+    Future<void> setAll(bool v) async {
+      if (guest) {
+        guestGuard(context, ref, () {});
+        return;
+      }
+      saving.value = true;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      try {
+        for (final (i, r) in rules.indexed) {
+          if (states[i].value != v) await runGrowth(ref.read(growthRepositoryProvider), r.$2, {'enabled': v});
+        }
+        messenger?.showSnackBar(SnackBar(content: Text(v ? tr.profAutopilotOn : tr.profAutopilotOff)));
+      } catch (_) {
+        messenger?.showSnackBar(SnackBar(content: Text(tr.profAutopilotFailed)));
+      } finally {
+        if (context.mounted) {
+          for (final r in rules) {
+            ref.invalidate(realRuleProvider(r.$1));
+          }
+          saving.value = false;
+        }
+      }
+    }
+
+    Widget card({required Key key, required Color bg, required Color line, required Widget icon, required Widget title, required String sub, required Widget end, required VoidCallback onTap}) => Material(
+      key: key,
+      color: bg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            icon,
+            const Gap(12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              title,
+              const Gap(2),
+              Text(sub, style: context.typo.bodySmall.copyWith(color: c.grey600, height: 1.35)),
+            ])),
+            const Gap(8),
+            end,
+          ]),
+        ),
+      ),
+    );
+    Widget square(Color bg, PhosphorIconData i, Color fg) => Container(
+      width: 44, height: 44,
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Center(child: PhosphorIcon(i, size: 22, color: fg)),
+    );
+
+    return Column(children: [
+      card(
+        key: const ValueKey('profile-sell-whatsapp'),
+        bg: c.successLight,
+        line: AppColors.greenSoft,
+        icon: square(AppColors.primary, PhosphorIconsFill.whatsappLogo, AppColors.secondary),
+        title: Row(children: [
+          Flexible(child: Text(tr.profSellOnWhatsApp, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600))),
+          const Gap(8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(6)),
+            child: Text(tr.profNewTag, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+          ),
+        ]),
+        sub: tr.profSellOnWhatsAppSub,
+        end: PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: c.grey600),
+        onTap: () => guestGuard(context, ref, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen()))),
+      ),
+      const Gap(12),
+      card(
+        key: const ValueKey('profile-business-tools'),
+        bg: c.white,
+        line: c.outline,
+        icon: square(AppColors.brandTint, PhosphorIconsFill.briefcase, AppColors.secondary),
+        title: Text(tr.profBizToolsCard, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+        sub: tr.profBizToolsCardSub,
+        end: Container(
+          padding: const EdgeInsets.only(left: 10),
+          decoration: BoxDecoration(color: c.grayComponent, borderRadius: BorderRadius.circular(12)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr.profAutopilot, style: context.typo.labelMedium),
+            saving.value
+                ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+                : Switch.adaptive(
+                    key: const ValueKey('profile-autopilot-switch'),
+                    value: on,
+                    onChanged: setAll,
+                    activeTrackColor: AppColors.brandDeep,
+                  ),
+          ]),
+        ),
+        onTap: () => const BusinessToolsRoute().push(context),
+      ),
+    ]);
+  }
+}
+
+/// A Profile group, folded until tapped, with how many items it holds (prototype v2).
+class _FoldGroup extends StatefulWidget {
+  const _FoldGroup({super.key, required this.title, required this.items});
+  final String title;
+  final List<_Item> items;
+  @override
+  State<_FoldGroup> createState() => _FoldGroupState();
+}
+
+class _FoldGroupState extends State<_FoldGroup> {
+  bool open = false;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.color;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.outline),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(children: [
+          InkWell(
+            onTap: () => setState(() => open = !open),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+              child: Row(children: [
+                Expanded(child: Text(widget.title, style: context.typo.titleSmall)),
+                Text(tr.profGroupItems(widget.items.length), style: context.typo.bodySmall.copyWith(color: c.grey600)),
+                const Gap(8),
+                AnimatedRotation(
+                  turns: open ? .5 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: PhosphorIcon(PhosphorIconsBold.caretDown, size: 16, color: c.grey600),
+                ),
+              ]),
+            ),
+          ),
+          if (open)
+            for (final m in widget.items) ...[
+              Divider(height: 1, color: c.grayComponent),
+              _MenuRow(item: m),
+            ],
+        ]),
       ),
     );
   }

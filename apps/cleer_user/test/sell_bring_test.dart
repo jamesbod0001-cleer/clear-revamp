@@ -134,6 +134,7 @@ void main() {
 
   testWidgets('the Business tools hub opens Bring your customers', (tester) async {
     await pumpScreen(tester, const BusinessToolsScreen(), size: _tall, overrides: _guest);
+    await openAllTools(tester);
     await _tap(tester, find.text('Bring your customers'));
     expect(find.byKey(const Key('bring-progress')), findsOneWidget);
   });

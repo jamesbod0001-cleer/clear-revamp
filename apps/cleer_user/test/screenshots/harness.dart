@@ -86,3 +86,26 @@ Future<void> snap(WidgetTester tester, String name) async {
   final bytes = await tester.runAsync(() => image!.toByteData(format: ui.ImageByteFormat.png));
   File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
 }
+
+/// Business tools shows three tools and More tools (prototype v2). Opens the rest, when there are more.
+Future<void> openAllTools(WidgetTester tester) async {
+  final more = find.byKey(const ValueKey('tools-more'));
+  if (more.evaluate().isEmpty) return;
+  await tester.ensureVisible(more);
+  await tester.pump();
+  await tester.tap(more);
+  await tester.pump();
+}
+
+/// Profile's groups are folded (prototype v2). Opens every one.
+Future<void> openProfileGroups(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    final g = find.byKey(ValueKey('profile-group-$i'));
+    if (g.evaluate().isEmpty) break;
+    final head = find.descendant(of: g, matching: find.byType(InkWell)).first;
+    await tester.ensureVisible(head);
+    await tester.pump();
+    await tester.tap(head);
+    await tester.pump();
+  }
+}

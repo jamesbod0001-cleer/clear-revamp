@@ -86,6 +86,7 @@ void main() {
 
   testWidgets('a new user with no completed deals has no level on Profile, Levels and Home alike; one completed deal is Bronze', (tester) async {
     await pumpScreen(tester, const ProfileScreen(), size: const Size(390, 2600), overrides: _signedIn());
+    await openProfileGroups(tester);
     expect(find.text('No level yet · 1 transaction to Bronze'), findsOneWidget, reason: 'Profile Cleer Levels line');
     expect(find.text(tr.theMoreYouTradeSafely), findsNothing);
     expect(cleerLevelOf(_noDeals, KycTier.phone), isNull, reason: 'Home and the Levels route use this');

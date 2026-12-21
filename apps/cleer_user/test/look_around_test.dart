@@ -23,7 +23,35 @@ void main() {
     expect(find.text('Bank linked'), findsOneWidget);
     expect(find.text('No payout bank'), findsNothing);
     expect(find.text('GTBank ••••4821'), findsOneWidget);
+    await openProfileGroups(tester);
     expect(find.text('Sign up to manage devices'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Profile is laid out like the prototype: My storefront, Selling, then folded groups', (tester) async {
+    await pumpScreen(tester, const ProfileScreen(), size: const Size(390, 3000), overrides: guestOverrides);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('profile-my-storefront')), findsOneWidget);
+    expect(find.text('My storefront'), findsOneWidget);
+    expect(find.text('Selling'), findsOneWidget);
+    expect(find.text('Sell on WhatsApp'), findsOneWidget);
+    expect(find.text('Business tools'), findsOneWidget);
+    expect(find.text('Autopilot'), findsOneWidget);
+    // The banner that sat above the name card is gone: Business tools is under Selling.
+    expect(find.text('Business tools · Autopilot'), findsNothing);
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    expect(top(find.text('Selling')), greaterThan(top(find.text('GTBank ••••4821'))));
+    // Folded, with how many items each holds; the rows show only when opened.
+    expect(find.text('Grow with Cleer'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('profile-group-0')), matching: find.text('4 items')), findsOneWidget);
+    expect(find.text('Refer & earn'), findsNothing);
+    await snap(tester, 'profile_proto_layout');
+    await openProfileGroups(tester);
+    expect(find.text('Refer & earn'), findsOneWidget);
+    expect(find.text('Start a deal on WhatsApp'), findsOneWidget);
+    // Not on the profile page (CEO): they live on Home, the storefront and Bring buyers back.
+    expect(find.text('Seller badge'), findsNothing);
+    expect(find.text('Payment links'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

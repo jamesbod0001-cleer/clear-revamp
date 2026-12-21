@@ -29,6 +29,7 @@ import 'package:cleer/ui/business/tools/staff_tools.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
 import 'package:cleer/ui/service/service_tools.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 
 export 'package:cleer/ui/business/tools/biz_mode.dart';
 
@@ -147,12 +148,14 @@ void _openRealTool(BuildContext context, String key) {
   if (screen != null) _openTool(context, MaterialPageRoute<void>(builder: (_) => screen!));
 }
 
-/// Profile → Business tools. Laid out like the prototype's hub: greeting, business type, Autopilot, tool grid.
-class BusinessToolsScreen extends ConsumerWidget {
+/// Profile → Business tools. Laid out like the prototype's hub: greeting, business type, Autopilot, then the three
+/// everyday tools for the business type and More tools, which opens the rest in the same grid.
+class BusinessToolsScreen extends HookConsumerWidget {
   const BusinessToolsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final allTools = useState(false);
     final mode = ref.watch(bizModeProvider);
     final def = modeDefs[mode]!;
     final flow = autoFlows[mode]!;
@@ -166,17 +169,21 @@ class BusinessToolsScreen extends ConsumerWidget {
     final hour = DateTime.now().hour;
     final part = hour < 12 ? 'morning' : (hour < 17 ? 'afternoon' : 'evening');
     final guest = ref.watch(guestModeProvider);
-    final shown = {
+    final shown = [
       ...def.$2.split(' ').where((k) => guest || realToolKeys.contains(k)),
       // Bringing products in from other apps is for signed-in sellers of goods.
       if (!guest && mode == BizMode.products) 'import',
-    };
-    final grouped = {for (final g in toolGroups) ...g.$2};
-    final groups = [
-      for (final (id, keys) in toolGroups) (id, [for (final k in keys) if (shown.contains(k)) k]),
-      // A tool no section names yet still shows, at the end.
-      ('', [for (final k in shown) if (!grouped.contains(k)) k]),
-    ].where((g) => g.$2.isNotEmpty).toList();
+    ];
+    // Prototype v2: three tools, then More tools; opened, every tool and Show fewer.
+    const firstTools = 3;
+    final folded = !allTools.value && shown.length > firstTools + 1;
+    final cards = <Widget>[
+      for (final k in folded ? shown.take(firstTools) : shown) _ToolCard(toolKey: k, guest: guest),
+      if (folded)
+        _MoreCard(key: const ValueKey('tools-more'), title: tr.toolsMore, sub: tr.toolsMoreSub(shown.length - firstTools), icon: PhosphorIconsBold.dotsThreeCircle, onTap: () => allTools.value = true)
+      else if (shown.length > firstTools + 1)
+        _MoreCard(key: const ValueKey('tools-fewer'), title: tr.toolsFewer, sub: '', icon: PhosphorIconsBold.caretUp, onTap: () => allTools.value = false),
+    ];
     final rules = [
       if (!guest)
         for (final rule in realRules()) ref.watch(realRuleProvider(rule.$1)),
@@ -244,9 +251,10 @@ class BusinessToolsScreen extends ConsumerWidget {
                 PPills(
                   labels: [for (final m in BizMode.values) modeDefs[m]!.$1],
                   index: mode.index,
-                  onPick: (i) => ref
-                      .read(bizModeProvider.notifier)
-                      .choose(BizMode.values[i]),
+                  onPick: (i) {
+                    allTools.value = false;
+                    ref.read(bizModeProvider.notifier).choose(BizMode.values[i]);
+                  },
                 ),
                 const SizedBox(height: 16),
                 if (mode == BizMode.services || mode == BizMode.contractors) const ServiceSetupCard(),
@@ -300,41 +308,20 @@ class BusinessToolsScreen extends ConsumerWidget {
                   ),
                 )),
                 const SizedBox(height: 16),
-                for (final (id, keys) in groups) ...[
-                  if (id.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      switch (id) { 'sell' => tr.toolsGroupSell, 'paid' => tr.toolsGroupPaid, 'customers' => tr.toolsGroupCustomers, 'delivery' => tr.toolsGroupDelivery, _ => tr.toolsGroupRecords },
-                      key: ValueKey('tools-group-$id'),
-                      style: pt(17, w: w6, c: PC.navy, ls: -.01),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      switch (id) { 'sell' => tr.toolsGroupSellSub, 'paid' => tr.toolsGroupPaidSub, 'customers' => tr.toolsGroupCustomersSub, 'delivery' => tr.toolsGroupDeliverySub, _ => tr.toolsGroupRecordsSub },
-                      style: pt(13, c: PC.slate, h: 1.35),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                for (var i = 0; i < keys.length; i += 2)
+                for (var i = 0; i < cards.length; i += 2)
                   Padding(
                     padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
                     child: IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(child: _ToolCard(toolKey: keys[i], guest: guest)),
+                          Expanded(child: cards[i]),
                           const SizedBox(width: 10),
-                          Expanded(
-                            child: i + 1 < keys.length
-                                ? _ToolCard(toolKey: keys[i + 1], guest: guest)
-                                : const SizedBox.shrink(),
-                          ),
+                          Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox.shrink()),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
               ],
             ),
           ),
@@ -349,6 +336,40 @@ const realToolSubtitles = {
   'supplier': 'Pay when the stock arrives',
   'books': 'Sales, expenses, profit',
 };
+
+/// More tools / Show fewer: a tile like the tools, without a tool behind it.
+class _MoreCard extends StatelessWidget {
+  const _MoreCard({super.key, required this.title, required this.sub, required this.icon, required this.onTap});
+  final String title, sub;
+  final IconData icon;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: PC.line)),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 118),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: PC.brandTint, borderRadius: BorderRadius.circular(11)),
+              child: Center(child: PhosphorIcon(icon, size: 21, color: PC.brand)),
+            ),
+            const SizedBox(height: 10),
+            Text(title, style: pt(14, w: w6, c: PC.navy, h: 1.25)),
+            if (sub.isNotEmpty) ...[const SizedBox(height: 10), Text(sub, style: pt(12, c: PC.slate, h: 1.35))],
+          ]),
+        ),
+      ),
+    ),
+  );
+}
 
 class _ToolCard extends StatelessWidget {
   const _ToolCard({required this.toolKey, required this.guest});
