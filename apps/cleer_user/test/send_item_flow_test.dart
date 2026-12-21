@@ -29,6 +29,18 @@ void main() {
     expect(courierStepNow(ShipmentStatus.confirmed), CourierStep.paid);
   });
 
+  test('the seller’s own rider, step by step: pack, rider comes, pickup code, on the way, buyer’s code, paid', () {
+    DeliveryEvent e(String type, int min) => DeliveryEvent(id: type, type: type, source: 'TEST', occurredAt: DateTime(2026, 12, 21, 9, min));
+    expect(riderStepNow(ShipmentStatus.booked, const []), RiderStep.pack);
+    expect(riderStepNow(ShipmentStatus.booked, [e('PACKING_PHOTO', 20)]), RiderStep.riderComes);
+    expect(riderStepNow(ShipmentStatus.booked, [e('PACKING_PHOTO', 20), e('RIDER_AT_PICKUP', 38)]), RiderStep.pickupCode);
+    expect(riderStepNow(ShipmentStatus.pickedUp, [e('PICKED_UP', 41)]), RiderStep.onTheWay);
+    expect(riderStepNow(ShipmentStatus.outForDelivery, [e('AT_DOOR', 50)]), RiderStep.buyerCode);
+    // Couldn't deliver after reaching the door: back to "on the way" (the banner says it is returning).
+    expect(riderStepNow(ShipmentStatus.outForDelivery, [e('AT_DOOR', 50), e('NOT_DELIVERED', 55)]), RiderStep.onTheWay);
+    expect(riderStepNow(ShipmentStatus.delivered, const []), RiderStep.paid);
+  });
+
   testWidgets('seller, pickup booked: every step to being paid, the booking, and the test courier’s next step', (tester) async {
     final state = DeliveryState(
       shipment: _courier(ShipmentStatus.booked), actions: const {'get', 'reportIssue', 'cancel', 'practiceStep'}, agreementStatus: 'IN_PROGRESS',

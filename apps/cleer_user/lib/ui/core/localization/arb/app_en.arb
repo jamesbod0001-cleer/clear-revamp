@@ -16297,6 +16297,23 @@
     }
   },
   "dlvStepPaidSeller": "You’re paid",
+  "riderStepPack": "Pack it and take a photo",
+  "riderStepPackSub": "Seal the parcel and write {code} on it. The photo proves what you sent.",
+  "@riderStepPackSub": {"placeholders": {"code": {"type": "String"}}},
+  "riderStepPackSubNoCode": "Seal the parcel. The photo proves what you sent.",
+  "riderStepComes": "{rider} comes to you",
+  "@riderStepComes": {"placeholders": {"rider": {"type": "String"}}},
+  "riderStepComesSub": "They get the job by WhatsApp or text, no app needed. You get an alert when they arrive.",
+  "riderStepPickupCode": "Give {rider} the pickup code",
+  "@riderStepPickupCode": {"placeholders": {"rider": {"type": "String"}}},
+  "riderStepPickupCodeSub": "Only when they are holding the parcel. Without it they can’t mark it as picked up.",
+  "riderStepOnTheWay": "On the way to {buyer}",
+  "@riderStepOnTheWay": {"placeholders": {"buyer": {"type": "String"}}},
+  "riderStepOnTheWaySub": "You and the buyer can both follow the trip.",
+  "riderStepBuyerCode": "{buyer} gives their code",
+  "@riderStepBuyerCode": {"placeholders": {"buyer": {"type": "String"}}},
+  "riderStepBuyerCodeSub": "The buyer checks the parcel, then gives the rider their code.",
+  "riderStepPaidSub": "After the buyer’s code and their time to check it, or sooner if they accept.",
   "dlvStepPaidBuyer": "{seller} is paid",
   "@dlvStepPaidBuyer": {
     "placeholders": {
