@@ -139,6 +139,32 @@ test('SHOP shows the menu; a post is drafted, another wording asked for, then ap
   assert.equal(c.sent.at(-1).interactive, undefined);
 });
 
+test('PAUSE AVA: buyers of that shop are sent to the seller; RESUME turns her back on; "add 10" adds to the number left', async () => {
+  const paused = new Set<string>();
+  const shop = { id: 'store-1', ownerId: 'seller', handle: 'tundes-kicks', name: 'Tunde’s Kicks', status: 'LIVE', whatsapp: '+2348031234567' };
+  const writes: any[] = [];
+  const client = { models: {
+    Storefront: { storefrontByHandle: async () => ({ data: [shop] }), storefrontByOwner: async ({ ownerId }: any) => ({ data: ownerId === 'seller' ? [shop] : [] }) },
+    User: { get: async ({ id }: any) => ({ data: { id, kycTier: 'NIN', accountStatus: 'ACTIVE', completedCount: 9 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ ...sneakers, title: 'Canvas low-tops', stock: 5 }] }), get: async () => ({ data: { ...sneakers, title: 'Canvas low-tops', stock: 5 } }) } },
+    graphql: async ({ variables }: any) => { writes.push(variables); return { data: { updateListing: { id: 'l1' } } }; } };
+  const d: CommerceDeps = { client, base: WEB, now: () => NOW, paused: async id => paused.has(id), setPaused: async (id, on) => { on ? paused.add(id) : paused.delete(id); } };
+  const run = (text: string, uid: string, s: WaSession | null = null) => commerceTurn(commerceRequest(text, s)!, uid, d);
+  const menu = await run('SHOP', 'seller');
+  assert.equal((menu.interactive as any).sections[0].options.at(-1).id, 'wa_sh_pause');
+  assert.match((await run('PAUSE AVA', 'seller')).text, /^\*Ava is paused for Tunde’s Kicks\.\*\nBuyers who message Cleer about your shop are told you’ll reply yourself, with your WhatsApp number/);
+  const buyer = await run('Hi Tunde’s Kicks · shop tundes-kicks', 'buyer');
+  assert.match(buyer.text, /^\*Tunde’s Kicks\* is answering buyers themselves right now\.\nMessage them on WhatsApp: https:\/\/wa\.me\/2348031234567/);
+  assert.equal(buyer.items, undefined);
+  assert.equal(((await run('SHOP', 'seller')).interactive as any).sections[0].options.at(-1).id, 'wa_sh_resume');
+  assert.equal((await run('RESUME', 'seller')).text, '*Ava is back on.* She answers buyers about your shop again.');
+  assert.match((await run('Hi Tunde’s Kicks · shop tundes-kicks', 'buyer')).text, /^Hi, I’m Ava/);
+  const ask = await run('add 10 canvas', 'seller');
+  assert.match(ask.text, /In stock: 5 left → \*15 left\*/);
+  assert.match((await run('YES', 'seller', ask.session)).text, /^\*Done\.\* Canvas low-tops: 15 left\./);
+  assert.deepEqual(writes[0].input, { id: 'l1', stock: 15 });
+});
+
 test('the greeting only opens a shop when it names one; ordinary greetings are not shop requests', () => {
   assert.deepEqual(commerceRequest('Hi Tunde’s Kicks · shop tundes-kicks', null), { kind: 'shop', handle: 'tundes-kicks', query: '', greet: true });
   assert.equal(commerceRequest('Hi', null), null);

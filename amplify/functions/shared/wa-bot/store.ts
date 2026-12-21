@@ -113,6 +113,12 @@ export class WaStore {
     else await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WAQUIET#${number}` } }));
   }
   async quiet(number: string) { return !!(await this.get(`WAQUIET#${number}`)); }
+  /** PAUSE AVA (prototype v2, chat 15): Cleer stops answering buyers about this shop until RESUME. */
+  async setAvaPaused(storefrontId: string, on: boolean) {
+    if (on) await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `AVAPAUSE#${storefrontId}`, at: new Date(this.clock()).toISOString() } }));
+    else await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `AVAPAUSE#${storefrontId}` } }));
+  }
+  async avaPaused(storefrontId: string) { return !!(await this.get(`AVAPAUSE#${storefrontId}`)); }
   async unlinkUser(userId: string) {
     const number = await this.linkedNumber(userId);
     if (number) await this.unlinkNumber(number);

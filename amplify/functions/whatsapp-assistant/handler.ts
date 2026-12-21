@@ -534,6 +534,7 @@ function assistantFor() {
       return { title: String(l.title ?? ''), seller: String(publicSeller(seller)?.name ?? seller?.firstName ?? 'the seller'), url: `${webBase()}/p/${l.handle}/${l.slug}?c=code` };
     },
     commerce: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? (request, userId) => commerceTurn(request, userId, {
+      paused: id => store.avaPaused(id), setPaused: (id, on) => store.setAvaPaused(id, on),
       client, base: publicWebBase(), chatNumber: process.env.WHATSAPP_CHAT_NUMBER, rank: async (query, choices) => {
         const bedrock = new AnthropicBedrock({ awsRegion: process.env.AWS_REGION, timeout: 4000, maxRetries: 0 });
         const response = await meteredInference({ model: chooseAiModel('LISTING'), max_tokens: 55,

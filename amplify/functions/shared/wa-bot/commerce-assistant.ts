@@ -14,7 +14,7 @@ type Query = (token?: string) => Promise<Page>;
 export type CommerceRequest =
   | { kind: 'shop'; handle: string; query: string; budget?: number; invalidBudget?: boolean; faq?: 'delivery' | 'returns' | 'hours'; greet?: boolean }
   | { kind: 'status' | 'track' | 'followup'; code: string }
-  | { kind: 'mine' | 'links' | 'stock' | 'help' | 'setup' | 'shopMenu' }
+  | { kind: 'mine' | 'links' | 'stock' | 'help' | 'setup' | 'shopMenu' | 'avaPause' | 'avaResume' }
   | { kind: 'edit'; edit: ShopEdit }
   | { kind: 'editAnswer'; yes: boolean; draft?: Record<string, unknown> }
   | { kind: 'report'; period?: 'today' | 'month' }
@@ -22,7 +22,8 @@ export type CommerceRequest =
 /** items: a shop's products this person may buy in the chat (prototype v2, chat 13). interactive: buttons or a list. */
 export type CommerceReply = { text: string; session: WaSession | null; interactive?: WhatsAppInteractive; items?: { id: string; title: string; price: number }[] };
 export type PromoTone = 'friendly' | 'concise' | 'professional';
-export type CommerceDeps = { client: any; base: string; chatNumber?: string; now?: () => number; tone?: (title: string) => Promise<PromoTone>; rank?: (query: string, choices: { index: number; title: string; price: number | null }[]) => Promise<number[]> };
+/** paused / setPaused: PAUSE AVA and RESUME, kept per shop (store.ts). Without them the shop is always answered. */
+export type CommerceDeps = { paused?: (storefrontId: string) => Promise<boolean>; setPaused?: (storefrontId: string, on: boolean) => Promise<void>; client: any; base: string; chatNumber?: string; now?: () => number; tone?: (title: string) => Promise<PromoTone>; rank?: (query: string, choices: { index: number; title: string; price: number | null }[]) => Promise<number[]> };
 const HANDLE = /^[a-z0-9-]{3,24}$/;
 const CODE = '[A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?';
 const ID = /^[A-Za-z0-9-]{1,100}$/;
@@ -51,6 +52,8 @@ export function commerceRequest(text: string, session: WaSession | null): Commer
     if (/^(no|n|cancel|leave it|stop it)[.!]*$/i.test(t)) return { kind: 'editAnswer', yes: false };
   }
   if (/^(shop|shop menu|my shop menu)[?.!]*$/i.test(t)) return { kind: 'shopMenu' };
+  if (/^pause ava[.!]*$/i.test(t)) return { kind: 'avaPause' };
+  if (/^resume( ava)?[.!]*$/i.test(t)) return { kind: 'avaResume' };
   // The ready-made message on a shop's chat link (shopChatText): "Hi Tunde’s Kicks · shop tundes-kicks".
   const hello = /^(?:hi|hello|hey|good (?:morning|afternoon|evening))\b[^\n]{0,60}?\bshop\s+([a-z0-9-]{3,24})[.!?]*$/i.exec(t);
   if (hello) return { kind: 'shop', handle: hello[1].toLowerCase(), query: '', greet: true };
@@ -162,7 +165,7 @@ const HELP = '*Cleer business assistant*\nSHOP <seller handle> — view only tha
 const SHOP_MENU = (name: string) => [`*${name} · shop menu*`, 'Say what changed and I’ll ask before changing it:',
   '• *white sneakers sold out*', '• *white sneakers 5 left*', '• *canvas bag now 17000*', '',
   '*MY SHOP* — your page and its status', '*LOW STOCK* — items with 0 to 3 left', '*SALES REPORT* — this month, or *SALES REPORT TODAY*',
-  '*POST* <item> — a post for your Status, you approve it', '*ADD PRODUCT* — a new item (photos are added in the app)'].join('\n');
+  '*POST* <item> — a post for your Status, you approve it', '*ADD PRODUCT* — a new item (photos are added in the app)', '*PAUSE AVA* / *RESUME* — you answer buyers yourself, or Ava does'].join('\n');
 
 const promoCard = (post: string) => `*Your post · draft*\n“${post}”\n\nUse it? Nothing is posted until you share it yourself.`;
 /** The draft with Approve / Other wording / No. Shared with the chat's answer to "Other wording". */
@@ -178,6 +181,11 @@ export async function commerceTurn(request: CommerceRequest, uid: string | null,
       if (!s) return reply('This seller’s shop is not available. Ask the seller for their current Cleer link.');
       const name = safe(s.name) || 'Selected seller';
       const scoped = scope(s.handle);
+      if (uid !== s.ownerId && await d.paused?.(s.id).catch(() => false)) {
+        const own = /^\+[1-9]\d{9,14}$/.test(String(s.whatsapp ?? '')) ? `https://wa.me/${String(s.whatsapp).slice(1)}` : '';
+        return reply([`*${name}* is answering buyers themselves right now.`, own ? `Message them on WhatsApp: ${own}` : 'They’ll reply soon.',
+          `Shop page: ${path(d.base, '/s/' + s.handle)}`, 'Pay only through Cleer, so your money is held safely until you get your order.'].join('\n'), null);
+      }
       if (request.faq) {
         const field = { delivery:'deliveryInfo', returns:'returnsInfo', hours:'hours' }[request.faq];
         return reply(`*${name} · ${request.faq}*\n${safe(s[field], 400) || 'The seller has not published this information. Ask them to confirm.'}\n${path(d.base, '/s/' + s.handle)}`, scoped);
@@ -278,7 +286,15 @@ export async function commerceTurn(request: CommerceRequest, uid: string | null,
           ...(s.status !== 'LIVE' && s.status !== 'SUSPENDED' ? [{ id: 'wa_o_open', title: 'Open my shop', description: 'Put it live for buyers' }] : []),
           { id: 'wa_sh_low', title: 'Low stock', description: 'Items with 0 to 3 left' },
           { id: 'wa_sh_report', title: 'Sales report', description: 'This month' },
-          { id: 'wa_sh_post', title: 'Write a post', description: 'For your Status, you approve it' }] }] } });
+          { id: 'wa_sh_post', title: 'Write a post', description: 'For your Status, you approve it' },
+          ...(d.setPaused ? [await d.paused?.(s.id).catch(() => false) ? { id: 'wa_sh_resume', title: 'Resume Ava', description: 'Answer buyers again' } : { id: 'wa_sh_pause', title: 'Pause Ava', description: 'You answer buyers yourself' }] : [])] }] } });
+    }
+    if (request.kind === 'avaPause' || request.kind === 'avaResume') {
+      if (!d.setPaused) return reply('Pausing isn’t available yet.');
+      await d.setPaused(s.id, request.kind === 'avaPause');
+      return reply(request.kind === 'avaPause'
+        ? `*Ava is paused for ${safe(s.name) || s.handle}.*\nBuyers who message Cleer about your shop are told you’ll reply yourself${/^\+[1-9]\d{9,14}$/.test(String(s.whatsapp ?? '')) ? ', with your WhatsApp number from your shop' : ''}. Send *RESUME* to turn her back on.`
+        : '*Ava is back on.* She answers buyers about your shop again.');
     }
     if (request.kind === 'editAnswer') return reply(await applyShopEdit(c, uid, s.id, request.draft, user?.completedCount, now));
     if (request.kind === 'mine') return reply(`*Your seller page*\n${safe(s.name) || s.handle}\nStatus: ${['LIVE','DRAFT','PAUSED','SUSPENDED'].includes(s.status) ? s.status : 'Check in Cleer'}\n${s.status === 'LIVE' && sellerMayAcceptOrders(user) && publicSeller(user)?.verified ? path(d.base,'/s/'+s.handle)+'\nTell customers to message Cleer: SHOP '+s.handle+ (/^[1-9]\d{9,14}$/.test(d.chatNumber ?? '') ? '\nShare seller assistant: https://wa.me/'+d.chatNumber+'?'+new URLSearchParams({text:'SHOP '+s.handle}) : '') : 'Publish and verify your page before sharing.'}`);

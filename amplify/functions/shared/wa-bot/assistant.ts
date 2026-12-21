@@ -589,8 +589,9 @@ export class WhatsAppAssistant {
         session: r.interactive ? { step: 'menu', options: optionIds(r.interactive) } : null, handoff: false };
     }
     if (choice === 'wa_sh_change') return { out: [{ text: '*Tell me what changed*\nPlain words work, for example:\n• *white sneakers sold out*\n• *white sneakers 5 left*\n• *canvas bag now 17000*\nI’ll ask before changing anything.' }], session: null, handoff: false };
-    if (this.d.commerce && (choice === 'wa_sh_low' || choice === 'wa_sh_report')) {
-      const r = await this.d.commerce({ kind: choice === 'wa_sh_low' ? 'stock' : 'report' }, userId);
+    if (this.d.commerce && ['wa_sh_low', 'wa_sh_report', 'wa_sh_pause', 'wa_sh_resume'].includes(choice ?? '')) {
+      const kinds = { wa_sh_low: 'stock', wa_sh_report: 'report', wa_sh_pause: 'avaPause', wa_sh_resume: 'avaResume' } as const;
+      const r = await this.d.commerce({ kind: kinds[choice as keyof typeof kinds] }, userId);
       return { out: [{ text: r.text }], session: null, handoff: false };
     }
     if (choice === 'wa_sh_post') return { out: [{ text: '*Write a post*\nSend *POST* and the item, for example *POST canvas bag*. I’ll write it, and you approve it before anything is shared.' }], session: null, handoff: false };
