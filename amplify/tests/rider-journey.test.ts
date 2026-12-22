@@ -112,7 +112,18 @@ test('drop-off distance is a straight-line estimate and never guessed from a mis
 
 test('a basic phone is told to dial only the USSD code this deployment has, and never one that isn’t live', () => {
   const v = { ref: '7KQ2', seller: 'Adaeze', area: 'Allen Avenue, Ikeja' };
-  assert.equal(riderText('en', 'basic', v), 'Cleer job 7KQ2: pick up a parcel from Adaeze, Allen Avenue, Ikeja. Reply PICKUP 7KQ2 and the seller’s code · GATE 7KQ2 at the buyer’s gate · DELIVERED 7KQ2 and the buyer’s code');
+  // No USSD and no reply short code: the link, never replies that can't arrive.
+  assert.equal(riderText('en', 'basic', { ...v, link: 'https://r.example/x' }), 'Cleer job 7KQ2: pick up a parcel from Adaeze, Allen Avenue, Ikeja. Open: https://r.example/x');
+  // A shared short code: the code to text and Cleer's keyword before each word.
+  process.env.SMS_REPLY_TO = '20345 cleer';
+  try {
+    assert.equal(riderText('en', 'basic', v), 'Cleer job 7KQ2: pick up a parcel from Adaeze, Allen Avenue, Ikeja. Text 20345: CLEER PICKUP 7KQ2 and the seller’s code · CLEER GATE 7KQ2 at the buyer’s gate · CLEER DELIVERED 7KQ2 and the buyer’s code');
+    assert.equal(riderText('pcm', 'moved', { ref: '7KQ2', who: 'Tunde' }), 'Cleer work 7KQ2: buyer don change address. Carry am go give Tunde. You no fit go? Text CLEER NOADDRESS 7KQ2 to 20345.');
+    process.env.SMS_REPLY_TO = '20345';
+    assert.equal(riderText('en', 'movePaid', { ref: '7KQ2', who: 'Tunde' }), 'Cleer job 7KQ2: the buyer paid the extra. Deliver to Tunde. Can’t go there? Text NOADDRESS 7KQ2 to 20345.');
+    process.env.SMS_REPLY_TO = 'CLEER';
+    assert.doesNotMatch(riderText('en', 'moved', { ref: '7KQ2', who: 'Tunde' }), /NOADDRESS/, 'no digits, no short code');
+  } finally { delete process.env.SMS_REPLY_TO; }
   assert.match(riderText('en', 'basic', { ...v, ussd: '*123*45#' }), /^Cleer job 7KQ2: pick up a parcel from Adaeze, Allen Avenue, Ikeja\. Dial \*123\*45# · 1 Picked up · 5 At the gate · 3 Delivered \(buyer’s code\)$/);
   for (const lang of ['pcm', 'yo', 'ha', 'ig']) assert.doesNotMatch(riderText(lang, 'basic', v), /\*347|Dial/, lang);
   assert.equal(riderText('en', 'paid', { ref: '7KQ2', fee: '₦2,500', bank: 'Opay •••• 3321' }), 'Cleer job 7KQ2: ₦2,500 sent to your bank Opay •••• 3321. From now on your fee goes straight to this account.');
@@ -354,7 +365,8 @@ test('before the first try the buyer can change the address once: near applies a
   const texts: string[] = [];
   const r = await giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.609) as any, 'buyer', KEY, { tell: async (_t, b) => { texts.push(b); } });
   assert.deepEqual([r.km, r.extra, r.pending], [1, null, false]);
-  assert.match(texts[0], /the buyer changed the address \(1 km from the first\)\. Deliver to Tunde, 14 Allen Avenue, Ikeja, Lagos\. Call \+2348030000142 Can’t go there\? Reply NOADDRESS ABC123\./);
+  assert.match(texts[0], /the buyer changed the address \(1 km from the first\)\. Deliver to Tunde, 14 Allen Avenue, Ikeja, Lagos\. Call \+2348030000142$/);
+  assert.doesNotMatch(texts[0], /NOADDRESS/, 'no reply short code on this deployment, so no reply is offered');
   assert.equal(near.table('Shipment').get('s')!.dropoff.lat, 6.609);
   assert.equal((await addressChange(near.client(), near.table('Shipment').get('s'), KEY))?.state, 'MOVED');
   await assert.rejects(giveNewAddress(near.client(), near.table('Agreement').get('a'), near.table('Shipment').get('s'), place(6.6) as any, 'buyer', KEY), /ALREADY_CHANGED/, 'once per delivery');

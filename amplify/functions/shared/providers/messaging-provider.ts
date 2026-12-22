@@ -73,14 +73,34 @@ import { sendTermiiSms } from '../termii-sms';
 
 /**
  * Texts through Termii's DND route, the same sender as the sign-up codes (shared/termii-sms.ts), so its guards hold:
- * Nigerian numbers only, at most 918 characters, and the key only ever goes to a termii.com host. No voice calls or
- * USSD here; inbound replies use the generic shared-secret check.
+ * Nigerian numbers only, at most 918 characters, and the key only ever goes to a termii.com host.
+ * Termii can't do the rest: a text from "Cleer" can't be replied to, and its voice API only reads out a number code.
+ * So with MESSAGING_VOICE_PROVIDER=africastalking, calls, USSD and replies (to a short code) go through Africa's
+ * Talking, while texts stay on Termii. Without it, a call fails and inbound uses the generic shared-secret check.
  */
 class TermiiMessaging extends FormMessaging {
+  private other = process.env.MESSAGING_VOICE_PROVIDER === 'africastalking'
+    ? new AfricasTalkingMessaging(process.env.MESSAGING_USERNAME ?? '', process.env.MESSAGING_API_KEY ?? '', undefined, process.env.MESSAGING_VOICE_NUMBER)
+    : null;
   constructor() { super('termii', '', '', 'Cleer'); }
   async sendSms(to: string, body: string) { await sendTermiiSms(to, cleerSmsBody(body)); }
-  async callWithMessage(_to: string, _tts: string) { throw new Error('MESSAGING_NOT_CONFIGURED'); }
+  async callWithMessage(to: string, tts: string) {
+    if (!this.other) throw new Error('MESSAGING_NOT_CONFIGURED');
+    await this.other.callWithMessage(to, tts);
+  }
+  verifyInbound(h: Record<string, string | undefined>, raw: string, q?: Record<string, string | undefined>) {
+    return this.other ? this.other.verifyInbound(h, raw, q) : super.verifyInbound(h, raw, q);
+  }
+  parseInbound(contentType: string, raw: string): Inbound {
+    return this.other ? this.other.parseInbound(contentType, raw) : super.parseInbound(contentType, raw);
+  }
+  ussdReply(text: string, end: boolean) { return this.other ? this.other.ussdReply(text, end) : super.ussdReply(text, end); }
+  get voiceMenu() { return this.other ? this.other.voiceMenu.bind(this.other) : undefined; }
+  get voiceSay() { return this.other ? this.other.voiceSay.bind(this.other) : undefined; }
 }
+
+/** Whether a call can be placed at all: Termii alone can't speak words (see TermiiMessaging). */
+export const callsReady = () => process.env.MESSAGING_PROVIDER !== 'termii' || process.env.MESSAGING_VOICE_PROVIDER === 'africastalking';
 
 export function getMessaging(): MessagingProvider {
   const name = process.env.MESSAGING_PROVIDER ?? 'mock';

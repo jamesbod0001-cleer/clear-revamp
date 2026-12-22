@@ -1,6 +1,7 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
+import { smsEnv, smsReplyEnv } from '../../config';
 
 export const processPayouts = defineFunction({
     name: 'process-payouts',
@@ -24,12 +25,15 @@ export const processPayouts = defineFunction({
         // Opens a buyer's changed address once its extra is paid, to text the rider the street (shared/rider-new-address.ts).
         HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
         // A rider's fee payout is texted to them (they have no app). Same SMS settings as the rider gateway.
-        MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
-        MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
-        MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',
-        MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
-        MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
-        MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
+        ...smsEnv(secret, () => ({
+          MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+          MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
+          MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',
+          MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+          MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
+          MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
+        })),
+        ...smsReplyEnv(),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv()
     }
 });

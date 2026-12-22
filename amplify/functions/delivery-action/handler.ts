@@ -693,7 +693,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       const sellerName = String(me?.firstName ?? '').trim(), area = shortPlace((s as any).pickup?.address) ?? (c.agreement.deliveryPickup ? storedPlace(c.agreement.deliveryPickup)?.state ?? undefined : undefined);
       const text = riderPhoneType === 'SMART'
         ? riderText(lang, 'first', { ref: s.riderRef ?? '', seller: sellerName, area, link })
-        : riderText(lang, 'basic', { ref: s.riderRef ?? '', seller: sellerName, area, ussd: ussdCode() });
+        : riderText(lang, 'basic', { ref: s.riderRef ?? '', seller: sellerName, area, ussd: ussdCode(), link });
       const notificationSent = await bestEffortSms(riderPhone, text);
       const whatsappSent = riderPhoneType === 'SMART' && await bestEffortRiderWhatsApp(riderPhone, c.p.name, s.riderRef ?? '', `Open ${link} to update this delivery and share your location.`);
       if (riderPhoneType === 'VOICE') {

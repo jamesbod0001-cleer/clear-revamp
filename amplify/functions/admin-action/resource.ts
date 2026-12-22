@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { messagingProvider, termiiSmsEnv } from '../../config';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const adminAction = defineFunction({
@@ -17,7 +18,9 @@ export const adminAction = defineFunction({
     WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
     WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
     WHATSAPP_API_KEY: process.env.WHATSAPP_SUPPORT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
-    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+    // Termii texts when it is the provider; the generic settings stay for inbound replies and voice.
+    MESSAGING_PROVIDER: messagingProvider(),
+    ...termiiSmsEnv(secret),
     MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
     MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
