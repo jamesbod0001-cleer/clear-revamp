@@ -98,14 +98,16 @@ test('notices by event: money always goes, delivery and chat follow their switch
   assert.equal(activityEvent({ type: 'DISPUTE', heading: 'New message about your dispute' }), 'required');
   assert.equal(activityEvent({ type: 'DELIVERY', heading: 'Your parcel is at the park' }), 'delivery');
   assert.equal(activityEvent({ type: 'AGREEMENT', heading: 'New message from Tunde' }), 'chat');
-  assert.equal(activityEvent({ type: 'PAYMENT', heading: 'Welcome bonus earned' }), 'offers');
+  assert.equal(activityEvent({ type: 'PAYMENT', heading: 'Welcome bonus earned' }), 'required', 'money earned is never a promotion');
+  assert.equal(activityEvent({ type: 'PAYMENT', heading: 'Fee-free week: special offer' }), 'offers');
   assert.equal(activityEvent({ type: 'AGREEMENT', heading: 'Your offer was taken: iPhone' }), 'required', 'a deal, not a promo');
   const off = { notificationPreferences: JSON.stringify({ push: true, events: { delivery: false, chat: false } }), privacyOffers: false };
   assert.equal(wantsActivity({ type: 'PAYMENT', heading: 'Funds released' }, off), true);
   assert.equal(wantsActivity({ type: 'DELIVERY', heading: 'Shipped' }, off), false);
   assert.equal(wantsActivity({ type: 'AGREEMENT', heading: 'New message from Tunde' }, off), false);
-  assert.equal(wantsActivity({ type: 'PAYMENT', heading: 'Cashback earned' }, off), false);
-  assert.equal(wantsActivity({ type: 'PAYMENT', heading: 'Cashback earned' }, { privacyOffers: true }), true);
+  assert.equal(wantsActivity({ type: 'PAYMENT', heading: 'Cashback earned' }, off), true, 'cashback earned still reaches someone with Offers off');
+  assert.equal(wantsActivity({ type: 'PAYMENT', heading: 'Special offer ends Friday' }, off), false);
+  assert.equal(wantsActivity({ type: 'PAYMENT', heading: 'Special offer ends Friday' }, { privacyOffers: true }), true);
   assert.deepEqual(eventPreferences(null), { delivery: true, chat: true }, 'on unless turned off');
 });
 

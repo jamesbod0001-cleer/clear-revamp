@@ -57,6 +57,9 @@ export function activityEvent(activity: { type?: unknown; heading?: unknown; sup
   const type = String(activity?.type ?? '');
   const heading = String(activity?.heading ?? '');
   if (type === 'DISPUTE') return 'required';
+  // Money the person has earned (welcome bonus, cashback, a referral reward) is news about their own balance, not a
+  // promotion: it always goes, even with Offers off.
+  if (/\bearned\b/i.test(heading)) return 'required';
   if (OFFER_WORDS.test(heading)) return 'offers';
   if (CHAT_WORDS.test(heading)) return 'chat';
   if (type === 'DELIVERY') return 'delivery';
