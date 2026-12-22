@@ -14,6 +14,7 @@ class WhatsAppSalesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PageScaffold(
         title: 'WhatsApp sales',
+        actions: [OutlinedButton.icon(onPressed: () => context.go('/whatsapp-exceptions'), icon: const Icon(Icons.report_gmailerrorred, size: 18), label: const Text('Exceptions'))],
         subtitle: 'Deals made with the Cleer assistant in WhatsApp, or joined and paid there. Listed since this page was added: older deals carry no record of where they were made.',
         child: AdminView(view: 'whatsappSales', builder: (context, d, refresh) {
           final totals = Map<String, dynamic>.from(d['totals'] ?? {});

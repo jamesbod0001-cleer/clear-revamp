@@ -17271,5 +17271,136 @@
   "@newAddrPayFirst": {"placeholders": {"amount": {"type": "String"}}},
   "paidAddrChanged": "Address changed. The seller is told and prices delivery to it. If it costs more than you paid, they may ask you to top up.",
   "newAddrBodyPaid": "The seller prices delivery to the new address. If it costs more than you paid, they may ask you to top up; anything left over comes back to you. It must be in the same state, and you can change it once.",
-  "newAddrSave": "Change the address"
+  "newAddrSave": "Change the address",
+  "wgxTitle": "Growth",
+  "wgxIntro": "Ava drafts; you approve. Nothing is posted or sent without you.",
+  "wgxResults": "Results · last 7 days",
+  "wgxLinkViews": "Shop opens from your tagged links",
+  "wgxPaidOrders": "Paid orders",
+  "wgxCompletedOrders": "Completed orders",
+  "wgxSalesValue": "Sales value",
+  "wgxRefunded": "Refunded orders",
+  "wgxOptedIn": "Buyers who asked for your offers",
+  "wgxAssistedNote": "“From a link” means the buyer came through one of your tagged links. It does not prove the sale would not have happened anyway.",
+  "wgxTodo": "To do",
+  "wgxBrandTitle": "Brand profile",
+  "wgxBrandStart": "Tell Ava how your shop sounds.",
+  "wgxBrandSavedSub": "Tone and languages saved",
+  "wgxDraftsTitle": "Drafts to approve",
+  "wgxDraftsWaiting": "{count} waiting for you",
+  "@wgxDraftsWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wgxDraftsNone": "No drafts waiting",
+  "wgxCampaignsTitle": "Offers to opted-in buyers",
+  "wgxCampaignsSub": "Only buyers who asked to hear from you",
+  "wgxLinksTitle": "Tagged links",
+  "wgxLinksSub": "See which link brought each order.",
+  "wgxLater": "Later",
+  "wgxAdsTitle": "Paid ads",
+  "wgxAdsSub": "Off for the pilot. Will need a hard spend limit you approve.",
+  "wgxRefTitle": "Referral rewards",
+  "wgxRefSub": "Off for the pilot.",
+  "wgxNotInPilot": "Not in the pilot",
+  "wgxPillStart": "Start",
+  "wgxPillSaved": "Saved",
+  "wgxPillReview": "Review",
+  "wgxOpenHub": "Growth hub",
+  "wgxOpenHubSub": "Drafts, offers to opted-in buyers, brand profile and tagged links",
+  "wgxAssistantOff": "The WhatsApp assistant is not switched on for your shop yet, so there are no drafts or offers to show.",
+  "wgxBrandIntro": "Ava uses only these facts when drafting.",
+  "wgxToneLabel": "How should your shop sound?",
+  "wgxToneHint": "Friendly, short, a little Pidgin",
+  "wgxLanguages": "Languages",
+  "wgxShopDetails": "Name, picture and description",
+  "wgxShopDetailsSub": "Change them on your shop details",
+  "wgxNoInvented": "No invented reviews or prices",
+  "wgxNoInventedBody": "Ava will refuse to write a testimonial or a price that is not in your products.",
+  "wgxSave": "Save",
+  "wgxBrandSaved": "Brand profile saved",
+  "wgxDraftWaiting": "Waiting for you",
+  "wgxDraftWaitingBody": "Nothing is sent until you approve, and Cleer checks every message before it goes out.",
+  "wgxApprove": "Approve",
+  "wgxReject": "Reject",
+  "wgxApprovedByYou": "Approved by you · Cleer is checking it",
+  "wgxRejectedToast": "Rejected. Ava will not use this draft.",
+  "wgxApprovedToast": "Approved",
+  "wgxCopyText": "Copy text",
+  "wgxCopied": "Copied",
+  "wgxSendsAt": "Sends {when}",
+  "@wgxSendsAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "wgxCampaignIntro": "A message to buyers who asked to hear from you. Buyers who sent STOP are left out.",
+  "wgxOptedInCount": "{count} buyers opted in",
+  "@wgxOptedInCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wgxNewOffer": "Draft an offer",
+  "wgxPickItem": "Item",
+  "wgxOfferWhen": "Sends tomorrow at 10:00am (outside quiet hours) once you and Cleer approve.",
+  "wgxOfferDrafted": "Offer drafted. Approve it in Drafts to approve.",
+  "wgxStatusDraft": "Waiting for approval",
+  "wgxStatusScheduled": "Scheduled",
+  "wgxStatusCancelled": "Cancelled",
+  "wgxRecipients": "{count} buyers",
+  "@wgxRecipients": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wgxCheckedAtSend": "Opt-ins are checked again at the moment of sending. A STOP before then removes that buyer.",
+  "wgxOfferLimit": "One offer per buyer per week",
+  "wgxCancelOffer": "Cancel offer",
+  "wgxSeeResults": "See results",
+  "wgxCountLine": "{label}: {count}",
+  "@wgxCountLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wgxNoCampaigns": "No offers yet.",
+  "wgxLinksIntro": "Put a different link in each place so you can see what works.",
+  "wgxTagIg": "Instagram bio",
+  "wgxTagWa": "WhatsApp Status",
+  "wgxTagFlyer": "Shop flyer QR",
+  "wgxTagCustom": "Your own tag",
+  "wgxTagStats": "{views} opens · {orders} paid orders",
+  "@wgxTagStats": {
+    "placeholders": {
+      "views": {
+        "type": "int"
+      },
+      "orders": {
+        "type": "int"
+      }
+    }
+  },
+  "wgxCustomHint": "e.g. tiktok or market-day",
+  "wgxTagInvalid": "Use 1 to 24 small letters, numbers or dashes.",
+  "wgxCopyLink": "Copy",
+  "wgxLinkCopied": "Link copied",
+  "wgxOtherTags": "Other tags",
+  "wgxRefundNote": "A refund or cancellation removes the order from these results.",
+  "wgxLoadFailed": "Couldn’t load your growth results. Try again.",
+  "wgxRetry": "Try again"
 }

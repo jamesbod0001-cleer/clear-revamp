@@ -33,6 +33,7 @@ import { importFromLink, importFromPictures } from '../shared/listing-import';
 import { checkListingVideo } from '../shared/listing-video';
 import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
+import { brandProfile, recordTagOrder, saveBrand, shareTag, shopResults, tagResults } from '../shared/growth-hub';
 import { draftListingFromVoice } from '../shared/voice-listing';
 import { shopEligibility, shopOrderCap, newSellerListingMessage, newSellerOrderMessage } from '../shared/shop-rules';
 import { transcribeSpeech } from '../shared/speech';
@@ -157,6 +158,20 @@ export const handler = async (event: any) => {
     case 'storefrontSalesFunnel':
       if (!store || store.ownerId !== sub) fail('NOT_FOUND');
       return JSON.stringify(await storefrontSalesFunnel(client, sub));
+    // Growth hub: the shop's last 7 days, what each tagged share link brought in, and the brand profile.
+    case 'growthHub': {
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      const [results, tags, brand, items] = await Promise.all([
+        shopResults(client, sub), tagResults(client, store.id), brandProfile(client, sub),
+        client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 200 }),
+      ]);
+      return JSON.stringify({ results, tags, brand,
+        store: { id: store.id, handle: store.handle, name: store.name, bio: store.bio ?? null, logo: store.logo ?? null, status: store.status },
+        listings: (items.data ?? []).filter((l: any) => l.active !== false).slice(0, 100).map((l: any) => ({ id: l.id, title: l.title })) });
+    }
+    case 'growthBrandSave':
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      return JSON.stringify(await saveBrand(client, sub, p));
     case 'badgeAnalytics':
       if (!store || store.ownerId !== sub) fail('NOT_FOUND');
       return JSON.stringify({ visits: store.badgeVisits ?? 0 });
@@ -550,6 +565,9 @@ export const handler = async (event: any) => {
         fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
       }
       if (promo) await client.models.StorePromo.update({ storefrontId: promo.storefrontId, uses: (promo.uses ?? 0) + 1 });
+      // Growth hub: which tagged share link (?src=) this order came from. Never stops the order.
+      const src = shareTag(p.src);
+      if (src) await recordTagOrder(client, a.id, s, src, now).catch(() => false);
       // The address the buyer just committed to is kept (sealed) so the next checkout offers it instead of asking again.
       if ((courier as any).deliveryDropoff) await client.models.User.update({ id: sub, savedDropoff: (courier as any).deliveryDropoff } as any).catch(() => undefined);
       // Only the id: the buyer reads the deal through AppSync, where field rules hide the seller's bank details.

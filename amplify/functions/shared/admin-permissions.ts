@@ -36,6 +36,8 @@ DUAL_APPROVAL.add('delivery.charge');
 DUAL_APPROVAL.add('delivery.close');
 // Ending a new bank account's safety wait early sends money sooner to an account nobody has had time to question: always four-eyes.
 DUAL_APPROVAL.add('payout.releaseNewBankHold');
+// A money decision on a WhatsApp sales case: nobody approves their own (admin-action waCase.decide).
+DUAL_APPROVAL.add('waCase.decide');
 
 export function roleOf(groups: string[]): Role | null {
   for (const r of ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'] as Role[]) if (groups.includes(r)) return r;

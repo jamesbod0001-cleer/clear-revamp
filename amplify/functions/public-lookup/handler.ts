@@ -26,6 +26,7 @@ import { usersWithReferralCode } from '../shared/referral-code';
 import { referrerView } from '../shared/referral-landing';
 import { contactHolder } from '../shared/contact-claims';
 import { createHash } from 'node:crypto';
+import { recordTagView, shareTag } from '../shared/growth-hub';
 import { reportShopPage } from '../shared/chat-report';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { payoutNameVerdict } from '../shared/payout-name';
@@ -117,6 +118,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (result.errors?.length || result.data.length !== 1 || store?.status !== 'LIVE') {
         return JSON.stringify({ recorded: false });
       }
+      // Growth hub: an open from a tagged share link (?src=ig-bio) is also counted for that tag. Never stops the count.
+      const src = kind === 'storeView' ? shareTag(p.src) : null;
+      if (src) await recordTagView(client, store as any, src).catch(() => false);
       let count = store[field];
       for (let attempt = 0; attempt < 3; attempt++) {
         const update = await client.graphql({

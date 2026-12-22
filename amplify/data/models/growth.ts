@@ -76,3 +76,45 @@ export const ScamReport = a.model({
 ]).authorization(allow => [
   allow.ownerDefinedIn('reporterId').identityClaim('sub').to(['read']),
 ]).disableOperations(['subscriptions']);
+
+// ---- Growth hub (seller) ----
+// How the shop sounds when Ava drafts for it. One row per seller; name, picture and description stay on Storefront.
+// Written only by storefront-action (growthBrandSave); the seller may read their own.
+export const GrowthBrand = a.model({
+  id: a.id().required(),              // the seller's user id
+  ownerId: a.id().required(),
+  tone: a.string(),                   // up to 80 characters
+  languages: a.string().array(),
+  updatedAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [
+  allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);
+
+// Opens of a shop page from a tagged share link (/s/<handle>?src=<tag>), one row per shop, tag and Lagos day.
+// Written only by public-lookup (storeView); the seller may read their own.
+export const ShareTagDay = a.model({
+  id: a.id().required(),              // <storefrontId>#<tag>#<yyyy-mm-dd>
+  storefrontId: a.id().required(),
+  ownerId: a.id().required(),
+  tag: a.string().required(),
+  day: a.string().required(),
+  views: a.integer().default(0),
+}).identifier(['id']).secondaryIndexes(index => [
+  index('storefrontId').sortKeys(['day']).queryField('shareTagDaysByStore'),
+]).authorization(allow => [
+  allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);
+
+// A shop order that started from a tagged share link. One row per deal (id = the deal's id); whether it counts as
+// paid, refunded or cancelled is read from the deal itself, so a refund drops it from the results.
+export const ShareTagOrder = a.model({
+  id: a.id().required(),              // the agreement id
+  storefrontId: a.id().required(),
+  ownerId: a.id().required(),
+  tag: a.string().required(),
+  createdAt: a.datetime().required(),
+}).identifier(['id']).secondaryIndexes(index => [
+  index('storefrontId').sortKeys(['createdAt']).queryField('shareTagOrdersByStore'),
+]).authorization(allow => [
+  allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);

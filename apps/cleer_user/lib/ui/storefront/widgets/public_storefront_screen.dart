@@ -44,7 +44,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Route: PublicStorefrontRoute (/s/:handle) — public, like /a/:shortCode. "Buy safely" creates an escrow agreement.
 class PublicStorefrontScreen extends HookConsumerWidget {
-  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken, this.buyNow = false});
+  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken, this.buyNow = false, this.srcTag});
   final String handle;
   final bool fromBadge;
 
@@ -56,6 +56,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
 
   /// From a seller's own WhatsApp message (Bring-2): lets the seller see that this customer opened the shop.
   final String? bringToken;
+
+  /// Growth hub: the tagged share link this visit came from (?src=ig-bio). Sent with the view and with an order.
+  final String? srcTag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,7 +76,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         unawaited(Future<void>(() async {
           for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit', if (!ownShop && bringToken != null) 'bringOpened']) {
             try {
-              await runPublic(repository, kind, {'handle': handle, if (kind == 'bringOpened') 'token': bringToken});
+              await runPublic(repository, kind, {'handle': handle, if (kind == 'bringOpened') 'token': bringToken, if (kind == 'storeView' && srcTag != null) 'src': srcTag});
             } catch (_) {
               // Analytics must not interrupt a shop visit.
             }
@@ -81,7 +84,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         }));
       }
       return null;
-    }, [fromBadge, handle, bringToken, async.value?.isLive]);
+    }, [fromBadge, handle, bringToken, srcTag, async.value?.isLive]);
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
@@ -211,6 +214,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                         listings: s.listings,
                         seller: seller,
                         slotCard: (slot) => _ListingCard(
+                          srcTag: srcTag,
                           key: ValueKey('pick-${slot.id}'),
                           l: slot,
                           ownerId: s.ownerId,
@@ -233,6 +237,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                     ],
                     for (final l in ordered)
                       _ListingCard(
+                        srcTag: srcTag,
                         key: ValueKey(l.id),
                         buyNow: buyNow && l.id == listingId,
                         l: BundleView.of(l, s.listings) == null ? l : withBundleStock(l, BundleView.of(l, s.listings)!),
@@ -355,7 +360,7 @@ class _PromoEntry extends HookConsumerWidget {
 }
 
 class _ListingCard extends HookConsumerWidget {
-  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false, this.buyNow = false, this.noShowWait});
+  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false, this.buyNow = false, this.noShowWait, this.srcTag});
   /// The shop's no-show terms for a booking: minutes after the start before a missed booking can be claimed, or null
   /// when the shop has turned the claim off (Biz-Bookings).
   final int? noShowWait;
@@ -367,6 +372,8 @@ class _ListingCard extends HookConsumerWidget {
   final BundleView? bundle;
   final ShopPromo? promo;
   final VoidCallback? onPromoRejected;
+  /// Growth hub: the tagged link the buyer came from, sent with the order (server ignores anything not a short slug).
+  final String? srcTag;
   final StoreListing l;
   final VoidCallback onRefresh;
   @override
@@ -477,6 +484,7 @@ class _ListingCard extends HookConsumerWidget {
             // A service's call-out fee goes on with the job; the server refuses if it changed since this page loaded.
             if (l.category == 'service_work') 'expectedCallOutFee': l.callOutFee ?? 0,
             'expectedUnitPrice': unitPrice,
+            if (srcTag != null) 'src': srcTag,
             if (promo != null && !reduced) 'promoCode': promo!.code,
             if (l.bookingStartsAt != null)
               'expectedBookingStartsAt': l.bookingStartsAt,

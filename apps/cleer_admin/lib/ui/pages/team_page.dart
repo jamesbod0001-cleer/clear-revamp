@@ -93,13 +93,14 @@ class TeamPage extends HookConsumerWidget {
       subtitle: 'Who works here and what each person may do, changes waiting for a second admin, and a record of what staff did.',
       actions: [
         if (s?.can('team.manage') == true) FilledButton.icon(onPressed: () => _invite(context, ref), icon: const Icon(Icons.person_add_alt, size: 18), label: Text(tr.inviteSomeone)),
-        KitSwitch<int>(options: const {0: 'People', 1: 'Approvals', 2: 'Activity log', 3: 'Unusual activity'}, counts: {1: waiting}, value: tab.value, onChanged: (v) => tab.value = v),
+        KitSwitch<int>(options: const {0: 'People', 1: 'Approvals', 2: 'Roles & permissions', 3: 'Activity log', 4: 'Unusual activity'}, counts: {1: waiting}, value: tab.value, onChanged: (v) => tab.value = v),
       ],
       child: switch (tab.value) {
         0 => AdminView(view: 'team', builder: (context, d, refresh) => _People(staff: List<Map>.from(d['staff']), me: s!, refresh: refresh, picked: picked)),
         1 => AdminView(view: 'team', builder: (context, d, refresh) => _Approvals(
             approvals: List<Map>.from(d['approvals']), staffNames: {for (final p in List<Map>.from(d['staff'] ?? const [])) '${p['id']}': '${p['name']}'}, me: s, refresh: refresh)),
-        2 => AdminView(view: 'audit', builder: (context, d, _) => _ActivityLog(rows: List<Map>.from(d)..sort((a, b) => '${b['createdAt']}'.compareTo('${a['createdAt']}')))),
+        2 => AdminView(view: 'team', builder: (context, d, _) => RolesMatrix(roles: Map<String, dynamic>.from(d['roles'] ?? {}), secondAdmin: List<String>.from(d['secondAdmin'] ?? const []))),
+        3 => AdminView(view: 'audit', builder: (context, d, _) => _ActivityLog(rows: List<Map>.from(d)..sort((a, b) => '${b['createdAt']}'.compareTo('${a['createdAt']}')))),
         _ => AdminView(view: 'insiderRisk', builder: (context, d, _) => _UnusualActivity(rows: List<Map>.from(d))),
       },
     );
@@ -427,5 +428,47 @@ Future<void> _invite(BuildContext context, WidgetRef ref) async {
   if (ok == true && context.mounted) {
     await runAdminAction(context, ref, 'staff.invite', {'name': name.text.trim(), 'email': email.text.trim(), 'phone': phone.text.replaceAll(RegExp(r'[\s()-]'), ''), 'role': role, 'timeZone': zone}, sensitive: true, confirmText: tr.inviteAs(name.text.trim(), roleName(role)));
     ref.invalidate(viewProvider(vk('team')));
+  }
+}
+
+/// Roles × permissions, read-only: the same table the server checks on every call. A change to one person's access
+/// is made on their card under People (and needs a second admin).
+class RolesMatrix extends StatelessWidget {
+  const RolesMatrix({super.key, required this.roles, required this.secondAdmin});
+  final Map<String, dynamic> roles;
+  final List<String> secondAdmin;
+  static const order = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'];
+  @override
+  Widget build(BuildContext context) {
+    final shown = [for (final r in order) if (roles.containsKey(r)) r];
+    final perms = [for (final p in permissionWords.keys) if (p != 'access.request' && shown.any((r) => (roles[r] as List).contains(p))) p];
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      KitTile(
+        title: 'Roles & permissions',
+        icon: Icons.key_outlined,
+        help: 'What each role may do. Read-only: give or take away one permission for one person on their card under People.',
+        child: KitTable(
+          columns: ['Permission', for (final r in shown) roleName(r)],
+          flex: [4, for (final _ in shown) 2],
+          rows: [
+            for (final p in perms)
+              KitTableRow([
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [KitTable.cell(permissionName(p), strong: true, lines: 1), KitTable.cell(permissionHelp(p), muted: true, lines: 2)]),
+                for (final r in shown)
+                  (roles[r] as List).contains(p)
+                      ? Icon(Icons.check_circle, size: 18, color: Theme.of(context).colorScheme.primary, semanticLabel: '${roleName(r)}: ${permissionName(p)}')
+                      : const Text('—', style: TextStyle(color: kitMuted)),
+              ]),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      KitTile(
+        title: 'Always needs a second admin',
+        icon: Icons.people_outline,
+        help: 'Whoever asks, another admin must approve these before they happen. Nobody approves their own request.',
+        child: Wrap(spacing: 6, runSpacing: 6, children: [for (final a in secondAdmin) Pill(actionName(a))]),
+      ),
+    ]);
   }
 }
