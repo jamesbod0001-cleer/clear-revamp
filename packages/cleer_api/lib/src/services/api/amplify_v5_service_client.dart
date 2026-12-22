@@ -394,7 +394,7 @@ class AmplifyV5ServiceClient {
       'publicLookup',
       {'kind': kind, 'params': jsonEncode(params)},
       false,
-      APIAuthorizationType.apiKey,
+      signedInLookups.contains(kind) ? APIAuthorizationType.userPools : APIAuthorizationType.apiKey,
     );
     if (kind != 'sellerProfile') return lookup();
     // A shop page asks for the same seller profile twice as it opens (to load the shop, then to show the badges).
@@ -412,6 +412,11 @@ class AmplifyV5ServiceClient {
     });
     return reply;
   }
+
+  /// Lookups sent as the signed-in person: the server counts a pay-code report toward pausing the code only when it
+  /// knows who sent it, once per person (public-lookup payCodeReport). The screens that send it are for signed-in
+  /// buyers only.
+  static const signedInLookups = {'payCodeReport'};
 
   final _sellerProfiles = <String, ({DateTime at, Future<dynamic> reply})>{};
 

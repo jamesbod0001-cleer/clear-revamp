@@ -105,10 +105,16 @@ export function emailDailyCap(source: Record<string, string | undefined> = proce
   const n = Number(source.EMAIL_SIGNUP_DAILY_CAP);
   return Number.isInteger(n) && n > 0 ? n : 40;
 }
-/** Clients can only prepend to X-Forwarded-For; the rightmost entry is added by AWS and can't be forged. */
+/**
+ * The caller's address as AppSync passes it on: X-Forwarded-For reads "<anything the client sent>, <the caller as AWS's
+ * edge saw it>, <that edge server>". The last entry is AWS's own edge server, which changes from request to request, so
+ * keying limits on it let every request through (penetration test F1, 22 Dec 2026: 72 lookups an hour against a
+ * limit of 30). The one before it was added by AWS too and is the caller. Entries before that can be forged.
+ * The firewall's per-address rules (backend.ts) are the main limit; this keeps the code's own limits meaningful.
+ */
 export function callerIp(header: unknown) {
   const hops = String(header ?? '').split(',').map(s => s.trim()).filter(Boolean);
-  return (hops.at(-1) ?? 'unknown').slice(0, 64);
+  return (hops.at(-2) ?? hops.at(-1) ?? 'unknown').slice(0, 64);
 }
 async function deliveryBudget(d: EmailSignupDeps, p: EmailSignupPayload, ip: string) {
   await d.reserve([

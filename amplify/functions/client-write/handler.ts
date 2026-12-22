@@ -57,6 +57,9 @@ import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
+/** Proof files that need the slow table lookup, per account per hour. A deal rarely has more than a dozen. */
+const PROOF_LOOKUPS_PER_HOUR = 60;
+
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
@@ -450,6 +453,10 @@ export const handler = async (event: any): Promise<string> => {
       if (!isProofKey(key)) fail('INVALID_KEY');
       const { data: me } = await client.models.User.get({ id: sub });
       if (ownerFolderOf(key) !== me?.identityId && !(await partyUploadForDeal(client, key, sub))) {
+        // A file not in the caller's folder and not named for one of their deals is found by reading through the
+        // evidence and delivery tables, which is slow. Limited per account so made-up names can't be used to tie the
+        // tables up (penetration test F2, 22 Dec 2026).
+        if (!(await withinRateLimit('proofLookup', sub, PROOF_LOOKUPS_PER_HOUR, 3600))) fail('RATE_LIMITED', 'Too many files opened. Try again in a while.');
         const agreementId = await agreementForKey(client, key);
         const { data: a } = agreementId ? await client.models.Agreement.get({ id: agreementId }) : { data: null };
         if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');

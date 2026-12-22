@@ -20,7 +20,9 @@ import { verifyGuestBvn, type GuestIdDeps } from './guest-identity';
 const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
 /** The key guest sessions are signed with: GUEST_SESSION_KEY when one is set, otherwise HANDOVER_CODE_KEY (the same secret; public-lookup carries it once to stay under Lambda's 4 KB settings limit). */
 const guestSessionKey = () => process.env.GUEST_SESSION_KEY || process.env.HANDOVER_CODE_KEY;
-export const GUEST = { ttlSec: 600, maxAttempts: 5, sendsPerHour: 3, sendsPerIpHour: 10, sessionSec: 2 * 3600 } as const;
+/** sendsAllHour / sendsAllDay: codes texted to all numbers together, so nobody can run up Cleer's SMS bill by asking
+ * for codes to thousands of numbers (penetration test F1, 22 Dec 2026). */
+export const GUEST = { ttlSec: 600, maxAttempts: 5, sendsPerHour: 3, sendsPerIpHour: 10, sendsAllHour: 200, sendsAllDay: 1000, sessionSec: 2 * 3600 } as const;
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
@@ -48,6 +50,10 @@ export async function startGuestCode(rawPhone: unknown, ip: string | null, opts:
   if (!table) fail('UNAVAILABLE', 'Codes are not available right now.');
   if (ip && !(await limit('guestOtpIp', ip, GUEST.sendsPerIpHour, 3600))) fail('TOO_MANY', 'Too many codes. Try again in an hour.');
   if (!(await limit('guestOtp', digest(phone!), GUEST.sendsPerHour, 3600))) fail('TOO_MANY', 'Too many codes for this number. Try again in an hour.');
+  if (!(await limit('guestOtpAll', 'hour', GUEST.sendsAllHour, 3600)) || !(await limit('guestOtpAll', 'day', GUEST.sendsAllDay, 86_400))) {
+    console.error('GUEST_OTP_CAP_REACHED');
+    fail('BUSY', 'Codes are paused for a short while. Make a free account, or try again later.');
+  }
   // Who may pay without an account: allowed country, no reports or restrictions, no recent SIM swap. Fails closed.
   if (!opts.client) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
   await assertGuestNumberSafe(opts.client, phone!, { simSwap: opts.simSwap, now });

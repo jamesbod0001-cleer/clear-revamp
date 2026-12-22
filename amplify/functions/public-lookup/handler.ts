@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { reportShopPage } from '../shared/chat-report';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { payoutNameVerdict } from '../shared/payout-name';
-import { normalizePayCode, payCodeOpen, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
+import { normalizePayCode, payCodeOpen, reportCounts, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { bringOpened } from '../shared/bring-buyers';
@@ -253,10 +253,13 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (!l) fail('NOT_FOUND', 'We could not find that code.');
       const sawName = String(p.sawName ?? '').trim().slice(0, 60);
       const old = typeof (l as any).reports === 'string' ? JSON.parse((l as any).reports) : ((l as any).reports ?? []);
-      const reportCount = Number((l as any).reportCount ?? 0) + 1;
-      const next = stateAfterReport((l as any).guardState, reportCount);
+      const reporterId = event.identity?.sub ?? null;
+      const counts = reportCounts({ reporterId, ownerId: l!.ownerId,
+        firstFromReporter: !!reporterId && await withinRateLimit('payCodeReportOnce', `${reporterId}:${l!.id}`, 1, 90 * 86_400) });
+      const reportCount = Number((l as any).reportCount ?? 0) + (counts ? 1 : 0);
+      const next = counts ? stateAfterReport((l as any).guardState, reportCount) : null;
       await client.models.PaymentLink.update({
-        id: l!.id, reportCount, reports: JSON.stringify([{ sawName, at: new Date().toISOString() }, ...old].slice(0, 20)),
+        id: l!.id, reportCount, reports: JSON.stringify([{ sawName, at: new Date().toISOString(), signedIn: !!reporterId, counted: counts }, ...old].slice(0, 20)),
         ...(next ? { guardState: next, guardReasons: ['BUYER_REPORTS'], submittedAt: new Date().toISOString() } : {}),
       } as any);
       return JSON.stringify({ reported: true, paused: next === 'PAUSED' || (l as any).guardState === 'PAUSED' });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES } from './rules';
 import {
-  copiedFrom, needsSecondCheck, newProofCode, normalizePayCode, payCodeAmountAllowed, payCodeBand,
+  copiedFrom, needsSecondCheck, reportCounts, newProofCode, normalizePayCode, payCodeAmountAllowed, payCodeBand,
   payCodeFor, payCodeGuard, payCodeOpen, proofCodeFresh, stateAfterDecision, stateAfterReport, stateAfterTurnOn, validPayCode, validPhotoMark,
 } from './pay-code-guard';
 
@@ -124,3 +124,10 @@ test('a photo already marked by another seller is a copy', () => {
   assert.equal(validPhotoMark('XYZ'), false);
 });
 
+
+test('only a signed-in buyer\'s first report on a code counts toward pausing it', () => {
+  assert.equal(reportCounts({ reporterId: 'buyer-1', ownerId: 'seller', firstFromReporter: true }), true);
+  assert.equal(reportCounts({ reporterId: 'buyer-1', ownerId: 'seller', firstFromReporter: false }), false, 'the same buyer again');
+  assert.equal(reportCounts({ reporterId: null, ownerId: 'seller', firstFromReporter: true }), false, 'not signed in');
+  assert.equal(reportCounts({ reporterId: 'seller', ownerId: 'seller', firstFromReporter: true }), false, 'the seller');
+});

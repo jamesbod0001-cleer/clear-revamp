@@ -61,6 +61,13 @@ test('an expired code, a bad number and too many texts are refused', async () =>
   await assert.rejects(startGuestCode('+2348031234567', null, { ...opts, limit: async () => false }), /TOO_MANY/);
 });
 
+test('once the codes sent to all numbers together reach their cap, no more texts go out', async () => {
+  const { sent, opts } = base();
+  const onlyTotalFull = async (scope: string) => scope !== 'guestOtpAll';
+  await assert.rejects(startGuestCode('+2348031234567', '203.0.113.9', { ...opts, limit: onlyTotalFull }), /BUSY/);
+  assert.equal(sent.length, 0);
+});
+
 test('a session that is changed, signed with another key or out of date is not trusted', () => {
   const now = Date.now();
   const s = signGuestSession('+2348031234567', now, SECRET);

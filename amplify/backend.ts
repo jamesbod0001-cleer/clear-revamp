@@ -706,6 +706,12 @@ for (const table of Object.values(cfnResources.amplifyDynamoDbTables)) table.poi
 backend.storage.resources.cfnResources.cfnBucket.versioningConfiguration = { status: 'Enabled' }; // a re-upload can't erase evidence
 
 // --- Public edge: rate limit per IP in front of the API ---
+/** Public actions limited per real address at the firewall (see costly-public-actions below). */
+const COSTLY_PUBLIC_ACTIONS = ['guestCodeStart', 'guestCodeCheck', 'guestIdCheck', 'linkOtpStart', 'emailSignupStart', 'emailSignupResend',
+  'avaSay', 'avaTurn', 'voiceSearch', 'voicePreview', 'scamCheck', 'payCode', 'payCodeReport', 'shopReport', 'referrer', 'verifyLink'];
+// Generous because Nigerian mobile networks put many phones behind one address; the code's own limits per number,
+// per link and in total (guest-session.ts, link-otp.ts) do the fine-grained work.
+const COSTLY_PUBLIC_PER_5_MIN = 100;
 const apiAcl = new CfnWebACL(stack, 'ApiRateLimit', {
   scope: 'REGIONAL',
   defaultAction: { allow: {} },
@@ -714,6 +720,15 @@ const apiAcl = new CfnWebACL(stack, 'ApiRateLimit', {
     name: 'per-ip-rate', priority: 0, action: { block: {} },
     statement: { rateBasedStatement: { limit: 2000, aggregateKeyType: 'IP' } },
     visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-api-rate', sampledRequestsEnabled: true },
+  }, {
+    // Public actions that text someone, call a paid service or can be used to guess or report: counted per real
+    // address here, because the address the functions see can't be relied on (penetration test F1, 22 Dec 2026).
+    // JS_DECODE twice undoes \" and \u escapes, even escaped a second time inside a query string.
+    name: 'costly-public-actions', priority: 1, action: { block: {} },
+    statement: { rateBasedStatement: { limit: COSTLY_PUBLIC_PER_5_MIN, evaluationWindowSec: 300, aggregateKeyType: 'IP', scopeDownStatement: { orStatement: { statements: COSTLY_PUBLIC_ACTIONS.map(name => ({
+      byteMatchStatement: { searchString: `"${name}"`, fieldToMatch: { body: { oversizeHandling: 'MATCH' } }, positionalConstraint: 'CONTAINS', textTransformations: [{ priority: 0, type: 'JS_DECODE' }, { priority: 1, type: 'JS_DECODE' }] },
+    })) } } } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-api-costly', sampledRequestsEnabled: true },
   }],
 });
 new CfnWebACLAssociation(stack, 'ApiRateLimitAssociation', { resourceArn: backend.data.resources.graphqlApi.arn, webAclArn: apiAcl.attrArn });

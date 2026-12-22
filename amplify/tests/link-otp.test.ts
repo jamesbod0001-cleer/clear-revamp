@@ -48,3 +48,9 @@ test('open links, revoked links and paid deals never send codes', async () => {
   db.seed('Agreement', { id: 'a1', shortCode: 'ABCD-EFGH-JKLM', status: 'AWAITING_RECIPIENT', linkLocked: true, invitedPhone: '+2348035551234' });
   await assert.rejects(startLinkOtp(client, 'ABCD-EFGH-JKLM', null, { ...opts, limit: async () => false }), /TOO_MANY/);
 });
+
+test('once the codes sent to everyone together reach their cap, no more texts go out', async () => {
+  const onlyTotalFull = async (scope: string) => scope !== 'linkOtpAll';
+  await assert.rejects(startLinkOtp(client, 'ABCD-EFGH-JKLM', '203.0.113.9', { ...opts, limit: onlyTotalFull }), /BUSY/);
+  assert.equal(sent.length, 0);
+});
