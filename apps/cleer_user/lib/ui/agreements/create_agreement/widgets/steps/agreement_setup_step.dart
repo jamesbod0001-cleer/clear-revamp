@@ -661,7 +661,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
 
     final vm = ref.read(createAgreementViewModelProvider(type).notifier);
     if (type == AgreementType.send && !(formData?.payToBank ?? false) && (formData?.repeatOf.isNotEmpty ?? false)) {
-      return _RepeatRecipient(name: formData!.repeatName, initials: formData.repeatInitials, onSomeoneElse: vm.clearRepeat);
+      return _RepeatRecipient(name: formData!.repeatName, initials: formData!.repeatInitials, onSomeoneElse: vm.clearRepeat);
     }
     if (type == AgreementType.send && !(formData?.payToBank ?? false)) {
       return _PhoneRecipient(
