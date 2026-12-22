@@ -24,6 +24,8 @@ export interface MessagingProvider {
   /** Voice IVR responses (optional — providers without IVR fall back to SMS). */
   voiceMenu?(prompt: string, callbackUrl: string): { statusCode: number; headers: Record<string, string>; body: string };
   voiceSay?(text: string): { statusCode: number; headers: Record<string, string>; body: string };
+  /** Say [say], then connect the answered call to [to], recorded (deal calls). Only providers that can bridge a call. */
+  voiceDial?(say: string, to: string): { statusCode: number; headers: Record<string, string>; body: string };
 }
 
 const toE164 = (p: string) => p.startsWith('+') ? p : p.startsWith('0') ? `+234${p.slice(1)}` : `+${p}`;
@@ -97,6 +99,7 @@ class TermiiMessaging extends FormMessaging {
   ussdReply(text: string, end: boolean) { return this.other ? this.other.ussdReply(text, end) : super.ussdReply(text, end); }
   get voiceMenu() { return this.other ? this.other.voiceMenu.bind(this.other) : undefined; }
   get voiceSay() { return this.other ? this.other.voiceSay.bind(this.other) : undefined; }
+  get voiceDial() { return this.other ? this.other.voiceDial.bind(this.other) : undefined; }
 }
 
 /** Whether a call can be placed at all: Termii alone can't speak words (see TermiiMessaging). */

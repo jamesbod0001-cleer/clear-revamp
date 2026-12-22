@@ -34,6 +34,8 @@
     "bookReturn",
     "busArrived",
     "buyerConfirm",
+    "callCheck",
+    "callOther",
     "callRider",
     "cancel",
     "changeAddress",

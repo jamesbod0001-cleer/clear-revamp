@@ -186,7 +186,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                   ? (formData?.recipientAccountNumber.length == 10) &&
                       (formData?.recipientBank != null) &&
                       (resolution != null)
-                  : RegExp(r'^\+234\d{10}$').hasMatch(formData?.invitedPhone ?? '')) &&
+                  : RegExp(r'^\+234\d{10}$').hasMatch(formData?.invitedPhone ?? '') || viewModel.prefill?.againOf != null) &&
               (formData?.disbursementType != null) &&
               (formData?.category != null) &&
               (formData?.category == .physicalGoods
@@ -659,6 +659,20 @@ class _PaymentDestinationSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final vm = ref.read(createAgreementViewModelProvider(type).notifier);
+    // Pay again: the seller is the one from the buyer's past deal; their number stays on the server.
+    final again = vm.prefill;
+    if (type == AgreementType.send && !(formData?.payToBank ?? false) && again?.againOf != null && (formData?.invitedPhone ?? '').isEmpty) {
+      return Container(
+        key: const Key('payAgainRecipient'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          const PhosphorIcon(PhosphorIconsBold.arrowsClockwise, size: 18, color: AppColors.brandDeep),
+          const Gap(10),
+          Expanded(child: Text(tr.dhxPayAgainTo(again!.againName ?? ''), style: context.typo.bodyMedium.copyWith(color: AppColors.grey1000))),
+        ]),
+      );
+    }
     if (type == AgreementType.send && !(formData?.payToBank ?? false)) {
       return _PhoneRecipient(
         initial: formData?.invitedPhone ?? '',

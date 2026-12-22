@@ -202,6 +202,7 @@ class AgreementUseCase extends _$AgreementUseCase {
   Future<ResultDart<Agreement, DataFailure>> initiateAgreement(
     CreateAgreementFormData formData, {
     Map<String, dynamic>? orderTerms,
+    String? againOf,
   }) async {
     _log.info('Initiating agreement...');
 
@@ -300,6 +301,8 @@ class AgreementUseCase extends _$AgreementUseCase {
         'isPerishable': formData.isPerishable,
         'feeBearer': formData.feeBearer,
         'invitedPhone': ?invited,
+        // Home's "Pay again": the server locks the link to that past seller's number when none was typed.
+        if (invited == null) 'againOf': ?againOf,
         ...destinationOptions(formData),
         'orderTerms': ?orderTerms,
         if (courier?.quote?.quoteToken != null) 'quoteToken': courier!.quote!.quoteToken,

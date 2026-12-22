@@ -49,6 +49,7 @@ import { applyCourierStatus } from '../shared/courier-status';
 import { routeQuotes, deliveryClassOf, parseSort, unknownCapFrom, deliveryMarkupFrom } from '../shared/courier-router';
 import { toKobo, fromKobo } from '../shared/money';
 import { getMessaging } from '../shared/providers/messaging-provider';
+import { dealCallCheck, startDealCall } from '../shared/deal-call';
 import { createActivityRecord } from '../shared/activity.utils';
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { sha256 } from '../shared/proof-chain';
@@ -125,6 +126,12 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
     logger.info('staff delivery action', { staffUserId: sub, ownerId: actor, action, agreementId });
   }
   const role: Role = actor !== sub ? 'STAFF' : isSeller(agreement, sub) ? 'SELLER' : 'BUYER';
+  // Deal chat's call button: the buyer and seller only, never shop staff (shared/deal-call.ts).
+  if (action === 'callCheck') return JSON.stringify(role === 'STAFF' ? { available: false } : dealCallCheck(agreement, sub));
+  if (action === 'callOther') {
+    if (role === 'STAFF') fail('FORBIDDEN', 'Only the buyer and the seller can call on this deal.');
+    return JSON.stringify(await startDealCall(client, agreement, sub, env.HANDOVER_CODE_KEY));
+  }
   const fn = ACTIONS[action];
   if (!fn) fail('UNKNOWN_ACTION');
   const stored = agreement.activeShipmentId ? (await client.models.Shipment.get({ id: agreement.activeShipmentId })).data : null;
