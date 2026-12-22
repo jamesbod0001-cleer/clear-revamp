@@ -232,7 +232,7 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
     );
   }
 
-  /// Set once when opened from Find a product ("They have it, set up payment"); null otherwise.
+  /// Set once when opened from Find a product ("They have it, set up payment") or Pay again; null otherwise.
   CreateAgreementPrefill? prefill;
 
   /// Fills in the item, the shop's number and "physical goods". The buyer still types the price and checks it all.
@@ -240,14 +240,25 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
     final current = state.value;
     if (current == null || prefill != null) return;
     prefill = p;
+    final repeat = p.cleanRepeat;
     state = AsyncValue.data(current.copyWith(
       formData: current.formData.copyWith(
         description: p.cleanItem ?? current.formData.description,
-        invitedPhone: p.cleanPhone ?? current.formData.invitedPhone,
+        invitedPhone: repeat != null ? '' : p.cleanPhone ?? current.formData.invitedPhone,
         payToBank: false,
         category: current.formData.category ?? AgreementCategory.physicalGoods,
+        repeatOf: repeat?.id ?? '',
+        repeatName: repeat?.name ?? '',
+        repeatInitials: repeat?.initials ?? '',
       ),
     ));
+  }
+
+  /// "Someone else" on a Pay again deal: back to typing a number.
+  void clearRepeat() {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncValue.data(current.copyWith(formData: current.formData.copyWith(repeatOf: '', repeatName: '', repeatInitials: '')));
   }
 
   /// Links the new deal to the buyer's request, so "not accepted yet" reminders follow it. Best effort: the deal

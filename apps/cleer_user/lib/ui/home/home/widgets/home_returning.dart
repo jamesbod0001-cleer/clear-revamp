@@ -52,6 +52,33 @@ List<String> buyAgainCandidates(List<Agreement> finished, String me) {
   return [for (final a in mine.take(CleerRules.buyAgainCandidates)) a.id!];
 }
 
+/// One person on Home's "Pay again": the deal to repeat, and the name and initials the server gave.
+typedef PayAgainPerson = ({String agreementId, String name, String initials});
+
+/// Home "Pay again" (CEO, 22 Dec 2026): people this buyer paid in a deal that finished cleanly, newest first (growth
+/// action payAgain, shared/pay-again.ts). The app names its newest deals it bought; the server keeps the ones that
+/// were released with no dispute and no block either way, one per seller. Names and initials only, never a number.
+final payAgainProvider = FutureProvider.autoDispose<List<PayAgainPerson>>((ref) async {
+  if (ref.watch(guestModeProvider)) return const [];
+  final me = await ref.watch(userProfileProvider.selectAsync((u) => u?.id));
+  if (me == null) return const [];
+  final finished = await ref.watch(userCompletedAgreementsProvider.future);
+  final ids = buyAgainCandidates(finished.items, me);
+  if (ids.isEmpty) return const [];
+  final r = await runGrowth(ref.read(growthRepositoryProvider), 'payAgain', {'agreementIds': ids});
+  return payAgainPeople(r);
+});
+
+/// The people in the server's answer, at most CleerRules.payAgainShown; anything malformed is left out.
+List<PayAgainPerson> payAgainPeople(Object? answer) {
+  final people = answer is Map ? answer['people'] : null;
+  return [
+    for (final p in people is List ? people : const [])
+      if (p is Map && p['agreementId'] is String && p['name'] is String && '${p['name']}'.trim().isNotEmpty)
+        (agreementId: p['agreementId'] as String, name: '${p['name']}'.trim(), initials: '${p['initials'] ?? ''}'.trim()),
+  ].take(CleerRules.payAgainShown).toList();
+}
+
 /// "3 weeks ago" for when something was last ordered.
 String agoText(DateTime then, DateTime now) {
   final p = agoParts(then, now);
@@ -132,6 +159,111 @@ class HomeLevelProgress extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Under "What do you want to do?": up to three people to pay again and "New". Tapping a person opens a new deal with
+/// them filled in; the buyer types the item and amount. Nothing when there is nobody.
+class HomePayAgain extends ConsumerWidget {
+  const HomePayAgain({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final people = ref.watch(payAgainProvider).value ?? const <PayAgainPerson>[];
+    if (people.isEmpty) return const SizedBox.shrink();
+    const tints = [(AppColors.primaryBlueLight, AppColors.brandDeep), (AppColors.green200, AppColors.green1000), (AppColors.brandTint, AppColors.brandDeep)];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        key: const Key('home-pay-again'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Head(
+            title: tr.payAgainTitle,
+            action: tr.seeAll,
+            actionKey: const Key('home-pay-again-all'),
+            // Finished deals are the second tab of Deals.
+            onAction: () {
+              ref.read(agreementsViewModelProvider.notifier).setTabIndex(1);
+              AgreementsRoute().go(context);
+            },
+          ),
+          const Gap(12),
+          KitCard(
+            padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+            borderColor: AppColors.border,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, p) in people.indexed)
+                  Expanded(
+                    child: _PayAgainCircle(
+                      key: Key('home-pay-again-${p.agreementId}'),
+                      label: p.name,
+                      semantics: tr.payAgainPerson(p.name),
+                      background: tints[i % tints.length].$1,
+                      child: Text(p.initials.isEmpty ? p.name.substring(0, 1).toUpperCase() : p.initials,
+                          style: context.typo.labelMedium.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: tints[i % tints.length].$2)),
+                      onTap: () => CreateAgreementRoute(type: .send, again: p.agreementId, againName: p.name, againIni: p.initials).push<void>(context),
+                    ),
+                  ),
+                for (var i = people.length; i < CleerRules.payAgainShown; i++) const Expanded(child: SizedBox.shrink()),
+                Expanded(
+                  child: _PayAgainCircle(
+                    key: const Key('home-pay-again-new'),
+                    label: tr.payAgainNew,
+                    semantics: tr.payAgainNew,
+                    border: AppColors.grey500,
+                    child: const PhosphorIcon(PhosphorIconsBold.plus, size: 20, color: AppColors.brandDeep),
+                    onTap: () => CreateAgreementRoute(type: .send).push<void>(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PayAgainCircle extends StatelessWidget {
+  const _PayAgainCircle({super.key, required this.label, required this.semantics, required this.child, required this.onTap, this.background, this.border});
+  final String label, semantics;
+  final Widget child;
+  final VoidCallback onTap;
+  final Color? background, border;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: semantics,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Column(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: background,
+                    shape: BoxShape.circle,
+                    border: border == null ? null : Border.all(color: border!, width: 1.5),
+                  ),
+                  child: child,
+                ),
+                const Gap(8),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: context.typo.labelSmall.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 /// Shop orders to order again: one card each, with today's price. Nothing when there are none.

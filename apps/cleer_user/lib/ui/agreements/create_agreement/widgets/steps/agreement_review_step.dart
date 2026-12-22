@@ -48,7 +48,7 @@ class AgreementReviewStep extends HookConsumerWidget {
         : formData?.payoutDestination?.bankName;
     final byPhone = type == .send && !(formData?.payToBank ?? false);
     if (byPhone) {
-      accountName = formData?.invitedPhone;
+      accountName = (formData?.repeatOf.isNotEmpty ?? false) ? formData!.repeatName : formData?.invitedPhone;
       bankName = tr.chosenByRecipient;
     }
     String? accountNumber = byPhone

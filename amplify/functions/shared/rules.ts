@@ -17,7 +17,7 @@ export const RULES = {
   // lowStockAt or fewer left shows as running low.
   // Back-1-Home "Buy again": of someone's newest finished deals, at most buyAgainCandidates are checked and
   // buyAgainShown shop orders are offered.
-  comeBack: { quietFromHour: 21, quietToHour: 7, suggestionsPerDay: 1, lowStockAt: 3, buyAgainCandidates: 12, buyAgainShown: 3 },
+  comeBack: { quietFromHour: 21, quietToHour: 7, suggestionsPerDay: 1, lowStockAt: 3, buyAgainCandidates: 12, buyAgainShown: 3, payAgainShown: 3 },
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.

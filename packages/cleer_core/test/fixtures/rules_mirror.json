@@ -69,6 +69,7 @@
     "lowStockAt": 3,
     "buyAgainCandidates": 12,
     "buyAgainShown": 3,
+    "payAgainShown": 3,
     "bookingNoShowPercent": 30,
     "serviceCodeAttempts": 5
   }

@@ -300,6 +300,8 @@ class AgreementUseCase extends _$AgreementUseCase {
         'isPerishable': formData.isPerishable,
         'feeBearer': formData.feeBearer,
         'invitedPhone': ?invited,
+        // Pay again: the server sends it to the seller of this finished deal (functions/shared/pay-again.ts).
+        if (formData.repeatOf.isNotEmpty) 'repeatOf': formData.repeatOf,
         ...destinationOptions(formData),
         'orderTerms': ?orderTerms,
         if (courier?.quote?.quoteToken != null) 'quoteToken': courier!.quote!.quoteToken,

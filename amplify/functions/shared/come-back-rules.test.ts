@@ -30,6 +30,7 @@ test('the app reads the same quiet hours and daily cap', () => {
   assert.equal(num('lowStockAt'), RULES.comeBack.lowStockAt);
   assert.equal(num('buyAgainCandidates'), RULES.comeBack.buyAgainCandidates);
   assert.equal(num('buyAgainShown'), RULES.comeBack.buyAgainShown);
+  assert.equal(num('payAgainShown'), RULES.comeBack.payAgainShown);
 });
 
 test('reminder switches are saved beside the channels without losing either', async () => {

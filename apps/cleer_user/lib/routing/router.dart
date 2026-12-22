@@ -7,6 +7,7 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/go_router_refresh_notifier.dart';
 import 'package:cleer/routing/pending_route_provider.dart';
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/support/widgets/ava_button.dart' show PopupCountObserver;
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
@@ -30,7 +31,8 @@ GoRouter router(Ref ref) {
   late final GoRouter router;
   return router = GoRouter(
     navigatorKey: cleerNavigatorKey,
-    observers: [SentryNavigatorObserver()],
+    // Sheets and dialogs opened over full pages count too, so Ava's tab steps aside for them (ava_button.dart).
+    observers: [SentryNavigatorObserver(), PopupCountObserver()],
     // Do not make the splash the initial route. Its auth check is allowed to
     // remain loading on a cold start; landing on onboarding prevents that
     // state from trapping the app while auth is retried in the background.

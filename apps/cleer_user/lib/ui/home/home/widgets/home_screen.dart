@@ -162,6 +162,8 @@ class HomeScreen extends HookConsumerWidget {
       const ServiceNoticeBanner(),
       const QuickActionsSection(),
       const Gap(20),
+      // People this buyer paid before, in deals that finished cleanly: one tap starts a new deal with them.
+      if (!isNewUser && !guest) const HomePayAgain(),
       // The balance card carries the held amount and the two counts only. Deal stages, level and
       // limit are under "More".
       EscrowSummaryCard(
