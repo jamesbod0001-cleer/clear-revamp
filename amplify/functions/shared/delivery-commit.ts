@@ -26,6 +26,39 @@ export function buyerMayDeclineDelivery(a: any): boolean {
 
 export type QuoteContext = { k: PreQuote['k']; id: string; n?: number };
 
+/** The time windows a buyer can ask for (prototype v2 checkout): kept as codes, shown as words by the apps. */
+export const DELIVERY_SLOTS = { MORNING: '9am–12pm', AFTERNOON: '12–4pm', EVENING: '4–8pm' } as const;
+export type DeliveryWhen = { asap: true } | { day: string; slot: keyof typeof DELIVERY_SLOTS };
+const DAY_MS = 86_400_000;
+const lagosDate = (ms: number) => new Date(ms + 3_600_000).toISOString().slice(0, 10);
+
+/**
+ * When the buyer wants the parcel: as soon as possible, or a day (today, tomorrow or the day after, Lagos time) and a
+ * time window. A wish for the seller and the rider, not a promise Cleer enforces: nothing about money depends on it.
+ * Nothing sent means nothing asked; anything else that does not fit is refused, so the buyer is never told a time
+ * that was silently dropped.
+ */
+export function cleanDeliveryWhen(v: unknown, nowMs = Date.now()): DeliveryWhen | null {
+  if (v == null) return null;
+  const w = v as any;
+  if (w?.asap === true) return { asap: true };
+  const day = typeof w?.day === 'string' ? w.day : '';
+  const slot = typeof w?.slot === 'string' ? w.slot : '';
+  // A phone a little ahead or behind Lagos may name yesterday or the day after next: one day either side is allowed.
+  const days = Array.from({ length: 5 }, (_, i) => lagosDate(nowMs + (i - 1) * DAY_MS));
+  if (!days.includes(day) || !(slot in DELIVERY_SLOTS)) fail('INVALID_DELIVERY_TIME', 'Choose today, tomorrow or the day after, and a time window.');
+  return { day, slot: slot as keyof typeof DELIVERY_SLOTS };
+}
+
+/** The buyer's wish as stored on a deal's courier price (deliveryQuote.when), or null. */
+export function deliveryWhenOf(a: any): DeliveryWhen | null {
+  let q: any = null;
+  try { q = typeof a?.deliveryQuote === 'string' ? JSON.parse(a.deliveryQuote) : a?.deliveryQuote; } catch { return null; }
+  const w = q?.when;
+  if (w?.asap === true) return { asap: true };
+  return typeof w?.day === 'string' && typeof w?.slot === 'string' && w.slot in DELIVERY_SLOTS ? { day: w.day, slot: w.slot } : null;
+}
+
 /**
  * Checks a courier price the buyer chose and returns the fields that put it on a deal. Used wherever a deal is
  * created or changed, so the price goes on in the same write as the deal itself: if the price has expired or does not
@@ -39,7 +72,10 @@ export function quoteCommitFields(secret: string, token: unknown, e: {
   by?: 'BUYER' | 'SELLER';
   /** The buyer's address the server holds (deliveryDropoff): required for a price the seller picked. */
   dropoff?: Addr | null;
+  /** When the buyer wants it (cleanDeliveryWhen): kept with the price so the seller and the booking see it. */
+  when?: unknown;
 }) {
+  const when = cleanDeliveryWhen(e.when);
   const again = 'Check delivery prices again.';
   const q = verifyPrequote(secret, token);
   const forThis = e.contexts.some(c => q.k === c.k && q.id === c.id && (c.n == null || q.n === c.n));
@@ -66,7 +102,7 @@ export function quoteCommitFields(secret: string, token: unknown, e: {
       // sides read, carries the area only.
       deliveryDropoff: sealAddress(secret, dropoff), deliveryDropoffArea: dropoffArea(dropoff),
       deliveryQuote: JSON.stringify({ provider: q.provider, service: q.service, price: q.price, cover: q.cover, markup: q.markup, eta: q.eta ?? null,
-        weightKg: q.weightKg, dims: q.dims ?? null, dropoffArea: dropoffArea(dropoff), sellerId: q.s, chosenBy: q.by === 'S' ? 'SELLER' : 'BUYER', quotedAt: new Date().toISOString() }),
+        weightKg: q.weightKg, dims: q.dims ?? null, dropoffArea: dropoffArea(dropoff), sellerId: q.s, chosenBy: q.by === 'S' ? 'SELLER' : 'BUYER', quotedAt: new Date().toISOString(), ...(when ? { when } : {}) }),
     },
   };
 }

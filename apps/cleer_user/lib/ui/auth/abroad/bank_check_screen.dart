@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, ProofUpload;
+import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show webSafeMaxWidth, webSafeQuality;
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
@@ -15,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 /// An account number in groups of four, as people read one out: 7830 0142 55.
 String groupedDigits(String number) => number.replaceAllMapped(RegExp(r'.{4}(?=.)'), (m) => '${m[0]} ');
@@ -26,6 +28,11 @@ String groupedDigits(String number) => number.replaceAllMapped(RegExp(r'.{4}(?=.
 ///
 /// The account to send to and the narration come from the server as soon as the page opens. After "I've sent" the
 /// page asks every 4 seconds whether the transfer has been seen.
+///
+/// What can come back: a match (or a close match, like a missing middle name) adds the account; a new surname at
+/// the bank asks for proof (marriage certificate or deed poll) for a person at Cleer to review; a business account
+/// or someone else's account is refused; a wrong amount is sent back less the bank charge; a transfer not seen yet
+/// can be checked again without sending twice.
 class BankCheckScreen extends HookConsumerWidget {
   const BankCheckScreen({super.key, required this.onDone});
   final VoidCallback onDone;
@@ -37,8 +44,11 @@ class BankCheckScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final started = useState<BankCheckStart?>(null);
-    // IDLE | STARTING | WAITING | MATCHED | MISMATCH | EXPIRED
+    // IDLE | STARTING | WAITING | MATCHED | MISMATCH | REVIEW | WRONG_AMOUNT | EXPIRED
     final status = useState('STARTING');
+    // The transfer wasn't seen in time: "Check again" asks once more instead of asking them to send again.
+    final notSeen = useState(false);
+    final uploading = useState(false);
     final detail = useState<Map<String, dynamic>>({});
     final error = useState<String?>(null);
     final timer = useRef<Timer?>(null);
@@ -47,6 +57,7 @@ class BankCheckScreen extends HookConsumerWidget {
       timer.value?.cancel();
       status.value = 'STARTING';
       error.value = null;
+      notSeen.value = false;
       detail.value = {};
       try {
         final s = await startBankCheck(ref);
@@ -74,6 +85,7 @@ class BankCheckScreen extends HookConsumerWidget {
       timer.value?.cancel();
       status.value = 'WAITING';
       error.value = null;
+      notSeen.value = false;
       var tries = 0;
       timer.value = Timer.periodic(pollEvery, (t) async {
         tries++;
@@ -91,7 +103,7 @@ class BankCheckScreen extends HookConsumerWidget {
           } else if (tries >= pollTries) {
             t.cancel();
             status.value = 'IDLE';
-            error.value = tr.bankChkNotSeen(amount);
+            notSeen.value = true;
           }
         } catch (_) {
           // A failed ask is tried again on the next tick, but not for ever: with no connection or an ended
@@ -153,7 +165,28 @@ class BankCheckScreen extends HookConsumerWidget {
           ),
         );
 
+    Future<void> sendProof() async {
+      final check = started.value;
+      if (check == null || uploading.value) return;
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: webSafeMaxWidth, imageQuality: webSafeQuality);
+      if (f == null || !context.mounted) return;
+      uploading.value = true;
+      error.value = null;
+      try {
+        final key = await ref.uploadProof(f, folder: 'kyc', scope: 'name-change');
+        final r = await sendBankCheckProof(ref, check.id, key);
+        if (!context.mounted) return;
+        detail.value = {...detail.value, ...r};
+      } catch (e) {
+        if (context.mounted) error.value = failureText(e);
+      } finally {
+        if (context.mounted) uploading.value = false;
+      }
+    }
+
     final matched = st == 'MATCHED';
+    final outcome = detail.value['outcome'] as String?;
+    final proofSent = detail.value['proofSent'] == true;
     final inUse = detail.value['reason'] == 'ACCOUNT_IN_USE';
     final sender = '${detail.value['senderAccountName'] ?? tr.thatAccount}';
 
@@ -223,12 +256,58 @@ class BankCheckScreen extends HookConsumerWidget {
                           fg: AppColors.success,
                           key: const Key('bank-check-matched'),
                         ),
+                        if (outcome == 'CLOSE_MATCH') ...[
+                          const Gap(8),
+                          note(PhosphorIconsFill.info, tr.ckxBankCloseMatch, bg: AppColors.brandTint, fg: AppColors.secondary, key: const Key('bank-check-close')),
+                        ],
+                      ],
+                      if (st == 'REVIEW') ...[
+                        const Gap(12),
+                        note(
+                          PhosphorIconsFill.identificationCard,
+                          proofSent ? tr.ckxBankProofSent : tr.ckxBankSurname(sender),
+                          bg: AppColors.warningLight,
+                          fg: AppColors.warning,
+                          key: Key(proofSent ? 'bank-check-proof-sent' : 'bank-check-surname'),
+                        ),
+                        if (!proofSent) ...[
+                          const Gap(8),
+                          OutlinedButton.icon(
+                            key: const Key('bank-check-upload-proof'),
+                            onPressed: uploading.value ? null : sendProof,
+                            icon: uploading.value
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.secondary))
+                                : const PhosphorIcon(PhosphorIconsBold.uploadSimple, size: 16),
+                            label: Text(tr.ckxBankUploadProof),
+                          ),
+                        ],
+                      ],
+                      if (st == 'WRONG_AMOUNT') ...[
+                        const Gap(12),
+                        note(
+                          PhosphorIconsFill.arrowUUpLeft,
+                          tr.ckxBankWrongAmount(naira((detail.value['receivedAmount'] as num?) ?? 0), naira((detail.value['returned'] as num?) ?? 0), amount),
+                          bg: AppColors.warningLight,
+                          fg: AppColors.warning,
+                          key: const Key('bank-check-wrong-amount'),
+                        ),
+                        Center(child: TextButton(key: const Key('bank-check-new'), onPressed: start, child: Text(tr.ckxBankStartNew))),
+                      ],
+                      if (notSeen.value && st == 'IDLE') ...[
+                        const Gap(12),
+                        note(PhosphorIconsFill.hourglassMedium, tr.ckxBankNotArrived(amount), bg: AppColors.warningLight, fg: AppColors.warning, key: const Key('bank-check-late')),
                       ],
                       if (st == 'MISMATCH') ...[
                         const Gap(12),
                         note(
                           PhosphorIconsFill.xCircle,
-                          inUse ? tr.bankCheckAccountInUse(sender, '$amountValue') : tr.isnTInYourNameSo(sender),
+                          inUse
+                              ? tr.bankCheckAccountInUse(sender, '$amountValue')
+                              : outcome == 'BUSINESS'
+                                  ? tr.ckxBankBusiness(sender)
+                                  : outcome == 'SURNAME_REFUSED'
+                                      ? tr.ckxBankSurnameRefused
+                                      : tr.isnTInYourNameSo(sender),
                           bg: AppColors.errorLight,
                           fg: AppColors.error,
                           key: const Key('bank-check-mismatch'),
@@ -264,9 +343,17 @@ class BankCheckScreen extends HookConsumerWidget {
                       KeyedSubtree(
                         key: const Key('bank-check-primary'),
                         child: KitPrimaryButton(
-                          label: matched ? tr.continueText : st == 'WAITING' ? tr.checking : tr.iVeSent('$amountValue'),
+                          label: matched
+                              ? tr.continueText
+                              : st == 'REVIEW'
+                                  ? tr.doThisLater
+                                  : st == 'WAITING'
+                                      ? tr.checking
+                                      : notSeen.value
+                                          ? tr.ckxCheckAgain
+                                          : tr.iVeSent('$amountValue'),
                           busy: st == 'WAITING',
-                          onPressed: matched ? onDone : (s != null && st == 'IDLE') ? poll : null,
+                          onPressed: matched || st == 'REVIEW' ? onDone : (s != null && st == 'IDLE') ? poll : null,
                         ),
                       ),
                       const Gap(8),

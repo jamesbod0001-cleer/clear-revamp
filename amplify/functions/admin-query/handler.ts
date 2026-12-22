@@ -465,7 +465,12 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     },
     async exceptions() {
       const { data } = await client.models.ExceptionCase.exceptionsByStatus({ status: p.status ?? 'OPEN' }, { limit: 300 });
-      return data;
+      // A new surname on a bank check (admin-action bankCheck.decideName): the check and its proof file, for the decision.
+      return Promise.all((data ?? []).map(async (e: any) => {
+        if (!String(e.id ?? '').startsWith('BANK-NAME-')) return e;
+        const { data: bc } = await client.models.BankCheck.get({ id: String(e.id).slice('BANK-NAME-'.length) });
+        return bc ? { ...e, bankCheck: { id: bc.id, status: bc.status, outcome: (bc as any).outcome ?? null, proofKey: (bc as any).proofKey ?? null, bankName: bc.bankName ?? null, last4: bc.senderAccountLast4 ?? null, senderAccountName: bc.senderAccountName ?? null } } : e;
+      }));
     },
     /** Scam shield reports, newest first. Staff see the reporter so false or abusive reports can be removed. */
     async scamReports() {

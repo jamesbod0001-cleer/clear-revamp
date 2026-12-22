@@ -115,8 +115,10 @@ Future<String> createAgreementFromLink(
   LinkChannel? channel,
   String? requestId,
   double? expectedAmount,
+  Map<String, dynamic>? deliveryWhen,
 }) async {
   final result = await runGrowth(repo, 'createAgreementFromLink', {
+    'deliveryWhen': ?deliveryWhen,
     'channel': ?channel?.name.toUpperCase(),
     'linkId': linkId,
     'amount': amount,

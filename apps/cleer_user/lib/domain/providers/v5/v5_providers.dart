@@ -155,7 +155,11 @@ class PartSplit {
 }
 
 class DeliveryState {
-  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup, this.courierQuietAt, this.fundedAt, this.buyerPhoneChecked = false, this.partOffer, this.partSplit, this.refusalDeliveryFee = 0, this.riderVerified = false});
+  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup, this.courierQuietAt, this.fundedAt, this.buyerPhoneChecked = false, this.partOffer, this.partSplit, this.refusalDeliveryFee = 0, this.riderVerified = false, this.deliveryWhen, this.riderCallBridge = false});
+  /// When the buyer asked for it: `{asap: true}` or `{day: 'yyyy-MM-dd', slot: 'MORNING'…}`. Null when they did not say.
+  final Map<String, dynamic>? deliveryWhen;
+  /// The server can call the rider with both numbers hidden. Until then "Call through Cleer" stays hidden.
+  final bool riderCallBridge;
   /// "What arrived?": the order's item list (2 or more of one item) the buyer can tick at the door. Null when the deal has none.
   final PartOffer? partOffer;
   /// A part accept already made: what the seller gets for the accepted items and what goes back to the buyer.
@@ -211,7 +215,7 @@ class DeliveryState {
   final List<DeliveryEvent> events;
   final RiderPayment? riderPayment;
   final bool canExtendInspection;
-  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup, courierQuietAt: courierQuietAt, fundedAt: fundedAt, buyerPhoneChecked: buyerPhoneChecked, partOffer: partOffer, partSplit: partSplit, refusalDeliveryFee: refusalDeliveryFee, riderVerified: riderVerified);
+  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup, courierQuietAt: courierQuietAt, fundedAt: fundedAt, buyerPhoneChecked: buyerPhoneChecked, partOffer: partOffer, partSplit: partSplit, refusalDeliveryFee: refusalDeliveryFee, riderVerified: riderVerified, deliveryWhen: deliveryWhen, riderCallBridge: riderCallBridge);
 }
 
 @riverpod
@@ -259,6 +263,8 @@ class AgreementDelivery extends _$AgreementDelivery {
       courierQuietAt: DateTime.tryParse(m['courierQuietAt'] as String? ?? '')?.toLocal(),
       fundedAt: DateTime.tryParse(m['fundedAt'] as String? ?? '')?.toLocal(),
       buyerPhoneChecked: m['buyerPhoneChecked'] == true,
+      deliveryWhen: m['deliveryWhen'] is Map ? Map<String, dynamic>.from(m['deliveryWhen'] as Map) : null,
+      riderCallBridge: m['riderCallBridge'] == true,
       partOffer: PartOffer.fromJson(m['partOffer']),
       partSplit: PartSplit.fromJson(m['partSplit']),
       refusalDeliveryFee: (m['refusalDeliveryFee'] as num?)?.toDouble() ?? 0,

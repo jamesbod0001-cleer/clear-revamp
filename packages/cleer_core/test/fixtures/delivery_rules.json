@@ -55,6 +55,7 @@
     "myRiders",
     "newAddress",
     "notArrived",
+    "notMyRider",
     "ownCourierAddress",
     "paidCourierOptions",
     "practiceStep",
@@ -254,6 +255,7 @@
     "RIDER/CREATED/SELLER": [
       "assignRider",
       "cancel",
+      "notMyRider",
       "paidCourierOptions",
       "quotes",
       "reportIssue",
@@ -273,6 +275,7 @@
       "callRider",
       "cancel",
       "markPickedUp",
+      "notMyRider",
       "paidCourierOptions",
       "quotes",
       "reportIssue",

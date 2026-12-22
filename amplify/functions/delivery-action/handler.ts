@@ -4,6 +4,7 @@ import { giveNewAddress } from '../shared/rider-new-address';
 import { changeBeforeBooking, paidAddressChanged } from '../shared/paid-address-change';
 import { EXPIRED_CHECKOUT_ACTOR, CHECKOUT_EDIT_LOCK_MS } from '../shared/checkout-attempt-policy';
 import { courierQuietSince } from '../shared/delivery-watch';
+import { stopPickup } from '../shared/wrong-rider';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { domesticTracking, internationalTracking } from '../shared/international-tracking';
 import { abroadShippedAlert } from '../shared/abroad-alerts';
@@ -11,7 +12,7 @@ import { reserveDeliverySlot, bookingReview, releaseDeliverySlot, courierWalletL
 import { cleanPlace, courierPlace, dropoffPlace, nigerianPhone, cleanPickup, cleanParcel, signQuote, verifyQuote, signPrequote, verifyPrequote, pickupHash, dropoffHash, dropoffArea, sealDropoff, sealAddress, openAddress, type PreQuote, type BoundQuote } from '../shared/courier-quote';
 import { itemAmountOf, deliveryFeeOf } from '../shared/rules';
 import { withinRateLimit } from '../shared/rate-limit';
-import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery, type QuoteContext as CommitContext } from '../shared/delivery-commit';
+import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery, deliveryWhenOf, type QuoteContext as CommitContext } from '../shared/delivery-commit';
 import { fundedTopUp, useTopUp, currentTopUp, releaseTopUp, declineTopUp as declineTopUpRequest } from '../shared/delivery-topup';
 import { requestSellerPayment, fundedSellerPayment, spendSellerPayment, unspendSellerPayment, currentSellerPayment } from '../shared/delivery-seller-payment';
 import { holdRelease } from '../shared/dispute-holds';
@@ -400,7 +401,12 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // A courier booking Cleer could not confirm: staff are checking it with the courier, so nobody books again.
     // At the door (shared/door-outcome.ts): the item list the buyer can tick, a split already made, and the refusal rule.
     const door = doorView(c.agreement);
-    if (!c.shipment) return { shipment: null, events: [], bookingPending: !!c.agreement.activeShipmentId, deliveryTopUp, paidDeliveryFee, sellerPayment, actions, agreementStatus, buyerAddress, deliveryArea, addressHeld, releaseHeld, shopPickup, ...paidLocked, ...door };
+    // When the buyer asked for it (as soon as possible, or a day and time window), for both sides to see.
+    const deliveryWhen = deliveryWhenOf(c.agreement);
+    // "Call the rider through Cleer" needs a call that hides both numbers. The voice provider can only play Cleer's
+    // own message to the rider today (callRider), so the app keeps that button hidden until this is true.
+    const riderCallBridge = false;
+    if (!c.shipment) return { shipment: null, events: [], bookingPending: !!c.agreement.activeShipmentId, deliveryTopUp, paidDeliveryFee, sellerPayment, actions, agreementStatus, buyerAddress, deliveryArea, addressHeld, releaseHeld, shopPickup, deliveryWhen, riderCallBridge, ...paidLocked, ...door };
     const kind = kindOf(c.shipment);
     const about = { kind, proof: proofOf(kind), usesHandoverCode: usesHandoverCode(kind), courierName: courierName(c.shipment) };
     const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: c.shipment.id }, { sortDirection: 'ASC', nextToken }));
@@ -417,7 +423,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // "verified" next to the rider's name only when Cleer checked their identity (rider-payee.ts: NIN and selfie).
     const riderVerified = kind === 'RIDER' && !!c.shipment.riderUserId
       ? !!((await client.models.User.get({ id: c.shipment.riderUserId }).catch(() => ({ data: null }))).data as any)?.ninVerifiedAt : false;
-    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, courierQuietAt, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup, ...paidLocked, ...door, riderVerified,
+    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, courierQuietAt, deliveryWhen, riderCallBridge, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup, ...paidLocked, ...door, riderVerified,
       // Only the one who ordered the rider sees the fee, and only a yes/no about the rider's bank, once delivered.
       riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,fromHeld:paidFromHeld(fee),
         waitingForRiderBank: ['DELIVERED','CONFIRMED','RETURNED'].includes(c.shipment.status) && needsRiderBank(fee) && BANK_OPEN.includes(fee.status ?? "")} : null };
@@ -771,6 +777,13 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     seller(c); const s = needShipment(c);
     await getMessaging().callWithMessage(s.riderPhone, riderText(s.riderLang, 'voice', { ref: s.riderRef ?? '' }));
     return { ok: true };
+  },
+  /** The person collecting is not the rider on this job: the pickup is stopped and support alerted (shared/wrong-rider.ts). */
+  async notMyRider(c) {
+    const s = needShipment(c);
+    const out = await stopPickup(client, s, c.agreement, c.sub);
+    if (c.agreement.senderId) await tell(c.agreement.senderId, 'Pickup paused', 'The seller stopped this pickup to check who came for the parcel. Your money stays held. Cleer is helping them.', c.agreement);
+    return out;
   },
 
   // ---------- BUS / PARK ----------

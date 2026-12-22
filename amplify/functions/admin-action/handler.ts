@@ -16,7 +16,7 @@ import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
 import { assessRiskCase, labelRiskOutcome, reviewRiskLabel } from '../shared/risk-learning';
 import { listAll } from '../shared/list-all';
 import { failedPayoutCount, payoutWaiting, findSellerPayoutAccount } from '../shared/payout-hold';
-import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank } from '../shared/new-bank-hold';
+import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank, holdForNewBank } from '../shared/new-bank-hold';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
@@ -763,6 +763,40 @@ const ACTIONS: Record<string, Def> = {
     await client.models.PayoutDestination.update({ accountNumber: d.accountNumber, bankCode: d.bankCode, nameAcceptedName: bankName, nameAcceptedBy: c.sub, nameAcceptedAt: new Date().toISOString() } as any);
     await client.models.Agreement.update({ id: a.id, payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: failed, lastUpdatedBy: c.sub });
     return { message: 'Bank name accepted. The payout goes out on the next 5-minute sweep.', target: ['Agreement', a.id], after: { acceptedBankName: bankName, account: `••${d.accountNumber.slice(-4)}` } };
+  } },
+  /**
+   * Bank-Check, new surname (shared/bank-check-outcome.ts): the person sent ₦50 from an account whose surname differs
+   * from their verified one and uploaded a marriage certificate or deed poll. Accept: the account becomes their payout
+   * bank (with the usual new-bank hold). Refuse: it does not, and they are told to use an account in their verified name.
+   */
+  'bankCheck.decideName': { perm: 'kyc.review', sensitive: true, run: async (c) => {
+    const bc: any = await get(client.models.BankCheck, c.p.id);
+    if (bc.status !== 'REVIEW' || bc.outcome !== 'SURNAME_CHANGED') fail('NOT_IN_REVIEW', 'This bank check is not waiting for a decision.');
+    if (!bc.proofKey) fail('NO_PROOF', 'The customer has not uploaded proof yet.');
+    const caseId = `BANK-NAME-${bc.id}`;
+    const closeCase = (resolution: string) => client.models.ExceptionCase.update({ id: caseId, status: 'RESOLVED', resolution, assigneeId: c.sub }).catch(() => null);
+    if (c.p.approve !== true) {
+      await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', outcome: 'SURNAME_REFUSED' } as any);
+      await createActivityRecord(client, bc.userId, 'PAYMENT', 'Bank not added', 'We couldn’t match your proof to the name on that bank account, so it was not added as your payout bank. Start the bank check again from an account in your verified name, or contact support.');
+      await closeCase(`Refused by ${c.name}`);
+      return { message: 'Refused. The customer has been told.', target: ['User', bc.userId], after: { outcome: 'SURNAME_REFUSED' } };
+    }
+    const key = { accountNumber: String(bc.senderAccountNumber ?? ''), bankCode: String(bc.senderBankCode ?? '') };
+    if (!key.accountNumber || !key.bankCode) fail('NO_ACCOUNT', 'This bank check has no account to add.');
+    const existing = await client.models.PayoutDestination.get(key);
+    if (existing.errors?.length) fail('TRY_AGAIN', 'The payout account could not be checked. Try again.');
+    if (existing.data && existing.data.userId !== bc.userId) fail('ACCOUNT_IN_USE', 'That bank account is already linked to another Cleer account.');
+    if (!existing.data) {
+      const made = await client.models.PayoutDestination.create({ userId: bc.userId, accountName: bc.senderAccountName, ...key, bankName: bc.bankName, currency: 'NGN',
+        // The bank's name differs from the verified one by the surname staff just accepted: later payouts use it.
+        nameAcceptedName: bc.senderAccountName, nameAcceptedBy: c.sub, nameAcceptedAt: new Date().toISOString() } as any);
+      if (made.errors?.length || !made.data) fail('SAVE_FAILED', 'The payout account could not be added. Try again.');
+    }
+    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', outcome: 'SURNAME_ACCEPTED', payoutDestinationId: `${key.accountNumber}:${key.bankCode}` } as any);
+    await holdForNewBank(client, bc.userId);
+    await createActivityRecord(client, bc.userId, 'PAYMENT', 'Bank confirmed', `We checked your proof of name change. ${bc.bankName ?? 'Your bank'} ••${bc.senderAccountLast4 ?? ''} is now your payout bank.`);
+    await closeCase(`Accepted by ${c.name}`);
+    return { message: 'Accepted. The account is now their payout bank.', target: ['User', bc.userId], after: { account: `••${key.accountNumber.slice(-4)}` } };
   } },
   'payout.changeDestination': { perm: 'payout.retry', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);

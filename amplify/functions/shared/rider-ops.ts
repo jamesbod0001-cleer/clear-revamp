@@ -14,6 +14,7 @@ import { holdRelease } from './dispute-holds';
 import { buyerForRider } from './rider-web';
 import { riderText, smsReplyTo } from './rider-texts';
 import { riderFeeFunded, needsRiderBank } from './rider-payments';
+import { pickupStopped } from './wrong-rider';
 
 /**
  * One rider step, the same whichever way the rider sends it: USSD, SMS, a call, the rider page or WhatsApp.
@@ -29,6 +30,8 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
   if (s.riderDeclinedAt) return 'You passed on this job. The seller is choosing another rider.';
   if (s.riderFeeAgreementId && !await riderFeeFunded(client, s)) return 'Wait: your delivery fee hasn’t been paid yet. Don’t pick up.';
   if (op === '1' && s.status !== 'BOOKED') return 'Pickup is already recorded or this delivery has moved on.';
+  // The seller said the person collecting is not the rider on the job (wrong-rider.ts): nobody records this pickup.
+  if (op === '1' && pickupStopped(await shipmentEvents(client, s.id))) return 'This pickup was stopped by the seller. Cleer support will contact you.';
   if (['2', '3', '5', '6'].includes(op) && !['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) return 'Record pickup first, or refresh for the current delivery status.';
   if (['7', '8'].includes(op) && s.status !== 'RETURNING') return 'This delivery is not on its way back.';
   if (op === '2' && s.status === 'OUT_FOR_DELIVERY') return 'Status: already on the way.';

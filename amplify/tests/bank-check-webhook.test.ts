@@ -53,7 +53,12 @@ test('only ₦50 from the matching account can verify a bank', async (t) => {
   assert.deepEqual(await call(50), { statusCode: 200, body: 'already processed' });
   assert.equal(refunds.length, 3);
   assert.deepEqual(refunds[2], { amount: 40, key: 'CLRV-REF-credit-1' });
-  assert.equal(db.rows('Activity')[0].supportingText, 'GTBank ••6789 is now your payout bank. ₦40 is on its way back to your bank account: the ₦50 you sent less the ₦10 bank transfer charge.');
+  // Each wrong amount told the person what came in and what went back; then the bank was confirmed.
+  const told = db.rows('Activity').map((a: any) => a.supportingText as string);
+  assert.equal(told.filter(x => x.startsWith('We received ')).length, 2);
+  assert.match(told[0], /^We received ₦49, not ₦50\. ₦39 is on its way back/);
+  assert.equal(db.rows('BankCheck')[0].outcome, 'MATCHED');
+  assert.equal(told.at(-1), 'GTBank ••6789 is now your payout bank. ₦40 is on its way back to your bank account: the ₦50 you sent less the ₦10 bank transfer charge.');
 });
 
 const transfers = (t: any) => {
@@ -151,7 +156,73 @@ test('the app is told when a check was refused because the account is in use', a
   assert.equal(inUse.status, 'MISMATCH');
   assert.equal(inUse.reason, 'ACCOUNT_IN_USE');
 
-  db.seed('BankCheck', { ...db.rows('BankCheck')[0], nameScore: 0.2 });
+  db.seed('BankCheck', { ...db.rows('BankCheck')[0], nameScore: 0.2, outcome: 'NOT_YOURS' });
   const wrongName: any = await v6Action(db.client(), { id: 'ada' }, 'ada', 'bankCheckStatus', { id: 'check' });
   assert.equal(wrongName.reason, undefined);
+});
+
+// ---- Outcomes a person signing up from abroad can meet (shared/bank-check-outcome.ts) ----
+const callAs = (senderName: string, amount = 50, id = 'credit-1') => handler({
+  headers: { 'verif-hash': env.BANK_CHECK_WEBHOOK_SECRET },
+  isBase64Encoded: false,
+  body: JSON.stringify({ id, amount, narration: 'CLR-ABCD', sender_account_name: senderName, sender_account_number: '0123456789', sender_bank_code: '058', sender_bank_name: 'GTBank' }),
+} as any, {} as any, () => {});
+
+test('a close match (a middle name added) is accepted', async (t) => {
+  refundsOk(t);
+  db.seed('User', { id: 'ada', nameLocked: true, legalFirstName: 'Ada', legalLastName: 'Okoro' });
+  await callAs('ADA CHIOMA OKORO');
+  const check = db.rows('BankCheck')[0];
+  assert.equal(check.status, 'MATCHED');
+  assert.ok(['MATCHED', 'CLOSE_MATCH'].includes(check.outcome));
+  assert.equal(db.rows('PayoutDestination').length, 1);
+});
+
+test('a business account is refused even with their name on it, and the money goes back less the charge', async (t) => {
+  const sent = transfers(t);
+  await callAs('ADA OKORO VENTURES LTD');
+  const check = db.rows('BankCheck')[0];
+  assert.equal(check.status, 'MISMATCH');
+  assert.equal(check.outcome, 'BUSINESS');
+  assert.deepEqual(sent, [40]);
+  assert.equal(db.rows('PayoutDestination').length, 0);
+  const status: any = await (await import('../functions/growth-action/v6-actions')).v6Action(db.client(), { id: 'ada' }, 'ada', 'bankCheckStatus', { id: 'check' });
+  assert.equal(status.outcome, 'BUSINESS');
+  assert.equal(status.reason, undefined);
+});
+
+test('a new surname waits for proof and a person; nothing is added until then', async (t) => {
+  refundsOk(t);
+  await callAs('ADA BELLO');
+  const check = db.rows('BankCheck')[0];
+  assert.equal(check.status, 'REVIEW');
+  assert.equal(check.outcome, 'SURNAME_CHANGED');
+  assert.equal(check.senderAccountNumber, '0123456789');
+  assert.equal(db.rows('PayoutDestination').length, 0);
+
+  const { v6Action } = await import('../functions/growth-action/v6-actions');
+  const me = { id: 'ada', identityId: 'eu-west-1:ada', legalFirstName: 'Ada', legalLastName: 'Okoro' };
+  // Proof must be one of their own uploads.
+  await assert.rejects(v6Action(db.client(), me, 'ada', 'bankCheckProof', { id: 'check', key: 'kyc/eu-west-1:someone/name-change/1.jpg' }));
+  const before: any = await v6Action(db.client(), me, 'ada', 'bankCheckStatus', { id: 'check' });
+  assert.equal(before.proofSent, false);
+  const sentProof: any = await v6Action(db.client(), me, 'ada', 'bankCheckProof', { id: 'check', key: 'kyc/eu-west-1:ada/name-change/1.jpg' });
+  assert.equal(sentProof.proofSent, true);
+  assert.equal(db.rows('ExceptionCase').filter((c: any) => c.id === 'BANK-NAME-check').length, 1);
+  const after: any = await v6Action(db.client(), me, 'ada', 'bankCheckStatus', { id: 'check' });
+  assert.equal(after.status, 'REVIEW');
+  assert.equal(after.proofSent, true);
+});
+
+test('a wrong amount is sent back less the charge, the check stays open, and the app is told what came in', async (t) => {
+  const sent = transfers(t);
+  await callAs('Ada Okoro', 500, 'credit-500');
+  assert.deepEqual(sent, [490]);
+  const check = db.rows('BankCheck')[0];
+  assert.equal(check.status, 'PENDING');
+  assert.equal(check.outcome, 'WRONG_AMOUNT');
+  const status: any = await (await import('../functions/growth-action/v6-actions')).v6Action(db.client(), { id: 'ada' }, 'ada', 'bankCheckStatus', { id: 'check' });
+  assert.equal(status.status, 'WRONG_AMOUNT');
+  assert.equal(status.receivedAmount, 500);
+  assert.equal(status.returned, 490);
 });
