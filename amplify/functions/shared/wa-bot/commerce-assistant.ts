@@ -36,7 +36,8 @@ const path = (base: string, route: string) => {
   if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || !/^\/?$/.test(u.pathname)) throw new Error('BASE_NOT_READY');
   return new URL(route, u.origin).href;
 };
-const scope = (handle: string): WaSession => ({ step: 'shop_scope', draft: { handle } });
+/** sellerId: whose shop the buyer is talking about, so the chat shows in that seller's inbox (shop-desk.ts). */
+const scope = (handle: string, sellerId?: string): WaSession => ({ step: 'shop_scope', draft: { handle, ...(sellerId ? { sellerId } : {}) } });
 const reply = (text: string, session: WaSession | null = null, extra: Partial<CommerceReply> = {}): CommerceReply => ({ text, session, ...extra });
 /** The message a shop's chat link fills in, so the buyer lands in that shop with Cleer. */
 export const shopChatText = (name: string, handle: string) => `Hi ${name.slice(0, 40)} · shop ${handle}`;
@@ -181,7 +182,7 @@ export async function commerceTurn(request: CommerceRequest, uid: string | null,
       const s = await shopByHandle(c, request.handle);
       if (!s) return reply('This seller’s shop is not available. Ask the seller for their current Cleer link.');
       const name = safe(s.name) || 'Selected seller';
-      const scoped = scope(s.handle);
+      const scoped = scope(s.handle, uid === s.ownerId ? undefined : s.ownerId);
       if (uid !== s.ownerId && await d.paused?.(s.id).catch(() => false)) {
         const own = /^\+[1-9]\d{9,14}$/.test(String(s.whatsapp ?? '')) ? `https://wa.me/${String(s.whatsapp).slice(1)}` : '';
         return reply([`*${name}* is answering buyers themselves right now.`, own ? `Message them on WhatsApp: ${own}` : 'They’ll reply soon.',

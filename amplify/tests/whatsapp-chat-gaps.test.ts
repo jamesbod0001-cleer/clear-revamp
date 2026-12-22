@@ -191,7 +191,8 @@ test('SHOP results remember the numbered items for ORDER and OFFER', async () =>
   const client = { models: { Storefront: { storefrontByHandle: async () => ({ data: [shop] }) }, User: { get: async () => ({ data: { id: 'seller-1', kycTier: 'NIN', accountStatus: 'ACTIVE' } }) },
     Listing: { listingsByStorefront: async () => ({ data: items }) } } };
   const r = await commerceTurn({ kind: 'shop', handle: 'ada-styles', query: '' }, null, { client, base: 'https://testing.cleerpayments.com', orders: true, now: () => NOW });
-  assert.deepEqual(r.session?.draft, { handle: 'ada-styles', items: ['dress-1'] });
+  // The seller rides on the scope, so the chat shows in their inbox in the app (shop-desk.ts).
+  assert.deepEqual(r.session?.draft, { handle: 'ada-styles', sellerId: 'seller-1', items: ['dress-1'] });
   assert.match(r.text, /ORDER 1/);
 });
 

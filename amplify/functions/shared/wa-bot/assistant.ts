@@ -10,6 +10,7 @@ import { inviteLine, sellerInviteLine, type InviteChannel } from '../deal-invite
 import { toolsRequest, toolsTurn, type Features, type ToolsDeps } from './chat-tools';
 import { photoConfirm, photoTurn, type ChatPhoto, type PhotoDeps } from './photo-listing';
 import { orderRequest, orderTurn, type OrderDeps } from './shop-orders';
+import { maskedBuyer, type ChatLine } from './shop-desk';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
 import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
@@ -120,6 +121,11 @@ export interface AssistantDeps {
   inviteSeller?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
   /** A buyer changes the delivery address in the chat (./new-address-flow.ts), through the app's delivery function. */
   newAddress?: NewAddressDeps;
+  /**
+   * Buyer chats about a shop, for that seller's inbox in the app (./shop-desk.ts): who has taken a chat over (Ava then
+   * stays quiet in it), and the lines to keep. Without it, nothing is kept and Ava answers every chat.
+   */
+  shopChats?: { taken(threadId: string): Promise<{ sellerId: string; handle: string } | null>; note(sellerId: string, threadId: string, buyer: string, lines: ChatLine[]): Promise<void> };
   now?: () => number;
 }
 
@@ -154,6 +160,8 @@ const optionIds = (m: WhatsAppInteractive) => (m.kind === 'buttons' ? m.options 
 /** Every button message carries the Cleer header and this footer, so the chat reads like one product (RULES.whatsapp). */
 export const HEADER = WA.brand;
 export const FOOTER = WA.footer;
+/** Whose shop a buyer is in (commerce-assistant.ts puts the seller on the shop's scope). */
+const scopeSeller = (s: WaSession | null) => s?.step === 'shop_scope' && typeof s.draft?.sellerId === 'string' ? s.draft.sellerId as string : null;
 const firstName = (name: string) => (name.trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}'-]/gu, '').slice(0, 30);
 
 export class WhatsAppAssistant {
@@ -211,6 +219,7 @@ export class WhatsAppAssistant {
     const out: Outgoing[] = [];
     let session: WaSession | null = await this.d.store.session(m.number);
     if (!this.d.commerce && session?.step === 'shop_scope') session = null;
+    const before = session;
     let handoff = false;
     let linkedNow: string | undefined;
 
@@ -218,6 +227,17 @@ export class WhatsAppAssistant {
     const asks: PendingAsk[] = this.d.shop && !m.choiceId && !session ? await this.d.shop.store.pending(m.number).catch(() => []) : [];
 
     const commerce = this.d.commerce && !m.choiceId && !m.audio && !m.photo && (!session || ['menu','shop_scope','shop_edit'].includes(session.step)) ? commerceRequest(text, session) : null;
+    // A seller took this chat over in the app (shop-desk.ts): Ava stays quiet and the buyer's words go to the seller,
+    // unless the buyer asks for Cleer itself (a button, STOP, START, AGENT, MENU) or for another shop.
+    const take = this.d.shopChats ? await this.d.shopChats.taken(m.threadId).catch(() => null) : null;
+    if (take && !m.choiceId && !STOP_WORDS.test(text) && !QUIET_WORDS.test(text) && !UNQUIET_WORDS.test(text) && !AGENT_WORDS.test(text) &&
+        !ASK_FOR_MENU.test(text) && !(commerce?.kind === 'shop' && commerce.handle !== take.handle)) {
+      await this.d.shopChats!.note(take.sellerId, m.threadId, await this.buyerName(m, link?.userId),
+        [{ who: 'buyer', text: m.audio ? '[Voice note]' : text, at: new Date(now).toISOString() }]).catch(() => undefined);
+      return 'handled';
+    }
+    // ORDER / OFFER about the shop the buyer is in: kept in that seller's chat with them.
+    const shopOrder = !!scopeSeller(before) && !m.choiceId && !!this.d.orders && ['order', 'offer'].includes(orderRequest(text, before)?.kind ?? '');
     // A question "Change this item?" is only for the very next message: anything else drops it.
     if (session?.step === 'shop_edit' && !commerce) session = null;
     const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
@@ -286,7 +306,20 @@ export class WhatsAppAssistant {
         text: o.interactive ? menuText(o.interactive) : o.text, interactive: this.rich(o, i === out.length - 1), actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
     }
     await this.d.threads.setAssistantState(m.threadId, handoff ? 'WAITING_HUMAN' : 'AI', link?.userId ?? linkedNow, explicit || !!linkedNow);
+    // The seller's inbox: a buyer's turn about their shop, and Ava's answer. Only shop turns, never the buyer's own menu.
+    const shopSeller = commerce ? scopeSeller(session) : shopOrder ? scopeSeller(before) : null;
+    if (this.d.shopChats && shopSeller && shopSeller !== link?.userId && !handoff) {
+      const at = new Date(now).toISOString();
+      await this.d.shopChats.note(shopSeller, m.threadId, await this.buyerName(m, link?.userId),
+        [{ who: 'buyer', text, at } as ChatLine, ...out.map(o => ({ who: 'ava', text: o.interactive ? menuText(o.interactive) : o.text, at } as ChatLine))]).catch(() => undefined);
+    }
     return 'handled';
+  }
+
+  /** A buyer as their seller sees them: first name and an initial, never the number. */
+  private async buyerName(m: Incoming, userId?: string) {
+    const first = userId && this.d.firstName ? await this.d.firstName(userId).catch(() => '') : '';
+    return maskedBuyer(first || m.name);
   }
 
   /**
