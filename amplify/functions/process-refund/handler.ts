@@ -14,6 +14,7 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { formatCurrency, plainMoney } from '../shared/currency.utils';
 import { buyerChargesOf } from '../shared/delivery-charges';
 import { refundBreakdown, refundGatewayFee, deliverySpentOf, FEE_POLICY, type CancelReason } from '../shared/rules';
+import { cleerCoversDelivery, recordCleerCoveredDelivery } from '../shared/door-outcome';
 import { feeBackCredited } from '../shared/promo-use';
 import { successfulCharge, sellerOf } from '../shared/cancel';
 import { refundCeiling, verifyAgreementFunding, type FundingAgreement } from '../shared/funding-check';
@@ -105,7 +106,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       if (!chargeId) { await refundBlocked(n, 'CHARGE_ID_MISSING'); continue; }
 
       const gatewayFee = refundGatewayFee(tx.gatewayFee, n.amount);
-      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf(n), creditedBack: await feeBackCredited(client, n as any) });
+      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf(n), creditedBack: await feeBackCredited(client, n as any), deliveryCoveredByCleer: cleerCoversDelivery(n) });
       // This closed deal’s refund rows track what was sent. Keep charges in the calculation
       // on every attempt, including when the provider refuses or never receives a refund.
       const staged = n.disbursementType === 'MILESTONES';
@@ -157,11 +158,16 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const currentRefund = await moneyRecord(client, 'Refund', claim.id);
       if (currentRefund.status === 'PENDING') await moneyUpdate(client, 'Refund', { id: claim.id, ...(refundId ? { flutterwaveRefundId: refundId } : {}), status: initialStatus, lastUpdatedBy: 'SYSTEM:REFUND_PROCESSOR', ...(initialStatus === 'FAILED' ? { failureReason: 'Refused by Flutterwave' } : {}) }, { status: { eq: 'PENDING' } });
 
+      // The delivery Cleer paid on a parcel refused for the seller's fault: written down per seller, never billed to them.
+      if (b.deliveryCovered > 0 && initialStatus !== 'FAILED') {
+        await recordCleerCoveredDelivery(client, n, sellerOf(n), b.deliveryCovered).catch((error: unknown) => logger.error('Cleer-paid delivery not recorded', { agreementId: n.id, error }));
+      }
       const buyer = n.senderId || n.initiatorId;
       if (buyer && initialStatus === 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', 'Refund delayed',
         'Your refund did not go through at the bank. Our team is checking it now. Your money is safe.', n.id);
       if (buyer && initialStatus !== 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', initialStatus === 'SUCCESSFUL' ? 'Refund completed' : 'Refund started',
         (initialStatus === 'SUCCESSFUL' ? 'Your refund has been sent back to your account.' : 'Your refund has been submitted to the original payment method. Completion time depends on the payment method and bank; track its status in this agreement.')
+          + (b.deliveryCovered > 0 ? ` It includes the ${formatCurrency(b.deliveryCovered, n.currency)} delivery: Cleer paid it, as the parcel was refused for the seller’s fault.` : '')
           + (b.feeKept > 0 ? ` The ${formatCurrency(b.feeKept, n.currency)} payment fee isn’t refundable.` : b.feeToBuyer ? ' This includes the payment fee.' : ''), n.id, formatCurrency(amount, n.currency), n.description);
     } catch (error) {
       logger.error('Refund stream record failed', { error });

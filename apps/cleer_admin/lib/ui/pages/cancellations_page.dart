@@ -34,6 +34,8 @@ class CancellationsPage extends ConsumerWidget {
           final fr = Map<String, dynamic>.from(d['feeRecoveries'] ?? const {});
           final recoveries = List<Map>.from(fr['items'] ?? const []);
           final owing = (fr['open'] as num?) ?? 0;
+          final cc = Map<String, dynamic>.from(d['cleerCovered'] ?? const {});
+          final covered = List<Map>.from(cc['items'] ?? const []);
           // Fee recoveries only carry the deal's id; show its short code when another list on this page has it.
           final dealCode = {for (final x in [...review, ...recent]) '${x['id']}': '${x['code'] ?? ''}'};
           return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
@@ -76,6 +78,29 @@ class CancellationsPage extends ConsumerWidget {
                         child: Text(tr.writeOff),
                       ),
                     ]),
+                ],
+              ),
+            ),
+            _gap,
+            KitTile(
+              key: const ValueKey('cleer-covered-delivery'),
+              icon: Icons.local_shipping_outlined,
+              title: 'Delivery Cleer paid for: ${naira(cc['amount'] as num?)} on ${cc['count'] ?? 0} parcels',
+              help: 'Parcels the buyer refused for the seller’s fault (wrong, damaged, not as described, late) where the case went the buyer’s way. The buyer got the delivery back and Cleer paid the rider. A seller with 3 of these is sent to Risk.',
+              child: KitTable(
+                columns: const ['Paid', 'Why refused', 'Seller’s count', 'Deal', 'When', ''],
+                flex: const [2, 3, 2, 2, 3, 2],
+                empty: 'Cleer has not paid for any refused delivery in the last 30 days.',
+                rows: [
+                  for (final x in covered)
+                    KitTableRow([
+                      KitTable.cell(naira(x['amount'] as num?), strong: true, lines: 1),
+                      KitTable.cell(codeWords(x['reason'])),
+                      KitTable.cell('${x['sellerCount'] ?? 1}', lines: 1),
+                      KitTable.cell((dealCode['${x['agreementId']}'] ?? '').isEmpty ? '—' : dealCode['${x['agreementId']}']!, lines: 1),
+                      KitTable.cell(when(x['createdAt'] as String?), muted: true, lines: 1),
+                      TextButton(onPressed: () => context.go('/risk/user/${x['sellerId']}'), child: Text(tr.openSeller)),
+                    ], onTap: () => context.go('/transactions/${x['agreementId']}')),
                 ],
               ),
             ),
