@@ -439,6 +439,7 @@ const orderDeps = (): OrderDeps => ({
   // "Let buyers bargain" (Ava settings, WASHOPSET#<shopId>; on unless the seller turned it off): read the same way the
   // settings screen writes it (wa-shop.ts).
   bargain: async storefrontId => (await shopAvaSettings(store, storefrontId)).bargain,
+  maxDiscount: async storefrontId => (await shopAvaSettings(store, storefrontId)).maxDiscountPct,
   listing: async id => (await client.models.Listing.get({ id })).data ?? null,
   buy: async (userId, payload) => invokeAs(await peer('storefront'), userId, { action: 'buyListing', payload: JSON.stringify(payload) }),
   deal: async id => (await client.models.Agreement.get({ id })).data ?? null,

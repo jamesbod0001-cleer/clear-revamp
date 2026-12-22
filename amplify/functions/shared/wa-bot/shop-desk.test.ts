@@ -116,6 +116,33 @@ test('with bargaining off in Ava’s settings, Ava agrees nothing herself: the o
   assert.match((await broken.offer(31000)).text, /Offer sent/, 'a settings read that fails never agrees');
 });
 
+test('the biggest discount also limits Ava: the stricter of it and the lowest price wins', async () => {
+  // ₦35,000 item, lowest ₦25,000, biggest discount 10%: Ava agrees from ₦31,500, not from ₦25,000.
+  const f = shop(25000);
+  f.d.maxDiscount = async () => 10;
+  assert.match((await f.offer(30000)).text, /Offer sent: ₦30,000/, 'within the lowest price but past the 10% discount: the seller decides');
+  assert.equal(f.made.length, 0);
+  assert.match((await f.offer(31500)).text, /agreed ₦31,500/);
+  // A lowest price stricter than the discount still rules.
+  const g = shop(34000);
+  g.d.maxDiscount = async () => 15;
+  assert.match((await g.offer(33000)).text, /Offer sent/);
+  // A settings read that fails falls back to the lowest price alone, never looser.
+  const h = shop(30000);
+  h.d.maxDiscount = async () => { throw new Error('read failed'); };
+  assert.match((await h.offer(30000)).text, /agreed ₦30,000/);
+});
+
+test('avaLowest: no lowest price means Ava agrees nothing; 0% means only the full price', async () => {
+  const { avaLowest } = await import('./listing-floor');
+  assert.equal(avaLowest(null, 35000, 10), null);
+  assert.equal(avaLowest(25000, 35000, 10), 31500);
+  assert.equal(avaLowest(25000, 35000, 0), 35000);
+  assert.equal(avaLowest(34000, 35000, 15), 34000);
+  assert.equal(avaLowest(25000, 35000, null), 25000);
+  assert.equal(avaLowest(25000, 33333, 10), 30000, 'rounded up to the naira, never below the discount');
+});
+
 function desk(f = shop(null)) {
   const sent: any[] = [];
   let windowOpen = true;

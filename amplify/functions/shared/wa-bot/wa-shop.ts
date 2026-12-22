@@ -1,6 +1,6 @@
 import { commerceRequest, commerceTurn, type CommerceDeps } from './commerce-assistant';
 import { parseAmount } from './create-flow';
-import { listingFloors, livePrice } from './listing-floor';
+import { avaLowest, listingFloors, livePrice } from './listing-floor';
 import type { WaSession } from './store';
 
 /**
@@ -109,7 +109,7 @@ export function testOfferAmount(text: string): number | null {
   return m ? parseAmount(m[1]) : null;
 }
 
-export interface TestDeps { client: any; base: string; wa: Pick<SettingsStore, 'avaPaused'>; rank?: CommerceDeps['rank']; now?: number }
+export interface TestDeps { client: any; base: string; wa: Pick<SettingsStore, 'avaPaused'> & Partial<Pick<SettingsStore, 'shopSettings'>>; rank?: CommerceDeps['rank']; now?: number }
 export type TestTurn = { reply: string; note?: { kind: 'belowFloor' | 'atFloor' | 'noFloor'; floor?: number; price?: number }; session: WaSession | null };
 
 /**
@@ -133,7 +133,9 @@ export async function testAvaTurn(d: TestDeps, store: Row, text: string, session
     }
     const price = livePrice(l, now)!;
     if (amount >= price) return { reply: `${String(l.title).slice(0, 60)} is ₦${price.toLocaleString('en-NG')}. You can order it at that price.`, session: scoped };
-    const floor = (await listingFloors(d.client, store.id))[l.id] ?? null;
+    // The same rule as a real chat (shop-orders.ts): the lowest price, within the biggest discount.
+    const pct = d.wa.shopSettings ? (await shopAvaSettings(d.wa as Pick<SettingsStore, 'shopSettings'>, store.id)).maxDiscountPct : null;
+    const floor = avaLowest((await listingFloors(d.client, store.id))[l.id] ?? null, price, pct);
     const note: TestTurn['note'] = floor == null ? { kind: 'noFloor', price } : amount < floor ? { kind: 'belowFloor', floor, price } : { kind: 'atFloor', floor, price };
     return { reply: 'I can’t agree that price myself. I’ve asked the seller and will reply here.', note, session: scoped };
   }

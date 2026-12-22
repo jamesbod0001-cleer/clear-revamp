@@ -1,3 +1,4 @@
+import { avaLowest } from './listing-floor';
 import { createHash, randomInt } from 'node:crypto';
 import { RULES } from '../rules';
 import { listingAmount as parseAmount } from './photo-listing';
@@ -39,6 +40,8 @@ export interface OrderDeps {
   floor?(listingId: string): Promise<number | null>;
   /** Whether the shop lets buyers bargain (Ava settings). Off, or unreadable: Ava agrees nothing herself. Absent: on. */
   bargain?(storefrontId: string): Promise<boolean>;
+  /** The biggest discount the seller lets Ava give, in % (Ava settings). Absent or unreadable: only the lowest price counts. */
+  maxDiscount?(storefrontId: string): Promise<number | null>;
   limit(name: string, subject: string, max: number, windowSec: number): Promise<boolean>;
   listing(id: string): Promise<Row | null>;
   /** storefront-action buyListing as this buyer. Throws "CODE|message" refusals as in the app. */
@@ -123,8 +126,10 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
     if (r.price >= price) return { text: `That is not below the price (${MONEY(price)}). Send *ORDER ${r.n}* to buy at that price.`, session: keep };
     if (r.price < Math.max(RULES.orders.listingMinPrice, price * OFFER_RULES.minShare)) return { text: `That offer is too low for this item. Try a price closer to ${MONEY(price)}.`, session: keep };
     // At or above the seller's lowest price, Ava agrees it herself (one deal per buyer, item, price and day).
-    const floor = d.floor ? await d.floor(l!.id).catch(() => null) : null;
-    const auto = typeof floor === 'number' && floor > 0 && r.price >= floor && (d.bargain ? await d.bargain(String(l!.storefrontId)).catch(() => false) : true);
+    const sellerFloor = d.floor ? await d.floor(l!.id).catch(() => null) : null;
+    const pct = sellerFloor != null && d.maxDiscount ? await d.maxDiscount(String(l!.storefrontId)).catch(() => null) : null;
+    const floor = avaLowest(sellerFloor, price, pct);
+    const auto = floor != null && r.price >= floor && (d.bargain ? await d.bargain(String(l!.storefrontId)).catch(() => false) : true);
     const ref = auto ? autoRef(userId, l!.id, r.price, now) : newRef();
     const offer = { ref, buyerId: userId, sellerId: l!.ownerId, listingId: l!.id, title: String(l!.title).slice(0, 80), price: r.price, listPrice: price,
       ...(auto ? { floor, auto: true } : {}), status: 'OPEN', at: new Date(now).toISOString() };

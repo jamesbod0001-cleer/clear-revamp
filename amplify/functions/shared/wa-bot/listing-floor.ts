@@ -81,3 +81,13 @@ export async function setListingFloor(client: any, ownerId: string, listingId: u
   if (w?.errors?.length || !w?.data) refuse('SAVE_FAILED', 'We could not save that. Please try again.');
   return floor as number;
 }
+
+/**
+ * The lowest price Ava may agree on her own: the seller's lowest price, but never more off the price buyers see than
+ * the seller's biggest discount (Ava settings). The stricter of the two wins. No lowest price: Ava agrees nothing.
+ */
+export function avaLowest(floor: number | null | undefined, listPrice: number, maxDiscountPct: number | null | undefined): number | null {
+  if (typeof floor !== 'number' || !(floor > 0)) return null;
+  const pct = typeof maxDiscountPct === 'number' && maxDiscountPct >= 0 && maxDiscountPct < 100 ? maxDiscountPct : null;
+  return pct == null ? floor : Math.max(floor, Math.ceil(listPrice * (100 - pct) / 100));
+}

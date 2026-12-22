@@ -118,7 +118,8 @@ test('in the test chat an offer is never agreed, and the seller sees how it sits
   const session = { step: 'shop_scope', draft: { handle: 'amakas-kicks', items: ['l1'] } };
   const low = await testAvaTurn({ client, base: 'https://cleer.example', wa: wa(), now: NOW }, shop, 'Give me for 15000', session);
   assert.equal(low.reply, 'I can’t agree that price myself. I’ve asked the seller and will reply here.');
-  assert.deepEqual(low.note, { kind: 'belowFloor', floor: 22000, price: 25000 });
+  // Lowest ₦22,000, but the default biggest discount (10%) of ₦25,000 is stricter: Ava's limit is ₦22,500.
+  assert.deepEqual(low.note, { kind: 'belowFloor', floor: 22500, price: 25000 });
   const near = await testAvaTurn({ client, base: 'https://cleer.example', wa: wa(), now: NOW }, shop, 'I fit pay 23000', session);
   assert.equal(near.note?.kind, 'atFloor');
   const full = await testAvaTurn({ client, base: 'https://cleer.example', wa: wa(), now: NOW }, shop, 'offer 25000', session);
