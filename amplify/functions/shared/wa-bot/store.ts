@@ -15,6 +15,8 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCo
  *   WADAILY#<userId>      → this seller asked for the 8pm summary (DAILY ON); WADAILY#ALL lists them
  *   WAOFFER#<ref>         → a buyer's offer on a shop item made in chat, 48 hours; WAOFFERLAST#<userId> its latest
  *   WASHOPSET#<shopId>    → how Ava sells for a shop: may buyers bargain, the biggest discount (no expiry)
+ *   WAOFFERS#<sellerId>#<day> / WADEALS#<sellerId>#<day> → the offers and chat deals of a seller's day (the app's lists)
+ *   WACHATS#<sellerId>#<day>, WACHAT#<sellerId>#<threadId>, WATAKE#<threadId> → buyer chats about a shop (shop-desk.ts)
  */
 type Db = { send(command: any): Promise<any> };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -220,6 +222,27 @@ export class WaStore {
   /** A small chat record (a shop offer, chat-offers.ts), kept for `ttlSec`. */
   async putRecord(id: string, item: Record<string, unknown>, ttlSec: number) {
     await this.db.send(new PutCommand({ TableName: this.name(), Item: { ...item, id, expiresAt: this.now() + ttlSec } }));
+  }
+  /** Like putRecord, but only when no live record has this id: false when one is already there. */
+  async putNew(id: string, item: Record<string, unknown>, ttlSec: number) {
+    try {
+      await this.db.send(new PutCommand({ TableName: this.name(), Item: { ...item, id, expiresAt: this.now() + ttlSec },
+        ConditionExpression: 'attribute_not_exists(id) OR expiresAt < :t', ExpressionAttributeValues: { ':t': this.now() } }));
+      return true;
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+  }
+  /** Adds one value to a small list kept under `id` (a string set), and keeps the list for `ttlSec` from now. */
+  async addToSet(id: string, value: string, ttlSec: number) {
+    await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id }, UpdateExpression: 'ADD ids :v SET expiresAt = :e',
+      ExpressionAttributeValues: { ':v': new Set([value]), ':e': this.now() + ttlSec } }));
+  }
+  async setMembers(id: string): Promise<string[]> {
+    const row = await this.record(id);
+    const ids = row?.ids instanceof Set ? [...row.ids] : Array.isArray(row?.ids) ? row.ids : [];
+    return ids.filter((x: unknown): x is string => typeof x === 'string');
+  }
+  async deleteRecord(id: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id } }));
   }
   async record(id: string): Promise<Record<string, any> | null> {
     const row = await this.get(id);

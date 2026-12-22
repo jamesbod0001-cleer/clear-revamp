@@ -16,6 +16,10 @@ import type { WaSession } from './store';
  *
  * Cleer has no offers model for shop items (the only offers in the app are shops answering a buyer's Wanted post), so
  * an offer lives in the chat store (WAOFFER#<ref>, 48 hours). Item stock is not reserved by an offer.
+ *
+ * The seller's lowest price (listing-floor.ts, owner-approved 21 Dec 2026): an offer at or above it is agreed by Ava
+ * there and then, with the very deal the seller's ACCEPT makes; lower ones go to the seller. With no lowest price set,
+ * every offer goes to the seller. The seller answers in this chat or in the app (answerOffer, the app's Approvals).
  */
 type Row = Record<string, any>;
 export const OFFER_TTL_SEC = 48 * 3600;
@@ -26,7 +30,15 @@ export type OrderRequest =
   | { kind: 'answer'; verb: 'accept' | 'decline' | 'counter'; ref?: string; price?: number | null } | { kind: 'confirm'; yes: boolean };
 
 export interface OrderDeps {
-  store: { putRecord(id: string, item: Record<string, unknown>, ttlSec: number): Promise<void>; record(id: string): Promise<Row | null>; moveRecord(id: string, from: string, patch: Record<string, unknown>): Promise<boolean> };
+  store: { putRecord(id: string, item: Record<string, unknown>, ttlSec: number): Promise<void>; record(id: string): Promise<Row | null>; moveRecord(id: string, from: string, patch: Record<string, unknown>): Promise<boolean>;
+    /** Creates only when absent (WaStore.putNew), so one offer message can never make two deals. */
+    putNew?(id: string, item: Record<string, unknown>, ttlSec: number): Promise<boolean>;
+    /** The seller's lists in the app (WaStore.addToSet): their open offers and the deals made in chat. */
+    addToSet?(id: string, value: string, ttlSec: number): Promise<void> };
+  /** The seller's lowest price for an item (listing-floor.ts). Absent or null: the offer goes to the seller. */
+  floor?(listingId: string): Promise<number | null>;
+  /** Whether the shop lets buyers bargain (Ava settings). Off, or unreadable: Ava agrees nothing herself. Absent: on. */
+  bargain?(storefrontId: string): Promise<boolean>;
   limit(name: string, subject: string, max: number, windowSec: number): Promise<boolean>;
   listing(id: string): Promise<Row | null>;
   /** storefront-action buyListing as this buyer. Throws "CODE|message" refusals as in the app. */
@@ -42,9 +54,24 @@ export interface OrderDeps {
 }
 
 const REF = /^[A-Z0-9]{6}$/;
+const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** The day in Lagos, for the seller's day lists. */
+export const lagosDay = (ms: number) => new Date(ms + 3_600_000).toISOString().slice(0, 10);
+export const offersKey = (sellerId: string, day: string) => `WAOFFERS#${sellerId}#${day}`;
+export const dealsKey = (sellerId: string, day: string) => `WADEALS#${sellerId}#${day}`;
+export const DEALS_LIST_TTL_SEC = 30 * 86_400;
+/** Keeps a deal made in chat on the seller's list of WhatsApp orders. Never stops the sale. */
+export async function rememberDeal(d: Pick<OrderDeps, 'store'>, sellerId: string, dealId: string, now: number) {
+  await d.store.addToSet?.(dealsKey(sellerId, lagosDay(now)), dealId, DEALS_LIST_TTL_SEC).catch(() => undefined);
+}
 const MONEY = (n: number) => '₦' + Math.round(n).toLocaleString('en-NG');
 const uuidFrom = (s: string) => { const h = createHash('sha256').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
-const newRef = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(0, 32)]).join('');
+const newRef = () => Array.from({ length: 6 }, () => REF_ALPHABET[randomInt(0, 32)]).join('');
+/** The same buyer offering the same price for the same item on the same day is the same offer: one ref, one deal. */
+const autoRef = (buyerId: string, listingId: string, price: number, now: number) => {
+  const h = createHash('sha256').update(`wa-offer:${buyerId}:${listingId}:${price}:${lagosDay(now)}`).digest();
+  return Array.from({ length: 6 }, (_, i) => REF_ALPHABET[h[i] % 32]).join('');
+};
 const refusal = (e: any, fallback: string) => { const m = /^[A-Z_]+\|(.{1,200})$/s.exec(String(e?.message ?? '')); return m && !/^[A-Z_]+$/.test(m[1]) ? m[1] : fallback; };
 
 export function orderRequest(text: string, session: WaSession | null): OrderRequest | null {
@@ -86,6 +113,7 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
         const made = await d.buy(userId, { listingId: l!.id, quantity: 1, expectedUnitPrice: price, expectedPreOrderDate: l!.preOrderDeliveryDate ?? null,
           expectedBookingStartsAt: null, requestId: uuidFrom(`wa-order:${number}:${messageId}`) });
         const deal = await d.deal(made.id);
+        await rememberDeal(d, l!.ownerId, made.id, now);
         return { text: [`*Order started: ${String(l!.title).slice(0, 60)}*`, `${MONEY(price)} · deal *${deal?.shortCode ?? ''}*`,
           'Your money is held safely until you have the item.', '', 'Next: pay. Reply *MENU* → *My deals* → this deal → *Pay now*, or open:',
           new URL(`/agreements/details/${made.id}?action=pay`, d.webBase).href].join('\n'), session: { step: 'menu', dealId: made.id }, dealId: made.id };
@@ -94,16 +122,28 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
     if (r.price == null) return { text: 'Send your price in naira, like *OFFER 1 15000*.', session: keep };
     if (r.price >= price) return { text: `That is not below the price (${MONEY(price)}). Send *ORDER ${r.n}* to buy at that price.`, session: keep };
     if (r.price < Math.max(RULES.orders.listingMinPrice, price * OFFER_RULES.minShare)) return { text: `That offer is too low for this item. Try a price closer to ${MONEY(price)}.`, session: keep };
+    // At or above the seller's lowest price, Ava agrees it herself (one deal per buyer, item, price and day).
+    const floor = d.floor ? await d.floor(l!.id).catch(() => null) : null;
+    const auto = typeof floor === 'number' && floor > 0 && r.price >= floor && (d.bargain ? await d.bargain(String(l!.storefrontId)).catch(() => false) : true);
+    const ref = auto ? autoRef(userId, l!.id, r.price, now) : newRef();
+    const offer = { ref, buyerId: userId, sellerId: l!.ownerId, listingId: l!.id, title: String(l!.title).slice(0, 80), price: r.price, listPrice: price,
+      ...(auto ? { floor, auto: true } : {}), status: 'OPEN', at: new Date(now).toISOString() };
+    if (auto) {
+      const had = await d.store.record(`WAOFFER#${ref}`);
+      if (had) return sameOffer(had);
+    }
     if (!(await d.limit('waOfferBuyer', userId, OFFER_RULES.perBuyerDay, 86_400)) || !(await d.limit('waOfferSeller', l!.ownerId, OFFER_RULES.perSellerDay, 86_400))) {
       return { text: 'Too many offers today. Try again tomorrow, or *ORDER* at the shown price.', session: keep };
     }
-    const ref = newRef();
-    await d.store.putRecord(`WAOFFER#${ref}`, { ref, buyerId: userId, sellerId: l!.ownerId, listingId: l!.id, title: String(l!.title).slice(0, 80), price: r.price, listPrice: price, status: 'OPEN', at: new Date(now).toISOString() }, OFFER_TTL_SEC);
-    await d.store.putRecord(`WAOFFERLAST#${l!.ownerId}`, { ref }, OFFER_TTL_SEC);
-    const buyer = (await d.firstName(userId).catch(() => '')) || 'A buyer';
-    await d.notify(l!.ownerId, `Offer: ${MONEY(r.price)} for ${String(l!.title).slice(0, 40)}`,
-      `${buyer} offered ${MONEY(r.price)} (your price ${MONEY(price)}). Reply ACCEPT, COUNTER <price> or DECLINE in the Cleer WhatsApp chat. Offer ${ref}, open 48 hours.`);
-    return { text: `*Offer sent: ${MONEY(r.price)} for ${String(l!.title).slice(0, 60)}*\nI’ll tell you here when the seller answers (offer ${ref}, open 48 hours). Nothing is paid until you agree a deal and pay it.`, session: null };
+    if (auto && d.store.putNew) {
+      if (!(await d.store.putNew(`WAOFFER#${ref}`, offer, OFFER_TTL_SEC))) return sameOffer(await d.store.record(`WAOFFER#${ref}`));
+    } else await d.store.putRecord(`WAOFFER#${ref}`, offer, OFFER_TTL_SEC);
+    if (auto) {
+      const agreed = await agree(offer, r.price, 'OPEN', d, 'ava');
+      if (agreed.dealId) return agreed;
+      // The deal couldn't be made (the seller has no bank account yet, say): the offer goes to the seller instead.
+    }
+    return toSeller(offer, l!, price, userId, d, now);
   }
 
   if (r.kind === 'confirm') {
@@ -111,12 +151,7 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
     if (!r.yes || !pending?.ref || !(now - Number(pending.at) < 10 * 60_000)) return { text: r.yes ? 'That question has timed out. Send your answer again.' : 'OK, nothing was sent.', session: null };
     const o = await d.store.record(`WAOFFER#${pending.ref}`);
     if (!o || o.sellerId !== userId || o.status !== 'OPEN') return { text: 'That offer is no longer open.', session: null };
-    if (pending.verb === 'counter' && typeof pending.price === 'number') {
-      if (!(await d.store.moveRecord(`WAOFFER#${o.ref}`, 'OPEN', { status: 'COUNTERED', counter: pending.price }))) return { text: 'That offer is no longer open.', session: null };
-      await d.store.putRecord(`WAOFFERLAST#${o.buyerId}`, { ref: o.ref }, OFFER_TTL_SEC);
-      await d.notify(o.buyerId, `Counter-offer: ${MONEY(pending.price)} for ${o.title}`, `The seller can do ${MONEY(pending.price)} (you offered ${MONEY(o.price)}). Reply ACCEPT or DECLINE in the Cleer WhatsApp chat. Offer ${o.ref}.`);
-      return { text: `*Counter-offer sent: ${MONEY(pending.price)}.* If the buyer accepts, the deal is made at that price for them to pay.`, session: null };
-    }
+    if (pending.verb === 'counter' && typeof pending.price === 'number') return counter(o, pending.price, d);
     return agree(o, o.price, 'OPEN', d, 'seller');
   }
 
@@ -125,17 +160,13 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
   const o = typeof ref === 'string' && REF.test(ref) ? await d.store.record(`WAOFFER#${ref}`) : null;
   const sellerTurn = o?.status === 'OPEN' && o.sellerId === userId, buyerTurn = o?.status === 'COUNTERED' && o.buyerId === userId;
   if (!o || !(sellerTurn || buyerTurn)) return { text: 'There is no offer waiting for your answer.', session: keep };
-  if (r.verb === 'decline') {
-    if (!(await d.store.moveRecord(`WAOFFER#${o.ref}`, o.status, { status: 'DECLINED' }))) return { text: 'That offer is no longer open.', session: keep };
-    await d.notify(sellerTurn ? o.buyerId : o.sellerId, `Offer declined: ${o.title}`, sellerTurn ? `The seller declined your ${MONEY(o.price)} offer. You can still order at the shop’s price.` : `The buyer declined your ${MONEY(o.counter)} counter-offer.`);
-    return { text: 'Offer declined. I’ve told them.', session: keep };
-  }
+  if (r.verb === 'decline') return { ...(await decline(o, sellerTurn, d)), session: keep };
   if (buyerTurn) {
     if (r.verb === 'counter') return { text: 'Reply *ACCEPT* to take the seller’s price, or *DECLINE*.', session: keep };
     return agree(o, o.counter, 'COUNTERED', d, 'buyer');
   }
   if (r.verb === 'counter') {
-    if (r.price == null || !(r.price > o.price) || r.price < RULES.orders.listingMinPrice) return { text: `Send your price above the buyer’s ${MONEY(o.price)}, like *COUNTER ${Math.round(Math.min(o.listPrice, o.price * 1.1))}*.`, session: keep };
+    if (!counterOk(o, r.price)) return { text: `Send your price above the buyer’s ${MONEY(o.price)}, like *COUNTER ${counterHint(o)}*.`, session: keep };
     return { text: `*Send a counter-offer of ${MONEY(r.price)}* for ${o.title}? If the buyer accepts, a deal is made at that price in your name.\n\nReply *YES* to send it, or *NO*.`,
       session: { step: 'ord_confirm', draft: { ref: o.ref, verb: 'counter', price: r.price, at: now } } };
   }
@@ -143,14 +174,77 @@ export async function orderTurn(r: OrderRequest, userId: string, number: string,
     session: { step: 'ord_confirm', draft: { ref: o.ref, verb: 'accept', at: now } } };
 }
 
+const counterOk = (o: Row, price: number | null | undefined): price is number => typeof price === 'number' && price > o.price && price >= RULES.orders.listingMinPrice;
+const counterHint = (o: Row) => Math.round(Math.min(o.listPrice, o.price * 1.1));
+
+async function decline(o: Row, sellerTurn: boolean, d: OrderDeps) {
+  if (!(await d.store.moveRecord(`WAOFFER#${o.ref}`, o.status, { status: 'DECLINED' }))) return { text: 'That offer is no longer open.', ok: false };
+  await d.notify(sellerTurn ? o.buyerId : o.sellerId, `Offer declined: ${o.title}`, sellerTurn ? `The seller declined your ${MONEY(o.price)} offer. You can still order at the shop’s price.` : `The buyer declined your ${MONEY(o.counter)} counter-offer.`);
+  return { text: 'Offer declined. I’ve told them.', ok: true };
+}
+
+async function counter(o: Row, price: number, d: OrderDeps): Promise<Out> {
+  if (!(await d.store.moveRecord(`WAOFFER#${o.ref}`, 'OPEN', { status: 'COUNTERED', counter: price }))) return { text: 'That offer is no longer open.', session: null };
+  await d.store.putRecord(`WAOFFERLAST#${o.buyerId}`, { ref: o.ref }, OFFER_TTL_SEC);
+  await d.notify(o.buyerId, `Counter-offer: ${MONEY(price)} for ${o.title}`, `The seller can do ${MONEY(price)} (you offered ${MONEY(o.price)}). Reply ACCEPT or DECLINE in the Cleer WhatsApp chat. Offer ${o.ref}.`);
+  return { text: `*Counter-offer sent: ${MONEY(price)}.* If the buyer accepts, the deal is made at that price for them to pay.`, session: null };
+}
+
+/** An offer below the seller's lowest price (or with none set): the seller is told and answers ACCEPT, COUNTER or DECLINE. */
+async function toSeller(offer: Row, l: Row, price: number, userId: string, d: OrderDeps, now: number): Promise<Out> {
+  await d.store.putRecord(`WAOFFERLAST#${l.ownerId}`, { ref: offer.ref }, OFFER_TTL_SEC);
+  await d.store.addToSet?.(offersKey(l.ownerId, lagosDay(now)), offer.ref, OFFER_TTL_SEC + 86_400).catch(() => undefined);
+  const buyer = (await d.firstName(userId).catch(() => '')) || 'A buyer';
+  await d.notify(l.ownerId, `Offer: ${MONEY(offer.price)} for ${String(l.title).slice(0, 40)}`,
+    `${buyer} offered ${MONEY(offer.price)} (your price ${MONEY(price)}). Reply ACCEPT, COUNTER <price> or DECLINE in the Cleer WhatsApp chat. Offer ${offer.ref}, open 48 hours.`);
+  return { text: `*Offer sent: ${MONEY(offer.price)} for ${String(l.title).slice(0, 60)}*\nI’ll tell you here when the seller answers (offer ${offer.ref}, open 48 hours). Nothing is paid until you agree a deal and pay it.`, session: null };
+}
+
+/** The same offer sent again: never a second deal. */
+function sameOffer(o: Row | null): Out {
+  if (o?.status === 'ACCEPTED') return { text: o.shortCode ? `✅ *Your offer of ${MONEY(o.price)} is already agreed.* Deal *${o.shortCode}* is waiting for you: pay it from *MENU* → *My deals*.`
+    : `✅ *Your offer of ${MONEY(o?.price ?? 0)} is already agreed.* The deal will show in *MENU* → *My deals* in a moment.`, session: null, ...(o.dealId ? { dealId: o.dealId } : {}) };
+  if (o?.status === 'OPEN') return { text: `*Your offer of ${MONEY(o.price)} is with the seller* (offer ${o.ref}). I’ll tell you here when they answer.`, session: null };
+  return { text: 'You already made that offer today. Send *ORDER* to buy at the shown price, or offer a different price.', session: null };
+}
+
+/**
+ * The seller's answer from the app's Approvals (prototype v2 ws7): the same as ACCEPT / COUNTER <price> / DECLINE and
+ * YES in this chat, without the YES (the app asks first). Only the seller of an offer still waiting on them.
+ */
+export async function answerOffer(sellerId: string, ref: string, verb: 'accept' | 'counter' | 'decline', price: number | null | undefined, d: OrderDeps) {
+  const o = REF.test(ref) ? await d.store.record(`WAOFFER#${ref}`) : null;
+  if (!o || o.sellerId !== sellerId || o.status !== 'OPEN') return { ok: false, code: 'NOT_OPEN', text: 'That offer is no longer open.' };
+  if (verb === 'decline') { const r = await decline(o, true, d); return { ok: r.ok, code: r.ok ? 'DECLINED' : 'NOT_OPEN', text: r.text }; }
+  if (verb === 'counter') {
+    if (!counterOk(o, price)) return { ok: false, code: 'BAD_PRICE', text: `Send your price above the buyer’s ${MONEY(o.price)}, like ${MONEY(counterHint(o))}.` };
+    const r = await counter(o, price, d);
+    return { ok: r.text.startsWith('*Counter'), code: r.text.startsWith('*Counter') ? 'COUNTERED' : 'NOT_OPEN', text: r.text };
+  }
+  const r = await agree(o, o.price, 'OPEN', d, 'seller');
+  return { ok: !!r.dealId, code: r.dealId ? 'ACCEPTED' : 'NOT_MADE', text: r.text, ...(r.dealId ? { dealId: r.dealId } : {}) };
+}
+
 /** The agreed price becomes a deal, made once: the offer is moved first, so two answers can't make two deals. */
-async function agree(o: Row, amount: number, from: string, d: OrderDeps, who: 'seller' | 'buyer'): Promise<Out> {
-  if (!(await d.store.moveRecord(`WAOFFER#${o.ref}`, from, { status: 'ACCEPTED' }))) return { text: 'That offer is no longer open.', session: null };
+/** who 'ava': the offer met the seller's lowest price, so Ava agreed it for them (the reply goes to the buyer). */
+async function agree(o: Row, amount: number, from: string, d: OrderDeps, who: 'seller' | 'buyer' | 'ava'): Promise<Out> {
+  const now = (d.now ?? Date.now)();
+  if (!(await d.store.moveRecord(`WAOFFER#${o.ref}`, from, { status: 'ACCEPTED' }))) {
+    return who === 'ava' ? sameOffer(await d.store.record(`WAOFFER#${o.ref}`)) : { text: 'That offer is no longer open.', session: null };
+  }
   let made: { id: string; shortCode: string };
   try { made = await d.createAsSeller(o.sellerId, { buyerId: o.buyerId, item: o.title, amount }); }
   catch (e) {
     await d.store.moveRecord(`WAOFFER#${o.ref}`, 'ACCEPTED', { status: from });
     return { text: `${refusal(e, 'The deal couldn’t be made just now.')} The offer is still open: try again in a minute.`, session: null };
+  }
+  // The offer remembers its deal (a repeat of the same offer is pointed to it), and the deal joins the seller's chat orders.
+  await d.store.moveRecord(`WAOFFER#${o.ref}`, 'ACCEPTED', { dealId: made.id, shortCode: made.shortCode }).catch(() => false);
+  await rememberDeal(d, o.sellerId, made.id, now);
+  if (who === 'ava') {
+    await d.notify(o.sellerId, `Ava agreed ${MONEY(amount)} for ${String(o.title).slice(0, 40)}`,
+      `A buyer offered ${MONEY(amount)} (your price ${MONEY(o.listPrice)}, your lowest ${MONEY(o.floor)}), so Ava agreed it for you. Deal ${made.shortCode} waits for their payment. Don’t send the item before they pay.`);
+    return { text: `✅ *The seller’s shop agreed ${MONEY(amount)}* for ${String(o.title).slice(0, 60)}.\nDeal *${made.shortCode}* is ready for you to accept and pay: *MENU* → *My deals*. Your money is held safely until you have the item.`, session: null, dealId: made.id };
   }
   await d.notify(who === 'seller' ? o.buyerId : o.sellerId, `Offer agreed: ${MONEY(amount)} for ${o.title}`,
     who === 'seller' ? `The seller accepted. Deal ${made.shortCode} is ready for you to accept and pay; your money is held safely until you have the item.`

@@ -46,7 +46,9 @@ import { hearVoiceNote } from '../shared/speech';
 import { inviteSellerToDeal, inviteTemplate, inviteToDeal } from '../shared/deal-invite';
 import { fetchWhatsAppPhoto } from '../shared/wa-media';
 import { PHOTO, type PhotoDeps } from '../shared/wa-bot/photo-listing';
-import type { OrderDeps } from '../shared/wa-bot/shop-orders';
+import { rememberDeal, type OrderDeps } from '../shared/wa-bot/shop-orders';
+import { listingFloor } from '../shared/wa-bot/listing-floor';
+import { maskedBuyer, noteShopChat, sellerDesk, takenBy, type DeskDeps } from '../shared/wa-bot/shop-desk';
 import type { ToolsDeps } from '../shared/wa-bot/chat-tools';
 import { createActivityRecord } from '../shared/activity.utils';
 import { discoverableByPhone } from '../shared/contact-verification';
@@ -347,6 +349,9 @@ const shopBuyDeps = {
     const r: any = await shopAs(userId, 'buyListing', { listingId, quantity: 1, expectedUnitPrice: price, requestId: randomUUID(), expectedBookingStartsAt: null, expectedPreOrderDate: null });
     const id = (typeof r === 'string' ? JSON.parse(r) : r)?.id;
     if (typeof id !== 'string' || !id) throw new Error('CHECKOUT_UNAVAILABLE|I couldn’t start that order. Try again, or reply *AGENT*.');
+    // On the seller's list of WhatsApp orders in the app (shop-desk.ts).
+    const owner = (await client.models.Listing.get({ id: listingId }).catch(() => ({ data: null }))).data?.ownerId;
+    if (typeof owner === 'string') await rememberDeal({ store }, owner, id, Date.now());
     return id;
   },
 };
@@ -427,6 +432,11 @@ const photoDeps = (): PhotoDeps => ({
 /** ORDER / OFFER after SHOP (shared/wa-bot/shop-orders.ts). */
 const orderDeps = (): OrderDeps => ({
   store, limit: withinRateLimit, webBase: publicWebBase(),
+  // The seller's lowest price: offers at or above it are agreed by Ava (listing-floor.ts).
+  floor: id => listingFloor(client, id),
+  // "Let buyers bargain" (Ava settings, WASHOPSET#<shopId>; on unless the seller turned it off). At merge this is
+  // shopAvaSettings(store, storefrontId).bargain from wa-shop.ts.
+  bargain: async storefrontId => { const row = await store.record(`WASHOPSET#${storefrontId}`); return typeof row?.bargain === 'boolean' ? row.bargain : true; },
   listing: async id => (await client.models.Listing.get({ id })).data ?? null,
   buy: async (userId, payload) => invokeAs(await peer('storefront'), userId, { action: 'buyListing', payload: JSON.stringify(payload) }),
   deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
@@ -444,10 +454,21 @@ const orderDeps = (): OrderDeps => ({
   firstName: async userId => String((await userOf(userId))?.firstName ?? ''),
 });
 
+/** The seller's WhatsApp desk in the app (shop-desk.ts), asked by growth-action as the signed-in seller. */
+type DeskEvent = { kind: 'sellerDesk'; userId: string; op: string; payload?: Record<string, unknown> };
+const deskDeps = (): DeskDeps => ({
+  store, orders: orderDeps(), limit: withinRateLimit,
+  reply: input => new WhatsAppSupportStore().reply(input),
+  shop: async sellerId => { const s: any = await ownShop(sellerId); return s ? { name: String(s.name ?? s.handle), handle: String(s.handle) } : null; },
+  buyerLabel: async userId => { const u = await userOf(userId); return maskedBuyer(u?.firstName, u?.lastName); },
+  deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
+  shipment: async id => (await client.models.Shipment.get({ id })).data ?? null,
+});
+
 type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; fieldName?: string; info?: { fieldName?: string } };
 const threadOf = (number: string) => waThreadId(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '', process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', number);
 
-export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = async event => {
+export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent | DeskEvent> = async event => {
   // The public PIN page (AppSync, API key). Refusals reach the page as "CODE|message". Amplify passes the operation as
   // event.fieldName (info.fieldName is kept for direct AppSync events). Any other AppSync call never reaches the chat code.
   const field = (event as PinEvent).fieldName ?? (event as PinEvent).info?.fieldName;
@@ -525,6 +546,17 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
       throw new Error('TRY_AGAIN|That didn’t go through. Try again.');
     });
     return JSON.stringify(result);
+  }
+  if ('kind' in event && event.kind === 'sellerDesk') {
+    // Only growth-action sends this, with the caller's own id (it is the only function allowed to invoke this one with it).
+    if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true') throw new Error('NOT_READY|WhatsApp selling isn’t switched on yet.');
+    try { return JSON.stringify(await sellerDesk(event.op, event.userId, event.payload ?? {}, deskDeps())); }
+    catch (e: any) {
+      const message = String(e?.message ?? '');
+      if (/^[A-Z_]+\|.{1,200}$/s.test(message)) throw e;
+      console.error('Seller desk failed', { op: String(event.op).slice(0, 20), reason: message.split('|')[0].slice(0, 80) });
+      throw new Error('TRY_AGAIN|That didn’t go through. Try again.');
+    }
   }
   if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true') return { result: 'disabled' };
   if ('kind' in event && event.kind === 'shopAsk') {
@@ -645,6 +677,11 @@ function assistantFor() {
     // Shop features in chat go with the business assistant (WHATSAPP_COMMERCE_ASSISTANT_ENABLED).
     photo: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? photoDeps() : undefined,
     orders: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? orderDeps() : undefined,
+    // Buyer chats about a shop, for the seller's inbox in the app, and chats the seller took over (shop-desk.ts).
+    shopChats: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? {
+      taken: threadId => takenBy(store, threadId),
+      note: (sellerId, threadId, buyer, lines) => noteShopChat(store, sellerId, threadId, buyer, lines, Date.now()),
+    } : undefined,
     // A buyer's chat deal with a seller not on Cleer: one invite to the seller, never to a number that said STOP.
     inviteSeller: async (userId, deal, phone, item) => {
       const tpl = await peer('sellerInviteTemplate').catch(() => undefined);
