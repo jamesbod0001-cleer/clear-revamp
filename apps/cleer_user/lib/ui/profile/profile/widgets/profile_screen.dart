@@ -1,5 +1,6 @@
 import 'package:cleer/ui/security/blocked/blocked_people.dart';
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart' show WhatsAppScreen;
+import 'package:cleer/ui/whatsapp/sell/sell_on_whatsapp.dart' show SellOnWhatsAppScreen;
 import 'package:cleer/ui/profile/language_settings_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'dart:async';
@@ -1161,7 +1162,8 @@ class _Selling extends HookConsumerWidget {
         ]),
         sub: tr.profSellOnWhatsAppSub,
         end: PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: c.grey600),
-        onTap: () => guestGuard(context, ref, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen()))),
+        // ws1 (start) with no live shop, ws0 (the seller home) with one. Cleer on WhatsApp stays under More there.
+        onTap: () => guestGuard(context, ref, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellOnWhatsAppScreen()))),
       ),
       const Gap(12),
       card(

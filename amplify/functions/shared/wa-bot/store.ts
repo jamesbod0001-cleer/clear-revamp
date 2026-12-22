@@ -14,6 +14,7 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCo
  *   WAPINCODE#<userId>    → the texted code that must come with a first PIN set from a PIN-page link, 10 minutes, 5 tries
  *   WADAILY#<userId>      → this seller asked for the 8pm summary (DAILY ON); WADAILY#ALL lists them
  *   WAOFFER#<ref>         → a buyer's offer on a shop item made in chat, 48 hours; WAOFFERLAST#<userId> its latest
+ *   WASHOPSET#<shopId>    → how Ava sells for a shop: may buyers bargain, the biggest discount (no expiry)
  */
 type Db = { send(command: any): Promise<any> };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -121,6 +122,11 @@ export class WaStore {
     else await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `AVAPAUSE#${storefrontId}` } }));
   }
   async avaPaused(storefrontId: string) { return !!(await this.get(`AVAPAUSE#${storefrontId}`)); }
+  /** How Ava sells for a shop (Sell on WhatsApp → Ava settings, wa-shop.ts). No expiry; missing means the defaults. */
+  async shopSettings(storefrontId: string): Promise<Record<string, any> | null> { return (await this.get(`WASHOPSET#${storefrontId}`)) ?? null; }
+  async setShopSettings(storefrontId: string, settings: Record<string, unknown>) {
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { ...settings, id: `WASHOPSET#${storefrontId}`, at: new Date(this.clock()).toISOString() } }));
+  }
   async unlinkUser(userId: string) {
     const number = await this.linkedNumber(userId);
     if (number) await this.unlinkNumber(number);

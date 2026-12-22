@@ -221,3 +221,17 @@ export const ListingBoost = a.model({
 ]).authorization(allow => [
   allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
 ]).disableOperations(['subscriptions']);
+
+// A seller's lowest price for one item ("Ava will not sell below", prototype v2 Sell on WhatsApp). Kept off the public
+// Listing row so buyers never see it; only the seller may read it. Written only by storefront-action (setListingFloor)
+// and read by the WhatsApp assistant through shared/wa-bot/listing-floor.ts.
+export const ListingFloor = a.model({
+  listingId: a.id().required(),
+  storefrontId: a.id().required(),
+  ownerId: a.id().required(),
+  floor: a.float().required(),
+}).identifier(['listingId']).secondaryIndexes((index) => [
+  index('storefrontId').queryField('listingFloorsByStorefront'),
+]).authorization(allow => [
+  allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);
