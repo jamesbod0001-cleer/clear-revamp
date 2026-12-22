@@ -78,6 +78,15 @@ export function stateAfterReport(state: string | null | undefined, reports: numb
   return state === 'REJECTED' || state === 'PAUSED' ? null : 'PAUSED';
 }
 
+/**
+ * Whether a report counts toward pausing a code. Only a signed-in buyer's first report on that code counts, and never
+ * the seller's own. A report from someone not signed in is kept for staff to read but pauses nothing, because anyone
+ * could send three of them and switch off a seller's code (penetration test F3, 22 Dec 2026).
+ */
+export function reportCounts(r: { reporterId?: string | null; ownerId?: string | null; firstFromReporter: boolean }): boolean {
+  return !!r.reporterId && r.reporterId !== r.ownerId && r.firstFromReporter;
+}
+
 /** What a staff decision does to a code. */
 export function stateAfterDecision(decision: 'APPROVE' | 'NEW_PHOTO' | 'REJECT'): PayCodeState {
   return decision === 'APPROVE' ? 'LIVE' : decision === 'NEW_PHOTO' ? 'PROOF' : 'REJECTED';

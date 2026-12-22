@@ -9,7 +9,8 @@ import { getMessaging } from './providers/messaging-provider';
  * the visitor types), and entering it shows the invitee's view. Paying still needs a Cleer account.
  */
 const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
-export const LINK_OTP = { ttlSec: 600, maxAttempts: 5, sendsPerHour: 3, sendsPerIpHour: 10 } as const;
+/** sendsAllHour / sendsAllDay: codes for all deal links together (penetration test F1, 22 Dec 2026). */
+export const LINK_OTP = { ttlSec: 600, maxAttempts: 5, sendsPerHour: 3, sendsPerIpHour: 10, sendsAllHour: 200, sendsAllDay: 1000 } as const;
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const hash = (agreementId: string, code: string) => createHash('sha256').update(`${agreementId}:${code}`).digest('hex');
@@ -33,6 +34,10 @@ export async function startLinkOtp(client: any, shortCode: unknown, ip: string |
   if (!table) fail('UNAVAILABLE', 'Codes are not available right now.');
   if (ip && !(await limit('linkOtpIp', ip, LINK_OTP.sendsPerIpHour, 3600))) fail('TOO_MANY', 'Too many codes. Try again in an hour.');
   if (!(await limit('linkOtp', a.id, LINK_OTP.sendsPerHour, 3600))) fail('TOO_MANY', 'Too many codes for this link. Try again in an hour.');
+  if (!(await limit('linkOtpAll', 'hour', LINK_OTP.sendsAllHour, 3600)) || !(await limit('linkOtpAll', 'day', LINK_OTP.sendsAllDay, 86_400))) {
+    console.error('LINK_OTP_CAP_REACHED');
+    fail('BUSY', 'Codes are paused for a short while. Sign in to Cleer to open the deal, or try again later.');
+  }
   const otp = String(randomInt(0, 1_000_000)).padStart(6, '0');
   await store.send(new PutCommand({ TableName: table, Item: { ...key(a.id), codeHash: hash(a.id, otp), attempts: 0, expiresAt: Math.floor(now / 1000) + LINK_OTP.ttlSec } }));
   const send = opts.send ?? ((to: string, text: string) => getMessaging().sendSms(to, text));

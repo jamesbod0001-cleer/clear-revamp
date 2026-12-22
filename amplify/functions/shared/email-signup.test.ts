@@ -76,9 +76,13 @@ test('an interrupted confirmation resumes without reprovisioning an already-prov
   assert.equal([...f.rows.values()][0].state, 'PENDING');
 });
 
-test('caller IP comes from the AWS-appended hop, and the daily cap is configurable', async () => {
+test('caller IP is the address AWS saw, not its edge server or a forged entry, and the daily cap is configurable', async () => {
   const { callerIp, emailDailyCap } = await import('./email-signup');
-  assert.equal(callerIp('6.6.6.6, 203.0.113.9'), '203.0.113.9', 'a forged leading entry is ignored');
+  // "<caller>, <AWS edge>": the edge changes per request, so it is never the key.
+  assert.equal(callerIp('203.0.113.9, 70.132.7.21'), '203.0.113.9');
+  assert.equal(callerIp('203.0.113.9, 64.252.88.4'), '203.0.113.9', 'the same caller through another edge server');
+  assert.equal(callerIp('6.6.6.6, 203.0.113.9, 70.132.7.21'), '203.0.113.9', 'a forged leading entry is ignored');
+  assert.equal(callerIp('203.0.113.9'), '203.0.113.9');
   assert.equal(callerIp(undefined), 'unknown');
   assert.equal(emailDailyCap({}), 40);
   assert.equal(emailDailyCap({ EMAIL_SIGNUP_DAILY_CAP: '500' }), 500);
