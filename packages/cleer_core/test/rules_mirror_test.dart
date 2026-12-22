@@ -103,6 +103,7 @@ void main() {
       'lowStockAt': CleerRules.lowStockAt,
       'buyAgainCandidates': CleerRules.buyAgainCandidates,
       'buyAgainShown': CleerRules.buyAgainShown,
+      'payAgainShown': CleerRules.payAgainShown,
       'bookingNoShowPercent': CleerRules.bookingNoShowPercent,
       'serviceCodeAttempts': CleerRules.serviceCodeAttempts,
     };

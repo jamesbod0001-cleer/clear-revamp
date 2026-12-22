@@ -43,6 +43,7 @@ import { passwordResetAtMs, releaseCoolOffMs } from '../shared/password-reset-gu
 import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
+import { repeatInvite } from '../shared/pay-again';
 import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
 import { orderTermsAtCreate } from '../shared/order-terms';
 import { verifyAgreementFunding } from '../shared/funding-check';
@@ -348,8 +349,13 @@ export const handler = async (event: any): Promise<string> => {
         if (i >= 4) fail('CODE_UNAVAILABLE', 'Please try again.');
         shortCode = newShortCode();
       }
+      // Pay again: the deal goes to the seller of a deal the buyer finished cleanly, at the number Cleer holds for
+      // them. The app never had that number, so any number it sent is replaced (shared/pay-again.ts).
+      const repeatOf = input.options?.repeatOf;
+      if (repeatOf != null && (draft.initiatorRole !== 'SENDER' || draft.payoutLocked)) fail('REPEAT_NOT_ALLOWED', 'Start a new deal with their number.');
+      const repeatPhone = repeatOf != null ? await repeatInvite(client, sub, repeatOf) : undefined;
       // Bank-account deals expire 48 hours after they are published if nobody accepts them.
-      const create = { ...draft, shortCode, ...agreementOptionsPatch(input.options ?? {}), ...(draft.payoutLocked ? { acceptBy: new Date(now + BANK_DEAL_ACCEPT_MS).toISOString() } : {}) };
+      const create = { ...draft, shortCode, ...agreementOptionsPatch({ ...(input.options ?? {}), ...(repeatPhone ? { invitedPhone: repeatPhone } : {}) }), ...(draft.payoutLocked ? { acceptBy: new Date(now + BANK_DEAL_ACCEPT_MS).toISOString() } : {}) };
       refuse(checkStatic('createAgreement', { input: create }, sub));
       // A seller's deposit or staged job: the terms are kept only if they match the stages (shared/order-terms.ts).
       let terms: { orderTerms?: string } = {};

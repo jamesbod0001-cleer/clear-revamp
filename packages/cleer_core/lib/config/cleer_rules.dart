@@ -71,6 +71,9 @@ abstract final class CleerRules {
   static const int buyAgainCandidates = 12;
   static const int buyAgainShown = 3;
 
+  /// Home "Pay again": how many people (finished cleanly, newest first) are offered. Mirror: RULES.comeBack.payAgainShown.
+  static const int payAgainShown = 3;
+
   /// True when [hour] (0–23, Lagos time) is in quiet hours.
   static bool inQuietHours(int hour) =>
       quietFromHour > quietToHour ? hour >= quietFromHour || hour < quietToHour : hour >= quietFromHour && hour < quietToHour;

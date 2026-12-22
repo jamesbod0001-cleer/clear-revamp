@@ -186,7 +186,8 @@ class AgreementSetupStep extends HookConsumerWidget {
                   ? (formData?.recipientAccountNumber.length == 10) &&
                       (formData?.recipientBank != null) &&
                       (resolution != null)
-                  : RegExp(r'^\+234\d{10}$').hasMatch(formData?.invitedPhone ?? '')) &&
+                  // Pay again names a finished deal instead of a number (the server finds the seller's number).
+                  : (formData?.repeatOf.isNotEmpty ?? false) || RegExp(r'^\+234\d{10}$').hasMatch(formData?.invitedPhone ?? '')) &&
               (formData?.disbursementType != null) &&
               (formData?.category != null) &&
               (formData?.category == .physicalGoods
@@ -659,6 +660,9 @@ class _PaymentDestinationSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final vm = ref.read(createAgreementViewModelProvider(type).notifier);
+    if (type == AgreementType.send && !(formData?.payToBank ?? false) && (formData?.repeatOf.isNotEmpty ?? false)) {
+      return _RepeatRecipient(name: formData!.repeatName, initials: formData.repeatInitials, onSomeoneElse: vm.clearRepeat);
+    }
     if (type == AgreementType.send && !(formData?.payToBank ?? false)) {
       return _PhoneRecipient(
         initial: formData?.invitedPhone ?? '',
@@ -1017,6 +1021,47 @@ class _PhoneRecipient extends HookConsumerWidget {
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(onPressed: onUseBank, child: Text(tr.useABankAccountInstead)),
+      ),
+    ]);
+  }
+}
+
+/// Pay again: the person this deal goes to, from a deal that finished well. Their number stays with Cleer.
+class _RepeatRecipient extends StatelessWidget {
+  const _RepeatRecipient({required this.name, required this.initials, required this.onSomeoneElse});
+  final String name, initials;
+  final VoidCallback onSomeoneElse;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.color;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr.whoAreYouPaying, style: context.typo.labelMedium.copyWith(color: c.grey800)),
+      const Gap(6),
+      Container(
+        key: const ValueKey('repeat-recipient'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: c.successLight, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(color: AppColors.green100, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Text(initials, style: context.typo.labelMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
+          ),
+          const Gap(10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: context.typo.labelMedium),
+              Text(tr.payAgainBefore, style: context.typo.bodySmall.copyWith(color: c.grey800)),
+            ]),
+          ),
+        ]),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(key: const ValueKey('repeat-someone-else'), onPressed: onSomeoneElse, child: Text(tr.payAgainSomeoneElse)),
       ),
     ]);
   }

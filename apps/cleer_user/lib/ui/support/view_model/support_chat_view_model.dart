@@ -27,6 +27,9 @@ class AvaLastActivity extends Notifier<DateTime?> {
   @override
   DateTime? build() => null;
   void touch() => state = DateTime.now();
+
+  /// The chat was archived: nothing is open until it is used again.
+  void clear() => state = null;
 }
 
 final avaLastActivityProvider = NotifierProvider<AvaLastActivity, DateTime?>(
