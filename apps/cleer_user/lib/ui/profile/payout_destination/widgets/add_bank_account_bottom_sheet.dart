@@ -171,6 +171,34 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   );
                 },
               ),
+              // Prototype v2: the banks most people use, one tap each. Only ones the bank list has are shown.
+              Builder(builder: (context) {
+                final popular = popularBanks(ref.watch(getBanksProvider(.NG)).value ?? const []);
+                if (popular.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: EdgeInsets.only(bottom: Dimens.spacing.sp12),
+                  child: Wrap(
+                    key: const ValueKey('popular-banks'),
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(tr.pfxPopularBanks, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                      for (final (label, bank) in popular)
+                        ChoiceChip(
+                          key: ValueKey('popular-bank-$label'),
+                          label: Text(label),
+                          selected: selectedBank.value?.code == bank.code,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) {
+                            selectedBank.value = bank;
+                            bankController.text = bank.name;
+                          },
+                        ),
+                    ],
+                  ),
+                );
+              }),
               CustomTextFormField(
                 controller: bankController,
                 labelText: l10n.selectBank,
@@ -468,3 +496,20 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
         }
       });
 }
+
+/// The prototype's "Popular" banks, matched to the bank list by name. Each label appears once, only if the list has it.
+const _popular = <(String, String)>[
+  ('GTBank', r'guaranty|^gt ?bank'),
+  ('Access', r'^access bank'),
+  ('Zenith', r'^zenith'),
+  ('UBA', r'united bank for africa|^uba\b'),
+  ('First Bank', r'^first bank'),
+  ('Kuda', r'^kuda'),
+  ('OPay', r'^opay|paycom'),
+  ('Moniepoint', r'moniepoint'),
+];
+
+List<(String, Bank)> popularBanks(List<Bank> banks) => [
+      for (final (label, pattern) in _popular)
+        if (banks.where((b) => RegExp(pattern, caseSensitive: false).hasMatch(b.name.trim())).firstOrNull case final Bank b) (label, b),
+    ];

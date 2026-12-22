@@ -16,7 +16,7 @@ import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
 import { assessRiskCase, labelRiskOutcome, reviewRiskLabel } from '../shared/risk-learning';
 import { listAll } from '../shared/list-all';
 import { failedPayoutCount, payoutWaiting, findSellerPayoutAccount } from '../shared/payout-hold';
-import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank } from '../shared/new-bank-hold';
+import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank, holdForNewBank } from '../shared/new-bank-hold';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
@@ -45,6 +45,9 @@ import { RULES } from '../shared/rules';
 import { cleanNotice, noticeIsLive } from '../shared/service-notice';
 import { cleanCustomerName, nameIsVerified } from '../shared/customer-name';
 import { bulkRequest, bulkNeedsSecondAdmin } from '../shared/identity-integrity';
+import { innerDecision } from '../shared/wa-exceptions';
+import { setOpsSwitch } from '../shared/ops-switches';
+import { pauseBoost, resumeBoost, endPriceDrop, endPromo } from '../shared/store-oversight';
 
 const logger = new Logger({ serviceName: 'admin-action' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -71,8 +74,9 @@ const OVERRIDABLE: string[] = ROLE_PERMISSIONS.SUPER_ADMIN;
 const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'];
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null; policy?: any };
-type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
-const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
+// permFor: when the permission depends on the request (waCase.decide carries out another action, which decides it).
+type Def = { perm: Permission; permFor?: (p: any) => Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
+const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil', 'waCase.decide']);
 
 /**
  * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
@@ -120,7 +124,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   if (!def) fail('UNKNOWN_ACTION');
   const security = await staffSecurity(client, event, me, role);
   const { overrides, permanent, policy } = security;
-  if (!can(role, def.perm, overrides)) {
+  if (!can(role, def.permFor?.(p) ?? def.perm, overrides)) {
     // Refused attempts are part of the trail: probing for access must be visible.
     await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: `denied:${String(action).slice(0, 80)}`, reason: 'Role does not hold this permission', sensitive: true, ip: sourceIp(event), createdAt: new Date().toISOString() }).catch(() => null);
     fail('FORBIDDEN', `Your role (${role}) can’t ${action}.`);
@@ -208,7 +212,8 @@ async function notAboveActor(c: Ctx, staffId: unknown) {
 const validLimit = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000;
 
 /** Actions held to the staff member's own money limit. */
-const LIMITED_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'release.unblock', 'fee.waive', 'debt.writeOff']);
+// waCase.decide: its amount is the case's deal (p.agreementId, which the action checks is the case's own deal).
+const LIMITED_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'release.unblock', 'fee.waive', 'debt.writeOff', 'waCase.decide']);
 async function limitedAmount(action: string, p: any): Promise<number | null> {
   if (action === 'refund.retryReleased') return typeof p.refundId === 'string'
     ? (await client.models.Refund.get({ id: p.refundId })).data?.amount ?? null : null;
@@ -220,7 +225,75 @@ async function limitedAmount(action: string, p: any): Promise<number | null> {
   return (await client.models.Agreement.get({ id: agreementId })).data?.amount ?? null;
 }
 
+/** A shared helper's CODE|message error, passed on as the console's error. */
+async function attempt<T>(run: () => Promise<T>): Promise<T> {
+  try { return await run(); } catch (e: any) {
+    const text = String(e?.message ?? '');
+    if (/^[A-Z_]+\|/.test(text)) { const [code, ...rest] = text.split('|'); fail(code, rest.join('|')); }
+    throw e;
+  }
+}
+const WA_DECISION_ACTIONS = ['dispute.decide', 'refund.issue', 'release.unblock'];
+const DECISION_WORDS: Record<string, string> = { REFUND_BUYER: 'Full refund to buyer', RELEASE_TO_SELLER: 'Release to seller', SPLIT: 'Split the money' };
+
 const ACTIONS: Record<string, Def> = {
+  /**
+   * A money decision on a WhatsApp sales case (console › WhatsApp sales › Exceptions). Always a second admin
+   * (DUAL_APPROVAL), money re-confirmation (MONEY_ACTIONS) and the staff member's money limit (LIMITED_ACTIONS). It
+   * carries out the console's own action for the deal's state (dispute decision, refund, or release of a hold), with
+   * that action's permission and checks, then resolves the case.
+   */
+  'waCase.decide': { perm: 'dispute.decide', permFor: p => (WA_DECISION_ACTIONS.includes(p?.action) ? ACTIONS[p.action].perm : 'dispute.decide'), sensitive: true, run: async c => {
+    const ex = await get(client.models.ExceptionCase, c.p.caseId);
+    if (ex.status === 'RESOLVED') fail('ALREADY_RESOLVED', 'This case is already resolved.');
+    if (!ex.agreementId || ex.agreementId !== c.p.agreementId) fail('CHANGED', 'This case is not about that deal. Reload the case.');
+    const a = await get(client.models.Agreement, ex.agreementId);
+    const d = a.activeDisputeId ? (await client.models.Dispute.get({ id: a.activeDisputeId })).data : null;
+    const inner = await attempt(async () => innerDecision(c.p, a, d));
+    if (inner.action !== c.p.action) fail('CHANGED', 'The deal changed since this decision was asked for. Reload the case and ask again.');
+    if (!can(c.role, ACTIONS[inner.action].perm, c.overrides)) fail('FORBIDDEN', `Your role (${c.role}) can’t ${inner.action}.`);
+    const out = await ACTIONS[inner.action].run({ ...c, p: inner.payload });
+    const words = DECISION_WORDS[c.p.decision] ?? c.p.decision;
+    await client.models.ExceptionCase.update({ id: ex.id, status: 'RESOLVED', assigneeId: ex.assigneeId ?? c.sub,
+      resolution: `${words}${c.p.decision === 'SPLIT' ? ` (${c.p.splitPercentToSeller}% to the seller)` : ''}, approved by a second admin. ${c.reason ?? ''}`.trim().slice(0, 1000) });
+    return { message: `${out.message} The case is resolved.`, target: ['ExceptionCase', ex.id],
+      before: { caseStatus: ex.status, dealStatus: a.status }, after: { decision: c.p.decision, action: inner.action, ...(out.after ?? {}) } };
+  } },
+  /** WhatsApp selling emergency switches. Super admin only; each switch alone, audited with a reason. */
+  'opsSwitch.set': { perm: 'team.manage', sensitive: true, run: async c => {
+    if (c.role !== 'SUPER_ADMIN' || !can(c.role, 'team.manage', c.permanent)) fail('FORBIDDEN', 'Only a super admin can change an emergency switch.');
+    const r = await attempt(() => setOpsSwitch(client, c.p.key, c.p.enabled, { id: c.sub, name: c.name }, String(c.reason ?? '')));
+    return { message: `${c.p.enabled ? 'Turned on' : 'Turned off'}. Every WhatsApp chat follows it within a minute.`, target: ['OpsSwitch', String(c.p.key)], before: { enabled: r.before }, after: { enabled: r.after } };
+  } },
+  // ----- sellers & stores oversight -----
+  'boost.pause': { perm: 'account.actions', sensitive: true, run: async c => {
+    const { boost, listing } = await attempt(() => pauseBoost(client, String(c.p.id ?? ''), c.sub));
+    await createActivityRecord(client, boost.ownerId, 'AGREEMENT', 'Cleer paused your boost', `Your boost on “${listing.title}” is paused while Cleer checks it, so it does not show as Sponsored. Contact Cleer support if you have questions.`, boost.ownerId).catch(() => undefined);
+    return { message: 'Boost paused. The product no longer shows as Sponsored.', target: ['ListingBoost', boost.id], before: { paused: false }, after: { paused: true } };
+  } },
+  'boost.resume': { perm: 'account.actions', sensitive: true, run: async c => {
+    const { boost, listing } = await attempt(() => resumeBoost(client, String(c.p.id ?? '')));
+    await createActivityRecord(client, boost.ownerId, 'AGREEMENT', 'Your boost is back on', `Your boost on “${listing.title}” shows as Sponsored again until it ends.`, boost.ownerId).catch(() => undefined);
+    return { message: 'Boost resumed until its original end.', target: ['ListingBoost', boost.id], before: { paused: true }, after: { paused: false } };
+  } },
+  'priceDrop.end': { perm: 'account.actions', sensitive: true, run: async c => {
+    const l = await attempt(() => endPriceDrop(client, String(c.p.listingId ?? '')));
+    const warn = c.p.warn === true;
+    await createActivityRecord(client, l.ownerId, 'AGREEMENT', warn ? 'Cleer ended your price drop: a warning' : 'Cleer ended your price drop',
+      warn ? `The price drop on “${l.title}” was ended because the discount did not look real. Raising a price before a drop is not allowed; doing it again can close your shop.`
+        : `The price drop on “${l.title}” was ended by Cleer. The regular price applies to new orders.`, l.ownerId).catch(() => undefined);
+    return { message: warn ? 'Price drop ended and the seller warned.' : 'Price drop ended.', target: ['Listing', l.id], before: { dropPrice: l.priceDropAmount, endsAt: l.priceDropEndsAt }, after: { dropPrice: null, warned: warn } };
+  } },
+  'priceDrop.warn': { perm: 'account.actions', sensitive: true, run: async c => {
+    const l = await get(client.models.Listing, String(c.p.listingId ?? ''));
+    await createActivityRecord(client, l.ownerId, 'AGREEMENT', 'A warning from Cleer about a price drop', `Cleer checked the price drop on “${l.title}”. A discount must be off a price you really charged: raising a price before a drop is not allowed, and doing it again can close your shop.`, l.ownerId);
+    return { message: 'Seller warned. The price drop stays on.', target: ['Listing', l.id], after: { warned: true } };
+  } },
+  'promo.end': { perm: 'account.actions', sensitive: true, run: async c => {
+    const promo = await attempt(() => endPromo(client, String(c.p.storefrontId ?? '')));
+    await createActivityRecord(client, promo.ownerId, 'AGREEMENT', 'Cleer ended your promo code', `Your code ${promo.code} was ended by Cleer and no longer works at checkout. You can make a new code in your shop.`, promo.ownerId).catch(() => undefined);
+    return { message: `${promo.code} ended. Checkout no longer accepts it.`, target: ['StorePromo', promo.storefrontId], before: { endsAt: promo.endsAt ?? null, uses: promo.uses ?? 0 }, after: { ended: true } };
+  } },
   'vendorAi.operate': { perm: 'team.manage', sensitive: true, run: async c => {
     if (c.role !== 'SUPER_ADMIN' || !can(c.role, 'team.manage', c.permanent)) fail('FORBIDDEN');
     const op = c.p.operation;
@@ -307,7 +380,7 @@ const ACTIONS: Record<string, Def> = {
     if (c.p.approve) {
       if (ap.action === 'security.configure' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
       const requested = parseJson(ap.payload);
-      const needed = ap.action === 'access.grant' ? requested.permission : ACTIONS[ap.action]?.perm;
+      const needed = ap.action === 'access.grant' ? requested.permission : (ACTIONS[ap.action]?.permFor?.(requested) ?? ACTIONS[ap.action]?.perm);
       if (!needed || !can(c.role, needed, c.permanent)) fail('FORBIDDEN', 'You cannot approve access or actions you do not permanently hold.');
       if (LIMITED_ACTIONS.has(ap.action) && c.role !== 'SUPER_ADMIN') {
         const amount = await limitedAmount(ap.action, requested);
@@ -763,6 +836,40 @@ const ACTIONS: Record<string, Def> = {
     await client.models.PayoutDestination.update({ accountNumber: d.accountNumber, bankCode: d.bankCode, nameAcceptedName: bankName, nameAcceptedBy: c.sub, nameAcceptedAt: new Date().toISOString() } as any);
     await client.models.Agreement.update({ id: a.id, payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: failed, lastUpdatedBy: c.sub });
     return { message: 'Bank name accepted. The payout goes out on the next 5-minute sweep.', target: ['Agreement', a.id], after: { acceptedBankName: bankName, account: `••${d.accountNumber.slice(-4)}` } };
+  } },
+  /**
+   * Bank-Check, new surname (shared/bank-check-outcome.ts): the person sent ₦50 from an account whose surname differs
+   * from their verified one and uploaded a marriage certificate or deed poll. Accept: the account becomes their payout
+   * bank (with the usual new-bank hold). Refuse: it does not, and they are told to use an account in their verified name.
+   */
+  'bankCheck.decideName': { perm: 'kyc.review', sensitive: true, run: async (c) => {
+    const bc: any = await get(client.models.BankCheck, c.p.id);
+    if (bc.status !== 'REVIEW' || bc.outcome !== 'SURNAME_CHANGED') fail('NOT_IN_REVIEW', 'This bank check is not waiting for a decision.');
+    if (!bc.proofKey) fail('NO_PROOF', 'The customer has not uploaded proof yet.');
+    const caseId = `BANK-NAME-${bc.id}`;
+    const closeCase = (resolution: string) => client.models.ExceptionCase.update({ id: caseId, status: 'RESOLVED', resolution, assigneeId: c.sub }).catch(() => null);
+    if (c.p.approve !== true) {
+      await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', outcome: 'SURNAME_REFUSED' } as any);
+      await createActivityRecord(client, bc.userId, 'PAYMENT', 'Bank not added', 'We couldn’t match your proof to the name on that bank account, so it was not added as your payout bank. Start the bank check again from an account in your verified name, or contact support.');
+      await closeCase(`Refused by ${c.name}`);
+      return { message: 'Refused. The customer has been told.', target: ['User', bc.userId], after: { outcome: 'SURNAME_REFUSED' } };
+    }
+    const key = { accountNumber: String(bc.senderAccountNumber ?? ''), bankCode: String(bc.senderBankCode ?? '') };
+    if (!key.accountNumber || !key.bankCode) fail('NO_ACCOUNT', 'This bank check has no account to add.');
+    const existing = await client.models.PayoutDestination.get(key);
+    if (existing.errors?.length) fail('TRY_AGAIN', 'The payout account could not be checked. Try again.');
+    if (existing.data && existing.data.userId !== bc.userId) fail('ACCOUNT_IN_USE', 'That bank account is already linked to another Cleer account.');
+    if (!existing.data) {
+      const made = await client.models.PayoutDestination.create({ userId: bc.userId, accountName: bc.senderAccountName, ...key, bankName: bc.bankName, currency: 'NGN',
+        // The bank's name differs from the verified one by the surname staff just accepted: later payouts use it.
+        nameAcceptedName: bc.senderAccountName, nameAcceptedBy: c.sub, nameAcceptedAt: new Date().toISOString() } as any);
+      if (made.errors?.length || !made.data) fail('SAVE_FAILED', 'The payout account could not be added. Try again.');
+    }
+    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', outcome: 'SURNAME_ACCEPTED', payoutDestinationId: `${key.accountNumber}:${key.bankCode}` } as any);
+    await holdForNewBank(client, bc.userId);
+    await createActivityRecord(client, bc.userId, 'PAYMENT', 'Bank confirmed', `We checked your proof of name change. ${bc.bankName ?? 'Your bank'} ••${bc.senderAccountLast4 ?? ''} is now your payout bank.`);
+    await closeCase(`Accepted by ${c.name}`);
+    return { message: 'Accepted. The account is now their payout bank.', target: ['User', bc.userId], after: { account: `••${key.accountNumber.slice(-4)}` } };
   } },
   'payout.changeDestination': { perm: 'payout.retry', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);

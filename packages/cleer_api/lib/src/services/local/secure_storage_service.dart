@@ -112,6 +112,10 @@ class SecureStorageService {
     return value != null ? DateTime.tryParse(value) : null;
   }
 
+  /// Profile → Notifications asks for the phone's permission once (prototype v2).
+  Future<void> saveProfileNotificationAsked() => _storage.write(key: 'PROFILE_NOTIFICATION_ASKED', value: '1');
+  Future<bool> getProfileNotificationAsked() async => await _storage.read(key: 'PROFILE_NOTIFICATION_ASKED') == '1';
+
   Future<void> saveVerifiedSignupUserId(String phone, String userId) =>
       _storage.write(key: 'VERIFIED_SIGNUP_USER_$phone', value: userId);
   Future<String?> getVerifiedSignupUserId(String phone) =>

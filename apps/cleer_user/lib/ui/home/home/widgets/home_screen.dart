@@ -16,6 +16,7 @@ import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
+import 'package:cleer/ui/home/home/widgets/home_extras.dart';
 import 'package:cleer/ui/home/home/widgets/home_returning.dart';
 import 'package:cleer/domain/services/home_privacy.dart';
 import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
@@ -29,6 +30,8 @@ import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/profile/account_security/widgets/new_device_screen.dart';
 import 'package:cleer/ui/security/takeover/takeover_screens.dart';
+import 'package:cleer/domain/providers/security_lock_provider.dart' show securityLockProvider;
+import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart' show AccountOnHoldBanner;
 import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -92,6 +95,10 @@ class HomeScreen extends HookConsumerWidget {
     final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
         (protectedState.isLoading && !protectedState.isReloading);
     final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0 && activities.isEmpty;
+    // Prototype v2: "We've missed you" after a quiet spell, and the sellers this person paid before.
+    final finished = ref.watch(userCompletedAgreementsProvider).value?.items ?? const <Agreement>[];
+    final winBack = !isLoading && ongoingState.hasValue && !ref.watch(winBackDismissedProvider) &&
+        winBackDue(isNewUser: isNewUser, open: ongoingState.value ?? const [], finished: finished, now: DateTime.now());
     final tier = limit?.tier;
     final currentLevel = cleerLevelOf(eligibility, tier);
     // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
@@ -99,6 +106,7 @@ class HomeScreen extends HookConsumerWidget {
     // Nothing more can move until the account is verified: either it has used its phone-only allowance, or (where ID
     // is required before the first transaction) it never had one. The figure is the server's.
     final legacyGate = !guest && limit != null && limit.mustVerifyId;
+    final lock = guest ? null : ref.watch(securityLockProvider).value;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
@@ -141,6 +149,11 @@ class HomeScreen extends HookConsumerWidget {
       // Prototype v2 order: what needs you first, then the two actions, then the balance card.
       // Shops the buyer asked on Find a product, while any request is open.
       const ProductRequestsHomeCard(),
+      // Prototype v2: payouts are paused while the account is locked for its owner's protection.
+      if (lock?.locked == true) ...[
+        AccountOnHoldBanner(onTap: () => TakeoverScreen.open(context, lock!)),
+        const Gap(20),
+      ],
       if (legacyGate) ...[
         LegacyNinBanner(firstTime: limit.idRequired && limit.used == 0),
         const Gap(20),
@@ -156,6 +169,10 @@ class HomeScreen extends HookConsumerWidget {
         _Card(children: [
           for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id, hideAmounts: amountsHidden),
         ]),
+        const Gap(20),
+      ],
+      if (winBack) ...[
+        HomeWinBackCard(firstName: unnamed ? null : user?.firstName),
         const Gap(20),
       ],
       // What the Cleer team is telling everyone right now (slow banks, late codes, paused couriers).
@@ -239,6 +256,8 @@ class HomeScreen extends HookConsumerWidget {
       const FindProductBar(),
       const Gap(12),
       const HomeToolLinks(),
+      const Gap(12),
+      const HomeAgents(),
       const Gap(12),
       _Card(children: [
         _MoreTile(icon: PhosphorIconsBold.handshake, title: tr.home2AllDeals, onTap: () => openAgreements(OngoingAgreementFilter.all)),

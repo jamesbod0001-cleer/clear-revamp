@@ -24,6 +24,17 @@ String complaintTopicLabel(String topic) => switch (topic) {
       _ => tr.buyComplaintTopicOther,
     };
 
+/// Who looks at a complaint, in order, and how long each step takes. The times are the app's own rules
+/// ([CleerRules]): a person replies within a working day, a dispute is decided within 72 hours, the complaints
+/// officer aims to resolve it within [CleerRules.complaintResolveDays] days, then the regulators.
+List<(String, String)> complaintLadder() => [
+      (tr.ckxLadderSupport, tr.buyComplaintReplyWithin(CleerRules.complaintReplyWorkingDays)),
+      (tr.ckxLadderDisputes, tr.ckxLadderDisputesBody(CleerRules.disputeDecision.inHours)),
+      (tr.ckxLadderOfficer, tr.ckxLadderOfficerBody(CleerRules.complaintResolveDays)),
+      (tr.ckxLadderCbn, tr.ckxLadderCbnBody(CleerRules.complaintResolveDays)),
+      (tr.ckxLadderFccpc, tr.ckxLadderFccpcBody),
+    ];
+
 /// Profile → Make a complaint: a complaint about Cleer itself (a problem with a deal is reported from the deal, so its
 /// money stays held). Sending it opens a staff case and gives a complaint number to keep.
 class ComplaintScreen extends HookConsumerWidget {
@@ -97,11 +108,8 @@ class ComplaintScreen extends HookConsumerWidget {
         FlowLabel(tr.buyComplaintDeal),
         TextField(key: const Key('complaint-deal'), controller: code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(prefixText: '#')),
         const Gap(16),
-        PaymentSteps(steps: [
-          (tr.buyComplaintStep1, tr.buyComplaintStep1Body),
-          (tr.buyComplaintReplyWithin(CleerRules.complaintReplyWorkingDays), tr.buyComplaintStep2Body),
-          (tr.buyComplaintStep3, tr.buyComplaintFurther(CleerRules.complaintResolveDays)),
-        ]),
+        FlowLabel(tr.ckxLadderTitle),
+        PaymentSteps(key: const Key('complaint-ladder'), steps: complaintLadder()),
       ],
     );
   }

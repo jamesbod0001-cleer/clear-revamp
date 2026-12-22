@@ -100,6 +100,15 @@ class GuaranteeScreen extends StatelessWidget {
           KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.storefront, title: tr.trustGuaranteeSellers, text: tr.trustGuaranteeSellersBody),
           const Gap(12),
           Text(tr.trustGuaranteeTerms, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.45)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('guarantee-terms'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => const PolicyRoute(docKey: 'tos').push<void>(context),
+              child: Text(tr.ckxFullTerms),
+            ),
+          ),
         ],
         bottom: KitPrimaryButton(label: tr.trustGuaranteeClaim, navy: true, icon: PhosphorIconsBold.chatCircleText, onPressed: () => HelpSupportRoute().push(context)),
       );
@@ -111,58 +120,145 @@ final cleerNumbersProvider = FutureProvider.autoDispose<Map<String, dynamic>>((r
   return Map<String, dynamic>.from(r);
 });
 
-/// Profile → Trust & safety → Cleer in numbers. Real totals from the backend, never placeholders.
-class CleerNumbersScreen extends ConsumerWidget {
+/// Profile → Trust & safety → Cleer in numbers. Real totals from the backend, never placeholders. "This month" shows
+/// only what the backend counts by month (deals started, money paid in, people joined, disputes); the rest is all time.
+class CleerNumbersScreen extends HookConsumerWidget {
   const CleerNumbersScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final numbers = ref.watch(cleerNumbersProvider);
+    final monthTab = useState(false);
     final n = NumberFormat('#,##0');
     num v(Map<String, dynamic> m, String k) => (m[k] as num?) ?? 0;
+    Widget row(IconData icon, String label, String value, {Key? key}) => Padding(
+          key: key,
+          padding: const EdgeInsets.only(bottom: 8),
+          child: KitCard(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              KitIconBox(icon, size: 38),
+              const Gap(12),
+              Expanded(child: Text(label, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800))),
+              Text(value, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        );
+    Widget hero(String value, String label) => Container(
+          padding: const EdgeInsets.all(18),
+          decoration: HeroCard.decoration(radius: 20),
+          child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const PhosphorIcon(PhosphorIconsFill.broadcast, size: 16, color: AppColors.onHero),
+              const Gap(6),
+              Text(tr.trustNumbersLive, style: context.typo.labelSmall.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
+            ]),
+            const Gap(12),
+            Text(value, style: context.typo.headlineLarge.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
+            Text(label, style: context.typo.bodyMedium.copyWith(color: AppColors.onHeroSoft)),
+          ])),
+        );
     return _page(tr.trustNumbers, [
       numbers.when(
         loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
         error: (_, _) => KitBanner(tone: KitTone.bad, text: tr.trustNumbersUnavailable, action: tr.businessRetry, onAction: () => ref.invalidate(cleerNumbersProvider)),
-        data: (m) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: HeroCard.decoration(radius: 20),
-            child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                const PhosphorIcon(PhosphorIconsFill.broadcast, size: 16, color: AppColors.onHero),
-                const Gap(6),
-                Text(tr.trustNumbersLive, style: context.typo.labelSmall.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
-              ]),
-              const Gap(12),
-              Text(n.format(v(m, 'completedDeals')), style: context.typo.headlineLarge.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
-              Text(tr.trustNumbersDeals, style: context.typo.bodyMedium.copyWith(color: AppColors.onHeroSoft)),
-            ])),
-          ),
-          const Gap(10),
-          for (final (icon, label, value) in [
-            (PhosphorIconsFill.bank, tr.trustNumbersPaid, naira(v(m, 'paidOut'))),
-            (PhosphorIconsFill.lockSimple, tr.trustNumbersHeld, naira(v(m, 'heldNow'))),
-            (PhosphorIconsFill.handshake, tr.trustNumbersOpen, n.format(v(m, 'openDeals'))),
-            (PhosphorIconsFill.usersThree, tr.trustNumbersPeople, n.format(v(m, 'people'))),
-            (PhosphorIconsFill.scales, tr.trustNumbersDisputes, n.format(v(m, 'openDisputes'))),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: KitCard(
-                padding: const EdgeInsets.all(12),
-                child: Row(children: [
-                  KitIconBox(icon, size: 38),
-                  const Gap(12),
-                  Expanded(child: Text(label, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800))),
-                  Text(value, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w700)),
-                ]),
+        data: (m) {
+          final month = m['month'] is Map ? Map<String, dynamic>.from(m['month'] as Map) : null;
+          final showMonth = monthTab.value && month != null;
+          final disputes = disputeSplit(m, month: showMonth);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (month != null) ...[
+              KitSegments<bool>(
+                key: const Key('numbers-tabs'),
+                items: [(true, tr.ckxThisMonth, null), (false, tr.ckxAllTime, null)],
+                value: monthTab.value,
+                onChanged: (x) => monthTab.value = x,
               ),
-            ),
-          const Gap(6),
-          KitBanner(icon: PhosphorIconsFill.info, text: tr.trustNumbersHonest),
-        ]),
+              const Gap(12),
+            ],
+            if (showMonth) ...[
+              hero(n.format(v(month, 'dealsStarted')), tr.ckxDealsStarted),
+              const Gap(10),
+              row(PhosphorIconsFill.lockSimple, tr.ckxPaidIn, naira(v(month, 'paidIn'))),
+              row(PhosphorIconsFill.handshake, tr.ckxPaidDeals, n.format(v(month, 'paidDeals'))),
+              row(PhosphorIconsFill.usersThree, tr.ckxNewPeople, n.format(v(month, 'newPeople'))),
+            ] else ...[
+              hero(n.format(v(m, 'completedDeals')), tr.trustNumbersDeals),
+              const Gap(10),
+              row(PhosphorIconsFill.bank, tr.trustNumbersPaid, naira(v(m, 'paidOut'))),
+              row(PhosphorIconsFill.lockSimple, tr.trustNumbersHeld, naira(v(m, 'heldNow'))),
+              row(PhosphorIconsFill.handshake, tr.trustNumbersOpen, n.format(v(m, 'openDeals'))),
+              row(PhosphorIconsFill.usersThree, tr.trustNumbersPeople, n.format(v(m, 'people'))),
+              row(PhosphorIconsFill.scales, tr.trustNumbersDisputes, n.format(v(m, 'openDisputes'))),
+            ],
+            if (disputes != null) ...[
+              const Gap(6),
+              KitLabel(tr.ckxDisputeOutcomes),
+              const Gap(6),
+              DisputeSplitCard(key: const Key('numbers-disputes'), split: disputes),
+            ],
+            const Gap(10),
+            KitBanner(icon: PhosphorIconsFill.info, text: tr.trustNumbersHonest),
+          ]);
+        },
       ),
     ]);
+  }
+}
+
+/// How disputes ended, as the backend counts them (public-lookup cleerNumbers → disputes). Null when nothing has
+/// been decided in that period, so the card is left out rather than showing empty shares.
+typedef DisputeSplit = ({int opened, int decided, int buyerPct, int sellerPct, int splitPct, double? medianHours, double? ratePct});
+
+DisputeSplit? disputeSplit(Map<String, dynamic> m, {required bool month}) {
+  final all = m['disputes'];
+  if (all is! Map) return null;
+  final d = all[month ? 'month' : 'allTime'];
+  if (d is! Map || ((d['decided'] as num?) ?? 0) == 0) return null;
+  final opened = ((d['opened'] as num?) ?? 0).toInt();
+  final paid = month ? ((m['month'] as Map?)?['paidDeals'] as num?) : (m['paidDeals'] as num?);
+  return (
+    opened: opened,
+    decided: (d['decided'] as num).toInt(),
+    buyerPct: ((d['buyerPct'] as num?) ?? 0).toInt(),
+    sellerPct: ((d['sellerPct'] as num?) ?? 0).toInt(),
+    splitPct: ((d['splitPct'] as num?) ?? 0).toInt(),
+    medianHours: (d['medianDecisionHours'] as num?)?.toDouble(),
+    ratePct: paid == null || paid <= 0 ? null : (opened * 1000 / paid).round() / 10,
+  );
+}
+
+class DisputeSplitCard extends StatelessWidget {
+  const DisputeSplitCard({super.key, required this.split});
+  final DisputeSplit split;
+  @override
+  Widget build(BuildContext context) {
+    final s = split;
+    Widget bar(String label, int pct, Color color) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(label, style: context.typo.bodySmall.copyWith(color: AppColors.grey800))),
+              Text('$pct%', style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w700)),
+            ]),
+            const Gap(4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: pct / 100, minHeight: 6, color: color, backgroundColor: AppColors.surfaceSoft),
+            ),
+          ]),
+        );
+    return KitCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        bar(tr.ckxForBuyer, s.buyerPct, AppColors.brandDeep),
+        bar(tr.ckxForSeller, s.sellerPct, AppColors.grey600),
+        bar(tr.ckxSplit, s.splitPct, AppColors.grey400),
+        const Divider(height: 16, color: AppColors.surfaceSoft),
+        Text(tr.ckxDisputesDecided(s.decided), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        if (s.ratePct != null) Text(tr.ckxDisputeRate(s.ratePct!.toString()), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        if (s.medianHours != null) Text(tr.ckxMedianDecision(s.medianHours!.round()), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+      ]),
+    );
   }
 }
 

@@ -1,4 +1,5 @@
 import { commerceTurn, shopChatText, type PromoTone } from '../shared/wa-bot/commerce-assistant';
+import { shopAvaSettings } from '../shared/wa-bot/wa-shop';
 import { ensureReferralCode } from '../shared/referral-code';
 import type { ShopDeps } from '../shared/wa-bot/shop-flow';
 import { dealFromWords } from '../shared/wa-bot/voice-deal';
@@ -46,7 +47,9 @@ import { hearVoiceNote } from '../shared/speech';
 import { inviteSellerToDeal, inviteTemplate, inviteToDeal } from '../shared/deal-invite';
 import { fetchWhatsAppPhoto } from '../shared/wa-media';
 import { PHOTO, type PhotoDeps } from '../shared/wa-bot/photo-listing';
-import type { OrderDeps } from '../shared/wa-bot/shop-orders';
+import { rememberDeal, type OrderDeps } from '../shared/wa-bot/shop-orders';
+import { listingFloor } from '../shared/wa-bot/listing-floor';
+import { maskedBuyer, noteShopChat, sellerDesk, takenBy, type DeskDeps } from '../shared/wa-bot/shop-desk';
 import type { ToolsDeps } from '../shared/wa-bot/chat-tools';
 import { createActivityRecord } from '../shared/activity.utils';
 import { discoverableByPhone } from '../shared/contact-verification';
@@ -58,6 +61,7 @@ import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { whatsappProvider } from '../shared/whatsapp-provider';
 import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
 import { chooseAiModel, meteredInference } from '../shared/ai-cost-controls';
+import { opsSwitches, type OpsSwitchState } from '../shared/ops-switches';
 import { extractJson } from '../shared/ava-agents';
 import { redactSensitiveText } from '../shared/support-guardrails';
 
@@ -347,6 +351,9 @@ const shopBuyDeps = {
     const r: any = await shopAs(userId, 'buyListing', { listingId, quantity: 1, expectedUnitPrice: price, requestId: randomUUID(), expectedBookingStartsAt: null, expectedPreOrderDate: null });
     const id = (typeof r === 'string' ? JSON.parse(r) : r)?.id;
     if (typeof id !== 'string' || !id) throw new Error('CHECKOUT_UNAVAILABLE|I couldn’t start that order. Try again, or reply *AGENT*.');
+    // On the seller's list of WhatsApp orders in the app (shop-desk.ts).
+    const owner = (await client.models.Listing.get({ id: listingId }).catch(() => ({ data: null }))).data?.ownerId;
+    if (typeof owner === 'string') await rememberDeal({ store }, owner, id, Date.now());
     return id;
   },
 };
@@ -427,6 +434,12 @@ const photoDeps = (): PhotoDeps => ({
 /** ORDER / OFFER after SHOP (shared/wa-bot/shop-orders.ts). */
 const orderDeps = (): OrderDeps => ({
   store, limit: withinRateLimit, webBase: publicWebBase(),
+  // The seller's lowest price: offers at or above it are agreed by Ava (listing-floor.ts).
+  floor: id => listingFloor(client, id),
+  // "Let buyers bargain" (Ava settings, WASHOPSET#<shopId>; on unless the seller turned it off): read the same way the
+  // settings screen writes it (wa-shop.ts).
+  bargain: async storefrontId => (await shopAvaSettings(store, storefrontId)).bargain,
+  maxDiscount: async storefrontId => (await shopAvaSettings(store, storefrontId)).maxDiscountPct,
   listing: async id => (await client.models.Listing.get({ id })).data ?? null,
   buy: async (userId, payload) => invokeAs(await peer('storefront'), userId, { action: 'buyListing', payload: JSON.stringify(payload) }),
   deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
@@ -444,10 +457,21 @@ const orderDeps = (): OrderDeps => ({
   firstName: async userId => String((await userOf(userId))?.firstName ?? ''),
 });
 
+/** The seller's WhatsApp desk in the app (shop-desk.ts), asked by growth-action as the signed-in seller. */
+type DeskEvent = { kind: 'sellerDesk'; userId: string; op: string; payload?: Record<string, unknown> };
+const deskDeps = (): DeskDeps => ({
+  store, orders: orderDeps(), limit: withinRateLimit,
+  reply: input => new WhatsAppSupportStore().reply(input),
+  shop: async sellerId => { const s: any = await ownShop(sellerId); return s ? { name: String(s.name ?? s.handle), handle: String(s.handle) } : null; },
+  buyerLabel: async userId => { const u = await userOf(userId); return maskedBuyer(u?.firstName, u?.lastName); },
+  deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
+  shipment: async id => (await client.models.Shipment.get({ id })).data ?? null,
+});
+
 type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; fieldName?: string; info?: { fieldName?: string } };
 const threadOf = (number: string) => waThreadId(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '', process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', number);
 
-export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = async event => {
+export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent | DeskEvent> = async event => {
   // The public PIN page (AppSync, API key). Refusals reach the page as "CODE|message". Amplify passes the operation as
   // event.fieldName (info.fieldName is kept for direct AppSync events). Any other AppSync call never reaches the chat code.
   const field = (event as PinEvent).fieldName ?? (event as PinEvent).info?.fieldName;
@@ -526,6 +550,17 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
     });
     return JSON.stringify(result);
   }
+  if ('kind' in event && event.kind === 'sellerDesk') {
+    // Only growth-action sends this, with the caller's own id (it is the only function allowed to invoke this one with it).
+    if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true') throw new Error('NOT_READY|WhatsApp selling isn’t switched on yet.');
+    try { return JSON.stringify(await sellerDesk(event.op, event.userId, event.payload ?? {}, deskDeps())); }
+    catch (e: any) {
+      const message = String(e?.message ?? '');
+      if (/^[A-Z_]+\|.{1,200}$/s.test(message)) throw e;
+      console.error('Seller desk failed', { op: String(event.op).slice(0, 20), reason: message.split('|')[0].slice(0, 80) });
+      throw new Error('TRY_AGAIN|That didn’t go through. Try again.');
+    }
+  }
   if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true') return { result: 'disabled' };
   if ('kind' in event && event.kind === 'shopAsk') {
     // Only growth-action sends this, after its own checks (product-requests.ts askShopForBuyer). No text is logged.
@@ -533,7 +568,8 @@ export const handler: Handler<Incoming | Linked | PinEvent | ShopAskEvent> = asy
     catch (e: any) { console.error('Shop question failed', { reason: String(e?.message ?? e).split('|')[0].slice(0, 80) }); return { result: 'failed' }; }
   }
   vendorReady = !!(await peer('vendor').catch(() => undefined));
-  const assistant = assistantFor();
+  // Emergency switches (admin console): each one turns off its part of the chat only.
+  const assistant = assistantFor(await opsSwitches(client));
   try {
     if ('kind' in event && event.kind === 'linked') {
       const { data: me } = await client.models.User.get({ id: event.userId });
@@ -578,7 +614,8 @@ const riderDeps: RiderChatDeps = {
   },
 };
 
-function assistantFor() {
+// Notices sent after a page step (ID verified, bank added, payment released) only send a message: all switches on.
+function assistantFor(on: OpsSwitchState = { AI_REPLIES: true, CAMPAIGNS: true, VOICE: true, NEW_PAYMENTS: true }) {
   return new WhatsAppAssistant({
     store, threads: new WhatsAppSupportStore(),
     deals: userId => dealsFor(client, userId),
@@ -589,10 +626,10 @@ function assistantFor() {
     bank: bankDeps,
     rate: async (userId, dealId, stars) => { await asUser(userId, 'submitRating', { agreementId: dealId, stars, tags: [] }); },
     // Off unless this environment's deploy turned it on (WHATSAPP_PAY_IN_CHAT).
-    pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' ? payDeps : undefined,
+    pay: process.env.WHATSAPP_PAY_IN_CHAT === 'true' && on.NEW_PAYMENTS ? payDeps : undefined,
     // The shop chats ride on the business assistant's switch (WHATSAPP_COMMERCE_ASSISTANT_ENABLED).
     shopFlow: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? shopFlowDeps : undefined,
-    shopBuy: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? shopBuyDeps : undefined,
+    shopBuy: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' && on.NEW_PAYMENTS ? shopBuyDeps : undefined,
     inviteCode: async userId => {
       const { data: me } = await client.models.User.get({ id: userId });
       if (!me) throw new Error('USER_NOT_FOUND');
@@ -643,8 +680,13 @@ function assistantFor() {
     },
     tools: tools(),
     // Shop features in chat go with the business assistant (WHATSAPP_COMMERCE_ASSISTANT_ENABLED).
-    photo: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? photoDeps() : undefined,
+    photo: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' && on.AI_REPLIES ? photoDeps() : undefined,
     orders: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? orderDeps() : undefined,
+    // Buyer chats about a shop, for the seller's inbox in the app, and chats the seller took over (shop-desk.ts).
+    shopChats: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? {
+      taken: threadId => takenBy(store, threadId),
+      note: (sellerId, threadId, buyer, lines) => noteShopChat(store, sellerId, threadId, buyer, lines, Date.now()),
+    } : undefined,
     // A buyer's chat deal with a seller not on Cleer: one invite to the seller, never to a number that said STOP.
     inviteSeller: async (userId, deal, phone, item) => {
       const tpl = await peer('sellerInviteTemplate').catch(() => undefined);
@@ -657,7 +699,7 @@ function assistantFor() {
       }, { buyerId: userId, dealId: deal.id, phone, item, amount: Number(deal.amount), link: `${webBase()}/a/${deal.shortCode}`,
         buyer: String((await userOf(userId))?.firstName ?? '') });
     },
-    commerce: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? (request, userId) => commerceTurn(request, userId, {
+    commerce: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' && on.AI_REPLIES ? (request, userId) => commerceTurn(request, userId, {
       inviteSeller: true, paused: id => store.avaPaused(id), setPaused: (id, on) => store.setAvaPaused(id, on),
       client, base: publicWebBase(), chatNumber: process.env.WHATSAPP_CHAT_NUMBER, orders: true, rank: async (query, choices) => {
         const bedrock = new AnthropicBedrock({ awsRegion: process.env.AWS_REGION, timeout: 4000, maxRetries: 0 });
@@ -677,9 +719,10 @@ function assistantFor() {
         return ['friendly','concise','professional'].includes(tone) ? tone as PromoTone : 'concise';
       },
     }) : undefined,
-    sellerText: process.env.WHATSAPP_SELLER_TEXT_ENABLED === 'true' ? dealFromWords : undefined,
+    sellerText: process.env.WHATSAPP_SELLER_TEXT_ENABLED === 'true' && on.AI_REPLIES ? dealFromWords : undefined,
     // Svc-9: deals from voice notes. The note is fetched from the provider, heard by Voxtral and read by Haiku.
-    voice: process.env.WHATSAPP_VOICE_DEALS_ENABLED === 'true' ? {
+    // Voice notes are heard and read by AI, so either switch turns them off.
+    voice: process.env.WHATSAPP_VOICE_DEALS_ENABLED === 'true' && on.VOICE && on.AI_REPLIES ? {
       fetchAudio: audio => fetchWhatsAppAudio(audio),
       hear: (bytes, mime, userId) => hearVoiceNote(bytes, mime, userId),
     } : undefined,

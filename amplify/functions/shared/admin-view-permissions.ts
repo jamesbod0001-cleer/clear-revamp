@@ -7,6 +7,12 @@ const VIEW_PERMISSIONS: Record<string, Permission[]> = {
   // what the reader's role may not see (admin-query).
   overviewInsights: [], activityFeed: [], search: [], whatsappSales: [],
   stores: ['customers.read', 'account.actions', 'risk.manage'],
+  storeOversight: ['customers.read', 'account.actions', 'risk.manage'],
+  // WhatsApp sales exceptions are open to all staff like "Problems to fix"; people are shown masked. Deciding takes the
+  // decision's own permission and a second admin (admin-action waCase.decide).
+  whatsappExceptions: [], whatsappException: [],
+  // Emergency switches: read by admins who manage the team; only a super admin may change one (admin-action opsSwitch.set).
+  opsSwitches: ['team.manage'],
   me: [], overview: [], transactions: [], transaction: [], exceptions: [], myApprovals: [], myAccess: [], fileUrl: [], serviceNotices: [],
   disputes: ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'],
   dispute: ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'],

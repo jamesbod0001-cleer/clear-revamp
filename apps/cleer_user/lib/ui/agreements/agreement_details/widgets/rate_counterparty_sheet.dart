@@ -4,6 +4,9 @@ import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/referrals/widgets/invite_next_seller_screen.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -117,6 +120,19 @@ class RateCounterpartySheet extends HookConsumerWidget {
         ),
         Gap(Dimens.spacing.sp8),
         TextButton(onPressed: () => context.pop(), child: Text(l10n.skip)),
+        // Prototype v2 `done`: a buyer who just finished a deal is asked to bring their next seller to Cleer.
+        if (initialStars == 0 && agreement.isSentBy(user))
+          TextButton.icon(
+            key: const Key('rate-invite-next'),
+            onPressed: () {
+              final nav = Navigator.of(context);
+              final released = tr.dhxInvReleased(naira(agreement.amount), agreement.counterpartyName(user));
+              context.pop();
+              nav.push(MaterialPageRoute<void>(builder: (_) => InviteNextSellerScreen(released: released)));
+            },
+            icon: const PhosphorIcon(PhosphorIconsBold.usersThree, size: 16),
+            label: Text(tr.dhxInvCta(naira(CleerRules.referralReward))),
+          ),
         Gap(Dimens.spacing.sp16),
       ],
     );

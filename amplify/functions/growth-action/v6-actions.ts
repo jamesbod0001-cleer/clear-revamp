@@ -10,7 +10,7 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { publicName } from '../shared/public-name';
 import { fail, isParticipant } from '../shared/auth.utils';
 import { withinRateLimit } from '../shared/rate-limit';
-import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf } from '../shared/rules';
+import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf, payoutSendCost } from '../shared/rules';
 import { feeShares } from '../shared/level-perks';
 import { nigerianBanks } from '../shared/banks';
 import { buildStatement } from '../shared/statement';
@@ -18,7 +18,8 @@ import { cancelAction, successfulCharge } from '../shared/cancel';
 import { closeNoShow, noShowState } from '../shared/deposit-no-show';
 import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
 import { listAll } from '../shared/list-all';
-import { notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type ReminderPreference } from '../shared/notification-preferences';
+import { eventPreferences, notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type EventPreference, type ReminderPreference } from '../shared/notification-preferences';
+import { policiesEmail } from '../shared/policies-email';
 import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 
 /**
@@ -107,7 +108,23 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       return { ok: true };
     }
     case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true,
-      reminders: reminderPreferences(me.notificationPreferences), hideDetails: pushDetailsHidden(me.notificationPreferences) };
+      reminders: reminderPreferences(me.notificationPreferences), hideDetails: pushDetailsHidden(me.notificationPreferences),
+      events: { ...eventPreferences(me.notificationPreferences), offers: me.privacyOffers === true } };
+    case 'notificationEventSet': {
+      // Profile → Notifications per event. Money, disputes and account safety have no switch: they always go.
+      if (!['delivery', 'chat', 'offers'].includes(p.key) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
+      if (p.key === 'offers') {
+        // The same switch as Data & privacy → "Offers & referral news".
+        const r = await client.models.User.update({ id: sub, privacyOffers: p.enabled });
+        if (r.errors?.length) fail('UPDATE_FAILED');
+      } else {
+        const events = { ...eventPreferences(me.notificationPreferences), [p.key as EventPreference]: p.enabled };
+        await savePreferences(client, me, sub, withPreference(me.notificationPreferences, { events }));
+      }
+      return { events: { ...eventPreferences(me.notificationPreferences), offers: me.privacyOffers === true, [p.key]: p.enabled } };
+    }
+    case 'policiesEmail':
+      return policiesEmail(me, sub, p);
     case 'shopRemindersSet': {
       if (typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       const r = await client.models.User.update({ id: sub, shopRemindersOff: !p.enabled });
@@ -213,8 +230,36 @@ export async function v6Action(client: any, me: any, sub: string, action: string
         await client.models.BankCheck.update({ id: bc.id, status: 'EXPIRED' }); return { status: 'EXPIRED' };
       }
       // A name that matched but was still refused means the bank account belongs to another Cleer account.
-      const inUse = bc.status === 'MISMATCH' && (bc.nameScore ?? 0) >= RULES.payouts.nameMatchMin;
-      return { status: bc.status, senderAccountName: bc.senderAccountName, last4: bc.senderAccountLast4, bankName: bc.bankName, ...(inUse ? { reason: 'ACCOUNT_IN_USE' } : {}) };
+      const outcome = (bc as any).outcome as string | null | undefined;
+      const inUse = outcome === 'ACCOUNT_IN_USE' || (!outcome && bc.status === 'MISMATCH' && (bc.nameScore ?? 0) >= RULES.payouts.nameMatchMin);
+      // Money that came in for the check and what went back (less the bank charge), for the wrong-amount answer.
+      const received = Number((bc as any).receivedAmount ?? 0);
+      const returned = received > 0 ? Math.max(0, Math.round((received - payoutSendCost(received)) * 100) / 100) : null;
+      // A wrong amount leaves the check open; the page says so instead of "still waiting".
+      const status = bc.status === 'PENDING' && outcome === 'WRONG_AMOUNT' ? 'WRONG_AMOUNT' : bc.status;
+      return { status, outcome: outcome ?? null, senderAccountName: bc.senderAccountName, last4: bc.senderAccountLast4, bankName: bc.bankName,
+        ...(inUse ? { reason: 'ACCOUNT_IN_USE' } : {}), ...(received > 0 ? { receivedAmount: received, returned } : {}),
+        ...(bc.status === 'REVIEW' ? { proofSent: !!(bc as any).proofKey } : {}) };
+    }
+    // A new surname at the bank (marriage, deed poll): the person uploads proof for a person at Cleer to review.
+    case 'bankCheckProof': {
+      const { data: bc } = await client.models.BankCheck.get({ id: p.id });
+      if (!bc || bc.userId !== sub) fail('NOT_FOUND');
+      if (bc.status !== 'REVIEW' || (bc as any).outcome !== 'SURNAME_CHANGED') fail('NOT_NEEDED', 'This bank check doesn’t need proof.');
+      if ((bc as any).proofKey) return { status: 'REVIEW', proofSent: true };
+      const key = String(p.key ?? '');
+      const prefix = `kyc/${me.identityId}/`;
+      if (!me.identityId || !key.startsWith(prefix) || key.length <= prefix.length || key.length > 1024 || /[\\\x00-\x1f]/.test(key) || key.split('/').some(x => x === '..' || x === '.')) fail('INVALID_MEDIA_KEY', 'Use a file uploaded from your own account.');
+      await client.models.BankCheck.update({ id: bc.id, proofKey: key } as any);
+      const caseId = `BANK-NAME-${bc.id}`;
+      if (!(await client.models.ExceptionCase.get({ id: caseId })).data) {
+        await client.models.ExceptionCase.create({ id: caseId, kind: 'NAME_MISMATCH', severity: 'MEDIUM', status: 'OPEN', userId: sub,
+          summary: `Bank check: new surname. Verified name ${[me.legalFirstName, me.legalLastName].filter(Boolean).join(' ')}; the bank says ${bc.senderAccountName ?? 'another name'} (${bc.bankName ?? 'bank'} ••${bc.senderAccountLast4 ?? ''}). Proof uploaded.`,
+          suggestedAction: 'Open the proof. If the marriage certificate or deed poll links the two surnames, accept the new surname: the account becomes their payout bank. Otherwise refuse it.',
+          createdAt: now.toISOString() });
+      }
+      await createActivityRecord(client, sub, 'PAYMENT', 'Proof received', 'A person at Cleer will review your proof of name change within 24 hours. We’ll tell you here when it’s done.');
+      return { status: 'REVIEW', proofSent: true };
     }
 
     // ---------------- F7 receipts + statements ----------------
@@ -341,7 +386,7 @@ async function ownTp(client: any, sub: string, id: string) {
 }
 
 /** Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot. */
-async function savePreferences(client: any, me: any, sub: string, all: Record<string, boolean>) {
+async function savePreferences(client: any, me: any, sub: string, all: Record<string, unknown>) {
   const version = me.notificationPreferencesVersion;
   const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
   const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(all), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });

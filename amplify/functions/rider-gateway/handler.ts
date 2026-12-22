@@ -13,6 +13,7 @@ import { riderChatOp, type RiderChatRequest } from '../shared/rider-chat-ops';
 import { bookFundedRiderShipment } from '../shared/rider-payments';
 import { moveOpen } from '../shared/rider-new-address';
 import { takeCallScript } from '../shared/call-script';
+import { takeDealCall } from '../shared/deal-call';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { getBaseUrl, resolveAccountName, tokenFromProcessEnv } from '../shared/flutterwave.client';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
@@ -103,6 +104,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
   }
 
   if (msg.channel === 'VOICE') {
+    // A call between the two people on a deal (deal-call.ts): connect the caller to the other person, once.
+    const bridged = !msg.text ? await takeDealCall(client, m, msg.phone, env.HANDOVER_CODE_KEY) : null;
+    if (bridged) return bridged;
     // A call Cleer placed to a buyer: say the words kept for it (call-script.ts), once.
     const script = !msg.text ? await takeCallScript(client, msg.phone, env.HANDOVER_CODE_KEY) : null;
     if (script) return m.voiceSay ? m.voiceSay(script) : { statusCode: 200, body: '' };

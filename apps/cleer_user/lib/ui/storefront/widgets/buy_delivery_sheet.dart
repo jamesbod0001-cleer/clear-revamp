@@ -19,20 +19,41 @@ import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:intl/intl.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// What the buyer chose before paying: a courier price to add to the payment, or to arrange delivery with the seller.
 class BuyDeliveryChoice {
-  const BuyDeliveryChoice.courier(CourierQuote this.quote);
-  const BuyDeliveryChoice.arrange() : quote = null;
+  const BuyDeliveryChoice.courier(CourierQuote this.quote, {this.when});
+  const BuyDeliveryChoice.arrange() : quote = null, when = null;
   final CourierQuote? quote;
+
+  /// When the buyer wants it, for the server (shared/delivery-commit.ts cleanDeliveryWhen): `{asap: true}`, or
+  /// `{day: 'yyyy-MM-dd', slot: 'MORNING' | 'AFTERNOON' | 'EVENING'}`. Null where the sheet did not ask.
+  final Map<String, dynamic>? when;
+}
+
+/// The time windows a buyer can ask for, as the server names them, with their words.
+List<(String, String)> deliverySlots() => [('MORNING', tr.ckxSlotMorning), ('AFTERNOON', tr.ckxSlotAfternoon), ('EVENING', tr.ckxSlotEvening)];
+
+/// When there is a same-day price and a cheaper next-day one, the two worth choosing between: (fastest, cheapest).
+/// Null when the prices do not split that way (one courier, or the cheapest is also the fastest).
+(CourierQuote, CourierQuote)? todayOrTomorrow(List<CourierQuote> quotes) {
+  final timed = quotes.where((q) => q.etaHours != null).toList();
+  if (timed.length < 2) return null;
+  final fast = timed.reduce((a, b) => b.etaHours! < a.etaHours! ? b : a);
+  final cheap = timed.reduce((a, b) => b.total < a.total ? b : a);
+  if (identical(fast, cheap) || fast.etaHours! > 12 || cheap.etaHours! < 18 || cheap.total >= fast.total) return null;
+  return (fast, cheap);
 }
 
 /// Shown before a shop purchase is created: the buyer enters where it is going, sees live courier prices, and sees
 /// the whole payment (item, delivery, payment fee, total) before committing. Returns null if they back out.
 class BuyDeliverySheet extends HookConsumerWidget {
-  const BuyDeliverySheet({super.key, this.listing, this.agreementId, this.shortCode, this.linkId, this.recipientPhone, this.quantity = 1, required this.itemTotal, this.buyerName, this.buyerPhone, this.dropoff, this.feeBearer})
+  const BuyDeliverySheet({super.key, this.listing, this.agreementId, this.shortCode, this.linkId, this.recipientPhone, this.quantity = 1, required this.itemTotal, this.buyerName, this.buyerPhone, this.dropoff, this.feeBearer, this.askWhen = false, this.today})
       : assert(listing != null || agreementId != null || shortCode != null || linkId != null || recipientPhone != null);
   /// A payment link with courier delivery: priced before the deal is made.
   final String? linkId;
@@ -51,6 +72,12 @@ class BuyDeliverySheet extends HookConsumerWidget {
   /// Who pays the payment fee on the deal being made, so the total shown is the one the buyer will pay.
   final String? feeBearer;
 
+  /// Ask when the buyer wants it (as soon as possible, or a day and time window). Only where the server keeps it.
+  final bool askWhen;
+
+  /// Today's date, for tests. Defaults to now.
+  final DateTime? today;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final courier = useState(true);
@@ -61,6 +88,11 @@ class BuyDeliverySheet extends HookConsumerWidget {
     final error = useState<String?>(null);
     final ready = useState(dropoff != null);
     final size = useState('S');
+    // When the buyer wants it, and the short choice between a same-day and a cheaper next-day courier.
+    final slotOn = useState(false);
+    final day = useState(0);
+    final slot = useState('AFTERNOON');
+    final allPrices = useState(false);
     final parcel = parcelSizes.firstWhere((s) => s.$1 == size.value);
     // The address this buyer last had something delivered to, offered with one tap.
     final lastAddress = useFuture(useMemoized(() => dropoff != null
@@ -108,6 +140,12 @@ class BuyDeliverySheet extends HookConsumerWidget {
 
     final q = courier.value ? picked.value : null;
     final list = quotes.value ?? const <CourierQuote>[];
+    final base = today ?? DateTime.now();
+    final days = [for (var i = 0; i < 3; i++) DateTime(base.year, base.month, base.day + i)];
+    String dayLabel(int i) => i == 0 ? tr.ckxToday : i == 1 ? tr.ckxTomorrow : DateFormat('EEE d MMM').format(days[i]);
+    Map<String, dynamic>? when() => !askWhen ? null : slotOn.value ? {'day': DateFormat('yyyy-MM-dd').format(days[day.value]), 'slot': slot.value} : {'asap': true};
+    // Payment-link checkout only: a plain "rider today or courier tomorrow" choice when the prices split that way.
+    final split = askWhen ? todayOrTomorrow(list) : null;
     return SingleChildScrollView(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.deliveryHowTitle, style: context.typo.titleLarge),
@@ -161,7 +199,39 @@ class BuyDeliverySheet extends HookConsumerWidget {
               ]),
               Padding(padding: const EdgeInsets.only(top: 6, bottom: 8), child: Text(tr.parcelSizeHelp, style: context.typo.bodySmall)),
             ],
-            if (list.isNotEmpty) ...[
+            if (askWhen) ...[
+              const Gap(6),
+              KitLabel(tr.ckxWhenTitle),
+              KitChips(children: [
+                DlvChip(key: const ValueKey('when-asap'), label: tr.ckxWhenAsap, selected: !slotOn.value, onTap: () => slotOn.value = false),
+                DlvChip(key: const ValueKey('when-slot'), label: tr.ckxWhenPick, selected: slotOn.value, onTap: () => slotOn.value = true),
+              ]),
+              if (slotOn.value) ...[
+                const Gap(8),
+                KitChips(children: [for (var i = 0; i < days.length; i++) DlvChip(key: ValueKey('when-day-$i'), label: dayLabel(i), selected: day.value == i, onTap: () => day.value = i)]),
+                const Gap(8),
+                KitChips(children: [for (final (k, label) in deliverySlots()) DlvChip(key: ValueKey('when-$k'), label: label, selected: slot.value == k, onTap: () => slot.value = k)]),
+                Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr.ckxWhenNote, style: context.typo.bodySmall)),
+              ],
+              const Gap(8),
+            ],
+            if (split != null && !allPrices.value) ...[
+              const Gap(6),
+              KitLabel(tr.ckxPickSpeed),
+              for (final (o, title) in [(split.$1, tr.ckxTodayFastest), (split.$2, tr.ckxTomorrowCheapest)])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: KitOptionTile(
+                    key: ValueKey('speed-${o == split.$1 ? 'today' : 'tomorrow'}'),
+                    icon: o == split.$1 ? PhosphorIconsBold.lightning : PhosphorIconsBold.piggyBank,
+                    title: title,
+                    subtitle: '${o.providerName} · ${naira(o.total)}',
+                    selected: picked.value == o,
+                    onTap: busy.value ? null : () => picked.value = o,
+                  ),
+                ),
+              Align(alignment: Alignment.centerLeft, child: TextButton(key: const ValueKey('all-couriers'), onPressed: () => allPrices.value = true, child: Text(tr.ckxAllCouriers))),
+            ] else if (list.isNotEmpty) ...[
               const Gap(6),
               KitLabel(tr.deliveryPickCourier),
               for (final o in list)
@@ -188,7 +258,7 @@ class BuyDeliverySheet extends HookConsumerWidget {
           KitPrimaryButton(
             // Buying from a shop or link goes on to payment; elsewhere the price is added to a deal still being set up.
             label: q == null && dropoff != null ? tr.done : listing != null || linkId != null || q == null ? tr.continueToPayment : tr.deliveryUsePrice,
-            onPressed: () => Navigator.pop(context, q == null ? const BuyDeliveryChoice.arrange() : BuyDeliveryChoice.courier(q)),
+            onPressed: () => Navigator.pop(context, q == null ? const BuyDeliveryChoice.arrange() : BuyDeliveryChoice.courier(q, when: when())),
           ),
         const Gap(12),
       ]),

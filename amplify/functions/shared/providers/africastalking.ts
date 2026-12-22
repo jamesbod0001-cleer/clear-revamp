@@ -68,6 +68,15 @@ export class AfricasTalkingMessaging implements MessagingProvider {
     const xml = `<?xml version="1.0" encoding="UTF-8"?><Response><GetDigits timeout="20" finishOnKey="#" callbackUrl="${esc(callbackUrl)}"><Say>${esc(prompt)}</Say></GetDigits><Say>We did not get your input. Goodbye.</Say></Response>`;
     return { statusCode: 200, headers: { 'Content-Type': 'application/xml' }, body: xml };
   }
+  /**
+   * A deal call (shared/deal-call.ts): say [say], then connect the person who answered to [to], recorded. The other
+   * person sees Cleer's voice number, never the caller's.
+   */
+  voiceDial(say: string, to: string) {
+    const callerId = this.voiceNumber ? ` callerId="${esc(this.voiceNumber)}"` : '';
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${esc(say)}</Say><Dial phoneNumbers="${esc(to)}" record="true" sequential="true"${callerId}/></Response>`;
+    return { statusCode: 200, headers: { 'Content-Type': 'application/xml' }, body: xml };
+  }
   voiceSay(text: string) {
     return { statusCode: 200, headers: { 'Content-Type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${esc(text)}</Say></Response>` };
   }

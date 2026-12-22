@@ -42,14 +42,15 @@ import { RetainerReminder, PaymentLink, PhotoMark, BringInvite, ReferralWithdraw
 import { SupportThread, SupportMessage } from "./models/support";
 import { LinkEvent } from "./models/agreement.link-security";
 import { CashbackCredit, Promo, ExitSurvey, ScamReport } from "./models/growth";
+import { GrowthBrand, ShareTagDay, ShareTagOrder } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup } from "./models/kyc";
 import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice } from "./models/delivery";
-import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
+import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, ListingFloor } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
 import { UserBlock } from "./models/block";
-import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
+import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult, OpsSwitch } from "./models/admin";
 import { verifyIdentity } from "../functions/verify-identity/resource";
 import { verifyBusiness } from "../functions/verify-business/resource";
 import { getAccountLimit } from "../functions/get-account-limit/resource";
@@ -86,9 +87,10 @@ const schema = a.schema({
   Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
   IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup,
   HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice,
-  Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
+  Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, ListingFloor, BusinessExpense,
   AgreementMessage,
-  StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
+  GrowthBrand, ShareTagDay, ShareTagOrder,
+  StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult, OpsSwitch,
   UserBlock,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
 
@@ -152,7 +154,7 @@ const schema = a.schema({
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyBusiness)),
   submitBusinessVerification: a.mutation()
-    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), businessName: a.string(), documentKeys: a.string().array().required() })
+    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), businessName: a.string(), documentKeys: a.string().array().required(), tin: a.string() })
     .returns(a.ref('BusinessVerification'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyBusiness)),

@@ -18,7 +18,10 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/admin-query';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
-import { can, roleOf, ROLE_PERMISSIONS } from '../shared/admin-permissions';
+import { can, roleOf, ROLE_PERMISSIONS, DUAL_APPROVAL } from '../shared/admin-permissions';
+import { waQueue, isWhatsAppCase, decisionsFor, timeline, ownerOf, HIGH_TARGET_MS } from '../shared/wa-exceptions';
+import { opsSwitchRows } from '../shared/ops-switches';
+import { boostRows, dropRows, promoRows } from '../shared/store-oversight';
 import { canViewAdmin, previewScope } from '../shared/admin-view-permissions';
 import { readFeed, readWhatsAppDeals } from '../shared/overview-feed';
 import { capped, feesBreakdown, signupFunnel, accountsWithoutNin, deliveryMethods, disputeSplit, topCities, topSellers, operationsHealth, messageCounts } from '../shared/overview-insights';
@@ -277,6 +280,67 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       return { rows, partial, totals: { deals: rows.length, paid: paid.length, paidValue: paid.reduce((n, r) => n + Number(r.amount ?? 0), 0),
         released: rows.filter(r => r.status === 'RELEASED').length } };
     },
+    /** WhatsApp sales exceptions: open cases on deals made or paid in WhatsApp, or reported from the chat. */
+    async whatsappExceptions() {
+      const [{ marks, partial }, cases] = await Promise.all([
+        readWhatsAppDeals((client as any).overviewStore, (client as any).overviewTables?.aggregate),
+        Promise.all((['OPEN', 'IN_PROGRESS'] as const).map(status => listAll<any>(nextToken => client.models.ExceptionCase.exceptionsByStatus({ status }, { limit: 500, nextToken })))).then(r => r.flat()),
+      ]);
+      const rows = waQueue(cases, new Set(marks.map(m => m.dealId)));
+      return { rows, partial, targetHighMinutes: HIGH_TARGET_MS / 60_000, late: rows.filter(r => r.late).length };
+    },
+    /** One WhatsApp case: what happened, the evidence with people masked, and the decisions the deal allows now. */
+    async whatsappException() {
+      const { data: c } = await client.models.ExceptionCase.get({ id: String(p.id ?? '') });
+      if (!c) fail('NOT_FOUND');
+      const { marks } = await readWhatsAppDeals((client as any).overviewStore, (client as any).overviewTables?.aggregate);
+      if (!isWhatsAppCase(c as any, new Set(marks.map(m => m.dealId)))) fail('NOT_FOUND', 'This case is not about a WhatsApp sale.');
+      const a = c.agreementId ? (await client.models.Agreement.get({ id: c.agreementId })).data : null;
+      const dispute = a?.activeDisputeId ? (await client.models.Dispute.get({ id: a.activeDisputeId })).data : null;
+      const [buyer, seller, history, chat, evidence, events] = await Promise.all([
+        a?.senderId ? client.models.User.get({ id: a.senderId }).then(r => r.data) : null,
+        a?.recipientId ? client.models.User.get({ id: a.recipientId }).then(r => r.data) : null,
+        a ? listAll<any>(nextToken => client.models.StatusHistory.listByEntity({ entityId: a.id }, { nextToken })) : [],
+        a ? client.models.AgreementMessage.messagesByAgreement({ agreementId: a.id }, { limit: 200 }).then(r => r.data ?? []) : [],
+        dispute ? client.models.DisputeEvidence.evidenceByDispute({ disputeId: dispute.id }).then(r => r.data ?? []) : [],
+        a?.activeShipmentId ? client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }).then(r => r.data ?? []) : [],
+      ]);
+      const money = can(role, 'refund.issue', overrides) || can(role, 'dispute.decide', overrides);
+      const lastEvent = [...events].sort((x: any, y: any) => String(y.createdAt).localeCompare(String(x.createdAt)))[0];
+      return {
+        case: { id: c.id, kind: c.kind, severity: c.severity, status: c.status, summary: c.summary, suggestedAction: c.suggestedAction ?? null, owner: ownerOf(c.kind), taken: !!c.assigneeId, createdAt: c.createdAt },
+        deal: a ? { id: a.id, code: a.shortCode, amount: a.amount, status: a.status, description: a.description, onHold: !!a.autoReleaseBlocked, holdReason: a.autoReleaseBlockReason ?? null } : null,
+        // Always masked here: staff who need more open the deal page, where revealing is audited.
+        buyer: maskUser(buyer, false), seller: maskUser(seller, false),
+        timeline: timeline(history),
+        evidence: { files: evidence.length, chatMessages: chat.length, deliveryUpdates: events.length, lastDelivery: lastEvent ? { type: lastEvent.type, at: lastEvent.createdAt } : null },
+        dispute: dispute ? { id: dispute.id, reason: dispute.reason, status: dispute.status, stage: dispute.stage } : null,
+        // A case summary is only offered where the existing dispute copilot can write one (there is a dispute).
+        aiSummary: dispute ? 'DISPUTE_COPILOT' : null,
+        decisions: money ? decisionsFor(a, dispute) : [],
+      };
+    },
+    /** Emergency switches for WhatsApp selling. */
+    async opsSwitches() { return { rows: await opsSwitchRows(client), canChange: realRole === 'SUPER_ADMIN' && !scope.preview }; },
+    /** Sellers & stores oversight: live boosts, price drops and promo codes, with what needs a look first. */
+    async storeOversight() {
+      const [stores, listings, boosts, promos, questions] = await Promise.all([
+        listAll<any>(nextToken => client.models.Storefront.list({ limit: 1000, nextToken })),
+        listAll<any>(nextToken => client.models.Listing.list({ limit: 1000, nextToken })),
+        listAll<any>(nextToken => client.models.ListingBoost.list({ filter: { endsAt: { gt: new Date().toISOString() } }, limit: 1000, nextToken })),
+        listAll<any>(nextToken => client.models.StorePromo.list({ limit: 1000, nextToken })),
+        can(role, 'support.reply', overrides) ? client.models.ListingQuestion.list({ limit: 300 }).then(r => r.data ?? []) : Promise.resolve(null),
+      ]);
+      const byStore = new Map(stores.map(st => [st.id, st]));
+      const byListing = new Map(listings.map(l => [l.id, l]));
+      const boostList = boostRows(boosts, byListing, byStore), drops = dropRows(listings, byStore), promoList = promoRows(promos, byStore);
+      const flags = [
+        ...drops.filter(d => d.flag).map(d => ({ kind: 'DROP', title: `${d.storeName} · ${d.title}`, detail: d.flag, listingId: d.listingId })),
+        ...promoList.filter(x => x.flag).map(x => ({ kind: 'PROMO', title: `${x.storeName} · ${x.code}`, detail: x.flag, storefrontId: x.storefrontId })),
+      ];
+      return { boosts: boostList, drops, promos: promoList, flags,
+        questions: questions ? { total: questions.length, hidden: questions.filter((q: any) => q.hidden).length, unanswered: questions.filter((q: any) => !q.answer && !q.hidden).length } : null };
+    },
     /** Sellers' stores: status, seller, listings, views and sales. Suspend/restore use the existing store actions. */
     async stores() {
       const [stores, listings, deals] = await Promise.all([
@@ -473,7 +537,12 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     },
     async exceptions() {
       const { data } = await client.models.ExceptionCase.exceptionsByStatus({ status: p.status ?? 'OPEN' }, { limit: 300 });
-      return data;
+      // A new surname on a bank check (admin-action bankCheck.decideName): the check and its proof file, for the decision.
+      return Promise.all((data ?? []).map(async (e: any) => {
+        if (!String(e.id ?? '').startsWith('BANK-NAME-')) return e;
+        const { data: bc } = await client.models.BankCheck.get({ id: String(e.id).slice('BANK-NAME-'.length) });
+        return bc ? { ...e, bankCheck: { id: bc.id, status: bc.status, outcome: (bc as any).outcome ?? null, proofKey: (bc as any).proofKey ?? null, bankName: bc.bankName ?? null, last4: bc.senderAccountLast4 ?? null, senderAccountName: bc.senderAccountName ?? null } } : e;
+      }));
     },
     /** Scam shield reports, newest first. Staff see the reporter so false or abusive reports can be removed. */
     async scamReports() {
@@ -509,7 +578,9 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       // A request nobody decided within its 24 hours can no longer be approved, so it is not listed as waiting.
       const approvals = (await listAll<any>(nextToken => client.models.ApprovalRequest.approvalsByStatus({ status: 'PENDING' }, { nextToken })))
         .filter(a => !a.expiresAt || a.expiresAt > now);
-      return { staff, approvals };
+      // Roles & permissions (read-only): the same table the server checks on every call.
+      const roles = Object.fromEntries((Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]).map(r => [r, [...ROLE_PERMISSIONS[r]]]));
+      return { staff, approvals, roles, secondAdmin: [...DUAL_APPROVAL].sort() };
     },
     async myApprovals() {
       const { data } = await client.models.ApprovalRequest.approvalsByRequester({ requestedById: sub }, { sortDirection: 'DESC', limit: 50 });

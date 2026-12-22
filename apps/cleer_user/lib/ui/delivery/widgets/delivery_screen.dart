@@ -106,6 +106,21 @@ class DeliveryScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _notMyRider(BuildContext context, WidgetRef ref, String rider) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr.ckxNotMyRiderTitle),
+        content: Text(tr.ckxNotMyRiderBody(rider)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)),
+          FilledButton(key: const ValueKey('notMyRider-confirm'), onPressed: () => Navigator.pop(d, true), child: Text(tr.ckxNotMyRiderStop)),
+        ],
+      ),
+    );
+    if (sure == true && context.mounted) await _runDelivery(context, ref, agreementId, 'notMyRider', const {}, tr.ckxNotMyRiderDone);
+  }
+
   Widget _body(BuildContext context, WidgetRef ref, AsyncValue<DeliveryState> async, Agreement? agreement, bool isSeller, String? sellerName, String? buyerName, Future<String?> Function(Map<String, dynamic>) setMeetup) {
     return Container(
       child: async.when(
@@ -205,6 +220,11 @@ class DeliveryScreen extends ConsumerWidget {
                   if (isSeller && st.buyerAddress != null) ...[BuyerAddressCard(place: st.buyerAddress!), const Gap(14)],
                   // The seller's pickup code until the rider collects: the rider types it to confirm pickup.
                   if (isSeller && st.pickupCode != null) ...[_PickupCodeCard(code: st.pickupCode!, rider: s.riderName ?? tr.theRider, returning: s.status == ShipmentStatus.returning), const Gap(14)],
+                  // When the buyer asked for it at checkout (as soon as possible, or a day and time window).
+                  if (st.deliveryWhen != null && !done && s.status != ShipmentStatus.delivered) ...[
+                    KitBanner(key: const ValueKey('deliveryWhen'), icon: PhosphorIconsFill.calendarCheck, tone: KitTone.info, text: tr.ckxBuyerWants(deliveryWhenText(st.deliveryWhen!))),
+                    const Gap(14),
+                  ],
                   if (s.issueOpenAt != null && !done && s.status != ShipmentStatus.returning) ...[KitBanner(text: '${tr.trackIssueTitle}. ${tr.trackIssueDetail}', tone: KitTone.warn), const Gap(14)],
                   // The courier stopped scanning the parcel: both sides are told Cleer is chasing it.
                   if (st.courierQuietAt != null && agreement != null && !done) ...[
@@ -260,6 +280,10 @@ class DeliveryScreen extends ConsumerWidget {
                     RiderStepsCard(
                       shipment: s, events: st.events, shortCode: agreement?.shortCode, buyerName: buyerName, releaseHeld: st.releaseHeld,
                       checkBy: s.status == ShipmentStatus.delivered && !st.releaseHeld && !st.disputed ? agreement?.releaseEligibleAt : null,
+                      // The person collecting is not the rider on the job: the pickup stops and Cleer support is alerted.
+                      onNotMyRider: st.can('notMyRider') ? () => _notMyRider(context, ref, s.riderName ?? tr.theRider) : null,
+                      // Only once the server can call the rider with both numbers hidden (riderCallBridge).
+                      onCallRider: st.riderCallBridge && st.can('callRider') ? () => _runDelivery(context, ref, agreementId, 'callRider', const {}, tr.ckxCalling(s.riderName ?? tr.theRider)) : null,
                     ),
                   ],
                   if (st.can('meetupLate')) ...[

@@ -83,6 +83,19 @@ export const ExceptionCase = a.model({
   index("status").sortKeys(["createdAt"]).queryField("exceptionsByStatus"),
 ]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
+/**
+ * WhatsApp selling emergency switches (shared/ops-switches.ts). One row per switch; no row means on. Written only by
+ * admin-action (super admin, audited); read by the functions that obey them.
+ */
+export const OpsSwitch = a.model({
+  id: a.id().required(),            // AI_REPLIES | CAMPAIGNS | VOICE | NEW_PAYMENTS
+  enabled: a.boolean().required(),
+  reason: a.string(),
+  updatedById: a.id(),
+  updatedByName: a.string(),
+  updatedAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
 export const AdminResult = a.customType({
   ok: a.boolean().required(),
   message: a.string(),

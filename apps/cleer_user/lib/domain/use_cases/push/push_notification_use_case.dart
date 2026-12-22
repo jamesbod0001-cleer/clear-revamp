@@ -180,4 +180,14 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
   Future<void> markNudgeShown() async {
     await _storage.saveLastNotificationNudgeTime(DateTime.now());
   }
+
+  /// The first time Profile → Notifications is opened, the permission ask comes first (prototype v2): only where push
+  /// works, while it isn't allowed yet, and only once.
+  Future<bool> shouldAskFromProfile() async {
+    if (!_pushReady) return false;
+    if (await getPermissionStatus() == PushNotificationPermissionStatus.granted) return false;
+    return !await _storage.getProfileNotificationAsked();
+  }
+
+  Future<void> markAskedFromProfile() => _storage.saveProfileNotificationAsked();
 }

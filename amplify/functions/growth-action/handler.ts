@@ -171,6 +171,22 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
           await new LambdaClient({}).send(new InvokeCommand({ FunctionName: fn, InvocationType: 'Event', Payload: Buffer.from(JSON.stringify({ kind: 'shopAsk', ...ask })) }));
         },
       }));
+    // The seller's WhatsApp desk (prototype v2 ws7–ws10): offers to answer, buyer chats and taking one over, paid
+    // WhatsApp orders. Run by the WhatsApp assistant (shared/wa-bot/shop-desk.ts) for this signed-in seller only.
+    case 'waSellerDesk': {
+      const fn = process.env.WHATSAPP_ASSISTANT_FUNCTION;
+      if (!fn) fail('NOT_READY', 'WhatsApp selling isn’t switched on yet.');
+      const { op, ...rest } = p ?? {};
+      const r = await new LambdaClient({}).send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse',
+        Payload: Buffer.from(JSON.stringify({ kind: 'sellerDesk', userId: sub, op: String(op ?? ''), payload: rest })) }));
+      const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
+      if (r.FunctionError) {
+        const m = typeof body?.errorMessage === 'string' ? body.errorMessage : '';
+        throw new Error(/^[A-Z_]+\|.{1,200}$/s.test(m) ? m : 'TRY_AGAIN|That didn’t go through. Try again.');
+      }
+      if (body && typeof body === 'object' && 'result' in body) fail('NOT_READY', 'WhatsApp selling isn’t switched on yet.');
+      return typeof body === 'string' ? body : out(body);
+    }
     // Find a product: the shops a buyer asked (from their own WhatsApp, or by Cleer for them), and what each answered.
     case 'productRequests':
     case 'productRequestShop':
@@ -499,6 +515,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
       const courier = p.quoteToken == null ? {} : quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, {
         contexts: [{ k: 'paymentLink', id: l!.id }], buyer: sub, seller: l!.ownerId, pickup: storedPlace((l as any).pickupPlace), itemNgn: amount, weightKg: (l as any).weightKg,
+        // As soon as possible, or a day and time window the buyer picked (shared/delivery-commit.ts).
+        when: p.deliveryWhen,
       }).fields;
       if (p.quoteToken != null && (openAmount || period || !(l as any).deliveryEnabled)) fail('COURIER_NOT_OFFERED', 'This link does not offer courier delivery.');
       const { data: ag, errors } = await client.models.Agreement.create({

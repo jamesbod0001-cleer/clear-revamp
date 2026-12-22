@@ -3,6 +3,7 @@ import { discoverableByPhone } from './contact-verification';
 import { maskedPayeeName } from './collaborator-payouts';
 import { withinRateLimit } from './rate-limit';
 import { publicSeller } from './public-seller';
+import { listAll } from './list-all';
 
 /**
  * Scam shield checker: look up a phone number, bank account number or shop handle before paying or shipping.
@@ -148,4 +149,22 @@ export async function addScamReport(client: any, sub: string, p: any, now = Date
   const saved = existing.data ? await client.models.ScamReport.update({ ...row, removedAt: null }) : await client.models.ScamReport.create(row);
   if (saved.errors?.length) fail('SAVE_FAILED', 'We couldn’t save your report. Try again.');
   return { ok: true, already: false };
+}
+
+/**
+ * "Scams this week" on the free checker (/check): what people reported in the last 7 days, as counts only. Never
+ * a reported number, account, handle, note or reporter: those stay with staff. Reports staff removed are left out.
+ * `repeated` is how many numbers, accounts or shops had enough reports this week to show as reported ([SCAM.badAt]).
+ */
+export async function scamWeek(client: any, now = Date.now()) {
+  const since = new Date(now - 7 * DAY).toISOString();
+  const rows = await listAll<any>(nextToken => client.models.ScamReport.list({ filter: { createdAt: { ge: since } }, limit: 1000, nextToken }));
+  const live = rows.filter(r => !r.removedAt && typeof r.createdAt === 'string' && r.createdAt >= since);
+  const byType = { PHONE: 0, ACCOUNT: 0, HANDLE: 0 } as Record<'PHONE' | 'ACCOUNT' | 'HANDLE', number>;
+  const perSubject = new Map<string, number>();
+  for (const r of live) {
+    if (r.subjectType in byType) byType[r.subjectType as keyof typeof byType]++;
+    perSubject.set(r.subjectKey, (perSubject.get(r.subjectKey) ?? 0) + 1);
+  }
+  return { from: since, to: new Date(now).toISOString(), reports: live.length, byType, repeated: [...perSubject.values()].filter(n => n >= SCAM.badAt).length };
 }

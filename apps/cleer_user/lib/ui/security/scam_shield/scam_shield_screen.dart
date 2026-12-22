@@ -212,6 +212,34 @@ class ScamShieldScreen extends HookConsumerWidget {
                   const SizedBox(height: 14),
                   _ResultCard(r: r, reported: reported.value, onReport: report),
                 ],
+                // The free page (/check): what people reported this week, then a way to pay safely. Counts come from
+                // real reports (server scamWeek); with none this week, the card is left out.
+                if (publicChecker) ...[
+                  if (ref.watch(scamWeekProvider).value case final w? when w.reports > 0) ...[const SizedBox(height: 14), ScamWeekCard(week: w)],
+                  if (!signedIn) ...[
+                    const SizedBox(height: 14),
+                    _Card(
+                      radius: 16,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(tr.ckxBuyingFromStranger, style: _t(14, w: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text(tr.ckxBuyingFromStrangerSub, style: _t(13, c: _grey, h: 1.45)),
+                        const SizedBox(height: 12),
+                        _Tap(
+                          key: const Key('check-pay-safely'),
+                          onTap: () => CreateAccountRoute().push(context),
+                          radius: 12, color: _navy,
+                          child: SizedBox(height: 46, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 18, color: AppColors.primary),
+                            const SizedBox(width: 8),
+                            Text(tr.ckxPaySafely, style: _t(15, w: FontWeight.w600, c: Colors.white)),
+                          ])),
+                        ),
+                      ]),
+                    ),
+                  ],
+                ],
               ],
               if (tab.value == 'alert') ..._alerts(context, ref, guest, offApp),
               if (tab.value == 'prot') ..._protection(),
@@ -495,7 +523,7 @@ class _Tap extends StatelessWidget {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.child, this.radius = 18, this.padding = EdgeInsets.zero});
+  const _Card({super.key, required this.child, this.radius = 18, this.padding = EdgeInsets.zero});
   final Widget child;
   final double radius;
   final EdgeInsets padding;
@@ -506,4 +534,68 @@ class _Card extends StatelessWidget {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius), border: Border.all(color: _line)),
         child: child,
       );
+}
+
+/// "Scams this week" on the free checker: counts of what people reported in the last 7 days (server scamWeek).
+class ScamWeek {
+  const ScamWeek({required this.reports, required this.accounts, required this.phones, required this.shops, required this.repeated, this.from, this.to});
+  final int reports, accounts, phones, shops, repeated;
+  final DateTime? from, to;
+  factory ScamWeek.fromJson(Map j) {
+    final t = (j['byType'] as Map?) ?? const {};
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    return ScamWeek(reports: n(j['reports']), accounts: n(t['ACCOUNT']), phones: n(t['PHONE']), shops: n(t['HANDLE']), repeated: n(j['repeated']),
+        from: DateTime.tryParse('${j['from']}'), to: DateTime.tryParse('${j['to']}'));
+  }
+}
+
+final scamWeekProvider = FutureProvider.autoDispose<ScamWeek?>((ref) async {
+  final r = await runPublic(ref.watch(growthRepositoryProvider), 'scamWeek', const {});
+  return r is Map ? ScamWeek.fromJson(r) : null;
+});
+
+class ScamWeekCard extends StatelessWidget {
+  const ScamWeekCard({super.key, required this.week});
+  final ScamWeek week;
+  @override
+  Widget build(BuildContext context) {
+    final f = DateFormat('d MMM');
+    final rows = [
+      if (week.accounts > 0) (PhosphorIconsFill.bank, tr.ckxWeekAccounts(week.accounts)),
+      if (week.phones > 0) (PhosphorIconsFill.phone, tr.ckxWeekPhones(week.phones)),
+      if (week.shops > 0) (PhosphorIconsFill.storefront, tr.ckxWeekShops(week.shops)),
+      if (week.repeated > 0) (PhosphorIconsFill.warningOctagon, tr.ckxWeekRepeated(week.repeated)),
+    ];
+    return _Card(
+      key: const Key('scam-week'),
+      radius: 16,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            const PhosphorIcon(PhosphorIconsFill.siren, size: 20, color: AppColors.error),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tr.ckxScamsThisWeek, style: _t(14, w: FontWeight.w600))),
+            if (week.from != null && week.to != null) Text('${f.format(week.from!.toLocal())}–${f.format(week.to!.toLocal())}', style: _t(12, c: _grey)),
+          ]),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: _hair))),
+          child: Text(tr.ckxWeekReports(week.reports), style: _t(14, w: FontWeight.w600)),
+        ),
+        for (final (icon, text) in rows)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: _hair))),
+            child: Row(children: [PhosphorIcon(icon, size: 16, color: _navy), const SizedBox(width: 10), Expanded(child: Text(text, style: _t(13, c: AppColors.grey800, h: 1.4)))]),
+          ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: _hair))),
+          child: Text(tr.ckxWeekNote, style: _t(12, c: _grey, h: 1.4)),
+        ),
+      ]),
+    );
+  }
 }

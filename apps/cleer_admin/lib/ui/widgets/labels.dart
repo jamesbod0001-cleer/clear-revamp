@@ -93,6 +93,13 @@ const _actions = <String, String>{
   'user.signOutAll': 'Sign a customer out everywhere',
   'user.suspend': 'Suspend a customer account',
   'user.unfreeze': 'Unfreeze a customer account',
+  'waCase.decide': 'Decide the money on a WhatsApp sales case',
+  'opsSwitch.set': 'Turn a WhatsApp emergency switch on or off',
+  'boost.pause': 'Pause a seller’s boost',
+  'boost.resume': 'Resume a seller’s boost',
+  'priceDrop.end': 'End a seller’s price drop',
+  'priceDrop.warn': 'Warn a seller about a price drop',
+  'promo.end': 'End a shop’s promo code',
 };
 String actionName(Object? code) => _actions['$code'] ?? codeWords(code);
 

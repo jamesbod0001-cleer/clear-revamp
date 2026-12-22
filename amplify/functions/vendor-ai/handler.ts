@@ -17,6 +17,7 @@ import { fetchWhatsAppAudio } from '../shared/wa-media';
 import { hearVoiceNote } from '../shared/speech';
 import { withinRateLimit } from '../shared/rate-limit';
 import { consume, enqueue, stopMessage } from './inbox';
+import { opsSwitches } from '../shared/ops-switches';
 
 const {resourceConfig,libraryOptions}=await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig,libraryOptions);
@@ -90,7 +91,7 @@ export const handler=async(event:any)=>{
           let m=e.message;
           if(m.audio){
             let text='[VOICE_UNAVAILABLE]';
-            if(process.env.VENDOR_AI_VOICE_ENABLED==='true'){
+            if(process.env.VENDOR_AI_VOICE_ENABLED==='true'&&(await opsSwitches(client)).VOICE){
               try{
                 if(await withinRateLimit('vendorVoiceAll','all',10,86400)&&await withinRateLimit('vendorVoiceSeller',e.owner,3,86400)){
                   const audio=await fetchWhatsAppAudio(m.audio,{WHATSAPP_OTP_URL:`https://graph.facebook.com/${process.env.VENDOR_AI_GRAPH_VERSION}/${m.phoneId}/messages`,WHATSAPP_API_KEY:process.env.VENDOR_AI_ACCESS_TOKEN});
@@ -112,7 +113,8 @@ export const handler=async(event:any)=>{
     // Owner is always from authenticated AppSync identity, never client payload.
     return JSON.stringify(await s.seller(sub,event.arguments.action,p));
   }
-  if(event.mode==='vendor-ai-sweep')return s.sweep();
+  // Emergency switch "Campaign sending" off: queued offers stay queued (not lost) until it is on again.
+  if(event.mode==='vendor-ai-sweep')return (await opsSwitches(client)).CAMPAIGNS?s.sweep():{claimed:0,held:true};
   // Direct AWS Lambda Invoke permissions are the operator authorization boundary; no API exposes this path.
   // Enable CloudTrail Lambda data events for operator attribution, and grant invoke only to designated staff roles.
   if(event.mode==='vendor-ai-operator'){

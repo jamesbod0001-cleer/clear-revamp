@@ -1,5 +1,6 @@
 import 'package:cleer/domain/providers/chat/chat_seen.dart';
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
+import 'package:cleer/ui/chat/widgets/deal_chat_parts.dart';
 import 'package:cleer/ui/security/blocked/blocked_people.dart';
 import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show webSafeMaxWidth, webSafeQuality;
@@ -59,13 +60,35 @@ class AgreementChatScreen extends HookConsumerWidget {
       }
     }
 
+    // The deal's own steps between the messages (status changes and delivery updates, with their photos).
+    final events = agreement?.chatAccepted == true
+        ? dealChatEvents(
+            history: ref.watch(agreementStatusHistoryProvider(agreementId)).value ?? const [],
+            delivery: ref.watch(agreementDeliveryProvider(agreementId)).value?.events ?? const [],
+            amount: agreement!.amount)
+        : const <DealChatEvent>[];
+    final replyMinutes = usualReplyMinutes(async.value ?? const [], me?.id);
+    final canCall = ref.watch(dealCallAvailableProvider(agreementId)).value == true;
+    final chips = agreement == null ? const <String>[] : dealChatQuickReplies(agreement, me?.id);
+    final name = agreement?.counterpartyName(me).isNotEmpty == true ? agreement!.counterpartyName(me) : tr.chat;
+
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(agreement?.counterpartyName(me).isNotEmpty == true ? agreement!.counterpartyName(me) : tr.chat, style: context.typo.titleMedium),
-        if (agreement != null) Text(agreement.description, style: context.typo.bodySmall, overflow: TextOverflow.ellipsis),
-      ])),
+        Text(name, style: context.typo.titleMedium),
+        // Only when this chat has enough replies to say it; never a made-up figure.
+        if (replyMinutes != null) Text(usualReplyText(replyMinutes), key: const Key('dealReplyTime'), style: context.typo.bodySmall, overflow: TextOverflow.ellipsis),
+      ]), actions: [
+        if (canCall)
+          IconButton(
+            key: const Key('dealCall'),
+            tooltip: tr.dhxCallTooltip,
+            icon: const PhosphorIcon(PhosphorIconsBold.phone),
+            onPressed: () => startDealCall(context, ref, agreementId: agreementId, name: name),
+          ),
+      ]),
       body: Column(children: [
+        if (agreement != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: DealStrip(agreement: agreement, me: me?.id)),
         Container(
           width: double.infinity, margin: const EdgeInsets.fromLTRB(16, 0, 16, 8), padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.color.outline)),
@@ -79,11 +102,33 @@ class AgreementChatScreen extends HookConsumerWidget {
             // Messages from someone this person blocked are hidden here too (the server removes new ones).
             final blocked = ref.watch(blockedIdsProvider);
             final msgs = blocked.isEmpty ? all : all.where((m) => !blocked.contains(m.senderId)).toList();
-            return msgs.isEmpty
+            // Messages and deal steps in one thread, by time.
+            final items = <Object>[...msgs, ...events]..sort((a, b) => _at(a).compareTo(_at(b)));
+            return items.isEmpty
               ? Center(child: Text(agreement?.chatAccepted == true ? tr.sayHelloAndAgreeOnDelivery : tr.chatOpensAfterAcceptance, style: context.typo.bodyMedium))
-              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id, agreementId: agreementId, meId: me?.id));
+              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: items.length, itemBuilder: (_, i) => switch (items[i]) {
+                  final DealChatEvent e => DealEventCard(event: e),
+                  final ChatMessage m => _Msg(m: m, mine: m.senderId == me?.id, agreementId: agreementId, meId: me?.id),
+                  _ => const SizedBox.shrink(),
+                });
           },
         )),
+        if (chips.isNotEmpty && agreement?.canSendChat == true)
+          SizedBox(
+            height: 44,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), children: [
+              for (final chip in chips) Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(
+                  key: ValueKey('quickReply:$chip'),
+                  label: Text(chip),
+                  backgroundColor: context.color.white,
+                  side: BorderSide(color: context.color.outline),
+                  onPressed: sending.value ? null : () { c.text = chip; send(); },
+                ),
+              ),
+            ]),
+          ),
         SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
           child: Row(children: [
@@ -102,6 +147,8 @@ class AgreementChatScreen extends HookConsumerWidget {
     );
   }
 }
+
+DateTime _at(Object item) => switch (item) { final DealChatEvent e => e.at, final ChatMessage m => m.createdAt, _ => DateTime(1970) };
 
 class _Msg extends StatelessWidget {
   const _Msg({required this.m, required this.mine, required this.agreementId, this.meId});

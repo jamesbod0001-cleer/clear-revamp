@@ -478,3 +478,29 @@ test('vendor AI admin operations require active super admin, reason and audited 
     if(prior===undefined)delete process.env.VENDOR_AI_FUNCTION;else process.env.VENDOR_AI_FUNCTION=prior;
   }
 });
+
+test('a new surname on a bank check: staff accept the proof and the account becomes the payout bank, or refuse it', async () => {
+  const review = (id: string, extra: Record<string, unknown> = {}) => db.seed('BankCheck', { id, userId: 'ada', status: 'REVIEW', outcome: 'SURNAME_CHANGED', reference: `CLR-${id}`,
+    senderAccountName: 'ADA BELLO', senderAccountNumber: '0123456789', senderBankCode: '058', senderAccountLast4: '6789', bankName: 'GTBank', proofKey: 'kyc/x/name-change/1.jpg', ...extra });
+  review('bc1', { proofKey: null });
+  await assert.rejects(act('bankCheck.decideName', 'RISK_ANALYST', { id: 'bc1', approve: true }), /NO_PROOF/);
+  assert.equal(db.rows('PayoutDestination').length, 0);
+
+  review('bc2');
+  assert.equal((await act('bankCheck.decideName', 'RISK_ANALYST', { id: 'bc2', approve: true })).ok, true);
+  const dest = db.rows('PayoutDestination')[0];
+  assert.equal(dest.userId, 'ada');
+  assert.equal(dest.nameAcceptedName, 'ADA BELLO');
+  assert.equal(db.table('BankCheck').get('bc2')!.status, 'MATCHED');
+  // Decided once only.
+  await assert.rejects(act('bankCheck.decideName', 'RISK_ANALYST', { id: 'bc2', approve: true }), /NOT_IN_REVIEW/);
+
+  review('bc3', { senderAccountNumber: '9999999999' });
+  assert.equal((await act('bankCheck.decideName', 'RISK_ANALYST', { id: 'bc3', approve: false })).ok, true);
+  assert.equal(db.table('BankCheck').get('bc3')!.status, 'MISMATCH');
+  assert.equal(db.rows('PayoutDestination').length, 1);
+  // Someone without identity review cannot decide.
+  review('bc4');
+  await assert.rejects(act('bankCheck.decideName', 'FINANCE_OPS', { id: 'bc4', approve: true }));
+  assert.equal(db.table('BankCheck').get('bc4')!.status, 'REVIEW');
+});

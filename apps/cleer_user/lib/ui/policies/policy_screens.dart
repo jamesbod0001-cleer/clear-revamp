@@ -32,6 +32,9 @@ Widget _row(PhosphorIconData icon, String t, String d, {Widget? trailing, VoidCa
       trailing: trailing,
     );
 
+/// What "Ask Ava about this" asks, naming the document.
+String policyAskAvaQuestion(String docKey) => tr.pfxAskAvaAbout((policies[docKey] ?? policies['tos']!).title);
+
 /// Route: TermsAndPoliciesRoute (/profile/terms_and_policies)
 class PoliciesListScreen extends StatelessWidget {
   const PoliciesListScreen({super.key, required this.onOpen, this.onEmailCopy});

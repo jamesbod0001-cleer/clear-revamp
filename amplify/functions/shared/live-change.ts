@@ -1,4 +1,4 @@
-const ADMIN_ONLY = new Set(['RiskAssessment', 'RiskLabel', 'RiskLabelReview', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'ExceptionCase']);
+const ADMIN_ONLY = new Set(['RiskAssessment', 'RiskLabel', 'RiskLabelReview', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'ExceptionCase', 'OpsSwitch']);
 
 /** No amounts, addresses, proof, messages, tokens, phone numbers or other record contents in events. */
 export async function liveChange(client: any, kind: string, row: any, previous: any, eventId: string, now = Date.now()) {

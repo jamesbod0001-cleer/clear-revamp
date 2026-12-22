@@ -32,9 +32,51 @@ const parsedPreferences = (raw: unknown): any => {
  */
 export const pushDetailsHidden = (raw: unknown): boolean => parsedPreferences(raw)?.hideDetails === true;
 
-/** The saved settings with one channel or the privacy switch changed, keeping everything else (the reminder switches too) as it was. */
-export function withPreference(raw: unknown, change: Partial<Record<NotificationChannel, boolean>> & { hideDetails?: boolean }) {
-  return { ...notificationPreferences(raw), ...reminderPreferences(raw), hideDetails: pushDetailsHidden(raw), ...change };
+/**
+ * Profile → Notifications, per event (prototype v2). Delivery updates and transaction chat can be turned off; money
+ * (funds secured, released, refunded), disputes and account safety always go. Offers & referrals follow the existing
+ * "Offers & referral news" switch (User.privacyOffers, off unless turned on), so there is one switch for it, not two.
+ * Kept under `events` in the same notificationPreferences JSON as the channels.
+ */
+export type EventPreference = 'delivery' | 'chat';
+export const EVENT_DEFAULTS: Record<EventPreference, boolean> = { delivery: true, chat: true };
+export function eventPreferences(raw: unknown): Record<EventPreference, boolean> {
+  const events = parsedPreferences(raw)?.events;
+  return Object.fromEntries(Object.entries(EVENT_DEFAULTS).map(([key, fallback]) => [key, typeof events?.[key] === 'boolean' ? events[key] : fallback])) as Record<EventPreference, boolean>;
+}
+
+const OFFER_WORDS = /\b(referral|referred|welcome bonus|cashback|promo|fee-free|offer ends|special offer)\b/i;
+const CHAT_WORDS = /\b(new message|sent you a message|messaged you|replied in (the )?chat|new reply)\b/i;
+
+/**
+ * Which switch an activity's notice answers to: 'required' (money, disputes, account safety, anything not otherwise
+ * known), 'delivery', 'chat' or 'offers'. A notice about money is never treated as an offer unless it is a referral or
+ * promo credit, so funds secured, released and refunded always go.
+ */
+export function activityEvent(activity: { type?: unknown; heading?: unknown; supportingText?: unknown; id?: unknown } | null | undefined): EventPreference | 'offers' | 'required' {
+  const type = String(activity?.type ?? '');
+  const heading = String(activity?.heading ?? '');
+  if (type === 'DISPUTE') return 'required';
+  // Money the person has earned (welcome bonus, cashback, a referral reward) is news about their own balance, not a
+  // promotion: it always goes, even with Offers off.
+  if (/\bearned\b/i.test(heading)) return 'required';
+  if (OFFER_WORDS.test(heading)) return 'offers';
+  if (CHAT_WORDS.test(heading)) return 'chat';
+  if (type === 'DELIVERY') return 'delivery';
+  return 'required';
+}
+
+/** Whether this person wants notices about this activity at all (any channel). Must-reach notices always go. */
+export function wantsActivity(activity: any, user: { notificationPreferences?: unknown; privacyOffers?: boolean | null } | null | undefined): boolean {
+  const kind = activityEvent(activity);
+  if (kind === 'required') return true;
+  if (kind === 'offers') return user?.privacyOffers === true;
+  return eventPreferences(user?.notificationPreferences)[kind];
+}
+
+/** The saved settings with one channel or the privacy switch changed, keeping everything else (the reminder and event switches too) as it was. */
+export function withPreference(raw: unknown, change: Partial<Record<NotificationChannel, boolean>> & { hideDetails?: boolean; events?: Record<EventPreference, boolean> }) {
+  return { ...notificationPreferences(raw), ...reminderPreferences(raw), hideDetails: pushDetailsHidden(raw), events: eventPreferences(raw), ...change };
 }
 
 /** Every push is titled "Cleer": no amount or deal detail shows in the title on a lock screen (DESIGN-SCREENS-STATUS). */

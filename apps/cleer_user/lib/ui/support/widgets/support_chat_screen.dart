@@ -59,7 +59,9 @@ String? _avaActionLabel(String action) => switch (action) {
     };
 
 class SupportChatScreen extends HookConsumerWidget {
-  const SupportChatScreen({super.key});
+  const SupportChatScreen({super.key, this.initialMessage});
+  /// Sent once when the chat opens, e.g. "Ask Ava about this" on a policy.
+  final String? initialMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,6 +83,11 @@ class SupportChatScreen extends HookConsumerWidget {
       if (!sent && t == null && context.mounted && input.text.isEmpty) input.text = text;
     }
     final uploading = useState(false);
+    useEffect(() {
+      final q = initialMessage?.trim();
+      if (q != null && q.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => send(q));
+      return null;
+    }, const []);
 
     final chips = s.isHuman ? [tr.checkMyDispute, tr.refundStatus, tr.thanks1da20] : [tr.whereSMyMoney, tr.howDoDisputesWork, tr.whatAreTheFees];
 

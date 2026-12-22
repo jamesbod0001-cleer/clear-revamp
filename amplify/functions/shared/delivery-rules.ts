@@ -129,6 +129,8 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   extendInspection: { roles: ['BUYER'], kinds: { RIDER: ['DELIVERED'], COURIER_PRACTICE: ['DELIVERED'], COURIER_BOOKED: ['DELIVERED'] } },
   shareRiderLink: { roles: ['SELLER', 'BUYER', 'STAFF'], kinds: { RIDER: ['CREATED', ...MOVING] } },
   callRider: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: MOVING } },
+  // "This is not my rider": the person collecting is not the rider on the job. Only before pickup (shared/wrong-rider.ts).
+  notMyRider: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED'] } },
   // Where the rider collects: added or corrected by the seller until the parcel is picked up.
   setRiderPickup: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED'] } },
   setRiderDropoff: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE'] } },
@@ -204,7 +206,9 @@ export const PRE_DEAL_ACTIONS = new Set(['prequote', 'selectQuote', 'setPickup',
 /** Every action delivery-action knows, so a new one without rules fails the tests. */
 /** Checked in refusalFor and by the action itself: a return belongs to the dispute (shared/return-shipping.ts). */
 export const DISPUTE_ACTIONS = ['bookReturn'] as const;
-export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS]);
+/** Deal chat's call button: buyer and seller only, with its own checks (shared/deal-call.ts). */
+export const CALL_ACTIONS = ['callCheck', 'callOther'] as const;
+export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS, ...CALL_ACTIONS]);
 
 const ROLE_SENTENCE: Record<Role, string> = { SELLER: 'Only the seller can do this.', BUYER: 'Only the buyer can do this.', STAFF: 'Only the shop owner can do this.' };
 const PAYABLE = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'];

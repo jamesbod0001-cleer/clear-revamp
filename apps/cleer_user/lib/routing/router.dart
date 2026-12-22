@@ -8,6 +8,7 @@ import 'package:cleer/routing/go_router_refresh_notifier.dart';
 import 'package:cleer/routing/pending_route_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart' show PopupCountObserver;
+import 'package:cleer/ui/whatsapp_selling/ws11_routes.dart' show wsDeskRoutes;
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
@@ -41,6 +42,8 @@ GoRouter router(Ref ref) {
     debugLogDiagnostics: kDebugMode,
     routes: [
       ...$appRoutes,
+      // The WhatsApp seller desk: offers, chats, orders, more and alerts (prototype v2 ws7–ws12).
+      ...wsDeskRoutes,
       // A guest buyer's own order page, the link in their texts (pay without an account, shared/guest-texts.ts).
       GoRoute(
         path: '/o/:code',

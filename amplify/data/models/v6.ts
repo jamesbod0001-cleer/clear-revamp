@@ -41,7 +41,16 @@ export const BankCheck = a.model({
   reference: a.string().required(),          // CLR-XXXX, shown to the user as the narration
   bankCode: a.string(),
   bankName: a.string(),
-  status: a.enum(['PENDING', 'MATCHED', 'MISMATCH', 'EXPIRED']),
+  // REVIEW: a new surname with proof for a person at Cleer to check (shared/bank-check-outcome.ts).
+  status: a.enum(['PENDING', 'MATCHED', 'MISMATCH', 'EXPIRED', 'REVIEW']),
+  // The answer the person sees: MATCHED | CLOSE_MATCH | SURNAME_CHANGED | BUSINESS | NOT_YOURS | ACCOUNT_IN_USE |
+  // WRONG_AMOUNT (the check stays open) | SURNAME_ACCEPTED | SURNAME_REFUSED.
+  outcome: a.string(),
+  receivedAmount: a.float(),
+  // A new surname only: the account it came from (the person's own), for staff to add once the proof is accepted.
+  senderAccountNumber: a.string(),
+  senderBankCode: a.string(),
+  proofKey: a.string(),
   senderAccountName: a.string(),
   senderAccountLast4: a.string(),
   nameScore: a.float(),

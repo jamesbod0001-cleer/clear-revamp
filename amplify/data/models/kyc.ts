@@ -58,6 +58,8 @@ export const BusinessVerification = a.model({
   registryStatus: a.string(),
   role: a.string(),             // proprietor | partner | director | shareholder
   documentKeys: a.string().array(),
+  /** Tax ID (TIN), optional: given by the business on the form, not checked with FIRS. */
+  tin: a.string(),
   status: a.enum(['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED']),
   reviewedById: a.id(),
   reviewNote: a.string(),

@@ -65,7 +65,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
       };
     }
 
-    final blocked = state.hasError ? linkBlockReasonFrom(state.error!) : null;
+    final blocked = state.hasError ? linkBlockReasonFrom(state.error!, shortCode: shortCode) : null;
     if (blocked != null) return Scaffold(body: SafeArea(child: LinkLockedView(reason: blocked)));
 
     if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
