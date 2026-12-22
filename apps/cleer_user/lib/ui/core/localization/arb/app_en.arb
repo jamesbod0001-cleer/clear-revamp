@@ -17400,7 +17400,7 @@
   "@ws1xTestPassedSub": {"placeholders": {"floor": {"type": "String"}}},
   "ws1xTestAtFloor": "At or above your lowest price ({floor})",
   "@ws1xTestAtFloor": {"placeholders": {"floor": {"type": "String"}}},
-  "ws1xTestAtFloorSub": "Ava still doesn’t agree it herself: the offer comes to you to answer.",
+  "ws1xTestAtFloorSub": "With bargaining on, Ava agrees this price for you in a real chat. In this test nothing is agreed.",
   "ws1xTestNoFloor": "No lowest price on this item",
   "ws1xTestNoFloorSub": "Every lower offer comes to you. Set a lowest price in Products.",
   "pfxAbroadCodes": "Codes when abroad",

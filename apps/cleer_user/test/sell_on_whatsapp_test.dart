@@ -99,15 +99,13 @@ void main() {
     expect(find.text('Answer 1 price offer'), findsOneWidget);
   });
 
-  testWidgets('with nothing to pack, a buyer’s offer is the next thing, answered in the Cleer chat', (tester) async {
+  testWidgets('with nothing to pack, a buyer’s offer is the next thing, answered on the offers screen', (tester) async {
     final shop = _Shop(_home(offer: {'ref': 'ABC234', 'title': 'Classic white sneakers', 'price': 20000, 'listPrice': 25000}));
     await pumpScreen(tester, const WaSellerHomeScreen(), size: _tall, overrides: _overrides(shop));
     await tester.pumpAndSettle();
     expect(find.text('A buyer is asking for a lower price'), findsOneWidget);
     expect(find.text('Offered ₦20,000 for Classic white sneakers (your price ₦25,000)'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('ws1x-answer')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('ACCEPT, COUNTER with your price, or DECLINE (offer ABC234)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ws1x-answer')), findsOneWidget);
   });
 
   testWidgets('Are these right?: stock and lowest price per item, saved through the shop actions, then Ava turns on', (tester) async {
@@ -206,5 +204,9 @@ void main() {
     expect(find.text('Cleer on WhatsApp'), findsOneWidget);
     expect(find.text('Connected · +23480•••34'), findsOneWidget);
     expect(find.text('2 products'), findsOneWidget);
+    // One More menu for the whole area: the seller desk (ws7–ws12) sits beside products and settings.
+    for (final k in ['chats', 'offers', 'orders', 'alerts', 'links', 'badge']) {
+      expect(find.byKey(ValueKey('ws11-$k')), findsOneWidget);
+    }
   });
 }

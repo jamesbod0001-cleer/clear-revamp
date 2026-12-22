@@ -1,6 +1,5 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/whatsapp_selling/ws10_paid_orders_screen.dart';
-import 'package:cleer/ui/whatsapp_selling/ws11_more_screen.dart';
 import 'package:cleer/ui/whatsapp_selling/ws12_alerts_screen.dart';
 import 'package:cleer/ui/whatsapp_selling/ws7_offers_screen.dart';
 import 'package:cleer/ui/whatsapp_selling/ws8_inbox_screen.dart';
@@ -154,11 +153,7 @@ void main() {
     expect(find.text(tr.ws7xDeliveryNone), findsOneWidget);
   });
 
-  testWidgets('ws11 and ws12: the More menu and the alerts preview', (tester) async {
-    await pumpScreen(tester, const WsMoreScreen());
-    for (final k in ['chats', 'offers', 'products', 'orders', 'settings', 'alerts', 'links', 'badge']) {
-      expect(find.byKey(Key('ws11-$k')), findsOneWidget);
-    }
+  testWidgets('ws12: the alerts preview (the More menu is tested with the seller home)', (tester) async {
     await pumpScreen(tester, const WsAlertsScreen());
     expect(find.text(tr.ws7xAlertsExamples), findsOneWidget);
     expect(find.text(tr.ws7xAlertAva), findsOneWidget);

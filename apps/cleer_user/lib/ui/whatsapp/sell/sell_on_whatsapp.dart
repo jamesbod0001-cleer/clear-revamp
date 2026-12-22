@@ -10,12 +10,13 @@ import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/storefront/widgets/vendor_ai_screen.dart';
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart' show WhatsAppScreen;
 import 'package:cleer/ui/whatsapp/sell/wa_shop_data.dart';
+import 'package:cleer/ui/whatsapp_selling/ws11_routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 // Sell on WhatsApp, the seller's side (prototype v2 overlays ws0, ws1, ws4, ws5, ws6, ws13). Everything is read and
 // written through storefront-action (waShop, waShopSet, setListingFloor, waSetStock, waTestAva, setStatus).
@@ -280,12 +281,6 @@ class WaSellerHomeScreen extends ConsumerWidget {
     final home = ref.watch(waShopProvider);
     final h = home.value;
     final coming = ref.watch(homeDealSummaryProvider).value?.comingToYou ?? 0;
-    final chatNumber = ref.watch(whatsAppStatusProvider).value?['chatNumber'] as String?;
-    void answer() {
-      if (chatNumber != null && RegExp(r'^[1-9]\d{9,14}$').hasMatch(chatNumber)) {
-        launchUrl(Uri.https('wa.me', '/$chatNumber'), mode: LaunchMode.externalApplication);
-      }
-    }
 
     final children = <Widget>[];
     if (h == null) {
@@ -306,7 +301,7 @@ class WaSellerHomeScreen extends ConsumerWidget {
         children.addAll([
           PNote(key: const ValueKey('ws1x-next-pack'), icon: PhosphorIconsBold.package, title: tr.ws1xPackTitle(h.toPackCount), body: tr.ws1xPackSub(h.toPack!.item)),
           PBtn(tr.ws1xPackNow, expand: false, onTap: () => AgreementDetailsRoute(id: h.toPack!.id).push<void>(context)),
-          if (offer != null) PBtn(tr.ws1xAnswerOne, expand: false, kind: PBtnKind.outline, onTap: () => _offerSheet(context, offer, answer, chatNumber != null)),
+          if (offer != null) PBtn(tr.ws1xAnswerOne, expand: false, kind: PBtnKind.outline, onTap: () => context.push(wsOffersPath)),
         ]);
       } else if (offer != null) {
         children.addAll([
@@ -317,7 +312,7 @@ class WaSellerHomeScreen extends ConsumerWidget {
             title: tr.ws1xOfferTitle,
             body: tr.ws1xOfferSub(naira(offer.price), offer.title, naira(offer.listPrice)),
           ),
-          PBtn(tr.ws1xAnswerNow, key: const ValueKey('ws1x-answer'), expand: false, onTap: () => _offerSheet(context, offer, answer, chatNumber != null)),
+          PBtn(tr.ws1xAnswerNow, key: const ValueKey('ws1x-answer'), expand: false, onTap: () => context.push(wsOffersPath)),
         ]);
       } else {
         children.addAll([
@@ -344,28 +339,6 @@ class WaSellerHomeScreen extends ConsumerWidget {
     }
     return PScreen(title: h?.name ?? tr.ws1xTitle, children: children);
   }
-
-  void _offerSheet(BuildContext context, ({String ref, String title, double price, double listPrice}) offer, VoidCallback answer, bool canOpen) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr.ws1xOfferTitle, style: pt(17, w: w7)),
-            const SizedBox(height: 8),
-            PKV(offer.title, naira(offer.listPrice)),
-            const SizedBox(height: 4),
-            PKV(tr.ws1xOfferBuyer, naira(offer.price), bold: true),
-            const SizedBox(height: 12),
-            Text(tr.ws1xOfferHow(offer.ref), style: pt(13, c: PC.slate, h: 1.45)),
-            const SizedBox(height: 16),
-            if (canOpen) Row(children: [PBtn(tr.ws1xOpenWhatsApp, icon: PhosphorIconsFill.whatsappLogo, onTap: answer)]),
-          ]),
-        ),
-      ),
-    );
-  }
 }
 
 /// ws11, kept small: where everything else lives, including the WhatsApp connect page.
@@ -377,6 +350,9 @@ class WaMoreScreen extends ConsumerWidget {
     final store = ref.watch(myStorefrontProvider).value;
     final wa = ref.watch(whatsAppStatusProvider).value;
     return PScreen(title: tr.ws1xMore, children: [
+      _Row(key: const ValueKey('ws11-chats'), icon: PhosphorIconsRegular.chatsCircle, title: tr.ws7xMoreChats, sub: tr.ws7xMoreChatsSub, onTap: () => context.push(wsInboxPath)),
+      _Row(key: const ValueKey('ws11-offers'), icon: PhosphorIconsRegular.sealQuestion, title: tr.ws7xMoreOffers, sub: tr.ws7xMoreOffersSub, onTap: () => context.push(wsOffersPath)),
+      _Row(key: const ValueKey('ws11-orders'), icon: PhosphorIconsRegular.package, title: tr.ws7xMoreOrders, sub: tr.ws7xMoreOrdersSub, onTap: () => context.push(wsOrdersPath)),
       _Row(key: const ValueKey('ws1x-more-products'), icon: PhosphorIconsRegular.tag, title: tr.ws1xProducts, sub: h == null ? null : tr.ws1xProductsSub(h.items.length), onTap: () => _push(context, const WaProductsCheckScreen(setup: false))),
       _Row(key: const ValueKey('ws1x-more-settings'), icon: PhosphorIconsRegular.slidersHorizontal, title: tr.ws1xSettings, onTap: () => _push(context, const WaAvaSettingsScreen())),
       _Row(icon: PhosphorIconsRegular.chatCircleDots, title: tr.ws1xTry, sub: tr.ws1xTrySub, onTap: () => _push(context, const WaTestAvaScreen())),
@@ -388,6 +364,9 @@ class WaMoreScreen extends ConsumerWidget {
         sub: wa?['linked'] == true ? tr.ws1xChannelLinked('${wa?['maskedNumber'] ?? ''}') : tr.ws1xChannelSub,
         onTap: () => _push(context, const WhatsAppScreen()),
       ),
+      _Row(key: const ValueKey('ws11-alerts'), icon: PhosphorIconsRegular.bellRinging, title: tr.ws7xMoreAlerts, sub: tr.ws7xMoreAlertsSub, onTap: () => context.push(wsAlertsPath)),
+      _Row(key: const ValueKey('ws11-links'), icon: PhosphorIconsRegular.linkSimple, title: tr.ws7xMoreLinks, sub: tr.ws7xMoreLinksSub, onTap: () => PaymentLinksRoute().push<void>(context)),
+      _Row(key: const ValueKey('ws11-badge'), icon: PhosphorIconsRegular.sealCheck, title: tr.ws7xMoreBadge, sub: tr.ws7xMoreBadgeSub, onTap: () => SellerBadgeRoute().push<void>(context)),
       if (_vendorAi && store != null) _Row(icon: PhosphorIconsRegular.plugsConnected, title: tr.ws1xOwnLine, sub: tr.ws1xOwnLineSub, onTap: () => _push(context, VendorAiScreen(store: store))),
     ]);
   }

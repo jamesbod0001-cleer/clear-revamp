@@ -1,4 +1,5 @@
 import { commerceTurn, shopChatText, type PromoTone } from '../shared/wa-bot/commerce-assistant';
+import { shopAvaSettings } from '../shared/wa-bot/wa-shop';
 import { ensureReferralCode } from '../shared/referral-code';
 import type { ShopDeps } from '../shared/wa-bot/shop-flow';
 import { dealFromWords } from '../shared/wa-bot/voice-deal';
@@ -434,9 +435,9 @@ const orderDeps = (): OrderDeps => ({
   store, limit: withinRateLimit, webBase: publicWebBase(),
   // The seller's lowest price: offers at or above it are agreed by Ava (listing-floor.ts).
   floor: id => listingFloor(client, id),
-  // "Let buyers bargain" (Ava settings, WASHOPSET#<shopId>; on unless the seller turned it off). At merge this is
-  // shopAvaSettings(store, storefrontId).bargain from wa-shop.ts.
-  bargain: async storefrontId => { const row = await store.record(`WASHOPSET#${storefrontId}`); return typeof row?.bargain === 'boolean' ? row.bargain : true; },
+  // "Let buyers bargain" (Ava settings, WASHOPSET#<shopId>; on unless the seller turned it off): read the same way the
+  // settings screen writes it (wa-shop.ts).
+  bargain: async storefrontId => (await shopAvaSettings(store, storefrontId)).bargain,
   listing: async id => (await client.models.Listing.get({ id })).data ?? null,
   buy: async (userId, payload) => invokeAs(await peer('storefront'), userId, { action: 'buyListing', payload: JSON.stringify(payload) }),
   deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
