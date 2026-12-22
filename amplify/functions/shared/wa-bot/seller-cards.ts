@@ -43,6 +43,10 @@ const ACTIONS: Record<DealAlertKind, DealAction[]> = {
   delivered: ['release', 'problem'],
 };
 
+/** Once the seller is paid, the next things they do come first: sell again, or look at their deals (the menu's own ids). */
+const AFTER_PAID: DealAlertKind[] = ['released', 'payoutSent'];
+const MENU_REPLY_WORDS: Record<string, string> = { wa_sell: 'to sell again', wa_deals: 'to see your deals' };
+
 /** Each alert's card (shared/wa-card.ts): its step on the tracker, in the "Deal created" design. */
 export const ALERT_CARDS: Record<DealAlertKind, CardStage> = {
   newDeal: 'received',
@@ -65,7 +69,7 @@ type Activity = { userId?: unknown; heading?: unknown; supportingText?: unknown;
  */
 export type AlertContext = {
   deal?: { shortCode?: unknown; description?: unknown; amount?: unknown; senderId?: unknown; recipientId?: unknown;
-    recipientAccountNumber?: unknown; recipientBankCode?: unknown; inspectionWindowSec?: unknown } | null;
+    recipientAccountNumber?: unknown; recipientBankCode?: unknown; inspectionWindowSec?: unknown; category?: unknown; statusReason?: unknown } | null;
   otherName?: string;
 };
 
@@ -111,8 +115,13 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
     // Prototype v2 ("Seller · pack and hand over"): PAID in capitals, confirmed by the bank, and never a screenshot.
     paid: ['🛡️ *PAID · held safely*', `${otherFirst || 'The buyer'} paid${amount ? ` *${amount}*` : ''}${code ? ` for ${code}` : forItem}, confirmed by the bank. It’s locked for you.`,
       `Trust this message, never a screenshot. Pack it and send it now; you’re paid when ${otherFirst || 'the buyer'} confirms.`],
-    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`, 'Send *SELL* for your next sale.'],
-    payoutSent: [`💸 *Payout sent${tag}*`, one(activity.supportingText, 300) || `${amount} is on its way to your bank.`],
+    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`],
+    // Prototype v2 ("Seller · get paid and sell again"): what was sent and to which bank, then Sell again and My deals.
+    // "Delivered and accepted" only for goods that were released in the ordinary way; any other payout (a service, a
+    // stage, a trip back, a decision on a problem) keeps the plain heading, so the message never says more than happened.
+    payoutSent: [deal?.category === 'physical_goods' && !one(deal?.statusReason, 5) ? `✅ *Delivered and accepted${tag}*` : `💸 *Payout sent${tag}*`,
+      (one(activity.supportingText, 300) || `${amount} sent to your bank account.`).replace('your bank account', bank),
+      'Tap *Get receipt* for your receipt.'],
     buyerPaid: ['🛡️ *Paid · held safely*', ...(line ? [line] : []),
       `We’re holding${amount ? ` ${amount}` : ' your payment'}. ${otherFirst || 'The seller'} can see it’s paid and will send the item. Nothing is released until you confirm delivery.`],
     // Prototype v2 ("Buyer · receive, check and release"): the code only when the parcel is in your hands.
@@ -121,7 +130,8 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
     delivered: [`📦 *Delivered${tag}*`, one(activity.supportingText, 300) || 'Your item has been delivered.',
       `Check it now.${windowWords ? ` You have ${windowWords}; after that the seller is paid automatically.` : ''} All good? Confirm to pay the seller. Something wrong? Don’t release. Tap *Report a problem*.`],
   }[kind].filter(Boolean).join('\n');
-  const options = ACTIONS[kind].map(a => ({ id: `wa_act:${a}:${dealId}`, title: ACTION_TITLES[a] }));
+  const options = [...(AFTER_PAID.includes(kind) ? [{ id: 'wa_sell', title: 'Sell again' }, { id: 'wa_deals', title: 'My deals' }] : []),
+    ...ACTIONS[kind].map(a => ({ id: `wa_act:${a}:${dealId}`, title: ACTION_TITLES[a] }))];
   if (kind === 'newDeal') options.push({ id: 'wa_menu', title: 'Main menu' });
   return { kind: 'buttons', ...(kind === 'newDeal' && code ? { header: `Deal ${code}` } : {}), body, footer: FOOTER, options };
 }
@@ -139,7 +149,7 @@ export function dealAlertPicture(activity: Activity, ctx: AlertContext = {}): { 
   const message = dealAlertCard(activity, ctx);
   const kind = dealAlertKind(activity, ctx);
   if (!message || message.kind !== 'buttons' || !kind) return null;
-  const choices = message.options.map((o, i) => `*${i + 1}* ${REPLY_WORDS[o.id.split(':')[1] ?? ''] ?? 'for the menu'}`);
+  const choices = message.options.map((o, i) => `*${i + 1}* ${MENU_REPLY_WORDS[o.id] ?? REPLY_WORDS[o.id.split(':')[1] ?? ''] ?? 'for the menu'}`);
   const reply = choices.length === 1 ? `Reply ${choices[0]}.` : `Reply ${choices.slice(0, -1).join(', ')} or ${choices.at(-1)}.`;
   const body = message.body.replace(' Tap *Report a problem*.', '');
   const amount = ctx.deal && Number(ctx.deal.amount) > 0 ? Number(ctx.deal.amount) : undefined;

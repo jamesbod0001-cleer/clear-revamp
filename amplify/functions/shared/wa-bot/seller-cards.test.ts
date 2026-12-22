@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dealAlertCard, isDealAlertHeading, sellerAlertCard, sellerAlertKind } from './seller-cards';
+import { dealAlertCard, dealAlertPicture, isDealAlertHeading, sellerAlertCard, sellerAlertKind } from './seller-cards';
 
 const ids = (c: ReturnType<typeof sellerAlertCard>) => c?.kind === 'buttons' ? c.options.map(o => o.id) : [];
 const body = (c: ReturnType<typeof sellerAlertCard>) => c?.kind === 'buttons' ? c.body : '';
@@ -25,8 +25,8 @@ test('with the deal at hand, the seller’s alerts read like the design: code, b
   assert.equal(body(paid), '🛡️ *PAID · held safely*\nTunde paid *₦450,000* for 7KQ2-M4PD, confirmed by the bank. It’s locked for you.\nTrust this message, never a screenshot. Pack it and send it now; you’re paid when Tunde confirms.');
   assert.deepEqual(ids(paid), ['wa_act:track:d1', 'wa_act:cantsend:d1', 'wa_act:problem:d1']);
   const done = dealAlertCard({ userId: 'seller', heading: 'Item Received', entityId: 'd1' }, ctx);
-  assert.equal(body(done), '🎉 *You’ve been paid · 7KQ2-M4PD*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7730.\nSend *SELL* for your next sale.');
-  assert.deepEqual(ids(done), ['wa_act:receipt:d1']);
+  assert.equal(body(done), '🎉 *You’ve been paid · 7KQ2-M4PD*\nTunde confirmed delivery. Your payment is on its way to Zenith Bank •••• 7730.');
+  assert.deepEqual(ids(done), ['wa_sell', 'wa_deals', 'wa_act:receipt:d1']);
 });
 
 test('the buyer gets Paid, On its way and Delivered alerts with their buttons', () => {
@@ -54,7 +54,7 @@ test('the buyer never sees the seller’s bank, and nobody gets the other side�
 
 test('paid-out and other alerts, and alerts with no deal, behave as before', () => {
   const out = sellerAlertCard({ heading: 'Payout sent', entityId: 'd1', supportingText: '₦450,000 sent to your bank account.' });
-  assert.deepEqual(ids(out), ['wa_act:receipt:d1']);
+  assert.deepEqual(ids(out), ['wa_sell', 'wa_deals', 'wa_act:receipt:d1']);
   assert.ok(body(out).includes('₦450,000 sent to your bank account.'));
   assert.equal(sellerAlertKind({ heading: 'Your Cleer receipt is ready', entityId: 'd1' }), null);
   assert.equal(sellerAlertCard({ heading: 'Agreement Received' }), null);
@@ -84,4 +84,19 @@ test('the Delivered alert says how long the buyer has to check, from the deal, a
   assert.match(text(1800), /You have 30 minutes; after that/);
   assert.match(text(7200), /You have 2 hours; after that/);
   assert.match(text(undefined), /Check it now\. All good\? Confirm to pay the seller\. Something wrong\? Don’t release\./);
+});
+
+test('when the payout is sent, the seller reads what was sent and to which bank, then Sell again and My deals', () => {
+  const sent = { userId: 'seller', heading: 'Payout sent', entityId: 'd1', supportingText: '₦450,000 sent to your bank account for iPhone 13, 128GB.' };
+  const goods = dealAlertCard(sent, { deal: { ...deal, category: 'physical_goods' }, otherName: 'Tunde Adeyemi' });
+  assert.equal(body(goods), '✅ *Delivered and accepted · 7KQ2-M4PD*\n₦450,000 sent to Zenith Bank •••• 7730 for iPhone 13, 128GB.\nTap *Get receipt* for your receipt.');
+  assert.ok(goods?.kind === 'buttons');
+  assert.deepEqual(goods.options.map(o => o.title), ['Sell again', 'My deals', 'Get receipt']);
+  // Any other payout never claims a delivery: a service, or a deal that ended for a stated reason.
+  for (const d of [{ ...deal, category: 'services' }, { ...deal, category: 'physical_goods', statusReason: 'TRIP_BACK' }, deal])
+    assert.match(body(dealAlertCard(sent, { deal: d })), /^💸 \*Payout sent · 7KQ2-M4PD\*\n/);
+  // On its card, the buttons become numbered replies that say what each does.
+  const card = dealAlertPicture(sent, { deal: { ...deal, category: 'physical_goods' } });
+  assert.match(card!.caption, /Reply \*1\* to sell again, \*2\* to see your deals or \*3\* for the receipt\.$/);
+  assert.deepEqual(card!.options, ['wa_sell', 'wa_deals', 'wa_act:receipt:d1']);
 });

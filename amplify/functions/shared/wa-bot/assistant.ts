@@ -27,6 +27,9 @@ import { inviteSellerMessages } from './seller-promise';
 import { FIND_HINT, findRequest, findTurn, WA_FIND, type FindDeps } from './find-flow';
 import { plainAnswer, SHOP_REPLIES, shopReplyTurn, shopStopTurn, type PendingAsk, type ShopAskDeps } from '../shop-ask';
 
+/** A second greeting from the same number inside this window is treated as the same one. */
+const GREETING_ECHO_MS = 10_000;
+
 const WA = RULES.whatsapp;
 
 type Row = Record<string, any>;
@@ -180,6 +183,10 @@ export class WhatsAppAssistant {
 
   async handle(m: Incoming): Promise<'duplicate' | 'limited' | 'staff' | 'handled'> {
     if (!(await this.d.store.claim(m.messageId))) return 'duplicate';
+    // One greeting, one menu. A "Hi" that reaches us twice within a few seconds (sent twice, or delivered by the provider
+    // under two ids) was answered with the menu twice (CEO's screenshot, 22 Dec 2026). The second is dropped.
+    if (!m.choiceId && (isGreeting(m.text.trim()) || isMenuWord(m.text.trim()))
+      && !(await this.d.store.claim(`greeting:${m.number}:${Math.floor((this.d.now ?? Date.now)() / GREETING_ECHO_MS)}`))) return 'duplicate';
     if (!(await this.d.limit('waBot', m.number, WA.botMessages, WA.botWindowSec))) { await this.passToStaff(m); return 'limited'; }
     const text = m.text.trim();
     const thread = await this.d.threads.thread(m.threadId);
