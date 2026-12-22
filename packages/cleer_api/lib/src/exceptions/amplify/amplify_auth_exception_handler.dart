@@ -13,6 +13,11 @@ class AmplifyAuthExceptionHandler {
       return const AuthFailure.unknown(code: 'OTP_LIMIT_REACHED');
     if (e.message.contains('WHATSAPP_NOT_READY'))
       return const AuthFailure.unknown(code: 'WHATSAPP_NOT_READY');
+    // The number already signs in to an account in use, which keeps it (amplify/functions/shared/number-guard.ts).
+    if (e.message.contains('NUMBER_OWN_ACCOUNT'))
+      return const AuthFailure.unknown(code: 'NUMBER_OWN_ACCOUNT');
+    if (e.message.contains('NUMBER_IN_USE'))
+      return const AuthFailure.unknown(code: 'NUMBER_IN_USE');
     // The sign-in service answers "not authorized" for a disabled account and for too many wrong passwords as well
     // as for a wrong password. Telling those people "incorrect password" sends them to reset one that will not work.
     final said = e.message.toLowerCase();

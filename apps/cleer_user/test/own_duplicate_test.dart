@@ -279,14 +279,14 @@ void main() {
       await open(tester);
       expect(find.text('This number was used on Cleer before'), findsOneWidget);
       expect(
-        find.text('Networks give old numbers to new people. To protect the last owner we don’t show you their account, deals or money.'),
+        find.text('If you have used Cleer with this number before, this is your own account: tap “That was my account” and log in. Start fresh only if the network gave you this number recently. To protect the last owner we don’t show you their account, deals or money.'),
         findsOneWidget,
       );
       expect(find.text('Start fresh on this number'), findsOneWidget);
       final steps = [
-        ('You get a new account', 'With no history from the old one.'),
+        ('You get a new account', 'It is empty: none of the old account’s deals, money or history come with it.'),
         ('Verify with your own NIN or BVN', 'And a selfie.'),
-        ('The old account is moved off this number', 'Its owner can recover it with their ID.'),
+        ('The old account is moved off this number', 'Its owner is told at once and can recover it with their ID.'),
       ];
       for (final (i, (title, body)) in steps.indexed) {
         final step = find.byKey(Key('recycled-step-${i + 1}'));

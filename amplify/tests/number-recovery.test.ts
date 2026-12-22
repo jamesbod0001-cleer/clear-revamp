@@ -27,13 +27,15 @@ process.env.USER_POOL_ID = 'pool';
 class SignIn {
   users: any[] = [];
   failNext: string | null = null;
-  add(sub: string, username: string, phone: string, o: { confirmed?: boolean; verified?: boolean; code?: string } = {}) {
-    this.users.push({ sub, username, phone, confirmed: o.confirmed ?? true, verified: o.verified ?? true, code: o.code, enabled: true, signedOut: 0 });
+  add(sub: string, username: string, phone: string, o: { confirmed?: boolean; verified?: boolean; code?: string; email?: string; created?: Date; devices?: any[] } = {}) {
+    this.users.push({ sub, username, phone, confirmed: o.confirmed ?? true, verified: o.verified ?? true, code: o.code, enabled: true, signedOut: 0,
+      email: o.email, created: o.created ?? new Date('2026-03-04T09:00:00Z'), devices: o.devices ?? [] });
   }
   user = (sub: string) => this.users.find(u => u.sub === sub);
   private holder = (phone: string) => this.users.find(u => u.phone === phone && u.verified && u.confirmed);
   private error(name: string): never { const e = new Error(name); e.name = name; throw e; }
-  private attributes = (u: any) => [{ Name: 'sub', Value: u.sub }, { Name: 'phone_number', Value: u.phone }, { Name: 'phone_number_verified', Value: String(u.verified) }];
+  private attributes = (u: any) => [{ Name: 'sub', Value: u.sub }, { Name: 'phone_number', Value: u.phone }, { Name: 'phone_number_verified', Value: String(u.verified) },
+    ...(u.email ? [{ Name: 'email', Value: u.email }] : [])];
   async send(command: any): Promise<any> {
     const kind = command.constructor.name, input = command.input;
     if (this.failNext === kind) { this.failNext = null; this.error('InternalErrorException'); }
@@ -49,8 +51,9 @@ class SignIn {
       }
       case 'AdminGetUserCommand': {
         const u = this.users.find(x => x.username === input.Username) ?? this.holder(input.Username) ?? this.error('UserNotFoundException');
-        return { Username: u.username, UserAttributes: this.attributes(u) };
+        return { Username: u.username, UserAttributes: this.attributes(u), Enabled: u.enabled, UserCreateDate: u.created, UserLastModifiedDate: u.created };
       }
+      case 'AdminListDevicesCommand': return { Devices: named().devices };
       case 'ListUsersCommand': {
         const sub = /sub = "(.+)"/.exec(input.Filter)?.[1];
         return { Users: this.users.filter(u => u.sub === sub).map(u => ({ Username: u.username, Attributes: this.attributes(u) })) };
@@ -111,6 +114,48 @@ test('starting fresh needs the code texted to the number, and moves only the sig
   // Ngozi's account is still there with everything on it; it just cannot be reached through this number any more.
   assert.equal(signIn.user('ngozi').enabled, true);
   assert.equal(signIn.user('ngozi').verified, false);
+});
+
+test('the number never moves off an account that is in use, nor to a second account of the same person', async () => {
+  const day = 86_400_000;
+  // Ngozi signed in on her phone last week: whoever is signing up on her number, it is not a recycled number.
+  const inUse = world();
+  inUse.signIn.user('ngozi').devices = [{ DeviceKey: 'ngozi-phone', DeviceCreateDate: new Date('2026-03-04T09:00:00Z'), DeviceLastAuthenticatedDate: new Date(Date.now() - 7 * day) }];
+  inUse.signIn.add('emeka', uuid(2), OLD, { confirmed: false, verified: false, code: '482913' });
+  await assert.rejects(confirmFreshStart({ username: uuid(2), code: '482913' }, inUse.signIn, ON), /NUMBER_IN_USE/);
+  assert.equal(await numberHolder(inUse.signIn, OLD), 'ngozi', 'the number stays with Ngozi');
+  assert.equal(inUse.signIn.user('emeka').confirmed, false);
+
+  // An account opened in the last three months counts as in use too, even before its first device is recorded.
+  const fresh = world();
+  fresh.signIn.user('ngozi').created = new Date(Date.now() - 20 * day);
+  fresh.signIn.add('emeka', uuid(2), OLD, { confirmed: false, verified: false, code: '482913' });
+  await assert.rejects(confirmFreshStart({ username: uuid(2), code: '482913' }, fresh.signIn, ON), /NUMBER_IN_USE/);
+
+  // Ngozi herself, signing up again on a second phone with her own email: she is sent to log in, even if unused for months.
+  const again = world();
+  again.signIn.user('ngozi').email = 'ngozi@example.com';
+  again.signIn.add('ngozi-2', uuid(3), OLD, { confirmed: false, verified: false, code: '482913', email: 'Ngozi@Example.com ' });
+  await assert.rejects(confirmFreshStart({ username: uuid(3), code: '482913' }, again.signIn, ON), /NUMBER_OWN_ACCOUNT/);
+  assert.equal(await numberHolder(again.signIn, OLD), 'ngozi');
+
+  // A sign-up that doesn't exist is refused before anything is checked or moved.
+  await assert.rejects(confirmFreshStart({ username: uuid(9), code: '482913' }, again.signIn, ON), /INVALID_REQUEST/);
+});
+
+test('when a number does move, its previous account is told at once and staff see it', async () => {
+  const { db, client, signIn } = world();
+  signIn.add('emeka', uuid(2), OLD, { confirmed: false, verified: false, code: '482913' });
+  assert.deepEqual(await confirmFreshStart({ username: uuid(2), code: '482913' }, signIn, ON, { client }), { ok: true });
+  const told = db.rows('Activity').filter(a => a.userId === 'ngozi');
+  assert.equal(told.length, 1);
+  assert.equal(told[0].heading, 'Your phone number was moved to a new account');
+  assert.match(told[0].supportingText, /If this wasn’t you, contact Cleer Support now/);
+  assert.doesNotMatch(told[0].supportingText, /0519.*0519/);
+  const cases = db.rows('ExceptionCase').filter(c => c.userId === 'ngozi');
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].severity, 'MEDIUM');
+  assert.equal(db.rows('Activity').filter(a => a.userId === 'emeka').length, 0, 'the new holder learns nothing about the old account');
 });
 
 test('the new holder gets a profile, but the number passes to them only after their own ID is verified', async () => {

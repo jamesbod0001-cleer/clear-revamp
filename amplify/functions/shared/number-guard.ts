@@ -1,0 +1,78 @@
+import { AdminGetUserCommand, AdminListDevicesCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { RULES } from './rules';
+
+/**
+ * Keeps a phone number on the account that is using it.
+ *
+ * Cognito moves a phone number's sign-in to whichever account last proves it holds the number with a texted code:
+ * a sign-up confirmed with ForceAliasCreation ("start fresh", number-recovery.ts), and also a signed-in account that
+ * adds the number and verifies it, which no Cleer screen asks about. Either way the account that had the number can
+ * no longer sign in with it, and nobody is told.
+ *
+ * That is right for a number the network gave to someone new after its last owner stopped using it, and wrong in
+ * every other case: the owner signing up again by mistake on a second phone, or someone who has got hold of a code
+ * for the number (a swapped SIM, a code read out to a scammer). So before a code that would prove the number is sent
+ * or confirmed for another account, the account holding it is checked, and the move is refused when that account:
+ *   - has the same email as the one asking (OWN_ACCOUNT: it is the same person, who should log in instead), or
+ *   - was opened, signed in to on a device, or changed within RULES.security.numberInUseWindowMs (IN_USE).
+ *
+ * Only the sign-in service is asked, so the sign-in triggers (which cannot reach the database) use it as well.
+ * When the sign-in service can't be asked, the move is refused: a person turned away can try again, an account
+ * taken can't be untaken.
+ */
+type Cognito = { send(command: any): Promise<any> };
+export type NumberMoveRefusal = 'OWN_ACCOUNT' | 'IN_USE';
+
+const attribute = (user: any, name: string): string | undefined =>
+  (user?.UserAttributes ?? user?.Attributes ?? []).find((a: any) => a.Name === name)?.Value;
+const time = (value: unknown) => (value == null ? NaN : +new Date(value as any));
+const sameEmail = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The words a refused person sees, by code. The app shows its own translated sentence for each code. */
+export const NUMBER_MOVE_TEXT: Record<NumberMoveRefusal, string> = {
+  OWN_ACCOUNT: 'You already have a Cleer account on this number. Log in to it instead. If you forgot your password, use Forgot password.',
+  IN_USE: 'This number is on a Cleer account that is still in use, so it can’t be moved to a new account. Log in to that account, or contact Cleer Support.',
+};
+
+/**
+ * Why `phone` may not move to the account asking (`requester`), or null when it may: nobody signs in with it, the
+ * asker already does, the holder is switched off, or the holder has been unused for the whole window.
+ */
+export async function numberMoveRefusal(cognito: Cognito, poolId: string, phone: string,
+  requester: { sub?: string | null; email?: string | null }, now: number = Date.now()): Promise<NumberMoveRefusal | null> {
+  if (!/^\+[1-9]\d{7,14}$/.test(phone ?? '')) return null;
+  let holder: any;
+  try {
+    holder = await cognito.send(new AdminGetUserCommand({ UserPoolId: poolId, Username: phone }));
+  } catch (e: any) {
+    if (e?.name === 'UserNotFoundException') return null;
+    throw e;
+  }
+  const holderSub = attribute(holder, 'sub');
+  if (!holderSub || holderSub === requester.sub) return null;
+  // A number only signs in to an account where it is verified; an unverified copy on an abandoned sign-up holds nothing.
+  if (attribute(holder, 'phone_number') !== phone || attribute(holder, 'phone_number_verified') !== 'true') return null;
+  if (sameEmail(attribute(holder, 'email'), requester.email ?? undefined)) return 'OWN_ACCOUNT';
+  if (holder.Enabled === false) return null;
+
+  const since = now - RULES.security.numberInUseWindowMs;
+  const recent = (value: unknown) => time(value) >= since;
+  if (recent(holder.UserCreateDate) || recent(holder.UserLastModifiedDate)) return 'IN_USE';
+  let token: string | undefined, seen = 0;
+  do {
+    const page = await cognito.send(new AdminListDevicesCommand({ UserPoolId: poolId, Username: holder.Username, Limit: 60, PaginationToken: token }));
+    for (const d of page.Devices ?? []) {
+      if (recent(d.DeviceLastAuthenticatedDate) || recent(d.DeviceLastModifiedDate) || recent(d.DeviceCreateDate)) return 'IN_USE';
+    }
+    seen += page.Devices?.length ?? 0;
+    token = page.PaginationToken;
+  } while (token && seen < 300);
+  return null;
+}
+
+/** Throws "CODE: sentence" when the number may not move; the app reads the code (amplify_auth_exception_handler.dart). */
+export async function refuseNumberMove(cognito: Cognito, poolId: string, phone: string,
+  requester: { sub?: string | null; email?: string | null }, now?: number) {
+  const refusal = await numberMoveRefusal(cognito, poolId, phone, requester, now);
+  if (refusal) throw new Error(`NUMBER_${refusal}: ${NUMBER_MOVE_TEXT[refusal]}`);
+}

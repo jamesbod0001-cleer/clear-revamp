@@ -194,6 +194,8 @@ String? _authText(AuthFailure failure) => switch (failure) {
     'ACCOUNT_DISABLED' => tr.authAccountDisabled,
     'AUTH_CODE_DELIVERY_UNAVAILABLE' => tr.authCodeDeliveryUnavailable,
     'OTP_LIMIT_REACHED' => tr.authOtpLimitReached,
+    'NUMBER_OWN_ACCOUNT' => tr.authNumberOwnAccount,
+    'NUMBER_IN_USE' => tr.authNumberInUse,
     _ => null,
   },
 };

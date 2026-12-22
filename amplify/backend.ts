@@ -9,6 +9,7 @@ import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
 import { cognitoPostConfirmation } from './functions/cognito-post-confirmation/resource';
+import { cognitoPreSignup } from './functions/cognito-pre-signup/resource';
 import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
 import { vendorAi } from './functions/vendor-ai/resource';
 import { whatsappAssistant } from './functions/whatsapp-assistant/resource';
@@ -81,7 +82,7 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway, linkPreview, waCard,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, joinAgreement, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation,
+  monthlyStatements, flutterwaveProxy, joinAgreement, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation, cognitoPreSignup,
 });
 
 if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
@@ -178,6 +179,12 @@ const resetRecorder = backend.cognitoPostConfirmation.resources.lambda as Lambda
 otpLimits.grantWriteData(resetRecorder);
 resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 otpLimits.grantReadWriteData(backend.clientWrite.resources.lambda);
+// Keeping a phone number on the account using it (shared/number-guard.ts): the code sender and the sign-up check
+// look up who signs in with a number and when that account was last used. The pool is named by pattern, not by its
+// own ARN, because the pool already depends on these functions as its triggers.
+const numberGuardPolicy = (fn: LambdaFn) => new PolicyStatement({ actions: ['cognito-idp:AdminGetUser', 'cognito-idp:AdminListDevices'],
+  resources: [Stack.of(fn).formatArn({ service: 'cognito-idp', resource: 'userpool', resourceName: '*' })] });
+for (const fn of [otpSender, backend.cognitoPreSignup.resources.lambda as LambdaFn]) fn.addToRolePolicy(numberGuardPolicy(fn));
 (backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Payouts use it too: a new bank account waits a day, not an hour, after a password reset, and which account was
 // a person's first is remembered there (shared/new-bank-hold.ts).
@@ -246,7 +253,8 @@ emailSignupLambda.addEnvironment('EMAIL_SIGNUP_KEY_ARN', emailSignupKey.keyArn);
 emailSignupLambda.addEnvironment('EMAIL_SIGNUP_POOL_ID', backend.auth.resources.userPool.userPoolId);
 emailSignupLambda.addEnvironment('EMAIL_SIGNUP_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 emailSignupLambda.addToRolePolicy(new PolicyStatement({
-  actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminDeleteUser'],
+  // AdminListDevices: "start fresh" checks the number's account is unused before moving it (shared/number-guard.ts).
+  actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminDeleteUser', 'cognito-idp:AdminListDevices'],
   resources: [backend.auth.resources.userPool.userPoolArn],
 }));
 const emailSignupCleanupFailures = new Queue(Stack.of(emailSignupLambda), 'EmailSignupCleanupFailures', { enforceSSL: true, encryption: QueueEncryption.SQS_MANAGED, retentionPeriod: Duration.days(14) });
