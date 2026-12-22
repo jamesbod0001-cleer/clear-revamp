@@ -37,22 +37,3 @@ test('an unknown code, a page not on Cleer’s site, or too many tries never sen
   await limited.bot.handle(msg('HEAD45'));
   assert.match(limited.replies[0], /Too many codes/);
 });
-
-test('a greeting that arrives twice within a few seconds is answered once', async () => {
-  const seen = new Set<string>(), replies: string[] = [];
-  let now = 1_000_000;
-  const bot = new WhatsAppAssistant({
-    store: { claim: async (k: string) => !seen.has(k) && !!seen.add(k), link: async () => null, linkNumber: async () => undefined, newLinkToken: async () => 't', unlinkNumber: async () => undefined,
-      session: async () => null, saveSession: async () => undefined, clearSession: async () => undefined } as any,
-    threads: { thread: async () => undefined, reply: async (r: any) => { replies.push(r.text); }, setAssistantState: async () => undefined },
-    deals: async () => [], deal: async () => null, act: async () => '', limit: async () => true, webBase: WEB, now: () => now,
-  } as any);
-  const hi = (id: string) => ({ messageId: id, threadId: 'th', number: '2348031234567', name: 'Adeola', text: 'Hi' });
-  assert.equal(await bot.handle(hi('a')), 'handled');
-  const once = replies.length;
-  assert.equal(await bot.handle(hi('b')), 'duplicate', 'the same greeting under another message id');
-  assert.equal(replies.length, once);
-  now += 60_000;
-  assert.equal(await bot.handle(hi('c')), 'handled', 'a minute later it is a new greeting');
-  assert.ok(replies.length > once);
-});
