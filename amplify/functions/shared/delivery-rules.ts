@@ -204,7 +204,9 @@ export const PRE_DEAL_ACTIONS = new Set(['prequote', 'selectQuote', 'setPickup',
 /** Every action delivery-action knows, so a new one without rules fails the tests. */
 /** Checked in refusalFor and by the action itself: a return belongs to the dispute (shared/return-shipping.ts). */
 export const DISPUTE_ACTIONS = ['bookReturn'] as const;
-export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS]);
+/** Deal chat's call button: buyer and seller only, with its own checks (shared/deal-call.ts). */
+export const CALL_ACTIONS = ['callCheck', 'callOther'] as const;
+export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS, ...CALL_ACTIONS]);
 
 const ROLE_SENTENCE: Record<Role, string> = { SELLER: 'Only the seller can do this.', BUYER: 'Only the buyer can do this.', STAFF: 'Only the shop owner can do this.' };
 const PAYABLE = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'];

@@ -44,6 +44,7 @@ import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
 import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
+import { payAgainPhone } from '../shared/pay-again';
 import { orderTermsAtCreate } from '../shared/order-terms';
 import { verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
@@ -350,6 +351,10 @@ export const handler = async (event: any): Promise<string> => {
       }
       // Bank-account deals expire 48 hours after they are published if nobody accepts them.
       const create = { ...draft, shortCode, ...agreementOptionsPatch(input.options ?? {}), ...(draft.payoutLocked ? { acceptBy: new Date(now + BANK_DEAL_ACCEPT_MS).toISOString() } : {}) };
+      // Home's "Pay again": the link is locked to the seller of the buyer's finished deal, whose number the app never sees.
+      if (input.options?.againOf != null && !create.invitedPhone) {
+        Object.assign(create, { invitedPhone: await payAgainPhone(client, sub, input.options.againOf, draft as any), linkLocked: true });
+      }
       refuse(checkStatic('createAgreement', { input: create }, sub));
       // A seller's deposit or staged job: the terms are kept only if they match the stages (shared/order-terms.ts).
       let terms: { orderTerms?: string } = {};

@@ -16,6 +16,7 @@ import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
+import 'package:cleer/ui/home/home/widgets/home_extras.dart';
 import 'package:cleer/ui/home/home/widgets/home_returning.dart';
 import 'package:cleer/domain/services/home_privacy.dart';
 import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
@@ -92,6 +93,10 @@ class HomeScreen extends HookConsumerWidget {
     final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
         (protectedState.isLoading && !protectedState.isReloading);
     final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0 && activities.isEmpty;
+    // Prototype v2: "We've missed you" after a quiet spell, and the sellers this person paid before.
+    final finished = ref.watch(userCompletedAgreementsProvider).value?.items ?? const <Agreement>[];
+    final winBack = !isLoading && ongoingState.hasValue && !ref.watch(winBackDismissedProvider) &&
+        winBackDue(isNewUser: isNewUser, open: ongoingState.value ?? const [], finished: finished, now: DateTime.now());
     final tier = limit?.tier;
     final currentLevel = cleerLevelOf(eligibility, tier);
     // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
@@ -158,6 +163,10 @@ class HomeScreen extends HookConsumerWidget {
         ]),
         const Gap(20),
       ],
+      if (winBack) ...[
+        HomeWinBackCard(firstName: unnamed ? null : user?.firstName),
+        const Gap(20),
+      ],
       // What the Cleer team is telling everyone right now (slow banks, late codes, paused couriers).
       const ServiceNoticeBanner(),
       const QuickActionsSection(),
@@ -184,6 +193,10 @@ class HomeScreen extends HookConsumerWidget {
         onWalletTap: () => WalletRoute().push(context),
       ),
       const Gap(12),
+      if (user != null && !isNewUser && payAgainCandidates(finished, user.id).isNotEmpty) ...[
+        HomePayAgain(finished: finished, me: user),
+        const Gap(16),
+      ],
       // Only while Cleer answers on WhatsApp (the number comes with the payment settings).
       if (whatsAppChat != null) ...[
         _WhatsAppBanner(number: whatsAppChat),
@@ -237,6 +250,8 @@ class HomeScreen extends HookConsumerWidget {
       const FindProductBar(),
       const Gap(12),
       const HomeToolLinks(),
+      const Gap(12),
+      const HomeAgents(),
       const Gap(12),
       _Card(children: [
         _MoreTile(icon: PhosphorIconsBold.handshake, title: tr.home2AllDeals, onTap: () => openAgreements(OngoingAgreementFilter.all)),

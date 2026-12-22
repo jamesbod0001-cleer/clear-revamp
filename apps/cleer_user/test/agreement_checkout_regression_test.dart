@@ -40,6 +40,7 @@ class _Agreement extends AgreementUseCase {
   Future<ResultDart<Agreement, DataFailure>> initiateAgreement(
     CreateAgreementFormData formData, {
     Map<String, dynamic>? orderTerms,
+    String? againOf,
   }) async => reject
       ? const Failure(DataFailure.unknown(message: 'Try again'))
       : Success(deal);

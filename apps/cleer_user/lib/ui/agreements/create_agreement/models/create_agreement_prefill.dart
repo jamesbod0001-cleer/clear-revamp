@@ -1,6 +1,11 @@
 /// What Find a product fills in when the buyer taps "They have it, set up payment" on a shop from Google.
 class CreateAgreementPrefill {
-  const CreateAgreementPrefill({this.item, this.phone, this.requestId, this.shopKey});
+  const CreateAgreementPrefill({this.item, this.phone, this.requestId, this.shopKey, this.againOf, this.againName});
+
+  /// Home's "Pay again": the buyer's finished deal with this seller. The server locks the new link to that seller's
+  /// number (shared/pay-again.ts); the app never has it. [againName] is the seller's name as Home showed it.
+  final String? againOf;
+  final String? againName;
 
   /// The product the buyer asked the shop about, in their own words.
   final String? item;

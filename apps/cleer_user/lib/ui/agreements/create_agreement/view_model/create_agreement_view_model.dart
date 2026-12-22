@@ -172,7 +172,7 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
     state = await AsyncValue.guard(() async {
       final result = await ref
           .read(agreementUseCaseProvider.notifier)
-          .initiateAgreement(formData);
+          .initiateAgreement(formData, againOf: prefill?.againOf);
 
       return await result.fold(
         (agreement) {
@@ -245,7 +245,8 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
         description: p.cleanItem ?? current.formData.description,
         invitedPhone: p.cleanPhone ?? current.formData.invitedPhone,
         payToBank: false,
-        category: current.formData.category ?? AgreementCategory.physicalGoods,
+        // Pay again keeps whatever the buyer picks; a shop from Find a product sells goods.
+        category: p.againOf != null ? current.formData.category : current.formData.category ?? AgreementCategory.physicalGoods,
       ),
     ));
   }
