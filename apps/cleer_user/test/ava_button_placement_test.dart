@@ -10,7 +10,7 @@ void main() {
         '/profile/payout_destination', '/agreements/details/x', '/agreements/create', '/kyc']) {
       expect(showFloatingAppActions(Uri.parse(path)), isTrue, reason: path);
     }
-    for (final path in ['/profile/help_support', '/onboarding', '/splash', '/quick_unlock']) {
+    for (final path in ['/profile/help_support', '/onboarding', '/splash', '/unlock', '/quick_unlock']) {
       expect(showFloatingAppActions(Uri.parse(path)), isFalse, reason: path);
     }
   });

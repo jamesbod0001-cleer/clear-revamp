@@ -70,11 +70,14 @@ final payAgainProvider = FutureProvider.autoDispose<List<PayAgainPerson>>((ref) 
 });
 
 /// The people in the server's answer, at most CleerRules.payAgainShown; anything malformed is left out.
-List<PayAgainPerson> payAgainPeople(Object? answer) => [
-      for (final p in (answer is Map ? answer['people'] : null) as List? ?? const [])
-        if (p is Map && p['agreementId'] is String && p['name'] is String && '${p['name']}'.trim().isNotEmpty)
-          (agreementId: p['agreementId'] as String, name: '${p['name']}'.trim(), initials: '${p['initials'] ?? ''}'.trim()),
-    ].take(CleerRules.payAgainShown).toList();
+List<PayAgainPerson> payAgainPeople(Object? answer) {
+  final people = answer is Map ? answer['people'] : null;
+  return [
+    for (final p in people is List ? people : const [])
+      if (p is Map && p['agreementId'] is String && p['name'] is String && '${p['name']}'.trim().isNotEmpty)
+        (agreementId: p['agreementId'] as String, name: '${p['name']}'.trim(), initials: '${p['initials'] ?? ''}'.trim()),
+  ].take(CleerRules.payAgainShown).toList();
+}
 
 /// "3 weeks ago" for when something was last ordered.
 String agoText(DateTime then, DateTime now) {

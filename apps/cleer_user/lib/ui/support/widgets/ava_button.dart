@@ -17,7 +17,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 /// Where Ava's tab is not shown: her own chat, and the screens before someone is signed in (or while the app is
 /// locked). Everywhere else she sits on the right edge, inside the page's margin, so she covers nothing
 /// (CEO, prototype v2, 22 Dec 2026).
-const _hiddenOn = ['/help_support', '/splash', '/onboarding', '/unlock'];
+const _hiddenOn = ['/help_support', '/splash', '/onboarding', 'unlock'];
 
 /// How many sheets, dialogs and menus are open. Ava's tab is drawn above every page, so it steps aside for them.
 final ValueNotifier<int> openPopups = ValueNotifier(0);
