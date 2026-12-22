@@ -59,7 +59,8 @@ void main() {
     testWidgets('no floating Nearby launcher on $path', (tester) async {
       await _pump(tester, path);
       expect(find.text('Nearby'), findsNothing);
-      expect(find.byWidgetPredicate((widget) => widget is FloatingActionButton && widget.heroTag == 'ava'), findsOneWidget);
+      // Ava is a slim tab on the right edge now, placed once above the whole app (app.dart), not a button per tab.
+      expect(find.byWidgetPredicate((widget) => widget is FloatingActionButton && widget.heroTag == 'ava'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

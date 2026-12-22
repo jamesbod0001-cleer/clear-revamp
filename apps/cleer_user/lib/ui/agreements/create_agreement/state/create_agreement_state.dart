@@ -62,6 +62,11 @@ abstract class CreateAgreementFormData with _$CreateAgreementFormData {
     @Default(false) bool isPerishable,
     @Default('SENDER') String feeBearer,
     @Default('') String invitedPhone,
+    /// Pay again: the finished deal this one repeats, and the seller's name and initials to show. The app never has
+    /// that seller's number; the server sends the deal to it (functions/shared/pay-again.ts).
+    @Default('') String repeatOf,
+    @Default('') String repeatName,
+    @Default('') String repeatInitials,
     @Default(false) bool payToBank,
     GoodsDestination? goodsDestination,
     ServiceLocation? serviceLocation,

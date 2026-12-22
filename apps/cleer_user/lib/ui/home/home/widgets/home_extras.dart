@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// Prototype v2 Home additions: the win-back card, "Pay again" and "Your AI agents".
+/// Prototype v2 Home additions: the win-back card and "Your AI agents". ("Pay again" is home_returning.dart.)
 
 /// How long without a deal before Home says "We've missed you". The same 30 days the server calls an account quiet
 /// (shared/identity-integrity.ts, shared/overview-insights.ts).
@@ -78,73 +78,6 @@ class HomeWinBackCard extends ConsumerWidget {
           ]),
         ]),
       );
-}
-
-/// "Ada O." from "Ada Okafor": how Home names someone else.
-String shortPersonName(String full) {
-  final parts = full.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-  if (parts.isEmpty) return full.trim();
-  return parts.length == 1 ? parts.first : '${parts.first} ${parts.last[0].toUpperCase()}.';
-}
-
-/// The last sellers [me] paid in a deal that finished cleanly (released), newest first, one each, at most [max].
-/// Never a cancelled, refunded or disputed deal, and only deals where [me] was the buyer.
-List<Agreement> payAgainCandidates(List<Agreement> finished, String me, {int max = 3}) {
-  final mine = [
-    for (final a in finished)
-      if (a.id != null && a.status == AgreementStatus.released && (a.senderId ?? a.sender?.id) == me && (a.recipientId ?? a.recipient?.id) != null) a,
-  ]..sort((x, y) => (y.createdAt ?? DateTime(1970)).compareTo(x.createdAt ?? DateTime(1970)));
-  final seen = <String>{}, out = <Agreement>[];
-  for (final a in mine) {
-    if (!seen.add((a.recipientId ?? a.recipient?.id)!)) continue;
-    out.add(a);
-    if (out.length == max) break;
-  }
-  return out;
-}
-
-/// "Pay again": one tap starts a new deal with a seller [me] paid before. Their number never reaches the phone: the
-/// server locks the new link to it (shared/pay-again.ts).
-class HomePayAgain extends ConsumerWidget {
-  const HomePayAgain({super.key, required this.finished, required this.me});
-  final List<Agreement> finished;
-  final User me;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final people = payAgainCandidates(finished, me.id);
-    if (people.isEmpty) return const SizedBox.shrink();
-    const tints = [(AppColors.brandTint, AppColors.brandDeep), (AppColors.successLight, AppColors.success), (AppColors.surfaceSoft, AppColors.secondary)];
-    return Column(key: const Key('home-pay-again'), crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr.dhxPayAgain, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-      const Gap(10),
-      Row(children: [
-        for (final (i, a) in people.indexed) ...[
-          if (i > 0) const Gap(10),
-          Builder(builder: (context) {
-            final name = shortPersonName(a.counterpartyName(me));
-            final (bg, fg) = tints[i % tints.length];
-            return InkWell(
-              key: ValueKey('payAgain:${a.id}'),
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => guestGuard(context, ref, () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => CreateAgreementScreen(type: AgreementType.send, prefill: CreateAgreementPrefill(againOf: a.id, againName: name))))),
-              child: SizedBox(
-                width: 76,
-                child: Column(children: [
-                  CircleAvatar(radius: 24, backgroundColor: bg,
-                      child: Text(name.isEmpty ? '·' : name[0].toUpperCase(), style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w700, color: fg))),
-                  const Gap(6),
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                      style: context.typo.labelSmall.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                ]),
-              ),
-            );
-          }),
-        ],
-      ]),
-    ]);
-  }
 }
 
 /// "Your AI agents" under More: what each does, leading to what exists today and saying "Coming soon" for the rest.

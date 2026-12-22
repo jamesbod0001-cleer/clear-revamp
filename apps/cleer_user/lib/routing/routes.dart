@@ -664,6 +664,12 @@ class CreateAgreementRoute extends GoRouteData with $CreateAgreementRoute {
   final String? to;
   final String? req;
   final String? shop;
+
+  /// From Home's "Pay again": the finished deal to repeat, and the seller's first name and initials as Home showed
+  /// them. The server checks the deal is the buyer's and finished cleanly, and sends the new one to that seller.
+  final String? again;
+  final String? againName;
+  final String? againIni;
   CreateAgreementRoute({
     required this.type,
     this.abroad = false,
@@ -671,19 +677,25 @@ class CreateAgreementRoute extends GoRouteData with $CreateAgreementRoute {
     this.to,
     this.req,
     this.shop,
+    this.again,
+    this.againName,
+    this.againIni,
   });
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       CreateAgreementScreen(
         type: type,
         abroad: abroad,
-        prefill: item == null && to == null
+        prefill: item == null && to == null && again == null
             ? null
             : CreateAgreementPrefill(
                 item: item,
                 phone: to,
                 requestId: req,
                 shopKey: shop,
+                repeatOf: again,
+                repeatName: againName,
+                repeatInitials: againIni,
               ),
       );
 }

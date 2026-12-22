@@ -494,6 +494,59 @@ void main() {
       expect(find.byKey(const Key('home-buy-again')), findsNothing);
     });
 
+    testWidgets('pay again: people from finished deals, then "New"; a tap opens a new deal with that person', (tester) async {
+      final repo = _Repo({
+        'people': [
+          {'agreementId': 'cut', 'name': 'Bisi', 'initials': 'BL'},
+          {'agreementId': 'cake', 'name': 'Ngozi', 'initials': 'NE'},
+        ],
+      });
+      final finished = [
+        _deal(id: 'cake', status: AgreementStatus.released, createdAt: _now.subtract(const Duration(days: 60))),
+        _deal(id: 'cut', status: AgreementStatus.released, createdAt: _now.subtract(const Duration(days: 21))),
+        _deal(id: 'mine-as-seller', status: AgreementStatus.released, buyer: false),
+      ];
+      final create = GoRoute(path: '/agreements/create_agreement/:type', builder: (_, state) => Scaffold(body: Text('new deal ${state.uri.query}')));
+      await pumpScreen(tester, const Scaffold(body: HomePayAgain()), extraRoutes: [create, ..._pages], overrides: [
+        guestModeProvider.overrideWith(() => _Guest(false)),
+        userProfileProvider.overrideWith(() => _User(_person(_nigerian))),
+        userCompletedAgreementsProvider.overrideWith(() => _Finished(finished)),
+        growthRepositoryProvider.overrideWithValue(repo),
+      ]);
+      // The server decides who may be paid again; it is asked about the deals this person bought, newest first.
+      expect(repo.calls.single.$1, 'payAgain');
+      expect(repo.calls.single.$2, {'agreementIds': ['cut', 'cake']});
+      expect(find.text('Pay again'), findsOneWidget);
+      expect(find.text('Bisi'), findsOneWidget);
+      expect(find.text('BL'), findsOneWidget);
+      expect(find.text('Ngozi'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
+      expect(find.textContaining('+234'), findsNothing);
+      await tester.tap(find.byKey(const Key('home-pay-again-cut')));
+      await settle(tester);
+      expect(find.textContaining('new deal'), findsOneWidget);
+      expect(find.textContaining('again=cut'), findsOneWidget);
+      expect(find.textContaining('again-name=Bisi'), findsOneWidget);
+    });
+
+    testWidgets('pay again: nobody to pay again, no section; "See all" opens the finished deals', (tester) async {
+      await pumpScreen(tester, const Scaffold(body: HomePayAgain()), extraRoutes: _pages, overrides: [
+        guestModeProvider.overrideWith(() => _Guest(false)),
+        payAgainProvider.overrideWith((ref) async => const <PayAgainPerson>[]),
+      ]);
+      expect(find.byKey(const Key('home-pay-again')), findsNothing);
+      await _clear(tester);
+      await pumpScreen(tester, const Scaffold(body: HomePayAgain()), extraRoutes: _pages, overrides: [
+        guestModeProvider.overrideWith(() => _Guest(false)),
+        payAgainProvider.overrideWith((ref) async => const [(agreementId: 'd1', name: 'Bisi', initials: 'BL')]),
+      ]);
+      final container = ProviderScope.containerOf(tester.element(find.byType(HomePayAgain)));
+      await tester.tap(find.byKey(const Key('home-pay-again-all')));
+      await settle(tester);
+      expect(find.text('deals page'), findsOneWidget);
+      expect(container.read(agreementsViewModelProvider).selectedTabIndex, 1);
+    });
+
     testWidgets('coming up: the next two dated things on open deals, soonest first', (tester) async {
       final deals = [
         _deal(id: 'later', status: AgreementStatus.funded, due: _now.add(const Duration(days: 6))),

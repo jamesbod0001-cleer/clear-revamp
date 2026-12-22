@@ -4,6 +4,7 @@ import 'package:cleer/domain/use_cases/push/push_notification_use_case.dart';
 import 'package:cleer/routing/router.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/widgets/global_notification_listener.dart';
+import 'package:cleer/ui/support/widgets/ava_button.dart' show AvaEdgeHandle;
 import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/utils/keys.dart';
@@ -55,7 +56,8 @@ class MainApp extends ConsumerWidget {
           ),
           child: KeyedSubtree(
             key: ValueKey(locale?.languageCode ?? 'device'),
-            child: GlobalNotificationListener(child: child!),
+            // Ava's tab on the right edge of every signed-in page, above whatever page is open (ava_button.dart).
+            child: GlobalNotificationListener(child: Stack(children: [child!, const AvaEdgeHandle()])),
           ),
         );
       },

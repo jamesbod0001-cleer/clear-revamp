@@ -6,7 +6,6 @@ import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/ui/auth/log_out/widgets/log_out_button.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer/ui/support/widgets/ava_button.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -30,7 +29,6 @@ class AppNavigationShell extends HookWidget {
     final uri = GoRouterState.of(context).uri;
     final currentPath = uri.path;
     // Find a product lives on Home; there is no floating launcher.
-    final showActions = showFloatingAppActions(uri);
     Widget withNearby(Widget child) => child;
 
     // Check if we are on a root tab. Update this list if I have more root tabs.
@@ -88,7 +86,6 @@ class AppNavigationShell extends HookWidget {
 
     if (isMobile) {
       return Scaffold(
-        floatingActionButton: showActions ? const AvaButton() : null,
         extendBody: true,
         body: withNearby(navigationShell),
         bottomNavigationBar: AnimatedSwitcher(
@@ -125,7 +122,6 @@ class AppNavigationShell extends HookWidget {
     final isDesktop = context.isDesktop;
 
     return Scaffold(
-      floatingActionButton: showActions ? const AvaButton() : null,
       body: withNearby(
         Row(
           children: [

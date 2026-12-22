@@ -17606,9 +17606,6 @@
   "dhxMissedBody": "Your next deal is protected the same way: the money is held until you’re happy.",
   "dhxMissedStart": "Start a deal",
   "dhxMissedNotNow": "Not now",
-  "dhxPayAgain": "Pay again",
-  "dhxPayAgainTo": "Paying {name} again. Only they can open the payment link.",
-  "@dhxPayAgainTo": {"placeholders": {"name": {"type": "String"}}},
   "dhxAgentsTitle": "Your AI agents",
   "dhxAgentSales": "Ava · sales agent",
   "dhxAgentSalesSub": "Answers your buyers on WhatsApp. She never pays or releases money.",
@@ -17834,5 +17831,12 @@
   "wgxOtherTags": "Other tags",
   "wgxRefundNote": "A refund or cancellation removes the order from these results.",
   "wgxLoadFailed": "Couldn’t load your growth results. Try again.",
-  "wgxRetry": "Try again"
+  "wgxRetry": "Try again",
+  "payAgainTitle": "Pay again",
+  "payAgainNew": "New",
+  "payAgainBefore": "Paid before · finished well",
+  "payAgainSomeoneElse": "Someone else",
+  "payAgainPerson": "Pay {name} again",
+  "@payAgainPerson": {"placeholders": {"name": {"type": "String"}}},
+  "avaHandleHint": "Ask Ava · drag up or down"
 }

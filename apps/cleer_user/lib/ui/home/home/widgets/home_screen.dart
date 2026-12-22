@@ -179,6 +179,8 @@ class HomeScreen extends HookConsumerWidget {
       const ServiceNoticeBanner(),
       const QuickActionsSection(),
       const Gap(20),
+      // People this buyer paid before, in deals that finished cleanly: one tap starts a new deal with them.
+      if (!isNewUser && !guest) const HomePayAgain(),
       // The balance card carries the held amount and the two counts only. Deal stages, level and
       // limit are under "More".
       EscrowSummaryCard(
@@ -201,10 +203,6 @@ class HomeScreen extends HookConsumerWidget {
         onWalletTap: () => WalletRoute().push(context),
       ),
       const Gap(12),
-      if (user != null && !isNewUser && payAgainCandidates(finished, user.id).isNotEmpty) ...[
-        HomePayAgain(finished: finished, me: user),
-        const Gap(16),
-      ],
       // Only while Cleer answers on WhatsApp (the number comes with the payment settings).
       if (whatsAppChat != null) ...[
         _WhatsAppBanner(number: whatsAppChat),

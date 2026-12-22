@@ -92,21 +92,6 @@ void main() {
       expect(winBackDue(isNewUser: true, open: const [], finished: const [], now: now), isFalse);
     });
 
-    test('pay again: sellers I paid in deals that finished cleanly, newest first, one each, three at most', () {
-      final list = [
-        _deal('1', recipient: 'ada', daysAgo: 9),
-        _deal('2', recipient: 'ada', daysAgo: 1),
-        _deal('3', recipient: 'bayo', recipientName: 'Bayo Ade', daysAgo: 3),
-        _deal('4', recipient: 'chi', status: AgreementStatus.cancelled, daysAgo: 2),
-        _deal('5', sender: 'someone', recipient: 'me', daysAgo: 2),
-        _deal('6', recipient: 'dayo', daysAgo: 5),
-        _deal('7', recipient: 'efe', daysAgo: 6),
-      ];
-      expect(payAgainCandidates(list, 'me').map((a) => a.id), ['2', '3', '6']);
-      expect(shortPersonName('Ada  Okafor'), 'Ada O.');
-      expect(shortPersonName('Seller'), 'Seller');
-    });
-
     testWidgets('your AI agents: the helper, growth and autopilot open; the WhatsApp sales agent says coming soon', (tester) async {
       await pumpScreen(tester, const Scaffold(body: SingleChildScrollView(child: HomeAgents())), overrides: guestOverrides);
       await tester.pumpAndSettle();
@@ -117,15 +102,6 @@ void main() {
       }
     });
 
-    testWidgets('pay again shows short names, never a number', (tester) async {
-      final me = SampleData.guestUser;
-      await pumpScreen(tester, Scaffold(body: HomePayAgain(finished: [_deal('1', sender: me.id), _deal('2', sender: me.id, recipient: 'b', recipientName: 'Bayo Ade', daysAgo: 2)], me: me)),
-          overrides: guestOverrides);
-      await tester.pumpAndSettle();
-      expect(find.text('Pay again'), findsOneWidget);
-      expect(find.text('Ada O.'), findsOneWidget);
-      expect(find.text('Bayo A.'), findsOneWidget);
-    });
   });
 
   group('after release', () {

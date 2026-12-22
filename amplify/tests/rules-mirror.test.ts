@@ -44,7 +44,7 @@ export const mirror = () => ({
     riderLinkDays: R.delivery.riderLinkDays, riderNearMinutes: R.delivery.riderNearMinutes, riderCitySpeedKmh: R.delivery.riderCitySpeedKmh,
     courierFindHours: R.delivery.courierFindMs / H,
     quietFromHour: R.comeBack.quietFromHour, quietToHour: R.comeBack.quietToHour, suggestionsPerDay: R.comeBack.suggestionsPerDay,
-    lowStockAt: R.comeBack.lowStockAt, buyAgainCandidates: R.comeBack.buyAgainCandidates, buyAgainShown: R.comeBack.buyAgainShown,
+    lowStockAt: R.comeBack.lowStockAt, buyAgainCandidates: R.comeBack.buyAgainCandidates, buyAgainShown: R.comeBack.buyAgainShown, payAgainShown: R.comeBack.payAgainShown,
     bookingNoShowPercent: R.orders.bookingNoShowPercent, serviceCodeAttempts: R.orders.serviceCodeAttempts,
   },
 });

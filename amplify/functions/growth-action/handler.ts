@@ -15,6 +15,7 @@ import { askShopForBuyer, productRequestAction } from '../shared/product-request
 import { ShopAskStore } from '../shared/shop-ask';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { buyAgain, reorderInfo } from '../shared/reorder';
+import { payAgain } from '../shared/pay-again';
 import { reminderSuggestionsFor } from '../shared/reminder-suggestions';
 import { sellerMayAcceptOrders } from '../shared/public-seller';
 import { alreadyRatedDeal, canRateCompletedDeal, completedDealRatingDeadline, completedDealRatingView, dealRatingId, findDealRating, ratingEditable, ratingTags, ratingTagsFor } from '../shared/completed-deal-followup';
@@ -118,6 +119,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     }
     case 'reorderInfo': return out(await reorderInfo(client, sub, p));
     case 'buyAgain': return out(await buyAgain(client, sub, p));
+    case 'payAgain': return out(await payAgain(client, sub, p));
     // Back-3-Reminders "Dates you might want": from the caller's own finished shop orders, off when they turned suggestions off.
     case 'reminderSuggestions': return out(await reminderSuggestionsFor(client, me, sub));
     case 'scamReport': return out(await addScamReport(client, sub, p));
