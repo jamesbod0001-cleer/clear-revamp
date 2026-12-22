@@ -125,11 +125,17 @@ export async function readOverview(days:number,store:any=db,tables=configured(),
 }
 
 /** Public, non-sensitive totals for the "Cleer in numbers" page. Counts only; no names, no single-deal values. */
-export async function readPublicNumbers(store:any=db,aggregate=process.env.OVERVIEW_AGGREGATE_TABLE!) {
+export async function readPublicNumbers(store:any=db,aggregate=process.env.OVERVIEW_AGGREGATE_TABLE!,now=new Date()) {
  if(!aggregate)return null;
  const totals=merge(...(await queryRows(store,aggregate,'TOTAL')).map((r:any)=>r.metrics));
  const open=funded.filter(s=>s!=='RELEASED');
+ // "This month" (Lagos): only what is counted on the day it happened — deals started, money paid in, people joined.
+ // Completions are not split by month: a deal's day is the day it was made, not the day it finished.
+ const monthStart=lagosDay(now.getTime()).slice(0,8)+'01';
+ const month=merge(...(await queryRows(store,aggregate,'DAY',monthStart)).map((r:any)=>r.metrics));
  return {
+  paidDeals:totals['funnel:funded']??0,
+  month:{from:monthStart,dealsStarted:month.agreements??0,paidIn:(month.paidVolume??0)/100,newPeople:month.users??0,paidDeals:month['funnel:funded']??0},
   completedDeals:totals['status:RELEASED:count']??0,
   paidOut:(totals['status:RELEASED:value']??0)/100,
   openDeals:open.reduce((n,s)=>n+(totals[`status:${s}:count`]??0),0),

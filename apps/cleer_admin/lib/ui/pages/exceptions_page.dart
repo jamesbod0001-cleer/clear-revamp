@@ -113,6 +113,16 @@ class ExceptionsPage extends HookConsumerWidget {
                 if (e['kind'] == 'DATA_EXPORT' && e['userId'] != null && e['status'] != 'RESOLVED' && s?.can('data.export') == true)
                   KitAction(title: 'Prepare the export', text: 'Builds a file of everything Cleer holds about this customer. A second admin must approve, then you carry it out and get a link to send. Do it again if the link was lost or has stopped working.', button: 'Prepare', primary: true,
                       onPressed: () => runAdminAction(context, ref, 'dataExport.fulfil', {'userId': e['userId']}, sensitive: true, confirmText: 'Prepare this customer’s data export? A second admin must approve.')),
+                // Bank check from abroad: the surname at the bank is different. Open the proof, then accept or refuse.
+                if (e['bankCheck'] is Map && (e['bankCheck'] as Map)['status'] == 'REVIEW' && s?.can('kyc.review') == true) ...[
+                  Text('The bank says ${(e['bankCheck'] as Map)['senderAccountName'] ?? 'another name'} (${(e['bankCheck'] as Map)['bankName'] ?? 'bank'} ••${(e['bankCheck'] as Map)['last4'] ?? ''}).',
+                      style: const TextStyle(fontSize: 13.5, color: kitInk)),
+                  if ((e['bankCheck'] as Map)['proofKey'] is String) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: FileChip(key: const Key('bank-name-proof'), k: (e['bankCheck'] as Map)['proofKey'] as String, label: 'Proof of name change')),
+                  KitAction(title: 'Accept the new surname', text: 'The certificate or deed poll links the two names. The account becomes their payout bank, with the usual new-bank hold.', button: 'Accept', primary: true,
+                      onPressed: () async { if (await runAdminAction(context, ref, 'bankCheck.decideName', {'id': (e['bankCheck'] as Map)['id'], 'approve': true}, sensitive: true)) refresh(); }),
+                  KitAction(title: 'Refuse it', text: 'The proof doesn’t link the names. They are told, and can try another account in their verified name.', button: 'Refuse',
+                      onPressed: () async { if (await runAdminAction(context, ref, 'bankCheck.decideName', {'id': (e['bankCheck'] as Map)['id'], 'approve': false}, sensitive: true)) refresh(); }),
+                ],
                 if (s?.can('risk.manage') == true && e['status'] == 'OPEN') KitAction(title: 'Take this case', text: 'Moves it to “In progress” so others know someone is on it.', button: tr.takeIt,
                     onPressed: () async { if (await runAdminAction(context, ref, 'exception.update', {'id': e['id'], 'status': 'IN_PROGRESS'})) refresh(); }),
                 if (canResolveCase(e, s?.permissions ?? const {})) KitAction(title: 'Mark as resolved', text: 'Write what you did. The case then moves to “Resolved”.', button: tr.resolve, primary: true, onPressed: () async {

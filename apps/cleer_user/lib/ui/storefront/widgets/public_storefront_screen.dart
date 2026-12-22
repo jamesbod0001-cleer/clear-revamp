@@ -871,12 +871,18 @@ class _QuantityDialog extends HookWidget {
 
 /// Trust-Public "Report this page": anyone can report a seller page, signed in or not. Staff look before anything changes.
 class ReportShopSheet extends HookConsumerWidget {
-  const ReportShopSheet({super.key, required this.handle});
+  const ReportShopSheet({super.key, required this.handle, this.slug, this.initialReason});
   final String handle;
+
+  /// A payment link's checkout (`/p/<handle>/<slug>`) rather than a shop page.
+  final String? slug;
+
+  /// The reason already chosen, e.g. PAY_OUTSIDE from "Asked to pay outside Cleer?" at checkout.
+  final String? initialReason;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reason = useState<String?>(null);
+    final reason = useState<String?>(initialReason);
     final note = useTextEditingController();
     final busy = useState(false);
     final reasons = [
@@ -888,7 +894,7 @@ class ReportShopSheet extends HookConsumerWidget {
     Future<void> send() async {
       busy.value = true;
       try {
-        await runPublic(ref.read(growthRepositoryProvider), 'shopReport', {'handle': handle.toLowerCase(), 'reason': reason.value, 'note': note.text.trim()});
+        await runPublic(ref.read(growthRepositoryProvider), 'shopReport', {'handle': handle.toLowerCase(), 'slug': ?slug, 'reason': reason.value, 'note': note.text.trim()});
         if (!context.mounted) return;
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.storeReportSent)));

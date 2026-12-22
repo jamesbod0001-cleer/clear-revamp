@@ -8,6 +8,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/bank-check-webhook';
 import type { Schema } from '../../data/resource';
 import { nameMatchScore } from '../shared/name-match';
+import { bankNameOutcome } from '../shared/bank-check-outcome';
 import { createActivityRecord } from '../shared/activity.utils';
 import { getBaseUrl, tokenFromProcessEnv } from '../shared/flutterwave.client';
 import { RULES, payoutSendCost } from '../shared/rules';
@@ -52,17 +53,43 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   if (bc?.refundRef === refundReference) return { statusCode: 200, body: 'already processed' };
   if (!bc || bc.status !== 'PENDING') return refundOnly('UNKNOWN_REFERENCE');
   if (Date.parse(bc.expiresAt) <= Date.now()) return refundOnly('EXPIRED_REFERENCE');
-  if (c.amount !== RULES.diaspora.bankCheckAmount) return refundOnly('WRONG_AMOUNT');
+  if (c.amount !== RULES.diaspora.bankCheckAmount) {
+    // Any other amount goes back (less the bank charge, as every return from here) and the person is told what came
+    // in, so they can send the right amount on a new check. The check itself stays open.
+    const refundRef = await refund(c, 'WRONG_AMOUNT', refundReference);
+    if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
+    await client.models.BankCheck.update({ id: bc.id, outcome: 'WRONG_AMOUNT', receivedAmount: c.amount, refundRef } as any);
+    await createActivityRecord(client, bc.userId, 'PAYMENT', 'Wrong amount for your bank check',
+      `We received ${plainMoney(c.amount, 'NGN')}, not ${plainMoney(RULES.diaspora.bankCheckAmount, 'NGN')}. ${returnText(c.amount)} Start the bank check again and send exactly ${plainMoney(RULES.diaspora.bankCheckAmount, 'NGN')}.`);
+    return { statusCode: 200, body: 'refund submitted' };
+  }
 
   const { data: user } = await client.models.User.get({ id: bc.userId });
   if (!user?.nameLocked) return refundOnly('ID_NOT_VERIFIED');
   const legal = `${user.legalFirstName ?? ''} ${user.legalLastName ?? ''}`.trim();
   const score = nameMatchScore(legal, c.senderName);
   const last4 = c.senderAccount.slice(-4);
-  const refundRef = await refund(c, score >= RULES.payouts.nameMatchMin ? 'BANK_CHECK_OK' : 'NAME_MISMATCH', refundReference);
+  // Which answer the person sees (shared/bank-check-outcome.ts). A business account is refused even when it carries
+  // their name: personal sign-up needs a personal account.
+  const outcome = bankNameOutcome(user.legalFirstName ?? '', user.legalLastName ?? '', c.senderName, score >= RULES.payouts.nameMatchMin);
+  const accepted = outcome === 'MATCHED' || outcome === 'CLOSE_MATCH';
+  const refundRef = await refund(c, accepted ? 'BANK_CHECK_OK' : outcome === 'BUSINESS' ? 'BUSINESS_ACCOUNT' : 'NAME_MISMATCH', refundReference);
   if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
 
-  if (score >= RULES.payouts.nameMatchMin) {
+  if (outcome === 'BUSINESS') {
+    await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', outcome, senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, bankName: c.senderBankName } as any);
+    await createActivityRecord(client, user.id, 'PAYMENT', 'That’s a business account', `${returnText(c.amount)} Personal sign-up needs a personal account in your own name. You can verify your business with CAC later.`);
+    return { statusCode: 200, body: 'ok' };
+  }
+  if (outcome === 'SURNAME_CHANGED') {
+    // Kept for a person at Cleer: the account is added only once they accept the proof (admin-action bankCheck.decideName).
+    await client.models.BankCheck.update({ id: bc.id, status: 'REVIEW', outcome, senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef,
+      bankName: c.senderBankName, senderAccountNumber: c.senderAccount, senderBankCode: c.senderBankCode } as any);
+    await createActivityRecord(client, user.id, 'PAYMENT', 'Your surname is different at the bank', `Your first name matches, but the surname on ${c.senderBankName} ••${last4} doesn’t. If you changed it after marriage or by deed poll, open the bank check and upload proof for a person at Cleer to review. ${returnText(c.amount)}`);
+    return { statusCode: 200, body: 'ok' };
+  }
+
+  if (accepted) {
     const key = { accountNumber: c.senderAccount, bankCode: c.senderBankCode };
     const existing = await client.models.PayoutDestination.get(key);
     if (existing.errors?.length) {
@@ -72,7 +99,7 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
     if (existing.data && existing.data.userId !== user.id) {
       // Another Cleer account already holds this bank account: it is never reassigned from here.
       logger.warn('BANK_CHECK_ACCOUNT_IN_USE', { id: bc.id });
-      await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, bankName: c.senderBankName });
+      await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', outcome: 'ACCOUNT_IN_USE', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, bankName: c.senderBankName } as any);
       await createActivityRecord(client, user.id, 'PAYMENT', 'That account is already in use', `${c.senderBankName} ••${last4} is already linked to another Cleer account, so it was not added as your payout bank. ${returnText(c.amount)} Use a different account in your name, or contact support.`);
       return { statusCode: 200, body: 'ok' };
     }
@@ -89,11 +116,11 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
       }
       dest = created.data;
     }
-    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: `${dest.accountNumber}:${dest.bankCode}`, bankName: c.senderBankName });
+    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', outcome, senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: `${dest.accountNumber}:${dest.bankCode}`, bankName: c.senderBankName } as any);
     await holdForNewBank(client, user.id);
     await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. ${returnText(c.amount)}`);
   } else {
-    await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef });
+    await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', outcome: 'NOT_YOURS', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef } as any);
     await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', `${returnText(c.amount)} Send it from a Nigerian account in your own name.`);
   }
   return { statusCode: 200, body: 'ok' };

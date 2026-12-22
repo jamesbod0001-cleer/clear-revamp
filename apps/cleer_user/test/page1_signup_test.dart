@@ -367,6 +367,83 @@ void main() {
       expect(find.textContaining('CHIDI EZE isn’t in your name'), findsOneWidget);
     });
 
+    Future<void> answer(WidgetTester tester, _Server server) async {
+      await pumpScreen(tester, BankCheckScreen(onDone: () {}), size: const Size(390, 1400), extraRoutes: _pages, overrides: app(server));
+      await tester.tap(find.byKey(const Key('bank-check-primary')));
+      await tester.pump();
+      await tester.pump(BankCheckScreen.pollEvery);
+      await tester.pump();
+    }
+
+    testWidgets('a close match is accepted and says why', (tester) async {
+      await answer(tester, _Server({
+        'bankCheckStart': _check(),
+        'bankCheckStatus': const {'status': 'MATCHED', 'outcome': 'CLOSE_MATCH', 'senderAccountName': 'NGOZI OKAFOR', 'bankName': 'GTBank', 'last4': '4410'},
+      }));
+      expect(find.byKey(const Key('bank-check-matched')), findsOneWidget);
+      expect(find.byKey(const Key('bank-check-close')), findsOneWidget);
+    });
+
+    testWidgets('a business account is refused', (tester) async {
+      await answer(tester, _Server({
+        'bankCheckStart': _check(),
+        'bankCheckStatus': const {'status': 'MISMATCH', 'outcome': 'BUSINESS', 'senderAccountName': 'OKAFOR VENTURES LTD'},
+      }));
+      expect(find.text(tr.ckxBankBusiness('OKAFOR VENTURES LTD')), findsOneWidget);
+    });
+
+    testWidgets('a wrong amount says what came in and what went back, and starts a new check', (tester) async {
+      final server = _Server({
+        'bankCheckStart': _check(),
+        'bankCheckStatus': const {'status': 'WRONG_AMOUNT', 'outcome': 'WRONG_AMOUNT', 'receivedAmount': 500, 'returned': 489.25},
+      });
+      await answer(tester, server);
+      expect(find.text(tr.ckxBankWrongAmount('₦500', '₦489.25', '₦50')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('bank-check-new')));
+      await tester.pump();
+      await tester.pump();
+      expect([for (final c in server.calls) c.$1].where((n) => n == 'bankCheckStart'), hasLength(2));
+    });
+
+    testWidgets('a new surname asks for proof; once sent it waits for a person', (tester) async {
+      await answer(tester, _Server({
+        'bankCheckStart': _check(),
+        'bankCheckStatus': const {'status': 'REVIEW', 'outcome': 'SURNAME_CHANGED', 'senderAccountName': 'NGOZI BELLO', 'proofSent': false},
+      }));
+      expect(find.byKey(const Key('bank-check-surname')), findsOneWidget);
+      expect(find.byKey(const Key('bank-check-upload-proof')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('bank-check-primary')), matching: find.text(tr.doThisLater)), findsOneWidget);
+    });
+
+    testWidgets('proof already sent: no second upload', (tester) async {
+      await answer(tester, _Server({
+        'bankCheckStart': _check(),
+        'bankCheckStatus': const {'status': 'REVIEW', 'outcome': 'SURNAME_CHANGED', 'senderAccountName': 'NGOZI BELLO', 'proofSent': true},
+      }));
+      expect(find.byKey(const Key('bank-check-proof-sent')), findsOneWidget);
+      expect(find.byKey(const Key('bank-check-upload-proof')), findsNothing);
+    });
+
+    testWidgets('a transfer not seen in time says not to send twice, and "Check again" asks again', (tester) async {
+      final server = _Server({'bankCheckStart': _check(), 'bankCheckStatus': const {'status': 'PENDING'}});
+      await pumpScreen(tester, BankCheckScreen(onDone: () {}), size: const Size(390, 1400), extraRoutes: _pages, overrides: app(server));
+      await tester.tap(find.byKey(const Key('bank-check-primary')));
+      await tester.pump();
+      for (var i = 0; i < BankCheckScreen.pollTries; i++) {
+        await tester.pump(BankCheckScreen.pollEvery);
+      }
+      await tester.pump();
+      expect(find.byKey(const Key('bank-check-late')), findsOneWidget);
+      expect(find.byKey(const Key('bank-check-error')), findsNothing);
+      expect(find.descendant(of: find.byKey(const Key('bank-check-primary')), matching: find.text(tr.ckxCheckAgain)), findsOneWidget);
+      final asked = server.calls.length;
+      await tester.tap(find.byKey(const Key('bank-check-primary')));
+      await tester.pump();
+      await tester.pump(BankCheckScreen.pollEvery);
+      expect(server.calls.length, greaterThan(asked));
+      expect(server.calls.where((c) => c.$1 == 'bankCheckStart'), hasLength(1), reason: 'the same check, not a new one');
+    });
+
     testWidgets('"Use another way" opens Cleer Support', (tester) async {
       await pumpScreen(tester, BankCheckScreen(onDone: () {}), size: const Size(390, 1400), extraRoutes: _pages, overrides: app(_Server({'bankCheckStart': _check()})));
       await tester.tap(find.byKey(const Key('bank-check-other-way')));

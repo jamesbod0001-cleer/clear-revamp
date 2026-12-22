@@ -1,10 +1,12 @@
 import { readPublicNumbers } from '../shared/overview-rollup';
+import { disputeOutcomes } from '../shared/dispute-outcomes';
+import { listAll } from '../shared/list-all';
 import { nearbySearch } from '../shared/nearby-search';
 import { publicSeller, sellerMayAcceptOrders } from '../shared/public-seller';
 import { publicQuestions } from '../shared/listing-questions';
 import { startLinkOtp } from '../shared/link-otp';
 import { sellerCardFigures } from '../shared/seller-card';
-import { scamCheck } from '../shared/scam-shield';
+import { scamCheck, scamWeek } from '../shared/scam-shield';
 import { hearSpeech, previewSpeech } from '../shared/speech';
 import { AVA_VOICE, avaVoice, sayable } from '../shared/ava-voice';
 import { avaTurn, splitSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
@@ -26,7 +28,7 @@ import { usersWithReferralCode } from '../shared/referral-code';
 import { referrerView } from '../shared/referral-landing';
 import { contactHolder } from '../shared/contact-claims';
 import { createHash } from 'node:crypto';
-import { reportShopPage } from '../shared/chat-report';
+import { reportShopPage, reportSuspiciousLink } from '../shared/chat-report';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { payoutNameVerdict } from '../shared/payout-name';
 import { normalizePayCode, payCodeOpen, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
@@ -71,7 +73,33 @@ async function publicLinkView(l: any) {
   };
 }
 
+/**
+ * Verify a link: who made it, as a payer already sees them (first name and last initial, never a full name or number),
+ * and whether Cleer checked their ID.
+ */
+export function linkCreator(user: any): { creator?: string; creatorVerified?: boolean } {
+  const seller = publicSeller(user);
+  return seller?.name ? { creator: seller.name, creatorVerified: seller.verified } : {};
+}
+
+/** Where a genuine deal link's deal is, in a word: nothing about money or the people in it. */
+export function dealStage(status: unknown): 'AWAITING_ACCEPTANCE' | 'AWAITING_PAYMENT' | 'UNDER_WAY' {
+  if (status === 'AWAITING_RECIPIENT') return 'AWAITING_ACCEPTANCE';
+  if (status === 'AWAITING_FUNDING') return 'AWAITING_PAYMENT';
+  return 'UNDER_WAY';
+}
+
+/** How disputes ended, all time and this month (dispute-outcomes.ts). Counts and shares only. */
+async function publicDisputeNumbers(monthStart?: string) {
+  const rows = (await Promise.all((['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED'] as const).map(status =>
+    listAll<any>(nextToken => client.models.Dispute.listDisputeByStatus({ status }, { limit: 500, nextToken }))))).flat();
+  // The month starts at Lagos midnight on the 1st.
+  const since = monthStart ? new Date(`${monthStart}T00:00:00+01:00`).toISOString() : undefined;
+  return { allTime: disputeOutcomes(rows), month: since ? disputeOutcomes(rows, since) : null };
+}
+
 let numbersCache: { at: number; value: unknown } | null = null;
+let scamWeekCache: { at: number; value: unknown } | null = null;
 export const handler = async (event: any): Promise<string | undefined> => {
   if (Array.isArray(event.Records)) { await cleanupEmailSignup(event.Records); return JSON.stringify({ ok: true }); }
   const emailMutation = typeof event.arguments?.action === 'string' && event.arguments?.kind === undefined;
@@ -97,8 +125,16 @@ export const handler = async (event: any): Promise<string | undefined> => {
         whatsAppChat: /^[1-9]\d{9,14}$/.test(process.env.WHATSAPP_CHAT_NUMBER ?? '') ? process.env.WHATSAPP_CHAT_NUMBER : null });
     case 'cleerNumbers': {
       // Same totals the admin dashboard uses. Cached briefly because every signed-out visitor can ask.
-      if (!numbersCache || numbersCache.at < Date.now() - 5 * 60_000) numbersCache = { at: Date.now(), value: await readPublicNumbers() };
+      if (!numbersCache || numbersCache.at < Date.now() - 5 * 60_000) {
+        const totals = await readPublicNumbers();
+        numbersCache = { at: Date.now(), value: totals ? { ...totals, disputes: await publicDisputeNumbers((totals as any).month?.from) } : totals };
+      }
       return JSON.stringify(numbersCache.value);
+    }
+    case 'scamWeek': {
+      // Counts only (scam-shield.ts). Cached because every visitor to the free checker asks.
+      if (!scamWeekCache || scamWeekCache.at < Date.now() - 15 * 60_000) scamWeekCache = { at: Date.now(), value: await scamWeek(client) };
+      return JSON.stringify(scamWeekCache.value);
     }
     case 'nearbyStorefronts': {
       // Each search can cost a paid places lookup and many table reads, and signed-out visitors can call it.
@@ -245,6 +281,11 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (!(await withinRateLimit('shopReport', String(who), 5, 24 * 3600))) fail('TOO_MANY', 'You have sent a few reports today. We’re looking at them.');
       return JSON.stringify(await reportShopPage(client, createHash('sha256').update(String(who)).digest('hex').slice(0, 16), p));
     }
+    case 'linkReport': {
+      const who = event.identity?.sub ?? callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!(await withinRateLimit('linkReport', String(who), 5, 24 * 3600))) fail('TOO_MANY', 'You have sent a few reports today. We’re looking at them.');
+      return JSON.stringify(await reportSuspiciousLink(client, createHash('sha256').update(String(who)).digest('hex').slice(0, 16), p));
+    }
     // "No, different name": a buyer reports the advert. Enough reports pause the code until a person has looked.
     case 'payCodeReport': {
       const who = event.identity?.sub ?? callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
@@ -311,7 +352,8 @@ export const handler = async (event: any): Promise<string | undefined> => {
         if (!ag || (ag.paymentLinkId && ag.acceptBy)) return JSON.stringify({ status: 'NOT_FOUND' });
         const { data: c } = await client.models.User.get({ id: ag.initiatorId });
         const status = ag.linkRevokedAt || ['DRAFT', 'CANCELLED', 'REJECTED', 'RELEASED'].includes(ag.status ?? '') ? 'REVOKED' : (ag.linkExpiresAt && ag.linkExpiresAt < new Date().toISOString()) ? 'EXPIRED' : 'GENUINE';
-        return JSON.stringify({ status, creatorFirstName: c?.firstName, createdAt: ag.createdAt, lockedToMasked: ag.invitedPhone ? `${ag.invitedPhone.slice(0, 7)}•••${ag.invitedPhone.slice(-2)}` : null });
+        return JSON.stringify({ status, creatorFirstName: c?.firstName, createdAt: ag.createdAt, lockedToMasked: ag.invitedPhone ? `${ag.invitedPhone.slice(0, 7)}•••${ag.invitedPhone.slice(-2)}` : null,
+          ...linkCreator(c), ...(status === 'GENUINE' ? { stage: dealStage(ag.status) } : {}) });
       }
       if (kind === 'p') {
         const { data, errors } = await client.models.PaymentLink.paymentLinkBySlug({ handle: rest.toLowerCase(), slug: { eq: slug } });
@@ -319,7 +361,7 @@ export const handler = async (event: any): Promise<string | undefined> => {
         if (!data[0]) return JSON.stringify({ status: 'NOT_FOUND' });
         const owner = await client.models.User.get({ id: data[0].ownerId });
         if (owner.errors?.length) fail('LINK_CHECK_UNAVAILABLE', 'We could not check the link right now.');
-        return JSON.stringify({ status: data[0].active && sellerMayAcceptOrders(owner.data) ? 'GENUINE' : 'REVOKED', createdAt: data[0].createdAt });
+        return JSON.stringify({ status: data[0].active && sellerMayAcceptOrders(owner.data) ? 'GENUINE' : 'REVOKED', createdAt: data[0].createdAt, ...linkCreator(owner.data) });
       }
       if (kind === 'pod') {
         const { data, errors } = await client.models.Agreement.listAgreementByShortCode({ shortCode: rest.toUpperCase() });

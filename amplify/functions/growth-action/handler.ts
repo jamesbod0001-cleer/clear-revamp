@@ -513,6 +513,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
       const courier = p.quoteToken == null ? {} : quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, {
         contexts: [{ k: 'paymentLink', id: l!.id }], buyer: sub, seller: l!.ownerId, pickup: storedPlace((l as any).pickupPlace), itemNgn: amount, weightKg: (l as any).weightKg,
+        // As soon as possible, or a day and time window the buyer picked (shared/delivery-commit.ts).
+        when: p.deliveryWhen,
       }).fields;
       if (p.quoteToken != null && (openAmount || period || !(l as any).deliveryEnabled)) fail('COURIER_NOT_OFFERED', 'This link does not offer courier delivery.');
       const { data: ag, errors } = await client.models.Agreement.create({

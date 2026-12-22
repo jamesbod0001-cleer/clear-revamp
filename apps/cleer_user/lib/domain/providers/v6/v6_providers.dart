@@ -139,13 +139,17 @@ Future<BankCheckStart> startBankCheck(WidgetRef ref, {NgBank? bank}) async => Ba
   ),
 );
 
-/// Returns PENDING | MATCHED | MISMATCH | EXPIRED plus sender details.
+/// Returns PENDING | MATCHED | MISMATCH | REVIEW | WRONG_AMOUNT | EXPIRED plus the outcome and sender details.
 Future<Map<String, dynamic>> bankCheckStatus(WidgetRef ref, String id) async =>
     _map(
       await runGrowth(ref.read(growthRepositoryProvider), 'bankCheckStatus', {
         'id': id,
       }),
     );
+
+/// Sends the uploaded proof of a new surname (marriage certificate, deed poll) for a person at Cleer to review.
+Future<Map<String, dynamic>> sendBankCheckProof(WidgetRef ref, String id, String key) async =>
+    _map(await runGrowth(ref.read(growthRepositoryProvider), 'bankCheckProof', {'id': id, 'key': key}));
 
 // ---------------- F6 trusted person ----------------
 class TrustedPersonInfo {

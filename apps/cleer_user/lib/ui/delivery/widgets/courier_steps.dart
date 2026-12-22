@@ -185,6 +185,17 @@ class CourierBookingCard extends StatelessWidget {
   }
 }
 
+/// The note the server writes when the seller stops a pickup (shared/wrong-rider.ts WRONG_RIDER_NOTE).
+const wrongRiderNote = 'Seller: this is not my rider. Pickup stopped.';
+
+/// When the buyer wants it, in words: "As soon as possible", or "Tue 23 Dec, 12–4pm".
+String deliveryWhenText(Map<String, dynamic> w) {
+  if (w['asap'] == true) return tr.ckxWhenAsap;
+  final day = DateTime.tryParse('${w['day']}');
+  final slot = switch (w['slot']) { 'MORNING' => tr.ckxSlotMorning, 'EVENING' => tr.ckxSlotEvening, _ => tr.ckxSlotAfternoon };
+  return day == null ? slot : '${DateFormat('EEE d MMM').format(day)}, $slot';
+}
+
 /// The seller's own rider, step by step (prototype v2, "Dispatch · seller, step by step"): pack, the rider comes,
 /// the pickup code, on the way, the buyer's code, paid. Worded for the seller; the buyer keeps the tracking card.
 enum RiderStep { pack, riderComes, pickupCode, onTheWay, buyerCode, paid }
@@ -205,11 +216,17 @@ RiderStep riderStepNow(ShipmentStatus status, List<DeliveryEvent> events) {
 }
 
 class RiderStepsCard extends StatelessWidget {
-  const RiderStepsCard({super.key, required this.shipment, required this.events, this.shortCode, this.buyerName, this.releaseHeld = false, this.checkBy});
+  const RiderStepsCard({super.key, required this.shipment, required this.events, this.shortCode, this.buyerName, this.releaseHeld = false, this.checkBy, this.onNotMyRider, this.onCallRider});
   final Shipment shipment;
   final List<DeliveryEvent> events;
   final String? shortCode, buyerName;
   final bool releaseHeld;
+
+  /// "This is not my rider": shown while the rider is on the way to collect or at the pickup. Null hides it.
+  final VoidCallback? onNotMyRider;
+
+  /// "Call the rider through Cleer", with both numbers hidden. Null hides it (the server cannot place such a call yet).
+  final VoidCallback? onCallRider;
 
   /// When the buyer's check time ends, while that clock is running.
   final DateTime? checkBy;
@@ -218,6 +235,8 @@ class RiderStepsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final rider = shipment.riderName ?? tr.theRider, buyer = buyerName ?? tr.shipTheBuyer;
     final now = riderStepNow(shipment.status, events);
+    // The seller already said the person collecting is not their rider (server shared/wrong-rider.ts).
+    final stopped = events.any((e) => e.type == 'ISSUE' && e.note == wrongRiderNote) && (now == RiderStep.riderComes || now == RiderStep.pickupCode || now == RiderStep.pack);
     final allDone = shipment.status == ShipmentStatus.confirmed && !releaseHeld;
     DateTime? at(String type) => events.where((e) => e.type == type).lastOrNull?.occurredAt;
     final f = DateFormat('d MMM, h:mm a');
@@ -253,6 +272,37 @@ class RiderStepsCard extends StatelessWidget {
             state: allDone || s.step.index < now.index ? _StepState.done : s.step == now ? _StepState.now : _StepState.later,
             last: i == steps.length - 1,
           ),
+        if (stopped) ...[
+          const Gap(12),
+          Container(
+            key: const ValueKey('pickupStopped'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.errorLight, borderRadius: BorderRadius.circular(12)),
+            child: Text(tr.ckxPickupStopped, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.error)),
+          ),
+        ] else if (onNotMyRider != null && (now == RiderStep.riderComes || now == RiderStep.pickupCode)) ...[
+          const Gap(8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('notMyRider'),
+              onPressed: onNotMyRider,
+              icon: const PhosphorIcon(PhosphorIconsBold.userCircleMinus, size: 18, color: AppColors.error),
+              label: Text(tr.ckxNotMyRider, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ],
+        if (onCallRider != null && !stopped && now != RiderStep.paid) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('callRiderBridge'),
+              onPressed: onCallRider,
+              icon: const PhosphorIcon(PhosphorIconsBold.phoneCall, size: 18),
+              label: Text(tr.ckxCallThroughCleer(rider)),
+            ),
+          ),
+        ],
       ]),
     );
   }

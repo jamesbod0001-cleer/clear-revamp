@@ -129,6 +129,8 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   extendInspection: { roles: ['BUYER'], kinds: { RIDER: ['DELIVERED'], COURIER_PRACTICE: ['DELIVERED'], COURIER_BOOKED: ['DELIVERED'] } },
   shareRiderLink: { roles: ['SELLER', 'BUYER', 'STAFF'], kinds: { RIDER: ['CREATED', ...MOVING] } },
   callRider: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: MOVING } },
+  // "This is not my rider": the person collecting is not the rider on the job. Only before pickup (shared/wrong-rider.ts).
+  notMyRider: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED'] } },
   // Where the rider collects: added or corrected by the seller until the parcel is picked up.
   setRiderPickup: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED'] } },
   setRiderDropoff: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE'] } },

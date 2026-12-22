@@ -24,11 +24,14 @@ void main() {
     for (final t in complaintTopics) {
       expect(find.text(complaintTopicLabel(t)), findsOneWidget);
     }
-    expect(find.text(tr.buyComplaintStep2Body), findsOneWidget);
-    // The board's promises, set by Nigerian practice.
-    expect(find.text('By text and email, straight away.'), findsOneWidget);
+    // The escalation ladder: support, disputes, complaints officer, then the regulators. Times are the app's rules.
+    expect(complaintLadder(), hasLength(5));
+    expect(find.byKey(const Key('complaint-ladder')), findsOneWidget);
     expect(find.text('A person replies within 1 working day'), findsOneWidget);
+    expect(find.textContaining('within 72 hours'), findsOneWidget);
     expect(find.textContaining('resolve it within 14 days'), findsOneWidget);
+    expect(find.text(tr.ckxLadderCbn), findsOneWidget);
+    expect(find.text(tr.ckxLadderFccpc), findsOneWidget);
 
     Future<void> send() async {
       await tester.ensureVisible(find.byKey(const Key('complaint-send')));

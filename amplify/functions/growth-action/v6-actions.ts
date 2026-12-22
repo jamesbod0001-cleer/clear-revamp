@@ -10,7 +10,7 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { publicName } from '../shared/public-name';
 import { fail, isParticipant } from '../shared/auth.utils';
 import { withinRateLimit } from '../shared/rate-limit';
-import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf } from '../shared/rules';
+import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf, payoutSendCost } from '../shared/rules';
 import { feeShares } from '../shared/level-perks';
 import { nigerianBanks } from '../shared/banks';
 import { buildStatement } from '../shared/statement';
@@ -230,8 +230,36 @@ export async function v6Action(client: any, me: any, sub: string, action: string
         await client.models.BankCheck.update({ id: bc.id, status: 'EXPIRED' }); return { status: 'EXPIRED' };
       }
       // A name that matched but was still refused means the bank account belongs to another Cleer account.
-      const inUse = bc.status === 'MISMATCH' && (bc.nameScore ?? 0) >= RULES.payouts.nameMatchMin;
-      return { status: bc.status, senderAccountName: bc.senderAccountName, last4: bc.senderAccountLast4, bankName: bc.bankName, ...(inUse ? { reason: 'ACCOUNT_IN_USE' } : {}) };
+      const outcome = (bc as any).outcome as string | null | undefined;
+      const inUse = outcome === 'ACCOUNT_IN_USE' || (!outcome && bc.status === 'MISMATCH' && (bc.nameScore ?? 0) >= RULES.payouts.nameMatchMin);
+      // Money that came in for the check and what went back (less the bank charge), for the wrong-amount answer.
+      const received = Number((bc as any).receivedAmount ?? 0);
+      const returned = received > 0 ? Math.max(0, Math.round((received - payoutSendCost(received)) * 100) / 100) : null;
+      // A wrong amount leaves the check open; the page says so instead of "still waiting".
+      const status = bc.status === 'PENDING' && outcome === 'WRONG_AMOUNT' ? 'WRONG_AMOUNT' : bc.status;
+      return { status, outcome: outcome ?? null, senderAccountName: bc.senderAccountName, last4: bc.senderAccountLast4, bankName: bc.bankName,
+        ...(inUse ? { reason: 'ACCOUNT_IN_USE' } : {}), ...(received > 0 ? { receivedAmount: received, returned } : {}),
+        ...(bc.status === 'REVIEW' ? { proofSent: !!(bc as any).proofKey } : {}) };
+    }
+    // A new surname at the bank (marriage, deed poll): the person uploads proof for a person at Cleer to review.
+    case 'bankCheckProof': {
+      const { data: bc } = await client.models.BankCheck.get({ id: p.id });
+      if (!bc || bc.userId !== sub) fail('NOT_FOUND');
+      if (bc.status !== 'REVIEW' || (bc as any).outcome !== 'SURNAME_CHANGED') fail('NOT_NEEDED', 'This bank check doesn’t need proof.');
+      if ((bc as any).proofKey) return { status: 'REVIEW', proofSent: true };
+      const key = String(p.key ?? '');
+      const prefix = `kyc/${me.identityId}/`;
+      if (!me.identityId || !key.startsWith(prefix) || key.length <= prefix.length || key.length > 1024 || /[\\\x00-\x1f]/.test(key) || key.split('/').some(x => x === '..' || x === '.')) fail('INVALID_MEDIA_KEY', 'Use a file uploaded from your own account.');
+      await client.models.BankCheck.update({ id: bc.id, proofKey: key } as any);
+      const caseId = `BANK-NAME-${bc.id}`;
+      if (!(await client.models.ExceptionCase.get({ id: caseId })).data) {
+        await client.models.ExceptionCase.create({ id: caseId, kind: 'NAME_MISMATCH', severity: 'MEDIUM', status: 'OPEN', userId: sub,
+          summary: `Bank check: new surname. Verified name ${[me.legalFirstName, me.legalLastName].filter(Boolean).join(' ')}; the bank says ${bc.senderAccountName ?? 'another name'} (${bc.bankName ?? 'bank'} ••${bc.senderAccountLast4 ?? ''}). Proof uploaded.`,
+          suggestedAction: 'Open the proof. If the marriage certificate or deed poll links the two surnames, accept the new surname: the account becomes their payout bank. Otherwise refuse it.',
+          createdAt: now.toISOString() });
+      }
+      await createActivityRecord(client, sub, 'PAYMENT', 'Proof received', 'A person at Cleer will review your proof of name change within 24 hours. We’ll tell you here when it’s done.');
+      return { status: 'REVIEW', proofSent: true };
     }
 
     // ---------------- F7 receipts + statements ----------------

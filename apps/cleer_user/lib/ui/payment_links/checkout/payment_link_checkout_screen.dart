@@ -16,6 +16,10 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/trust/trust_screens.dart' show WhereMoneyIsScreen;
+import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart' show ReportShopSheet;
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -46,7 +50,8 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
     useListenable(buyerAmt);
     useListenable(purpose);
     final busy = useState(false);
-    final attempt = useRef<({String id, double amount, String? purpose, String? month, String? quote})?>(null);
+    final attempt = useRef<({String id, double amount, String? purpose, String? month, String? quote, Map<String, dynamic>? when})?>(null);
+    final qrOpen = useState(false);
     final profile = ref.watch(userProfileProvider);
     // Guard-4: for a pay code, the buyer first checks the seller's live photo and name before paying.
     final sellerChecked = useState(false);
@@ -169,6 +174,19 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
               ]),
             ),
             const Gap(12),
+            // Who holds the money while the deal is open: the same page as Profile → Where your money is.
+            KitCard(
+              key: const Key('checkout-who-holds'),
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const PhosphorIcon(PhosphorIconsFill.bank),
+                title: Text(tr.ckxWhoHolds, style: context.typo.titleSmall),
+                subtitle: Text(tr.ckxWhoHoldsSub, style: context.typo.bodySmall),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhereMoneyIsScreen())),
+              ),
+            ),
+            const Gap(12),
             Text(tr.businessBuyerPaymentSafety, style: context.typo.bodySmall),
             const Gap(20),
             FilledButton.icon(
@@ -201,16 +219,19 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                         // The link offers courier delivery: the buyer prices it to their address first, and the
                         // price goes on in the same step that makes the deal.
                         String? quoteToken;
+                        Map<String, dynamic>? when;
                         if (attempt.value == null && link.deliveryEnabled && !openAmount) {
                           final me = ref.read(userProfileProvider).value;
                           final choice = await CustomBottomSheet.show<BuyDeliveryChoice>(
                             context: context,
-                            child: BuyDeliverySheet(linkId: link.id, itemTotal: amount.toDouble(), buyerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), buyerPhone: me?.phoneNumber),
+                            // The buyer also says when they want it: kept with the courier price for the seller.
+                            child: BuyDeliverySheet(linkId: link.id, itemTotal: amount.toDouble(), buyerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), buyerPhone: me?.phoneNumber, askWhen: true),
                           );
                           if (choice == null || !context.mounted) return;
                           quoteToken = choice.quote?.quoteToken;
+                          when = choice.quote == null ? null : choice.when;
                         }
-                        final saved = attempt.value ??= (id: nonce, amount: amount, purpose: openAmount ? purposeText : null, month: link.retainerMonth, quote: quoteToken);
+                        final saved = attempt.value ??= (id: nonce, amount: amount, purpose: openAmount ? purposeText : null, month: link.retainerMonth, quote: quoteToken, when: when);
                         final id = await createAgreementFromLink(
                           ref.read(growthRepositoryProvider),
                           link.id,
@@ -221,6 +242,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                           requestId: saved.id,
                           expectedAmount: openAmount ? null : saved.amount,
                           channel: channel,
+                          deliveryWhen: saved.when,
                         );
                         await recovery.clear(owner, 'link', link.id);
                         if (context.mounted) AgreementDetailsRoute(id: id, action: openAmount || link.monthlyRetainer ? null : 'pay').go(context);
@@ -257,6 +279,43 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
             ),
             const Gap(8),
             Center(child: Text(tr.businessCheckoutMethods, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
+            // Pay on another phone: the same checkout as a QR code, for a buyer looking at it on a laptop or a friend's phone.
+            if (link.amount != null && !link.monthlyRetainer) ...[
+              const Gap(12),
+              KitCard(
+                key: const Key('checkout-qr'),
+                padding: EdgeInsets.zero,
+                child: Column(children: [
+                  ListTile(
+                    leading: const PhosphorIcon(PhosphorIconsBold.qrCode),
+                    title: Text(tr.ckxPayOtherPhone, style: context.typo.titleSmall),
+                    trailing: Icon(qrOpen.value ? Icons.expand_less : Icons.expand_more),
+                    onTap: () => qrOpen.value = !qrOpen.value,
+                  ),
+                  if (qrOpen.value)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Column(children: [
+                        QrImageView(key: const Key('checkout-qr-code'), data: link.urlFrom(LinkChannel.qr), size: 160, eyeStyle: const QrEyeStyle(color: AppColors.secondary), dataModuleStyle: const QrDataModuleStyle(color: AppColors.secondary)),
+                        const Gap(8),
+                        Text(tr.ckxPayOtherPhoneSub, textAlign: TextAlign.center, style: context.typo.bodySmall),
+                      ]),
+                    ),
+                ]),
+              ),
+            ],
+            // Signed in: a seller asking to be paid another way is reported from here, through the page report.
+            if (profile.value != null && link.seller != null) ...[
+              const Gap(8),
+              Center(
+                child: TextButton.icon(
+                  key: const Key('checkout-report-outside'),
+                  icon: const PhosphorIcon(PhosphorIconsBold.flag, size: 16),
+                  label: Text(tr.ckxReportOutside),
+                  onPressed: () => CustomBottomSheet.show<void>(context: context, child: ReportShopSheet(handle: link.handle, slug: link.slug, initialReason: 'PAY_OUTSIDE')),
+                ),
+              ),
+            ],
             // PayBtn-6: someone without a Cleer account can still pay a fixed-price link, once their number and BVN
             // are confirmed (switched on with CleerRules.guestPayOn).
             if (guestPayAllowed(link) && !profile.isLoading && profile.value == null) ...[
