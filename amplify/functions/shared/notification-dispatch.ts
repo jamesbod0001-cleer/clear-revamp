@@ -1,4 +1,4 @@
-import { notificationPreferences, type NotificationChannel } from './notification-preferences';
+import { notificationPreferences, wantsActivity, type NotificationChannel } from './notification-preferences';
 
 export interface NotificationDeps {
   /** A channel left out is unavailable. */
@@ -21,6 +21,8 @@ export const mustReachEverywhere = (activity: any) => typeof activity?.id === 's
 export async function dispatchNotifications(activity: any, user: any, deps: NotificationDeps): Promise<void> {
   const prefs = notificationPreferences(user.notificationPreferences);
   const reachAll = mustReachEverywhere(activity);
+  // Profile → Notifications per event: delivery updates, chat and offers can be turned off; money never can.
+  if (!reachAll && !wantsActivity(activity, user)) return;
   for (const channel of ['push', 'email', 'sms', 'whatsapp'] as const) {
     if (!(prefs[channel] || (reachAll && (channel === 'email' || channel === 'sms'))) || !deps.available[channel]) continue;
     if (channel === 'whatsapp' && !(deps.whatsappNumber && await deps.whatsappNumber())) continue;

@@ -152,7 +152,7 @@ const schema = a.schema({
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyBusiness)),
   submitBusinessVerification: a.mutation()
-    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), businessName: a.string(), documentKeys: a.string().array().required() })
+    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), businessName: a.string(), documentKeys: a.string().array().required(), tin: a.string() })
     .returns(a.ref('BusinessVerification'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyBusiness)),

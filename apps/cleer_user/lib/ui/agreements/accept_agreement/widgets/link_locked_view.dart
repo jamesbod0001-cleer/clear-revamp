@@ -9,10 +9,16 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Shown by AcceptAgreementScreen when joinAgreement/getAgreementPreview throws
 /// LINK_LOCKED_TO_OTHER_NUMBER, LINK_EXPIRED, LINK_ALREADY_USED or LINK_UNAVAILABLE.
-enum LinkBlockReason { otherNumber, otherAccount, expired, used, unavailable }
+enum LinkBlockReason { otherNumber, otherAccount, expired, used, unavailable, notFound }
 
-LinkBlockReason? linkBlockReasonFrom(Object error) {
+/// Something that could be a Cleer deal code (older ones are 6 characters, newer XXXX-XXXX-XXXX).
+final _codeShape = RegExp(r'^[A-Z0-9-]{4,20}$', caseSensitive: false);
+
+/// [shortCode], when given, tells a mistyped link ("Agreement not found") from one that was real and has ended: the
+/// server says the same for both so codes can't be probed, but a code that isn't the shape of one was never real.
+LinkBlockReason? linkBlockReasonFrom(Object error, {String? shortCode}) {
   final m = error.toString();
+  if (m.contains('AGREEMENT_NOT_FOUND') || m.contains('LINK_NOT_FOUND')) return LinkBlockReason.notFound;
   if (m.contains('LINK_LOCKED_TO_OTHER_NUMBER'))
     return LinkBlockReason.otherNumber;
   if (m.contains('LINK_ASSIGNED_TO_OTHER_ACCOUNT'))
@@ -20,7 +26,7 @@ LinkBlockReason? linkBlockReasonFrom(Object error) {
   if (m.contains('LINK_EXPIRED')) return LinkBlockReason.expired;
   if (m.contains('LINK_ALREADY_USED')) return LinkBlockReason.used;
   if (m.contains('LINK_UNAVAILABLE') || m.contains('no longer available'))
-    return LinkBlockReason.unavailable;
+    return shortCode != null && !_codeShape.hasMatch(shortCode.trim()) ? LinkBlockReason.notFound : LinkBlockReason.unavailable;
   return null;
 }
 
@@ -58,9 +64,15 @@ class LinkLockedView extends StatelessWidget {
         tr.someoneAlreadyAcceptedThisAgreementLinks,
         true,
       ),
+      // Prototype v2 · le1 and le2.
       LinkBlockReason.unavailable => (
-        tr.thisLinkIsnTAvailable,
-        tr.itMayHaveBeenCancelledRevoked,
+        tr.pfxLinkGoneTitle,
+        tr.pfxLinkGoneBody,
+        false,
+      ),
+      LinkBlockReason.notFound => (
+        tr.pfxLinkNotFoundTitle,
+        tr.pfxLinkNotFoundBody,
         false,
       ),
     };

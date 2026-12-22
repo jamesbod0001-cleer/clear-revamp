@@ -5,7 +5,10 @@ import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class NotificationSettings {
-  const NotificationSettings(this.preferences, this.available, {this.shopReminders = true, this.hideDetails = false, this.reminders = defaultReminders});
+  const NotificationSettings(this.preferences, this.available, {this.shopReminders = true, this.hideDetails = false, this.reminders = defaultReminders, this.events = defaultEvents});
+  /// Prototype v2 per-event switches: 'delivery', 'chat' and 'offers'. Money notices have no switch: they always go.
+  final Map<String, bool> events;
+  static const defaultEvents = {'delivery': true, 'chat': true, 'offers': false};
   final Map<String, bool> preferences, available;
   /// "Hide notification details": a push then says only that there is an update.
   final bool hideDetails;
@@ -16,7 +19,8 @@ class NotificationSettings {
   final bool shopReminders;
   factory NotificationSettings.fromJson(Map<String, dynamic> json) => NotificationSettings(
     {for (final e in (json['preferences'] as Map).entries) if (e.value is bool && e.key != 'hideDetails') '${e.key}': e.value as bool}, Map<String, bool>.from(json['available'] as Map), shopReminders: json['shopReminders'] != false, hideDetails: json['hideDetails'] == true,
-    reminders: json['reminders'] is Map ? {...defaultReminders, ...Map<String, bool>.from(json['reminders'] as Map)} : defaultReminders);
+    reminders: json['reminders'] is Map ? {...defaultReminders, ...Map<String, bool>.from(json['reminders'] as Map)} : defaultReminders,
+    events: json['events'] is Map ? {...defaultEvents, for (final e in (json['events'] as Map).entries) if (e.value is bool) '${e.key}': e.value as bool} : defaultEvents);
 }
 
 final notificationSettingsProvider = FutureProvider<NotificationSettings>((ref) async {

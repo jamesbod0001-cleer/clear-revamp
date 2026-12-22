@@ -11,6 +11,9 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer/ui/common/cleer_kit.dart' show KitSegments;
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
+import 'package:cleer_core/cleer_core.dart' show Agreement, AgreementStatus;
 
 /// v6 · F7 receipts + monthly statements, each with View PDF (in-app viewer) and Download (share sheet / browser download).
 final _ngn = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 2);
@@ -133,8 +136,10 @@ class ReceiptScreen extends ConsumerWidget {
 
 /// Route: StatementsRoute (/profile/statements) — last 12 months + monthly email toggle.
 class StatementsScreen extends ConsumerWidget {
-  const StatementsScreen({super.key, required this.onOpenMonth});
+  const StatementsScreen({super.key, required this.onOpenMonth, this.onOpenReceipt});
   final ValueChanged<String> onOpenMonth;
+  /// Opens one deal's receipt (agreement id, the other person's name).
+  final void Function(String id, String counterparty)? onOpenReceipt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -161,9 +166,10 @@ class StatementsScreen extends ConsumerWidget {
             subtitle: Text(em.isLoading && !em.hasValue ? '' : email == null ? tr.addAnEmailInProfileTo : !verified ? tr.statementConfirmEmail : tr.pdfToOnThe1stSkipped('${email}'), style: TextStyle(fontSize: 12, color: _muted)),
           ),
         ),
-        const SizedBox(height: 12),
-        Text(tr.receiptsAreOnEachAgreementDetails, style: TextStyle(fontSize: 13, color: _muted)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        // Prototype v2: the receipts, one per paid deal, newest first. Each is the same receipt as on the deal.
+        if (onOpenReceipt != null) ReceiptsList(onOpen: onOpenReceipt!),
+        Padding(padding: const EdgeInsets.fromLTRB(2, 4, 2, 8), child: Text(tr.pfxMonthlyStatements.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: AppColors.grey500))),
         Container(
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
           child: Column(children: [
@@ -179,6 +185,62 @@ class StatementsScreen extends ConsumerWidget {
         ),
       ]),
     );
+  }
+}
+
+/// Deals that have a receipt: paid ones, whether the money is still held, released or in a dispute.
+const receiptStatuses = {AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.processingRelease, AgreementStatus.released, AgreementStatus.disputed};
+
+List<Agreement> receiptDeals(Iterable<Agreement> deals, {int max = 20}) {
+  final seen = <String>{};
+  final paid = [for (final a in deals) if (a.id != null && receiptStatuses.contains(a.status) && seen.add(a.id!)) a]
+    ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
+  return paid.take(max).toList();
+}
+
+class ReceiptsList extends ConsumerWidget {
+  const ReceiptsList({super.key, required this.onOpen});
+  final void Function(String id, String counterparty) onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(userProfileProvider).value;
+    final ongoing = ref.watch(userOngoingAgreementsProvider);
+    final done = ref.watch(userCompletedAgreementsProvider);
+    final loading = (ongoing.isLoading && !ongoing.hasValue) || (done.isLoading && !done.hasValue);
+    final deals = receiptDeals([...?ongoing.value, ...?done.value?.items]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 8), child: Text(tr.pfxReceipts.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: AppColors.grey500))),
+      Container(
+        key: const ValueKey('statements-receipts'),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+        child: loading
+            ? const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)))
+            : deals.isEmpty
+                ? Padding(padding: const EdgeInsets.all(16), child: Text(tr.pfxNoReceipts, style: TextStyle(fontSize: 13, color: _muted)))
+                : Column(children: [
+                    for (var i = 0; i < deals.length; i++)
+                      Builder(builder: (context) {
+                        final a = deals[i];
+                        final st = _statusText[switch (a.status) {
+                          AgreementStatus.funded => 'FUNDED', AgreementStatus.inProgress => 'IN_PROGRESS', AgreementStatus.readyForRelease => 'READY_FOR_RELEASE',
+                          AgreementStatus.processingRelease => 'PROCESSING_RELEASE', AgreementStatus.released => 'RELEASED', AgreementStatus.disputed => 'DISPUTED', _ => ''
+                        }];
+                        final who = a.counterpartyName(me);
+                        return ListTile(
+                          key: ValueKey('receipt-${a.id}'),
+                          shape: i == 0 ? null : Border(top: BorderSide(color: _div)),
+                          leading: PhosphorIcon(PhosphorIconsBold.receipt, color: AppColors.secondary),
+                          title: Text('${a.description} · #${a.shortCode}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text([naira(a.amount), if (a.createdAt != null) DateFormat('d MMM yyyy').format(a.createdAt!.toLocal()), if (st != null) st.$1].join(' · '), style: TextStyle(fontSize: 12, color: _muted)),
+                          trailing: Text(tr.view, style: TextStyle(color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
+                          onTap: () => onOpen(a.id!, who),
+                        );
+                      }),
+                  ]),
+      ),
+      const SizedBox(height: 16),
+    ]);
   }
 }
 

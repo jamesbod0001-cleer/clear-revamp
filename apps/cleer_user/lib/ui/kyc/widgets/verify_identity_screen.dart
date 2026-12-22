@@ -1,4 +1,5 @@
 import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/ui/auth/add_email_address/view_model/add_email_address_view_model.dart';
 import 'dart:ui' as ui;
 
 import 'package:cleer/domain/providers/account_recovery_provider.dart';
@@ -408,6 +409,9 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       _Step.confirm => _Confirm(
         preview: preview.value!,
         idName: idName,
+        // Prototype v2 (sign-up): an optional email "for receipts, and codes when you travel abroad".
+        askEmail: signup && (ref.watch(userProfileProvider).value?.email?.isEmpty ?? true),
+        onEmail: (email) => ref.read(addEmailAddressViewModelProvider.notifier).addEmailAddress(email),
         onYes: () => step.value = _Step.selfie,
         // Back to the number, as typed, to correct it.
         onNotMe: () => step.value = _Step.enter,
@@ -1276,19 +1280,31 @@ class _SelfieTips extends StatelessWidget {
 
 /// "Is this you?" before the selfie: the record masked (initials, age band, state, last digits). The full name is
 /// shown only after the face match, in [_Found].
-class _Confirm extends StatelessWidget {
+/// Something that looks like an email address. The sign-in service checks it properly when the code is sent.
+bool looksLikeEmail(String v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$').hasMatch(v.trim());
+
+class _Confirm extends HookWidget {
   const _Confirm({
     required this.preview,
     required this.idName,
     required this.onYes,
     required this.onNotMe,
+    this.askEmail = false,
+    this.onEmail,
   });
   final IdentityPreview preview;
   final String idName;
   final VoidCallback onYes, onNotMe;
+  final bool askEmail;
+  /// Adds the email to the account; the code to verify it is emailed, and Profile asks for it later.
+  final Future<void> Function(String email)? onEmail;
 
   @override
   Widget build(BuildContext context) {
+    final email = useTextEditingController();
+    useListenable(email);
+    final typed = email.text.trim();
+    final emailBad = typed.isNotEmpty && !looksLikeEmail(typed);
     final details = [
       if (preview.ageBand?.isNotEmpty ?? false) tr.idPreviewAge(preview.ageBand!),
       if (preview.state?.isNotEmpty ?? false) preview.state!,
@@ -1358,10 +1374,31 @@ class _Confirm extends StatelessWidget {
               ),
               const Gap(16),
               Text(tr.idPreviewNameNote, style: text),
+              if (askEmail) ...[
+                const Gap(18),
+                TextField(
+                  key: const Key('id-preview-email'),
+                  controller: email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: InputDecoration(labelText: tr.pfxSignupEmailLabel, hintText: 'you@example.com', errorText: emailBad ? tr.pfxSignupEmailBad : null),
+                ),
+                const Gap(6),
+                Text(tr.pfxSignupEmailHelp, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
+              ],
             ],
           ),
         ),
-        PrimaryButton(onPressed: onYes, child: Text(tr.idPreviewYes)),
+        PrimaryButton(
+          onPressed: emailBad
+              ? null
+              : () {
+                  // Saving the email never holds up sign-up: a failure leaves it for Profile.
+                  if (askEmail && typed.isNotEmpty && onEmail != null) onEmail!(typed).catchError((_) {});
+                  onYes();
+                },
+          child: Text(tr.idPreviewYes),
+        ),
         Center(
           child: TextButton(
             onPressed: onNotMe,

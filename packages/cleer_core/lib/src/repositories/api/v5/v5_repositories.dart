@@ -8,7 +8,7 @@ abstract interface class KycRepository {
   /// "Is this you?" before the selfie: the record behind the number, masked. 3 a day; a paid lookup on the server.
   Future<ResultDart<IdentityPreview, DataFailure>> previewIdentity({required String nin, String idType = 'NIN'});
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number});
-  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys});
+  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys, String? tin});
   Future<ResultDart<List<BusinessVerificationInfo>, DataFailure>> myBusinessVerifications(String userId);
   /// pause | resume | claimOffer | contactSupport | close — returns {ok, message}.
   Future<ResultDart<Map<String, dynamic>, DataFailure>> accountAction(String action, [Map<String, dynamic> payload = const {}]);

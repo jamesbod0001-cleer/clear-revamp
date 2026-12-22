@@ -4,6 +4,7 @@ import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/auth/log_out/view_model/log_out_view_model.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/utils/keys.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +90,17 @@ class QuickUnlockScreen extends HookConsumerWidget {
                 style: TextButton.styleFrom(foregroundColor: AppColors.brandDeep),
                 child: Text(tr.logInWithPassword),
               ),
+              // Prototype v2: someone else's phone, or another account: sign this one out and start from the login page.
+              if (user != null && user.firstName.trim().isNotEmpty)
+                TextButton(
+                  key: const ValueKey('quick-unlock-switch-account'),
+                  onPressed: () async {
+                    await ref.read(logOutViewModelProvider.notifier).logOut();
+                    if (context.mounted) LoginRoute().go(context);
+                  },
+                  style: TextButton.styleFrom(foregroundColor: AppColors.grey600),
+                  child: Text(tr.pfxSwitchAccount(user.firstName.trim())),
+                ),
             ]),
           ),
         ),

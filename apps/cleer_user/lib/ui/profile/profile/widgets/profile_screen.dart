@@ -42,6 +42,13 @@ import 'package:cleer/ui/business/tools/real_tools.dart' show realRules, realRul
 import 'package:intl/intl.dart';
 import 'package:cleer/ui/profile/profile/widgets/sell_free_card.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/domain/providers/security_lock_provider.dart' show securityLockProvider;
+import 'package:cleer/domain/providers/security_settings_provider.dart';
+import 'package:cleer/domain/use_cases/push/push_notification_use_case.dart' show pushNotificationUseCaseProvider;
+import 'package:cleer/ui/home/home/widgets/home_returning.dart' show agoText;
+import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
+import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart';
+import 'package:cleer/ui/security/takeover/takeover_screens.dart' show TakeoverScreen;
 
 /// Profile, laid out like the prototype: identity card with trust ring and
 /// badges, stats, payout account, then grouped settings.
@@ -96,6 +103,8 @@ class ProfileScreen extends ConsumerWidget {
     final levelNow = levelIndex < 0 ? null : specs[levelIndex];
     final levelNext = levelIndex + 1 < specs.length ? specs[levelIndex + 1] : null;
     final c = context.color;
+    final lock = guest ? null : ref.watch(securityLockProvider).value;
+    final security = guest ? SecuritySettings.none : ref.watch(securitySettingsProvider).value ?? SecuritySettings.none;
 
     if (userState.isLoading || ref.watch(logOutViewModelProvider).isLoading) {
       return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
@@ -196,7 +205,8 @@ class ProfileScreen extends ConsumerWidget {
         PhosphorIconsFill.bank,
         bank == null ? tr.noPayoutBank : tr.bankLinked,
         _BadgeTone.neutral,
-        null,
+        // Prototype v2: the badge opens the bank sheet.
+        () => guestGuard(context, ref, () => AddBankAccountBottomSheet.show(context)),
       ),
     ];
 
@@ -280,10 +290,22 @@ class ProfileScreen extends ConsumerWidget {
             c.error,
             () => const VerifyLinkRoute().push(context),
           ),
+          // Prototype v2: codes Cleer texts also go to the verified email, for when the Nigerian number is out of reach.
+          _Item(
+            PhosphorIconsDuotone.airplaneTilt,
+            tr.pfxAbroadCodes,
+            security.abroadCodes && security.email != null ? tr.pfxAbroadCodesOn(security.email!) : tr.pfxAbroadCodesOff,
+            AppColors.brandTint,
+            c.secondary,
+            null,
+            toggle: security.abroadCodes,
+            onToggle: (v) => guestGuard(context, ref, () => _setAbroadCodes(context, ref, v, emailOk: emailOk, hasEmail: user?.email != null)),
+            key: const ValueKey('profile-abroad-codes'),
+          ),
           _Item(
             PhosphorIconsDuotone.password,
             tr.changePasswordLabel,
-            '',
+            security.passwordChangedAt == null ? '' : tr.pfxLastChanged(agoText(security.passwordChangedAt!, DateTime.now())),
             AppColors.brandTint,
             c.secondary,
             () => guestGuard(
@@ -339,7 +361,7 @@ class ProfileScreen extends ConsumerWidget {
             () => guestGuard(
               context,
               ref,
-              () => ManageNotificationsRoute().push(context),
+              () => _openNotifications(context, ref),
             ),
           ),
           _Item(
@@ -429,6 +451,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   const Gap(14),
                   if (legacyGate) ...[LegacyNinBanner(firstTime: isNew && idRequired), const Gap(16)],
+                  if (lock?.locked == true) ...[AccountOnHoldBanner(onTap: () => TakeoverScreen.open(context, lock!)), const Gap(16)],
                   Container(
                     decoration: HeroCard.decoration(radius: 20),
                     clipBehavior: Clip.antiAlias,
@@ -496,7 +519,10 @@ class ProfileScreen extends ConsumerWidget {
                                     ),
                                     if (idVerified) ...[
                                       const Gap(4),
-                                      Container(
+                                      GestureDetector(
+                                        key: const ValueKey('profile-legal-name'),
+                                        onTap: () => showLegalNameSheet(context, ref, name),
+                                        child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 7,
                                           vertical: 2,
@@ -527,6 +553,7 @@ class ProfileScreen extends ConsumerWidget {
                                             ),
                                           ],
                                         ),
+                                      ),
                                       ),
                                     ],
                                     const Gap(4),
@@ -885,6 +912,141 @@ Future<void> _setBiometrics(BuildContext context, WidgetRef ref, bool v) async {
   if (v && !await svc.unlock(reason: tr.confirmToTurnOnBiometricUnlock)) return;
   await svc.setEnabled(v);
   ref.invalidate(biometricEnabledProvider);
+}
+
+/// "Codes when abroad": on needs a verified email, so without one the person is taken to add or verify it.
+Future<void> _setAbroadCodes(BuildContext context, WidgetRef ref, bool v, {required bool emailOk, required bool hasEmail}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (v && !emailOk) {
+    messenger?.showSnackBar(SnackBar(content: Text(tr.pfxAbroadCodesNeedEmail)));
+    await (hasEmail ? VerifyEmailRoute() : AddEmailRoute()).push(context);
+    return;
+  }
+  try {
+    await ref.read(securitySettingsActionsProvider).setAbroadCodes(v);
+    final email = ref.read(userProfileProvider).value?.email ?? '';
+    messenger?.showSnackBar(SnackBar(content: Text(v ? tr.pfxAbroadCodesTurnedOn(email) : tr.pfxAbroadCodesTurnedOff)));
+  } catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text(failureText(e))));
+  }
+}
+
+/// Profile → Notifications: the first time, the phone's own "allow notifications" ask comes first (prototype v2),
+/// unless they are already allowed or push isn't set up here.
+Future<void> _openNotifications(BuildContext context, WidgetRef ref) async {
+  final push = ref.read(pushNotificationUseCaseProvider.notifier);
+  if (await push.shouldAskFromProfile()) {
+    await push.markAskedFromProfile();
+    if (context.mounted) await NotificationPermissionBottomSheet.show(context);
+  }
+  if (context.mounted) await ManageNotificationsRoute().push(context);
+}
+
+/// Prototype v2 · "Your legal name": why it can't be edited, and a real request to re-check it with NIMC.
+Future<void> showLegalNameSheet(BuildContext context, WidgetRef ref, String name) => CustomBottomSheet.show(
+      context: context,
+      child: _LegalNameSheet(name: name),
+    );
+
+class _LegalNameSheet extends HookConsumerWidget {
+  const _LegalNameSheet({required this.name});
+  final String name;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sent = useState(false);
+    final busy = useState(false);
+    final c = context.color;
+    Future<void> request() async {
+      if (sent.value) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.pfxNameRefreshAlready)));
+        return;
+      }
+      busy.value = true;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      try {
+        final already = await ref.read(securitySettingsActionsProvider).requestNameRefresh();
+        sent.value = true;
+        messenger?.showSnackBar(SnackBar(content: Text(already ? tr.pfxNameRefreshAlready : tr.pfxNameRefreshDone)));
+      } catch (e) {
+        messenger?.showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        if (context.mounted) busy.value = false;
+      }
+    }
+
+    return Column(
+      key: const ValueKey('legal-name-sheet'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(12)),
+            child: Center(child: PhosphorIcon(PhosphorIconsFill.lockKey, size: 18, color: AppColors.amberText)),
+          ),
+          const Gap(12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr.pfxLegalNameTitle, style: context.typo.titleMedium),
+              Text(tr.pfxLegalNameFrom(name.toUpperCase()), style: context.typo.bodySmall.copyWith(color: c.grey600)),
+            ]),
+          ),
+        ]),
+        const Gap(14),
+        Text(tr.pfxLegalNameBody, style: context.typo.bodyMedium.copyWith(color: c.grey800, height: 1.5)),
+        const Gap(18),
+        OutlinedButton(
+          key: const ValueKey('legal-name-refresh'),
+          onPressed: busy.value ? null : request,
+          child: Text(sent.value ? tr.pfxNameRefreshSent : tr.pfxNameRefresh, textAlign: TextAlign.center),
+        ),
+        const Gap(8),
+        TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(tr.close)),
+      ],
+    );
+  }
+}
+
+/// Prototype v2 · Profile and Home: the account is locked to protect it (a payout bank change from a new phone), so
+/// payouts are paused. Shown only while the server says the account is locked (securityLockProvider).
+class AccountOnHoldBanner extends StatelessWidget {
+  const AccountOnHoldBanner({super.key, required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.color;
+    return Material(
+      key: const ValueKey('account-on-hold'),
+      color: c.errorLight,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.redBorder)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: c.white, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: PhosphorIcon(PhosphorIconsFill.lockKey, size: 18, color: c.error)),
+            ),
+            const Gap(12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr.pfxHoldTitle, style: context.typo.titleSmall.copyWith(color: c.error)),
+                const Gap(2),
+                Text(tr.pfxHoldBody, style: context.typo.bodySmall.copyWith(color: c.grey800, height: 1.4)),
+              ]),
+            ),
+            PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: c.error),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 String _fmtPhone(String? e164) {
@@ -1280,7 +1442,9 @@ class _Item {
     this.onTap, {
     this.toggle,
     this.onToggle,
+    this.key,
   });
+  final Key? key;
   final PhosphorIconData icon;
   final String label, sub;
   final Color bg, fg;
@@ -1337,6 +1501,7 @@ class _MenuRow extends StatelessWidget {
           ),
           if (item.toggle != null)
             Switch.adaptive(
+              key: item.key,
               value: item.toggle!,
               onChanged: item.onToggle,
               activeTrackColor: AppColors.brandDeep,

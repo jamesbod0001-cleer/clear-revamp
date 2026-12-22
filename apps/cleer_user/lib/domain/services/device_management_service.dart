@@ -58,6 +58,21 @@ class DeviceManagementService {
     await Amplify.Auth.signOut();
   }
 
+  /// Signs every other device out (as Signed-in devices → "Sign out all other devices"); this one stays signed in.
+  /// Returns how many were signed out.
+  Future<int> signOutOthers() async {
+    final inventory = await load();
+    // Without knowing which device is this one, none is signed out: it could be this one.
+    if (inventory.currentId == null) return 0;
+    var n = 0;
+    for (final d in inventory.devices) {
+      if (d.id == inventory.currentId) continue;
+      await forget(d);
+      n++;
+    }
+    return n;
+  }
+
   Future<void> signOutEverywhere() async {
     final result = await Amplify.Auth.signOut(options: const SignOutOptions(globalSignOut: true));
     if (result is! CognitoCompleteSignOut) throw StateError('Could not confirm sign-out on every device. Try again.');

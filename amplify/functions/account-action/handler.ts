@@ -12,6 +12,8 @@ import { resumeAccount } from '../shared/account-resume';
 import { recoverAccount } from '../shared/number-recovery';
 import { recordPasswordReset } from '../shared/password-reset-guard';
 import { confirmIdentity } from '../shared/release-auth';
+import { recordPasswordChange, securitySettings, setAbroadCodes } from '../shared/account-preferences';
+import { requestNameRefresh } from '../shared/name-refresh';
 import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount, signInAlert } from '../shared/takeover-lock';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -34,6 +36,10 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   bankChangeGuard {}                   → asked before a payout bank is added or replaced; may lock the account
  *   lockItWasMe {password}               → lifts the lock, from a phone the account has long used
  *   lockSecure {password, newPassword}   → new password, every device signed out, the new phone forgotten
+ *   securitySettings {}                  → "Codes when abroad" and when the password last changed (account-preferences.ts)
+ *   abroadCodesSet {enabled}             → codes Cleer texts also go to the verified email
+ *   passwordChanged {}                   → notes the time the app changed the password, for "Last changed …"
+ *   nameRefresh {}                       → "I've updated my NIN · refresh my name": a case for staff (name-refresh.ts)
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -157,6 +163,18 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       return JSON.stringify(await confirmItWasMe(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
     case 'lockSecure':
       return JSON.stringify(await secureAccount(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
+    case 'securitySettings': {
+      const { data: me } = await client.models.User.get({ id: sub });
+      return JSON.stringify(await securitySettings(me, sub));
+    }
+    case 'abroadCodesSet': {
+      const { data: me } = await client.models.User.get({ id: sub });
+      return JSON.stringify(await setAbroadCodes(me, sub, p.enabled));
+    }
+    case 'passwordChanged':
+      return JSON.stringify(await recordPasswordChange(sub));
+    case 'nameRefresh':
+      return JSON.stringify(await requestNameRefresh(client, sub));
     default: fail('UNKNOWN_ACTION');
   }
 };

@@ -18,7 +18,8 @@ import { cancelAction, successfulCharge } from '../shared/cancel';
 import { closeNoShow, noShowState } from '../shared/deposit-no-show';
 import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
 import { listAll } from '../shared/list-all';
-import { notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type ReminderPreference } from '../shared/notification-preferences';
+import { eventPreferences, notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type EventPreference, type ReminderPreference } from '../shared/notification-preferences';
+import { policiesEmail } from '../shared/policies-email';
 import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 
 /**
@@ -107,7 +108,23 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       return { ok: true };
     }
     case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true,
-      reminders: reminderPreferences(me.notificationPreferences), hideDetails: pushDetailsHidden(me.notificationPreferences) };
+      reminders: reminderPreferences(me.notificationPreferences), hideDetails: pushDetailsHidden(me.notificationPreferences),
+      events: { ...eventPreferences(me.notificationPreferences), offers: me.privacyOffers === true } };
+    case 'notificationEventSet': {
+      // Profile → Notifications per event. Money, disputes and account safety have no switch: they always go.
+      if (!['delivery', 'chat', 'offers'].includes(p.key) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
+      if (p.key === 'offers') {
+        // The same switch as Data & privacy → "Offers & referral news".
+        const r = await client.models.User.update({ id: sub, privacyOffers: p.enabled });
+        if (r.errors?.length) fail('UPDATE_FAILED');
+      } else {
+        const events = { ...eventPreferences(me.notificationPreferences), [p.key as EventPreference]: p.enabled };
+        await savePreferences(client, me, sub, withPreference(me.notificationPreferences, { events }));
+      }
+      return { events: { ...eventPreferences(me.notificationPreferences), offers: me.privacyOffers === true, [p.key]: p.enabled } };
+    }
+    case 'policiesEmail':
+      return policiesEmail(me, sub, p);
     case 'shopRemindersSet': {
       if (typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       const r = await client.models.User.update({ id: sub, shopRemindersOff: !p.enabled });
@@ -341,7 +358,7 @@ async function ownTp(client: any, sub: string, id: string) {
 }
 
 /** Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot. */
-async function savePreferences(client: any, me: any, sub: string, all: Record<string, boolean>) {
+async function savePreferences(client: any, me: any, sub: string, all: Record<string, unknown>) {
   const version = me.notificationPreferencesVersion;
   const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
   const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(all), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
