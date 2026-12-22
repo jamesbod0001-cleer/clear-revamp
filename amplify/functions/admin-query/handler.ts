@@ -174,8 +174,16 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         recent.push(...data.filter(a => a.cancelReason).map(a => ({ id: a.id, code: a.shortCode, amount: a.amount, reason: a.cancelReason, cancelledAt: a.cancelledAt })));
       }
       const openRec = await listAll<any>(nextToken => client.models.FeeRecovery.list({ filter: { status: { eq: 'OPEN' } }, limit: 500, nextToken }));
+      // Delivery Cleer paid on parcels refused for the seller's fault (shared/door-outcome.ts), in the chosen period.
+      const from = since(p.days ?? 30);
+      const covered = (await listAll<any>(nextToken => client.models.FeeRecovery.list({ filter: { reason: { beginsWith: 'DOOR_SELLER_FAULT:' } }, limit: 500, nextToken })))
+        .filter(r => String(r.createdAt ?? '') >= from).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+      const perSeller = new Map<string, number>();
+      for (const r of covered) perSeller.set(r.sellerId, (perSeller.get(r.sellerId) ?? 0) + 1);
       return { review: rows, recent: recent.sort((x, y) => String(y.cancelledAt).localeCompare(String(x.cancelledAt))).slice(0, 100),
-        feeRecoveries: { open: openRec.length, openAmount: openRec.reduce((s, r) => s + r.amount, 0), items: openRec.slice(0, 50).map(r => ({ id: r.id, sellerId: r.sellerId, agreementId: r.agreementId, amount: r.amount, reason: r.reason, createdAt: r.createdAt })) } };
+        feeRecoveries: { open: openRec.length, openAmount: openRec.reduce((s, r) => s + r.amount, 0), items: openRec.slice(0, 50).map(r => ({ id: r.id, sellerId: r.sellerId, agreementId: r.agreementId, amount: r.amount, reason: r.reason, createdAt: r.createdAt })) },
+        cleerCovered: { count: covered.length, amount: Math.round(covered.reduce((s, r) => s + Number(r.amount ?? 0), 0) * 100) / 100,
+          items: covered.slice(0, 50).map(r => ({ agreementId: r.agreementId, sellerId: r.sellerId, amount: r.amount, reason: String(r.reason).slice('DOOR_SELLER_FAULT:'.length), sellerCount: perSeller.get(r.sellerId) ?? 1, createdAt: r.createdAt })) } };
     },
     async overview() {
       const base = await readOverview(p.days ?? 0, (client as any).overviewStore, (client as any).overviewTables);

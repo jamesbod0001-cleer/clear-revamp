@@ -105,6 +105,50 @@ test('seller at fault after the courier collected: the payment fee and the deliv
   assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
+// CEO, 21 Dec 2026: a parcel refused for the seller's fault, with the case decided for the buyer, gives the buyer the
+// delivery back too; Cleer pays what the rider was already paid, writes it down per seller, and flags a seller at 3.
+const refusedForSellerFault = (reason = 'DAMAGED') => ({ status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER', autoReleaseBlocked: true, autoReleaseBlockReason: `REFUSED:${reason}` });
+
+test('refused for the seller’s fault and decided for the buyer: the delivery comes back too, and Cleer’s cost is written down', async () => {
+  const a = seed({ status: 'DISPUTED' });
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  const cancelled = { ...a, ...refusedForSellerFault() };
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(refunded(flw), PAID - FEE, 'the item and the delivery; only the dispute rule on the payment fee applies');
+  assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.sellerId, r.amount, r.status, r.reason]), [[`DOOR-${ID}`, 'seller', DELIVERY, 'WAIVED', 'DOOR_SELLER_FAULT:DAMAGED']]);
+  assert.equal(db.rows('ExceptionCase').filter((c: any) => String(c.id).startsWith('SELLER-DOOR-FAULT-')).length, 0, 'one refusal is not a pattern');
+  assert.match(db.rows('Activity').map((r: any) => r.supportingText ?? '').join(' '), /Cleer paid it/);
+});
+
+test('the buyer’s own refusal, or a dispute that was not a refusal, still keeps the delivery out of the refund', async () => {
+  for (const extra of [{ cancelReason: 'BUYER_REFUSED', autoReleaseBlockReason: null }, { cancelReason: 'DISPUTE_BUYER', autoReleaseBlockReason: 'REFUSED:CHANGED_MIND' }, { cancelReason: 'DISPUTE_BUYER', autoReleaseBlockReason: 'DISPUTE_HOLD_REVIEW' }]) {
+    const a = seed({ status: 'DISPUTED' });
+    const flw = installFlutterwave({ charges: { chg_1: charge } });
+    await refunds(stream(a, { ...a, status: 'CANCELLED', ...extra }), {} as any, () => {});
+    assert.equal(refunded(flw), PAID - FEE - DELIVERY, JSON.stringify(extra));
+    assert.equal(db.rows('FeeRecovery').length, 0, JSON.stringify(extra));
+  }
+});
+
+test('a seller’s third parcel refused for their fault sends them to staff, once, with Cleer’s total', async () => {
+  const { recordCleerCoveredDelivery, cleerCoversDelivery } = await import('../functions/shared/door-outcome');
+  db.tables.clear();
+  const deal = (id: string) => ({ id, ...refusedForSellerFault('WRONG_ITEM') });
+  assert.equal(cleerCoversDelivery(deal('x')), true);
+  assert.deepEqual(await recordCleerCoveredDelivery(db.client(), deal('d1'), 'seller', 1000), { recorded: true, count: 1, flagged: false });
+  assert.deepEqual(await recordCleerCoveredDelivery(db.client(), deal('d1'), 'seller', 1000), { recorded: false, count: 0, flagged: false }, 'the same deal twice counts once');
+  assert.deepEqual(await recordCleerCoveredDelivery(db.client(), deal('d2'), 'seller', 1500), { recorded: true, count: 2, flagged: false });
+  assert.deepEqual(await recordCleerCoveredDelivery(db.client(), deal('d3'), 'seller', 2000), { recorded: true, count: 3, flagged: true });
+  assert.deepEqual(await recordCleerCoveredDelivery(db.client(), deal('d4'), 'seller', 500), { recorded: true, count: 4, flagged: true });
+  const flags = db.rows('ExceptionCase').filter((c: any) => c.id === 'SELLER-DOOR-FAULT-seller');
+  assert.equal(flags.length, 1);
+  assert.match(flags[0].summary, /4 parcels/);
+  assert.match(flags[0].summary, /5,000/);
+  assert.equal(await recordCleerCoveredDelivery(db.client(), deal('d5'), 'other-seller', 0).then(r => r.recorded), false, 'nothing spent, nothing written');
+});
+
 test('seller cancels a paid deal with a courier already booked: the refund is paid less only the courier money, the fee goes back, and no debt is recorded', async () => {
   const a = seed({ status: 'IN_PROGRESS', deliveryFeeState: 'BOOKED' });
   assert.equal(deliverySpentOf(a as any), DELIVERY, 'a booked courier counts as money already spent');

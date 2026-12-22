@@ -354,12 +354,16 @@ export function deliverySpentOf(a: DeliveryMoney): number {
  * none is kept back, and the buyer gets what they paid.
  * `adminFeeToBuyer` / `adminRecover` are accepted and ignored: staff can no longer move the fee onto the seller.
  */
-export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: CancelReason; feeWaived?: boolean | null; adminFeeToBuyer?: boolean | null; adminRecover?: boolean | null; deliverySpent?: number | null; buyerCharges?: number | null; creditedBack?: number | null }) {
+export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: CancelReason; feeWaived?: boolean | null; adminFeeToBuyer?: boolean | null; adminRecover?: boolean | null; deliverySpent?: number | null; buyerCharges?: number | null; creditedBack?: number | null; deliveryCoveredByCleer?: boolean | null }) {
   const pol = FEE_POLICY[p.reason];
   const collected = p.feeWaived ? 0 : Math.max(0, Math.round(p.gatewayFee * 100) / 100);
   const feeToBuyer = pol.feeToBuyer && collected > 0;
   const fee = feeToBuyer ? 0 : collected;
-  const deliveryKept = Math.max(0, kobo2(Number(p.deliverySpent ?? 0)));
+  const spent = Math.max(0, kobo2(Number(p.deliverySpent ?? 0)));
+  // A parcel refused for the seller's fault (shared/door-outcome.ts cleerCoversDelivery): the buyer gets the delivery
+  // back as well and Cleer pays what the rider was already paid.
+  const deliveryCovered = p.deliveryCoveredByCleer ? spent : 0;
+  const deliveryKept = spent - deliveryCovered;
   // Courier charges staff already put on the buyer (a second attempt, a return) come out of what goes back to them.
   // `creditedBack` is money already handed back outside a refund: on a deal paid under a retired fee-free promo, what
   // the buyer paid above the deal amount went to their rewards balance. It is not paid back a second time.
@@ -367,7 +371,7 @@ export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: C
   const beforeCharges = Math.max(0, kobo2(p.paid - fee - deliveryKept - creditedBack));
   const chargesKept = Math.min(beforeCharges, Math.max(0, kobo2(Number(p.buyerCharges ?? 0))));
   const refund = kobo2(beforeCharges - chargesKept);
-  return { refund, feeKept: fee, feeToBuyer, deliveryKept, chargesKept, recoverFromSeller: 0, label: pol.label };
+  return { refund, feeKept: fee, feeToBuyer, deliveryKept, deliveryCovered, chargesKept, recoverFromSeller: 0, label: pol.label };
 }
 
 /** The Cleer fee on a deal of `amount` (item plus delivery), to the kobo: a rate plus a flat part, with a floor and a cap. */
