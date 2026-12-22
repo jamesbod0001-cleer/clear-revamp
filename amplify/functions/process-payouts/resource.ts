@@ -1,7 +1,7 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
-import { smsEnv } from '../../config';
+import { smsEnv, smsReplyEnv } from '../../config';
 
 export const processPayouts = defineFunction({
     name: 'process-payouts',
@@ -33,6 +33,7 @@ export const processPayouts = defineFunction({
           MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
           MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
         })),
+        ...smsReplyEnv(),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv()
     }
 });

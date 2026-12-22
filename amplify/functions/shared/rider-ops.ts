@@ -4,14 +4,15 @@ import { atDoorSince, attemptsFailed, makeReturnCode, parcelBack, returnCodeLive
 import { RULES } from './rules';
 import { CLEER_CALLED_NOTE, UNREACHABLE_REASON, WRONG_ADDRESS_REASON } from './rider-trip-back';
 import { newAddressSince, declineMove, BEFORE_FIRST_TRY } from './rider-new-address';
-import { getMessaging } from './providers/messaging-provider';
+import { callsReady, getMessaging } from './providers/messaging-provider';
+import { keepCallScript } from './call-script';
 import { appendDeliveryEvent } from './proof-chain';
 import { checkHandoverCode, checkSellerCode } from './handover-code';
 import { createActivityRecord } from './activity.utils';
 import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
 import { buyerForRider } from './rider-web';
-import { riderText } from './rider-texts';
+import { riderText, smsReplyTo } from './rider-texts';
 import { riderFeeFunded, needsRiderBank } from './rider-payments';
 
 /**
@@ -36,7 +37,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
   switch (op) {
     case '1':
       // The seller's pickup code proves the rider is collecting this parcel. SMS: PICKUP <ref> <code>.
-      if (s.pickupCodeHash && !(arg ?? '').trim()) return `Pickup needs the seller’s 4-digit code. Ask the seller for it${source === 'RIDER_SMS' ? `, then reply PICKUP ${s.riderRef} and the code` : ' and try again'}.`;
+      if (s.pickupCodeHash && !(arg ?? '').trim()) return `Pickup needs the seller’s 4-digit code. Ask the seller for it${source === 'RIDER_SMS' ? `, then text ${smsWord()}PICKUP ${s.riderRef} and the code` : ' and try again'}.`;
       if (s.pickupCodeHash) {
         // Counted: with no limit, all 10,000 codes could simply be tried.
         const check = await checkSellerCode(client, s, arg ?? '', codeKey);
@@ -121,17 +122,17 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
         await quietly(() => getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')));
         // A call too, at once: a phone on silent or a gate man shouldn't leave the rider waiting (CEO, 21 Dec 2026).
         const rider = String(s.riderPhone ?? '').replace(/^\+234/, '0').split('').join(' ');
-        await quietly(() => getMessaging().callWithMessage(b.phoneNumber, `This is Cleer. Your rider is at your gate with your parcel. Please come out now, or call your rider on ${rider}.`));
+        await quietly(() => callWithScript(client, b.phoneNumber, `This is Cleer. Your rider is at your gate with your parcel. Please come out now, or call your rider on ${rider}.`, codeKey));
       }
       const wait = Math.round(RULES.deliveryReturns.doorWaitMs / 60_000);
-      return `The buyer has been told and Cleer is calling them. If they don’t come out in ${wait} minutes, you can take it back.`;
+      return `The buyer has been told${callsReady() ? ' and Cleer is calling them' : ''}. If they don’t come out in ${wait} minutes, you can take it back.`;
     }
     case '6': {
       if ((arg ?? '').toUpperCase() === 'UNREACHABLE') {
         const since = atDoorSince(await shipmentEvents(client, s.id)), wait = RULES.deliveryReturns.doorWaitMs;
-        if (since == null) return 'Go to the buyer’s gate and tap “I’m at the gate” first. Cleer calls the buyer for you.';
+        if (since == null) return `Go to the buyer’s gate and tap “I’m at the gate” first.${callsReady() ? ' Cleer calls the buyer for you.' : ''}`;
         const left = since + wait - Date.now();
-        if (left > 0) return `Wait at the gate a little longer: Cleer is calling the buyer. “Buyer not picking up” opens in ${Math.max(1, Math.ceil(left / 60_000))} minute${left > 60_000 ? 's' : ''}.`;
+        if (left > 0) return `Wait at the gate a little longer${callsReady() ? ': Cleer is calling the buyer' : ' and call the buyer'}. “Buyer not picking up” opens in ${Math.max(1, Math.ceil(left / 60_000))} minute${left > 60_000 ? 's' : ''}.`;
       }
       // Couldn't deliver. The money stays held, the buyer gets an hour to call the rider, then the parcel goes back.
       const reason = ({ UNREACHABLE: UNREACHABLE_REASON, REFUSED: 'Buyer refused the item', WRONG_ADDRESS: WRONG_ADDRESS_REASON, ITEM_PROBLEM: 'Problem with the item' } as any)[(arg ?? '').toUpperCase()] ?? 'Could not deliver';
@@ -146,7 +147,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: 'MEDIUM', status: 'OPEN', agreementId: s.agreementId, userId: s.sellerId, summary: `Rider couldn’t deliver: ${reason}`,
         suggestedAction: 'Find out who caused it. Buyer unreachable, wrong address or refused without cause: the buyer pays the trip back (use a split so the seller is repaid from the buyer’s refund). Item wrong or damaged: the seller pays it. Then arrange a new delivery or cancel. Cleer pays nothing.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
       // The buyer who isn't picking up gets a call from Cleer too, so the rider isn't the only one trying.
-      const calling = (arg ?? '').toUpperCase() === 'UNREACHABLE' && await callBuyer(client, s);
+      const calling = (arg ?? '').toUpperCase() === 'UNREACHABLE' && await callBuyer(client, s, codeKey);
       // Kept in the proof chain: a trip back is only charged to a buyer Cleer itself tried to reach (rider-trip-back.ts).
       if (calling) await appendDeliveryEvent(client, s, { type: 'ADMIN_NOTE', source: 'SYSTEM', note: CLEER_CALLED_NOTE }).catch(() => undefined);
       return calling ? RIDER_CALLING_BUYER : `Recorded. Wait up to an hour for the buyer to call you, then take it back to the seller.`;
@@ -209,16 +210,27 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
  */
 async function quietly(send: () => Promise<unknown>) { try { await send(); } catch { /* best effort */ } }
 
+/** The shared short code's keyword with a space, or nothing (rider-texts.ts smsReplyTo). */
+const smsWord = () => { const k = smsReplyTo()?.keyword; return k ? `${k} ` : ''; };
+
+/** A call to someone who isn't the rider: the words are kept first, for when the phone is answered (call-script.ts). */
+async function callWithScript(client: any, phone: string, text: string, codeKey: string) {
+  const m = getMessaging(); // throws first when messaging isn't set up, so nothing is kept for a call never placed
+  if (!callsReady()) throw new Error('MESSAGING_NOT_CONFIGURED');
+  await keepCallScript(client, phone, text, codeKey);
+  await m.callWithMessage(phone, text);
+}
+
 /** What a couldn't-deliver reply starts with when Cleer is calling the buyer, so the chat and page can say so. */
 export const RIDER_CALLING_BUYER = 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.';
 
 /** One call to a buyer the rider can't reach, with the rider's number. Best effort: false if no call was placed. */
-async function callBuyer(client: any, s: any) {
+async function callBuyer(client: any, s: any, codeKey: string) {
   try {
     const { data: b } = await client.models.User.get({ id: s.buyerId });
     if (!b?.phoneNumber || b.isPhoneVerified === false) return false;
     const rider = String(s.riderPhone ?? '').replace(/^\+234/, '0').split('').join(' ');
-    await getMessaging().callWithMessage(b.phoneNumber, `This is Cleer. Your rider is at your address with your parcel but couldn’t reach you. Call your rider on ${rider} within the hour, or the parcel goes back to the seller.`);
+    await callWithScript(client, b.phoneNumber, `This is Cleer. Your rider is at your address with your parcel but couldn’t reach you. Call your rider on ${rider} within the hour, or the parcel goes back to the seller.`, codeKey);
     return true;
   } catch { return false; }
 }

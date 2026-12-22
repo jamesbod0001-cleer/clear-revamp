@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { messagingProvider, termiiSmsEnv } from '../../config';
+import { messagingProvider, smsReplyEnv, termiiSmsEnv } from '../../config';
 import { resolveBusinessEnv, identitySandbox, identityLiveOnTesting, idRequiredFromDayOne } from '../shared/business-env';
 
 export const riderGateway = defineFunction({
@@ -15,6 +15,9 @@ export const riderGateway = defineFunction({
     // Termii texts when it is the provider; the generic settings stay for inbound replies and voice.
     MESSAGING_PROVIDER: messagingProvider(),
     ...termiiSmsEnv(secret),
+    // Calls, USSD and SMS replies through Africa's Talking beside Termii's texts; the generic settings below are its own.
+    ...(process.env.MESSAGING_VOICE_PROVIDER === 'africastalking' ? { MESSAGING_VOICE_PROVIDER: 'africastalking' } : {}),
+    ...smsReplyEnv(),
     MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
     MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),

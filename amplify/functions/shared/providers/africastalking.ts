@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { cleerSmsBody } from '../message-branding';
 import type { Inbound, MessagingProvider } from './messaging-provider';
 
@@ -37,12 +38,14 @@ export class AfricasTalkingMessaging implements MessagingProvider {
   async callWithMessage(to: string, _tts: string) {
     if (!this.voiceNumber) throw new Error('MESSAGING_VOICE_NUMBER not set');
     // The spoken menu is served by rider-gateway when AT fetches the callback for this call.
-    await this.form(`${this.voice}/call`, { username: this.username, from: this.voiceNumber, to });
+    const r: any = await this.form(`${this.voice}/call`, { username: this.username, from: this.voiceNumber, to });
+    const st = r?.entries?.[0]?.status, err = r?.errorMessage;
+    if ((err && err !== 'None') || (st && !/queued|success/i.test(st))) throw new Error(`Call not placed: ${st ?? err}`);
   }
 
   verifyInbound(headers: Record<string, string | undefined>, _raw: string, query?: Record<string, string | undefined>) {
     const secret = process.env.MESSAGING_INBOUND_SECRET;
-    return !!secret && (query?.secret === secret || headers['x-cleer-inbound-secret'] === secret);
+    return !!secret && (same(query?.secret, secret) || same(headers['x-cleer-inbound-secret'], secret));
   }
 
   parseInbound(_ct: string, raw: string): Inbound {
@@ -69,4 +72,5 @@ export class AfricasTalkingMessaging implements MessagingProvider {
     return { statusCode: 200, headers: { 'Content-Type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${esc(text)}</Say></Response>` };
   }
 }
+const same = (a: string | undefined, b: string) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

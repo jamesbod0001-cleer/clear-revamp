@@ -1,4 +1,4 @@
-import { riderText } from '../shared/rider-texts';
+import { riderText, smsReplyTo } from '../shared/rider-texts';
 import type { LambdaFunctionURLHandler } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -12,6 +12,7 @@ import { applyRiderOp } from '../shared/rider-ops';
 import { riderChatOp, type RiderChatRequest } from '../shared/rider-chat-ops';
 import { bookFundedRiderShipment } from '../shared/rider-payments';
 import { moveOpen } from '../shared/rider-new-address';
+import { takeCallScript } from '../shared/call-script';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { getBaseUrl, resolveAccountName, tokenFromProcessEnv } from '../shared/flutterwave.client';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
@@ -102,6 +103,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
   }
 
   if (msg.channel === 'VOICE') {
+    // A call Cleer placed to a buyer: say the words kept for it (call-script.ts), once.
+    const script = !msg.text ? await takeCallScript(client, msg.phone, env.HANDOVER_CODE_KEY) : null;
+    if (script) return m.voiceSay ? m.voiceSay(script) : { statusCode: 200, body: '' };
     const target = active[0];
     const selfUrl = `https://${event.requestContext.domainName}${event.rawPath}?${event.rawQueryString}`;
     if (!target) return m.voiceSay ? m.voiceSay('There is no active Cleer delivery for this number. Goodbye.') : { statusCode: 200, body: '' };
@@ -118,14 +122,17 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
   }
 
   // SMS
+  // On a shared short code every text starts with Cleer's keyword ("CLEER PICKUP AB12CD 4821").
+  const sms = smsReplyTo(), kw = sms?.keyword ? `${sms.keyword} ` : '';
   const t = msg.text.trim().toUpperCase().split(/\s+/);
+  if (sms?.keyword && t[0] === sms.keyword) t.shift();
   let target, op, arg;
   {
     const cmd = { PICKUP: '1', ONWAY: '2', DELIVERED: '3', PROBLEM: '4', GATE: '5', FAILED: '6', AGAIN: '7', RETURNED: '8', NOADDRESS: '9' }[t[0] as string];
     target = active.find(a => a.riderRef === t[1]) ?? (!t[1] && active.length === 1 ? active[0] : undefined);
     op = cmd; arg = t.slice(2).join(' ');
   }
-  const reply = !target ? 'Cleer: no matching delivery. Check the ref in your SMS.' : !op ? `Cleer: reply PICKUP ${target.riderRef} then the seller's code, GATE ${target.riderRef} at the buyer's gate, DELIVERED ${target.riderRef} then the buyer's code, or PROBLEM ${target.riderRef} and what happened.` : await apply(target, op, arg, src);
+  const reply = !target ? 'Cleer: no matching delivery. Check the ref in your SMS.' : !op ? `Cleer: text${sms ? ` ${sms.code}` : ''} ${kw}PICKUP ${target.riderRef} then the seller's code, ${kw}GATE ${target.riderRef} at the buyer's gate, ${kw}DELIVERED ${target.riderRef} then the buyer's code, or ${kw}PROBLEM ${target.riderRef} and what happened.` : await apply(target, op, arg, src);
   if (msg.channel === 'SMS') await m.sendSms(msg.phone, reply);
   return { statusCode: 200, body: reply };
 };

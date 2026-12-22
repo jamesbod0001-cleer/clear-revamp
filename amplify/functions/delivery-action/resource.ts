@@ -1,6 +1,6 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode, practiceCourierOnLive } from '../shared/business-env';
-import { notificationFromEmail, smsEnv } from '../../config';
+import { notificationFromEmail, smsEnv, smsReplyEnv } from '../../config';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -59,7 +59,8 @@ export const deliveryAction = defineFunction({
       ...only('MESSAGING_VOICE_NUMBER', process.env.MESSAGING_VOICE_NUMBER),
       ...only('MESSAGING_SENDER_ID', process.env.MESSAGING_SENDER_ID, 'Cleer'),
       MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
-    })),
+    }), { calls: true }),
     ...only('USSD_CODE', process.env.USSD_CODE),
+    ...smsReplyEnv(),
   },
 });

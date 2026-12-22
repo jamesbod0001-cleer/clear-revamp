@@ -43,7 +43,7 @@ test('once a seller code exists, USSD asks for it instead of refusing, and the r
 
 test('an SMS or voice pickup with no code says what to do, and a key press with the code records pickup', async () => {
   db.seed('Shipment', { ...shipment(), pickupCodeHash: hashHandoverCode('4821', 'key') });
-  assert.equal(await sms('PICKUP ABC123'), 'Pickup needs the seller’s 4-digit code. Ask the seller for it, then reply PICKUP ABC123 and the code.');
+  assert.equal(await sms('PICKUP ABC123'), 'Pickup needs the seller’s 4-digit code. Ask the seller for it, then text PICKUP ABC123 and the code.');
   assert.equal(shipment().status, 'BOOKED');
   assert.match(await inbound({ dtmfDigits: '1', callerNumber: phone }), /Pickup needs the seller’s 4-digit code\. Ask the seller for it and try again\./);
   assert.match(await inbound({ dtmfDigits: '14821#', callerNumber: phone }), /Pickup recorded/);
@@ -62,8 +62,10 @@ test('a rider is texted in plain words in the seller’s chosen language, and th
     }
   } finally { console.log = log; }
   const [basic, smart] = sent.filter(t => /Cleer (job|work)/.test(t));
-  // No USSD code is configured in this deployment, so a basic phone is told the SMS replies, never a made-up code to dial.
-  assert.match(basic, /^Cleer job ([A-Z0-9]{6}): pick up a parcel from Ada\. Reply PICKUP \1 and the seller’s code · GATE \1 at the buyer’s gate · DELIVERED \1 and the buyer’s code$/);
+  // No USSD code and no reply short code in this deployment: a basic phone gets the link, never a code to dial or a
+  // reply that can't arrive (a text from the "Cleer" name can't be answered).
+  assert.match(basic, /^Cleer job [A-Z0-9]{6}: pick up a parcel from Ada\. Open: https:\/\/rider\.example\.test\//);
+  assert.doesNotMatch(basic, /Reply|PICKUP/);
   assert.doesNotMatch(basic, /Dial|\*347/);
   assert.doesNotMatch(basic, /<|dial .* or dial/i);
   assert.match(smart, /^Cleer work [A-Z0-9]{6}: collect parcel from Ada\. Open: https:\/\/rider\.example\.test\//);
@@ -134,4 +136,68 @@ test('a return by text or key press still needs seller confirmation in Cleer', a
   assert.equal(shipment().status, 'RETURNING');
   assert.match(await inbound({ dtmfDigits: '84821#', callerNumber: phone }), /Ask the seller/);
   assert.equal(shipment().status, 'RETURNING');
+});
+
+test('texts on Termii, calls, USSD and SMS replies on Africa’s Talking: the buyer hears why Cleer called', async () => {
+  const buyerPhone = '+2348030000777';
+  db.seed('User', { id: 'buyer', firstName: 'Tunde', phoneNumber: buyerPhone, isPhoneVerified: true });
+  db.seed('Shipment', { ...shipment(), status: 'OUT_FOR_DELIVERY' });
+  const keep = { ...process.env }, realFetch = globalThis.fetch;
+  Object.assign(process.env, { MESSAGING_PROVIDER: 'termii', TERMII_SMS_ENABLED: 'true', TERMII_SMS_BASE_URL: 'https://v4.api.termii.com',
+    TERMII_API_KEY: 'termii-key', MESSAGING_VOICE_PROVIDER: 'africastalking', MESSAGING_USERNAME: 'cleer', MESSAGING_API_KEY: 'at-key',
+    MESSAGING_VOICE_NUMBER: '+2347000000001', MESSAGING_INBOUND_SECRET: 's3cret', SMS_REPLY_TO: '20345 CLEER' });
+  const posts: { url: string; body: string }[] = [];
+  globalThis.fetch = (async (url: any, o: any) => {
+    posts.push({ url: String(url), body: String(o?.body) });
+    return String(url).includes('voice.africastalking.com')
+      ? Response.json({ entries: [{ phoneNumber: buyerPhone, status: 'Queued', sessionId: 'ATVId_1' }], errorMessage: 'None' })
+      : Response.json({ code: 'ok', message_id: '1' });
+  }) as typeof fetch;
+  const at = async (fields: Record<string, string>, secret = 's3cret') => {
+    const r: any = await gateway({ requestContext: { http: { method: 'POST' }, domainName: 'rider.example.test' }, rawPath: '/', rawQueryString: `secret=${secret}`,
+      queryStringParameters: { secret }, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString(), isBase64Encoded: false } as any, {} as any, () => {});
+    return { status: r.statusCode, body: String(r.body) };
+  };
+  try {
+    assert.equal((await at({ from: phone, text: 'CLEER GATE ABC123' }, 'wrong')).status, 401, 'a callback without Cleer’s secret is refused');
+    // The rider texts the short code with Cleer’s keyword first.
+    assert.match((await at({ from: phone, to: '20345', text: 'cleer gate abc123' })).body, /The buyer has been told and Cleer is calling them/);
+    const termii = posts.filter(p => p.url.includes('termii.com')), call = posts.find(p => p.url.includes('voice.africastalking.com/call'));
+    assert.ok(termii.some(p => JSON.parse(p.body).to === buyerPhone.slice(1)), 'the buyer is texted through Termii');
+    assert.ok(termii.some(p => JSON.parse(p.body).to === phone.slice(1)), 'the rider’s reply goes out through Termii');
+    assert.equal(new URLSearchParams(call!.body).get('to'), buyerPhone, 'Africa’s Talking calls the buyer');
+    // The buyer answers: Africa’s Talking asks what to say, and hears the words kept for this call, once.
+    const answered = await at({ sessionId: 'ATVId_1', isActive: '1', direction: 'Outbound', callerNumber: '+2347000000001', destinationNumber: buyerPhone });
+    assert.match(answered.body, /<Say>This is Cleer\. Your rider is at your gate with your parcel\. Please come out now, or call your rider on 0 8 0 3 5 5 5 1 2 3 4\.<\/Say>/);
+    assert.match((await at({ sessionId: 'ATVId_1', isActive: '1', direction: 'Outbound', destinationNumber: buyerPhone })).body, /no active Cleer delivery/);
+    // A call to the rider still gets the rider’s menu, and USSD answers in Africa’s Talking’s format.
+    assert.match((await at({ sessionId: 'ATVId_2', isActive: '1', direction: 'Outbound', destinationNumber: phone })).body, /<GetDigits[^>]*><Say>This is Cleer\. Delivery A B C 1 2 3\./);
+    assert.match((await at({ sessionId: 'u1', serviceCode: '*384*2536#', phoneNumber: phone, text: '' })).body, /^CON .*5\. At the gate/s);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
+    Object.assign(process.env, keep);
+  }
+});
+
+test('with Termii alone no call is promised: the rider is told to call the buyer', async () => {
+  db.seed('User', { id: 'buyer', firstName: 'Tunde', phoneNumber: '+2348030000777', isPhoneVerified: true });
+  db.seed('Shipment', { ...shipment(), status: 'OUT_FOR_DELIVERY' });
+  const keep = { ...process.env }, realFetch = globalThis.fetch;
+  Object.assign(process.env, { MESSAGING_PROVIDER: 'termii', TERMII_SMS_ENABLED: 'true', TERMII_SMS_BASE_URL: 'https://v4.api.termii.com', TERMII_API_KEY: 'termii-key', MESSAGING_INBOUND_SECRET: 's3cret' });
+  delete process.env.MESSAGING_VOICE_PROVIDER;
+  globalThis.fetch = (async () => Response.json({ code: 'ok', message_id: '1' })) as typeof fetch;
+  try {
+    const r: any = await gateway({ requestContext: { http: { method: 'POST' }, domainName: 'rider.example.test' }, rawPath: '/', rawQueryString: '', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-cleer-inbound-secret': 's3cret' },
+      body: new URLSearchParams({ sessionId: 'u', serviceCode: '*384#', phoneNumber: phone, text: '5' }).toString(), isBase64Encoded: false } as any, {} as any, () => {});
+    assert.equal(String(r.body), 'END The buyer has been told. If they don’t come out in 10 minutes, you can take it back.');
+    assert.equal(db.rows('HandoverCode').filter((x: any) => String(x.id).startsWith('call:')).length, 0, 'nothing kept for a call that can’t be placed');
+    const r2: any = await gateway({ requestContext: { http: { method: 'POST' }, domainName: 'rider.example.test' }, rawPath: '/', rawQueryString: '', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-cleer-inbound-secret': 's3cret' },
+      body: new URLSearchParams({ sessionId: 'u', serviceCode: '*384#', phoneNumber: phone, text: '6*1' }).toString(), isBase64Encoded: false } as any, {} as any, () => {});
+    assert.match(String(r2.body), /^END Wait at the gate a little longer and call the buyer\./);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
+    Object.assign(process.env, keep);
+  }
 });
