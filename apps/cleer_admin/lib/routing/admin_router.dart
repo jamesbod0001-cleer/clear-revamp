@@ -2,6 +2,7 @@ import 'package:cleer_admin/ui/pages/vendor_ai_page.dart';
 import 'package:cleer_admin/ui/pages/search_page.dart';
 import 'package:cleer_admin/ui/pages/stores_page.dart';
 import 'package:cleer_admin/ui/pages/whatsapp_sales_page.dart';
+import 'package:cleer_admin/ui/pages/whatsapp_exceptions_page.dart';
 import 'package:cleer_admin/ui/pages/notices_page.dart';
 import 'package:cleer_admin/ui/pages/pay_codes_page.dart';
 import 'package:cleer_admin/ui/pages/customers_page.dart';
@@ -38,6 +39,8 @@ class NavItem {
     '/vendor-ai' => session.role == 'SUPER_ADMIN' && session.can('team.manage'),
     '/team' => ['team.manage', 'audit.read'].any(session.can),
     '/stores' => ['customers.read', 'account.actions', 'risk.manage'].any(session.can),
+    // The case list is open to all staff; the emergency switches page only to those who manage the team.
+    '/whatsapp-exceptions' => true,
     _ => permission == null || session.can(permission!),
   };
 }
@@ -59,6 +62,7 @@ final navItems = [
   NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
   NavItem('/pay-codes', 'Pay codes', Icons.qr_code_2, 'risk.manage', group: 'Risk'),
   NavItem('/exceptions', 'Problems to fix', Icons.report_gmailerrorred, null, group: 'Risk'),
+  NavItem('/whatsapp-exceptions', '↳ WhatsApp sales cases', Icons.chat_bubble_outline, null, group: 'Risk'),
   if (const bool.fromEnvironment('CLEER_VENDOR_AI', defaultValue: false)) NavItem('/vendor-ai', 'Vendor AI', Icons.auto_awesome, 'team.manage', group: 'Admin'),
   NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage', group: 'Admin'),
   NavItem('/access', 'My access & security', Icons.admin_panel_settings_outlined, null, group: 'Admin'),
@@ -104,6 +108,10 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
               GoRoute(path: 'user/:id', builder: (_, s) => UserDetailPage(id: s.pathParameters['id']!)),
             ]),
             GoRoute(path: '/exceptions', builder: (_, __) => ExceptionsPage()),
+            GoRoute(path: '/whatsapp-exceptions', builder: (_, __) => const WhatsAppExceptionsPage(), routes: [
+              GoRoute(path: 'switches', redirect: (context, state) => ref.read(sessionProvider).value?.can('team.manage') == false ? '/whatsapp-exceptions' : null, builder: (_, __) => const EmergencySwitchesPage()),
+              GoRoute(path: ':id', builder: (_, s) => WhatsAppCasePage(id: s.pathParameters['id']!)),
+            ]),
             GoRoute(path: '/pay-codes', builder: (_, __) => const PayCodesPage()),
             GoRoute(path: '/notices', builder: (_, __) => const NoticesPage()),
             GoRoute(path: '/team', builder: (_, __) => TeamPage()),

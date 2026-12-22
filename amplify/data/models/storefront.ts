@@ -215,6 +215,9 @@ export const ListingBoost = a.model({
   amount: a.float().required(),
   startsAt: a.datetime().required(),
   endsAt: a.datetime().required(),
+  // Paused by Cleer staff (admin console › Sellers & stores): not shown as Sponsored meanwhile. No refund, no days added.
+  pausedAt: a.datetime(),
+  pausedById: a.id(),
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
   index('ownerId').sortKeys(['createdAt']).queryField('boostsByOwner'),

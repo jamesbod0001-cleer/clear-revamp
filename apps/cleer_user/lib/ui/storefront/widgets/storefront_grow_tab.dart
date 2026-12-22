@@ -1,4 +1,5 @@
 import 'package:cleer/ui/storefront/widgets/wanted_near_you_screen.dart';
+import 'package:cleer/routing/routes.dart' show GrowthHubRoute;
 import 'dart:ui' as ui;
 
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
@@ -52,6 +53,16 @@ class StoreGrowTab extends HookConsumerWidget {
     final openQuestions = ref.watch(sellerQuestionsProvider(null)).value?.where((q) => q.answer == null).length ?? 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageNote(id: 'grow', text: tr.noteGrow, icon: PhosphorIconsFill.rocketLaunch),
+      // Growth hub: drafts to approve, offers to opted-in buyers, brand profile and tagged share links.
+      KitOptionTile(
+        key: const Key('grow-growth-hub'),
+        icon: PhosphorIconsBold.chartLineUp,
+        title: tr.wgxOpenHub,
+        subtitle: tr.wgxOpenHubSub,
+        selected: false,
+        onTap: () => const GrowthHubRoute().push(context),
+      ),
+      const Gap(12),
       // All seven sections show at once, on two rows on a phone, so nothing is hidden off the edge.
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final e in [

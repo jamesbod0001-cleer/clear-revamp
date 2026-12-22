@@ -10,6 +10,7 @@ import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart'
     deferred as seller_badge;
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer/ui/trust/trust_screens.dart';
+import 'package:cleer/ui/growth/growth_hub_screen.dart' deferred as growth_hub;
 import 'package:cleer/ui/trust/score_history_screen.dart';
 import 'package:cleer/ui/trust/complaint_screen.dart';
 import 'package:cleer/ui/business/widgets/business_books_screen.dart'
@@ -419,8 +420,19 @@ class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
       // back to this page later (browser Back from the deal) does not start a second order.
       buyNow: buyLinkFresh(state.uri.queryParameters['buy']),
       bringToken: state.uri.queryParameters['b'],
+      // Growth hub: the tagged share link this visit came from (?src=ig-bio), counted per tag by the server.
+      srcTag: state.uri.queryParameters['src'],
     ),
   );
+}
+
+/// The seller's growth hub: results, brand profile, drafts, offers to opted-in buyers and tagged links.
+@TypedGoRoute<GrowthHubRoute>(path: '/growth')
+class GrowthHubRoute extends GoRouteData with $GrowthHubRoute {
+  const GrowthHubRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      DeferredScreen(load: growth_hub.loadLibrary, builder: () => growth_hub.GrowthHubScreen());
 }
 
 @TypedGoRoute<NearbyStorefrontsRoute>(path: '/nearby')
