@@ -17780,6 +17780,7 @@
   "wgxBrandIntro": "Ava uses only these facts when drafting.",
   "wgxToneLabel": "How should your shop sound?",
   "wgxToneHint": "Friendly, short, a little Pidgin",
+  "wgxToneHelp": "Saved for the replies Ava writes herself. Ready-made WhatsApp messages keep the wording WhatsApp approved.",
   "wgxLanguages": "Languages",
   "wgxShopDetails": "Name, picture and description",
   "wgxShopDetailsSub": "Change them on your shop details",

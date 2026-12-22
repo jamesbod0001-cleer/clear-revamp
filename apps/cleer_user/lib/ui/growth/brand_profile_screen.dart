@@ -73,7 +73,7 @@ class BrandProfileScreen extends HookConsumerWidget {
           key: const Key('wgx-tone'),
           controller: tone,
           maxLength: 80,
-          decoration: InputDecoration(labelText: tr.wgxToneLabel, hintText: tr.wgxToneHint),
+          decoration: InputDecoration(labelText: tr.wgxToneLabel, hintText: tr.wgxToneHint, helperText: tr.wgxToneHelp, helperMaxLines: 3),
         ),
         const Gap(8),
         KitLabel(tr.wgxLanguages),
