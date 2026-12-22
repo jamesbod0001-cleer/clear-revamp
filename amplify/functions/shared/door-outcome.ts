@@ -15,8 +15,8 @@
  *    to the buyer's bank at once. The Cleer fee follows the dispute split: it is kept, and the seller's share of it is
  *    on the whole deal.
  *  - Refusal: the seller's fault (wrong item, damaged, not as described, more than 24 hours late) gives the buyer
- *    everything back and the seller carries the delivery cost, but only through a dispute (or the seller agreeing in
- *    it). The buyer's choice (changed mind, not home after two tries, no reason) keeps the delivery fee out of the
+ *    everything back, delivery included, but only through a dispute (or the seller agreeing in it). Delivery already
+ *    paid to a rider is paid by Cleer (CEO, 21 Dec 2026; recordCleerCoveredDelivery). The buyer's choice (changed mind, not home after two tries, no reason) keeps the delivery fee out of the
  *    refund, and only when a rider or courier actually picked the parcel up.
  * Mirrored for the app in packages/cleer_core/lib/config/cleer_rules.dart (CleerRules.refusal*).
  */
@@ -42,6 +42,53 @@ export const REFUSAL_LABELS: Record<RefusalReason, string> = {
 
 export const isSellerFault =(r: unknown): r is typeof SELLER_FAULT_REFUSALS[number] => (SELLER_FAULT_REFUSALS as readonly unknown[]).includes(r);
 export const isBuyerChoice = (r: unknown): r is typeof BUYER_CHOICE_REFUSALS[number] => (BUYER_CHOICE_REFUSALS as readonly unknown[]).includes(r);
+
+// ---------- seller-fault refusal: Cleer pays the delivery ----------
+// CEO, 21 Dec 2026: when a parcel refused for the seller's fault ends in a refund, the buyer gets the delivery back too.
+// Money already paid to a rider can't be taken back, and nothing is ever billed to a seller's later payouts, so Cleer
+// pays it. Each one is written down as a written-off FeeRecovery (DOOR-<deal>) so staff see the cost per seller, and a
+// seller who reaches SELLER_FAULT_FLAG_AFTER of them is sent to staff for review.
+
+/** The seller-fault reason a refused parcel left on the deal (its release hold, put back when the dispute closes). */
+export function sellerFaultRefusalOf(a: any): typeof SELLER_FAULT_REFUSALS[number] | null {
+  const m = /^REFUSED:([A-Z_]+)$/.exec(String(a?.autoReleaseBlockReason ?? ''));
+  return m && isSellerFault(m[1]) ? m[1] : null;
+}
+/** True when this cancelled deal is a seller-fault refusal decided for the buyer: Cleer pays the delivery spent. */
+export const cleerCoversDelivery = (a: any): boolean => a?.cancelReason === 'DISPUTE_BUYER' && sellerFaultRefusalOf(a) != null;
+/** A seller with this many refused-for-their-fault parcels is sent to staff. */
+export const SELLER_FAULT_FLAG_AFTER = 3;
+export const doorCoverId = (agreementId: string) => `DOOR-${agreementId}`;
+
+/**
+ * Writes down the delivery Cleer paid on one refused parcel, once per deal, and flags the seller on the third. Never
+ * throws: the buyer's refund has already gone out and must not be retried for a bookkeeping failure.
+ */
+export async function recordCleerCoveredDelivery(client: any, a: any, sellerId: string | null | undefined, amount: number, now = new Date().toISOString()): Promise<{ recorded: boolean; count: number; flagged: boolean }> {
+  const reason = sellerFaultRefusalOf(a);
+  if (!sellerId || !reason || !(amount > 0)) return { recorded: false, count: 0, flagged: false };
+  const made = await client.models.FeeRecovery.create({ id: doorCoverId(a.id), sellerId, agreementId: a.id, amount: Math.round(amount * 100) / 100,
+    reason: `DOOR_SELLER_FAULT:${reason}`, status: 'WAIVED', waivedById: 'SYSTEM:CLEER_COVERS_DELIVERY', sellerIds: [sellerId], createdAt: now });
+  // A fixed id: a second run for the same deal is refused here, and the seller is not counted twice.
+  if (made.errors?.length || !made.data) return { recorded: false, count: 0, flagged: false };
+  const all: any[] = [];
+  let nextToken: string | null | undefined;
+  do {
+    const r = await client.models.FeeRecovery.feeRecoveriesBySeller({ sellerId }, { limit: 200, nextToken });
+    all.push(...(r.data ?? []));
+    nextToken = r.nextToken;
+  } while (nextToken);
+  const mine = all.filter(r => String(r.id ?? '').startsWith('DOOR-'));
+  const count = mine.length, total = Math.round(mine.reduce((s, r) => s + Number(r.amount ?? 0), 0) * 100) / 100;
+  if (count < SELLER_FAULT_FLAG_AFTER) return { recorded: true, count, flagged: false };
+  const id = `SELLER-DOOR-FAULT-${sellerId}`;
+  const summary = `Seller has had ${count} parcels refused for their fault (wrong, damaged, not as described or late). Cleer has paid ₦${total.toLocaleString('en-NG')} in delivery for them.`;
+  const suggestedAction = 'Look at the rider photos on these deals. If the refusals were fair, warn the seller or pause their shop; if the buyers were wrong, note it on the seller.';
+  const flag = await client.models.ExceptionCase.create({ id, kind: 'OTHER', severity: 'MEDIUM', status: 'OPEN', userId: sellerId, agreementId: a.id, summary, suggestedAction, createdAt: now });
+  // Already flagged once: bring the same case up to date (and open again) instead of adding another.
+  if (flag.errors?.length) await client.models.ExceptionCase.update({ id, status: 'OPEN', agreementId: a.id, summary });
+  return { recorded: true, count, flagged: true };
+}
 
 /** Whether the promised time is more than 24 hours past. No promised time on the deal: it can't be "late". */
 export function lateEnough(deliverBy: unknown, nowMs: number): boolean {

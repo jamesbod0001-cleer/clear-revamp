@@ -9,6 +9,7 @@ import { formatCurrency } from './currency.utils';
 import { loadNonDeliveryDays, pausedDeadline, dealStates, type NonDeliveryDay } from './non-delivery-days';
 import { buyerChargesOf } from './delivery-charges';
 import { RULES, refundBreakdown, refundGatewayFee, deliverySpentOf, deliveryFeeOf, itemAmountOf, type CancelReason } from './rules';
+import { cleerCoversDelivery } from './door-outcome';
 import { buyerMayDeclineDelivery } from './delivery-commit';
 import { feeShares } from './level-perks';
 import { feeBackCredited } from './promo-use';
@@ -375,7 +376,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
         } else if (a.cancelReason) {
           const tx = await successfulCharge(client, a.id);
           if (tx && refundBreakdown({ paid: o.paid, gatewayFee: refundGatewayFee(tx.gatewayFee, a.amount), reason: a.cancelReason, feeWaived: a.feeWaived,
-            adminFeeToBuyer: a.adminFeeToBuyer, adminRecover: a.adminRecoverFee, deliverySpent: deliverySpentOf(a), buyerCharges: buyerChargesOf(a), creditedBack: await feeBackCredited(client, a) }).refund <= 0) refundDue = false;
+            adminFeeToBuyer: a.adminFeeToBuyer, adminRecover: a.adminRecoverFee, deliverySpent: deliverySpentOf(a), buyerCharges: buyerChargesOf(a), creditedBack: await feeBackCredited(client, a), deliveryCoveredByCleer: cleerCoversDelivery(a) }).refund <= 0) refundDue = false;
         }
       }
       return { cancelReason: a.cancelReason, cancelledAt: a.cancelledAt, refundDue, refundChecking, refunds: refunds.map((r: any) => ({ amount: r.amount, status: r.status, feeKept: r.feeKept ?? 0, feeRefunded: !!r.feeRefunded, createdAt: r.createdAt, paidAmount: r.paidAmount })) };
