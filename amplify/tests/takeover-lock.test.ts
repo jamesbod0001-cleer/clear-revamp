@@ -4,7 +4,7 @@ import { hmac } from '../functions/shared/limits';
 import { RULES } from '../functions/shared/rules';
 import { SELFIE_MATCH_THRESHOLD } from '../functions/shared/providers/dojah';
 import {
-  callerDeviceKey, confirmItWasMe, lockAlertText, signInAlert, signInAlertText, SIGN_IN_ALERT_TARGET, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
+  callerDeviceKey, UNIDENTIFIED_DEVICE, confirmItWasMe, lockAlertText, signInAlert, signInAlertText, SIGN_IN_ALERT_TARGET, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
 } from '../functions/shared/takeover-lock';
 
 /**
@@ -115,9 +115,12 @@ test('a device is new for the first day, and a newcomer only where an older devi
   assert.equal(deviceStanding([device(OLD_PHONE, 'a', 90 * 24 * H), device(NEW_PHONE, 'b', window)], NEW_PHONE, NOW).newcomer, false);
   // Two phones both set up today: nobody was here first.
   assert.equal(deviceStanding([device(OLD_PHONE, 'a', 2 * H), device(NEW_PHONE, 'b', H)], NEW_PHONE, NOW).newcomer, false);
-  // A device the sign-in service does not list can't be judged.
-  assert.deepEqual(deviceStanding(bothPhones(), 'eu-west-1_unknown', NOW), { known: false, established: false, newcomer: false, name: null });
-  assert.equal(deviceStanding(bothPhones(), null, NOW).known, false);
+  // A device the sign-in service does not list for this account, or no device at all, counts as new where an older
+  // one exists: a stolen sign-in must never pass as the usual phone.
+  assert.deepEqual(deviceStanding(bothPhones(), 'eu-west-1_unknown', NOW), { known: false, established: false, newcomer: true, name: null });
+  assert.deepEqual(deviceStanding(bothPhones(), null, NOW), { known: false, established: false, newcomer: true, name: null });
+  // With no older device to compare against, it still isn't.
+  assert.equal(deviceStanding([device(NEW_PHONE, 'b', H)], null, NOW).newcomer, false);
 });
 
 test('Edge-ID-Takeover: a bank change from a brand-new phone is refused and the account is locked', async () => {
@@ -138,11 +141,25 @@ test('Edge-ID-Takeover: a bank change from a brand-new phone is refused and the 
   assert.equal(store.rows.size, 1);
 });
 
-test('a bank change from a phone the account has long used goes through, as does one nothing can be told about', async () => {
+test('a bank change from a device that can\'t be identified locks the account like a new phone', async () => {
+  for (const key of [null, 'eu-west-1_unlisted']) {
+    const store = new Table(), client = account(), cognito = new SignIn(bothPhones());
+    const r: any = await guardBankChange(client, 'ngozi', key, { cognito, store, source: ON, now: NOW, alert: async () => undefined });
+    assert.equal(r.allowed, false); assert.equal(r.locked, true); assert.equal(r.thisDevice, true);
+    assert.equal(store.rows.get('LOCK#ngozi').deviceKey, key ?? UNIDENTIFIED_DEVICE);
+    // Only her established phone, or her face, lifts it; the unidentified one can't.
+    await assert.rejects(confirmItWasMe(client, 'ngozi', key, { password: PASSWORD }, { cognito, store, source: ON, now: NOW, checkPassword }), /USE_KNOWN_DEVICE/);
+    // Securing the account from her usual phone works without trying to forget a device that has no key.
+    const done = await secureAccount(client, 'ngozi', OLD_PHONE, { password: PASSWORD, newPassword: 'Fresh-start-2027' }, { cognito, store, source: ON, now: NOW, checkPassword });
+    assert.equal(done.signedOut, true);
+    const forgot = cognito.did('AdminForgetDeviceCommand');
+    assert.deepEqual(forgot.map((f: any) => f.DeviceKey), key ? [key] : []);
+  }
+});
+
+test('a bank change from a phone the account has long used goes through', async () => {
   const store = new Table(), client = account();
   assert.deepEqual(await guardBankChange(client, 'ngozi', OLD_PHONE, { cognito: new SignIn(bothPhones()), store, source: ON, now: NOW }), { allowed: true });
-  assert.deepEqual(await guardBankChange(client, 'ngozi', null, { cognito: new SignIn(bothPhones()), store, source: ON, now: NOW }), { allowed: true });
-  assert.deepEqual(await guardBankChange(client, 'ngozi', 'eu-west-1_unlisted', { cognito: new SignIn(bothPhones()), store, source: ON, now: NOW }), { allowed: true });
   // A first phone, on the day the account is opened.
   assert.deepEqual(await guardBankChange(client, 'ngozi', NEW_PHONE, { cognito: new SignIn([device(NEW_PHONE, 'Tecno Spark', H)]), store, source: ON, now: NOW }), { allowed: true });
   assert.equal(store.rows.size, 0);
@@ -297,7 +314,7 @@ test('Alerts-Map: a sign-in on a new phone tells the owner once, by push and by 
   assert.equal(rows.size, 1); assert.equal(texts.length, 1);
 });
 
-test('no sign-in alert for the usual phone, a first phone, an unknown device, or with the switch off', async () => {
+test('no sign-in alert for the usual phone, a first phone, or with the switch off', async () => {
   const quiet = async (devices: any[], key: string | null, source: any = ON) => {
     const { c, rows } = withActivity();
     const r = await signInAlert(c, 'ngozi', key, { cognito: new SignIn(devices), source, now: NOW, sms: async () => { throw new Error('no text expected'); } });
@@ -305,8 +322,17 @@ test('no sign-in alert for the usual phone, a first phone, an unknown device, or
   };
   await quiet(bothPhones(), OLD_PHONE);                                        // the phone she has used for months
   await quiet([device(NEW_PHONE, 'Tecno Spark', 5 * 60_000)], NEW_PHONE);      // a brand-new account's only phone
-  await quiet(bothPhones(), null);                                             // the token names no device
   await quiet(bothPhones(), NEW_PHONE, OFF);                                   // the switch is off
+});
+
+test('a sign-in on a device that can\'t be identified alerts the owner, once a day', async () => {
+  const { c, rows } = withActivity(), texts: string[] = [];
+  const deps = (now: number) => ({ cognito: new SignIn(bothPhones()), source: ON, now, sms: async (_p: string, t: string) => { texts.push(t); } });
+  assert.deepEqual(await signInAlert(c, 'ngozi', null, deps(NOW)), { alerted: true });
+  assert.deepEqual(await signInAlert(c, 'ngozi', null, deps(NOW + H)), { alerted: false });
+  assert.deepEqual(await signInAlert(c, 'ngozi', 'eu-west-1_unlisted', deps(NOW + H)), { alerted: true });
+  assert.deepEqual(await signInAlert(c, 'ngozi', null, deps(NOW + 25 * H)), { alerted: true });
+  assert.equal(rows.size, 3); assert.equal(texts.length, 3);
 });
 
 test('a sign-in alert that fails never fails the sign-in', async () => {

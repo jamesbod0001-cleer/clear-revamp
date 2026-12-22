@@ -40,6 +40,8 @@ String getAuthErrorMessage(
             ? localizations.recoveryCodeUnavailable
             : localizations.authCodeDeliveryUnavailable,
       'OTP_LIMIT_REACHED' => tr.authOtpLimitReached,
+      'NUMBER_OWN_ACCOUNT' => tr.authNumberOwnAccount,
+      'NUMBER_IN_USE' => tr.authNumberInUse,
       'WHATSAPP_NOT_READY' => tr.authWhatsappCodeUnavailable,
       'PASSWORD_ALREADY_SET' => tr.yourPasswordMayAlreadyBeSet,
       'SIGNUP_SESSION_EXPIRED' => tr.signupSessionExpired,

@@ -33,15 +33,30 @@ DeviceFacts deviceFacts(AuthDevice device) {
 class DeviceManagementService {
   Future<DeviceInventory> load() async {
     final devices = await Amplify.Auth.fetchDevices();
-    // This device may not be known to the sign-in service by a key of its own (an older sign-in, or a browser that
-    // cleared its storage). The list must still show: only "This phone" can't be marked.
-    String? currentId;
-    try {
-      currentId = (await Amplify.Auth.fetchCurrentDevice()).id;
-    } catch (_) {
-      currentId = null;
+    // "This phone" is the device named in this sign-in's own token: the one Cleer's server sees and the alerts and
+    // account lock go by. The key Amplify keeps on the phone can be left over from another account signed in with the
+    // same number, which the sign-in service then says it can't find, so it is only asked when the token names none.
+    // The list must still show either way: only "This phone" can't be marked.
+    String? currentId = await _tokenDeviceKey();
+    if (currentId == null) {
+      try {
+        currentId = (await Amplify.Auth.fetchCurrentDevice()).id;
+      } catch (_) {
+        currentId = null;
+      }
     }
     return DeviceInventory(devices, currentId);
+  }
+
+  Future<String?> _tokenDeviceKey() async {
+    try {
+      final session = await Amplify.Auth.fetchAuthSession();
+      if (session is! CognitoAuthSession) return null;
+      final key = session.userPoolTokensResult.value.accessToken.claims.customClaims['device_key'];
+      return key is String && key.isNotEmpty ? key : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Signs that device out: its sign-in can no longer be renewed, so it stops working when its current hour runs out.

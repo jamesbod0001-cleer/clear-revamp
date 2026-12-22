@@ -12,10 +12,16 @@ import { sendTermiiVoiceOtp, voiceOtpReady } from '../shared/termii-voice';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { abroadCodesOn, codeEmail, codeMayGoToEmail } from '../shared/account-preferences';
 import { cleerFromAddress } from '../shared/message-branding';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
+import { refuseNumberMove } from '../shared/number-guard';
 
 const logger = new Logger({ serviceName: 'cognito-custom-sms' });
 const { decrypt } = buildClient(CommitmentPolicy.REQUIRE_ENCRYPT_ALLOW_DECRYPT);
 const keyring = new KmsKeyringNode({ keyIds: [process.env.KMS_KEY_ARN!] });
+const cognito = new CognitoIdentityProviderClient({});
+/** The codes that, once typed in, make this number the account's verified sign-in. */
+const PROVES_NUMBER = new Set(['CustomSMSSender_SignUp', 'CustomSMSSender_ResendCode', 'CustomSMSSender_VerifyUserAttribute',
+  'CustomSMSSender_UpdateUserAttribute', 'CustomSMSSender_AdminCreateUser']);
 
 /** Cognito's CustomSMSSender verifies phone ownership by SMS or configured WhatsApp.
  * Email verification is a separate Cognito flow; failed SMS must never fall back to email.
@@ -33,6 +39,12 @@ export const handler: Handler = async (event) => {
   const channel: string = voice ? 'VOICE' : resendTo === 'WHATSAPP' || attrs['custom:otp_channel'] === 'WHATSAPP' ? 'WHATSAPP' : 'SMS';
   const aws = process.env.OTP_DELIVERY === 'aws';
   if (!phone) throw new Error('SMS_DESTINATION_INVALID');
+  // A code that would prove this number for an account (sign-up, or adding it to a signed-in account) is never sent
+  // while another account that is in use signs in with it: confirming it would move the number off that account
+  // (shared/number-guard.ts). Sign-in and reset codes go to the account's own number and move nothing.
+  if (PROVES_NUMBER.has(event.triggerSource)) {
+    await refuseNumberMove(cognito, event.userPoolId, phone, { sub: attrs.sub, email: attrs.email });
+  }
   const whatsapp = channel === 'WHATSAPP';
   if (whatsapp && !whatsappOtpReady()) throw new Error('WHATSAPP_NOT_READY');
   if (voice && !voiceOtpReady(phone)) throw new Error('VOICE_OTP_NOT_READY');

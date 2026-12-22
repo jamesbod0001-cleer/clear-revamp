@@ -7,6 +7,7 @@ import { createActivityRecord } from './activity.utils';
 import { canonicalPhone, contactClaimId } from './contact-claims';
 import { identityOwner, isOwnDuplicate, maskPhone } from './identity-verification-flow';
 import { listAll } from './list-all';
+import { NUMBER_MOVE_TEXT, numberMoveRefusal } from './number-guard';
 
 /**
  * Phone numbers change hands, and people lose theirs.
@@ -48,13 +49,25 @@ async function row(client: any, model: string, id: string) {
  * sign-up the caller started.
  */
 export async function confirmFreshStart(input: { username?: unknown; code?: unknown }, cognito: Cognito,
-  source: Record<string, string | undefined> = process.env) {
+  source: Record<string, string | undefined> = process.env, deps: { client?: any; now?: number } = {}) {
   if (!numberRecoveryEnabled(source)) fail('NOT_AVAILABLE', 'This number is already on a Cleer account. Log in to that account instead.');
   const username = String(input?.username ?? ''), code = String(input?.code ?? '').trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(username)) fail('INVALID_REQUEST', 'Start again from the sign-up page.');
   if (!/^\d{6}$/.test(code)) fail('CODE_MISMATCH', 'Enter the 6-digit code we sent you.');
   const clientId = source.USER_POOL_CLIENT_ID ?? source.EMAIL_SIGNUP_CLIENT_ID;
-  if (!clientId) throw new Error('Sign-in configuration is unavailable');
+  const poolId = source.USER_POOL_ID ?? source.EMAIL_SIGNUP_POOL_ID ?? process.env.USER_POOL_ID;
+  if (!clientId || !poolId) throw new Error('Sign-in configuration is unavailable');
+  // The number may move only off an account nobody is using (shared/number-guard.ts). The sign-up's own details come
+  // from the sign-in service, never from the caller.
+  let pending: any;
+  try { pending = await cognito.send(new AdminGetUserCommand({ UserPoolId: poolId, Username: username })); } catch (e: any) {
+    if (e?.name === 'UserNotFoundException') fail('INVALID_REQUEST', 'Start again from the sign-up page.');
+    throw e;
+  }
+  const phone = attribute(pending, 'phone_number') ?? '';
+  const refusal = await numberMoveRefusal(cognito, poolId, phone, { sub: attribute(pending, 'sub'), email: attribute(pending, 'email') }, deps.now);
+  if (refusal) fail(`NUMBER_${refusal}`, NUMBER_MOVE_TEXT[refusal]);
+  const previous = await holderOf(cognito, poolId, phone);
   try {
     await cognito.send(new ConfirmSignUpCommand({ ClientId: clientId, Username: username, ConfirmationCode: code, ForceAliasCreation: true }));
   } catch (e: any) {
@@ -65,7 +78,24 @@ export async function confirmFreshStart(input: { username?: unknown; code?: unkn
     }
     fail('FRESH_START_FAILED', 'We couldn’t confirm this number. Ask for a new code and try again.');
   }
+  // The account the number came off is told now, on every phone still signed in to it, not only once the new holder
+  // has verified an ID. Staff see it too. A failed message never undoes the move.
+  if (previous && deps.client) await tellPreviousHolder(deps.client, previous, phone).catch(e => console.warn('FRESH_START_NOTICE_FAILED', e?.name));
   return { ok: true };
+}
+
+async function holderOf(cognito: Cognito, poolId: string, phone: string): Promise<string | null> {
+  if (!phone) return null;
+  try { return attribute(await cognito.send(new AdminGetUserCommand({ UserPoolId: poolId, Username: phone })), 'sub') ?? null; }
+  catch { return null; }
+}
+
+async function tellPreviousHolder(client: any, sub: string, phone: string) {
+  await createActivityRecord(client, sub, 'AGREEMENT', 'Your phone number was moved to a new account',
+    `${maskPhone(phone)} was just used to open a new Cleer account, so it no longer signs in to this one. Your deals and money are untouched. If this wasn’t you, contact Cleer Support now.`, sub);
+  await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'MEDIUM', status: 'OPEN', userId: sub, createdAt: new Date().toISOString(),
+    summary: 'This account’s phone number was moved to a new account by "start fresh". The account had not been used for months.',
+    suggestedAction: 'If the customer says it was not them, freeze the new account on this number and help them recover with their ID.' });
 }
 
 /** The account that signs in with this phone number now: Cognito resolves the number to whoever holds it. */

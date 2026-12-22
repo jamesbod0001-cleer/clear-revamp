@@ -28,8 +28,9 @@ import { sendCodeSms } from './otp-sms';
  *   - On the new device itself, or any other recent one, the password is not enough (whoever got in has it): only
  *     a selfie that matches the ID this account is verified with lifts the lock (proveByFace).
  *
- * The device is the one named in the caller's sign-in token (`device_key`), which the app cannot choose. Where the
- * token names none, nothing can be told about the device and nothing is locked.
+ * The device is the one named in the caller's sign-in token (`device_key`), which the app cannot choose. A device the
+ * token doesn't name, or one the sign-in service doesn't list for this account (forgotten, or never confirmed), is
+ * treated as new: that is what a stolen sign-in on another phone looks like, so it must never pass as the usual phone.
  *
  * The lock is one row beside the other security records (ACCOUNT_SECURITY_TABLE). It does not expire by itself.
  *
@@ -105,14 +106,18 @@ type Device = { DeviceKey?: string; DeviceCreateDate?: Date | string | number; D
 const createdMs = (d: Device) => +new Date(d.DeviceCreateDate as any);
 const deviceName = (d: Device | undefined) => d?.DeviceAttributes?.find(a => a.Name === 'device_name')?.Value?.slice(0, 80) || null;
 
+/** Stands in for the device key on a lock set off by a device that couldn't be identified. Never a real key. */
+export const UNIDENTIFIED_DEVICE = 'UNIDENTIFIED';
+
 /** A device counts as established once the account has used it for longer than the window. */
 export function deviceStanding(devices: Device[], deviceKey: string | null, nowMs: number, windowMs: number = RULES.security.newDeviceWindowMs) {
   const current = deviceKey ? devices.find(d => d.DeviceKey === deviceKey) : undefined;
   const old = (d: Device) => Number.isFinite(createdMs(d)) && createdMs(d) <= nowMs - windowMs;
   const established = !!current && old(current);
   // New to an account that someone else has been using: the case the lock is for. A first phone, or an account
-  // whose every device is recent, is not it.
-  const newcomer = !!current && Number.isFinite(createdMs(current)) && !established && devices.some(d => d.DeviceKey !== deviceKey && old(d));
+  // whose every device is recent, is not it. A device that can't be found among the account's own counts as new.
+  const olderElsewhere = devices.some(d => d.DeviceKey !== deviceKey && old(d));
+  const newcomer = olderElsewhere && (current ? Number.isFinite(createdMs(current)) && !established : true);
   return { known: !!current, established, newcomer, name: deviceName(current) };
 }
 
@@ -133,22 +138,21 @@ async function devicesOf(username: string, cognito: Sender, source: Source): Pro
 }
 
 /**
- * Asked by the app before a payout bank is added or replaced. `allowed: false` comes with the lock to show. A device
- * that cannot be identified, or an account with no older device, is allowed: the 24-hour wait on a new bank still
- * applies to it.
+ * Asked by the app before a payout bank is added or replaced. `allowed: false` comes with the lock to show. An
+ * account with no older device is allowed: the 24-hour wait on a new bank still applies to it. A device that can't
+ * be identified, on an account that has an older one, is locked like a new phone.
  */
 export async function guardBankChange(client: any, sub: string, deviceKey: string | null, deps: Deps) {
   const source = deps.source ?? process.env, store = deps.store ?? db, now = deps.now ?? Date.now();
   if (!takeoverLockEnabled(source) || !source.ACCOUNT_SECURITY_TABLE) return { allowed: true };
   const existing = await readLock(sub, store, source);
   if (existing) return { allowed: false, ...lockView(existing, deviceKey) };
-  if (!deviceKey) return { allowed: true };
   const username = await usernameOf(sub, deps.cognito, source);
   if (!username) return { allowed: true };
   const standing = deviceStanding(await devicesOf(username, deps.cognito, source), deviceKey, now);
   if (!standing.newcomer) return { allowed: true };
   const user = (await client.models.User.get({ id: sub })).data;
-  const lock: SecurityLock = { lockedAt: now, tried: 'CHANGE_PAYOUT_BANK', deviceKey, deviceName: standing.name, payoutHoldBefore: user?.firstPayoutHoldUntil ?? null };
+  const lock: SecurityLock = { lockedAt: now, tried: 'CHANGE_PAYOUT_BANK', deviceKey: deviceKey ?? UNIDENTIFIED_DEVICE, deviceName: standing.name, payoutHoldBefore: user?.firstPayoutHoldUntil ?? null };
   try {
     await store.send(new PutCommand({ TableName: source.ACCOUNT_SECURITY_TABLE, Item: { ...key(sub), ...lock }, ConditionExpression: 'attribute_not_exists(id)' }));
   } catch (error: any) {
@@ -183,12 +187,14 @@ export function signInAlertText(deviceName: string | null) {
 export async function signInAlert(client: any, sub: string, deviceKey: string | null, deps: Pick<Deps, 'cognito' | 'source' | 'now'> & { sms?: (phone: string, text: string) => Promise<unknown> }) {
   const source = deps.source ?? process.env, now = deps.now ?? Date.now();
   try {
-    if (!takeoverLockEnabled(source) || !deviceKey || !sub) return { alerted: false };
+    if (!takeoverLockEnabled(source) || !sub) return { alerted: false };
     const username = await usernameOf(sub, deps.cognito, source);
     if (!username) return { alerted: false };
     const standing = deviceStanding(await devicesOf(username, deps.cognito, source), deviceKey, now);
     if (!standing.newcomer) return { alerted: false };
-    const id = `signin-${createHash('sha256').update(`${sub}:${deviceKey}`).digest('hex').slice(0, 32)}`;
+    // Once per phone; a phone that can't be identified can't be told apart from the next, so once a day for those.
+    const which = deviceKey ?? `${UNIDENTIFIED_DEVICE}:${Math.floor(now / DAY_MS)}`;
+    const id = `signin-${createHash('sha256').update(`${sub}:${which}`).digest('hex').slice(0, 32)}`;
     if ((await client.models.Activity.get({ id })).data) return { alerted: false };
     const { heading, body } = signInAlertText(standing.name);
     const made = await createActivityRecord(client, sub, 'PAYMENT', heading, body, SIGN_IN_ALERT_TARGET, undefined, undefined, id);
@@ -266,10 +272,12 @@ export async function secureAccount(client: any, sub: string, deviceKey: string 
     if (error?.name === 'InvalidPasswordException') fail('WEAK_PASSWORD', WEAK_PASSWORD);
     throw error;
   }
-  try {
-    await deps.cognito.send(new AdminForgetDeviceCommand({ ...pool, DeviceKey: lock!.deviceKey }));
-  } catch (error: any) {
-    if (error?.name !== 'ResourceNotFoundException') throw error; // already gone
+  if (lock!.deviceKey !== UNIDENTIFIED_DEVICE) {
+    try {
+      await deps.cognito.send(new AdminForgetDeviceCommand({ ...pool, DeviceKey: lock!.deviceKey }));
+    } catch (error: any) {
+      if (error?.name !== 'ResourceNotFoundException') throw error; // already gone
+    }
   }
   await deps.cognito.send(new AdminUserGlobalSignOutCommand(pool));
   await lift(client, sub, lock!, store, source);
