@@ -114,7 +114,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       const ref = (target.riderRef ?? '').split('').join(' ');
       const prompt = target.status === 'RETURNING'
         ? `This is Cleer. Delivery ${ref}. Press 7 if the buyer called and you are going again. Press 8 then the seller’s 4-digit code then hash when the parcel is back with the seller.`
-        : riderText(target.riderLang, 'voice', { ref }) + (await moveOpen(client, target.id) ? ' The buyer changed the address. Press 9 if you can’t go there, and deliver to the first address.' : '');
+        : riderText(target.riderLang, 'voice', { ref: target.riderRef ?? '' }) /* riderText spaces the letters itself */ + (await moveOpen(client, target.id) ? ' The buyer changed the address. Press 9 if you can’t go there, and deliver to the first address.' : '');
       return m.voiceMenu ? m.voiceMenu(prompt, selfUrl) : { statusCode: 200, body: '' };
     }
     const res = await apply(target, msg.text[0], msg.text.slice(1).replace('#', ''), src);
