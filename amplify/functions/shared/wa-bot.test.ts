@@ -275,6 +275,8 @@ test('a hand-off no team member picked up within 2 hours stops silencing the cha
   now = at + 2 * 60 * 60 * 1000;
   assert.equal(await h.say('hello'), 'handled');
   assert.deepEqual(h.states.at(-1), ['wa_t', 'AI', USER, true]);
+  // A minute later: the same greeting inside a few seconds would count as one message (one greeting, one menu).
+  now += 60_000;
   h.thread.status = 'HUMAN'; h.thread.staffRepliedAt = new Date(now - 60_000).toISOString();
   assert.equal(await h.say('hello'), 'staff', 'a team member who replied keeps the chat');
 });
