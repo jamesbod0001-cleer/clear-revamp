@@ -170,6 +170,8 @@ if (process.env.OTP_DELIVERY === 'aws') {
 const otpLimits = new Table(otpSender.stack, 'OtpSendLimits', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.DESTROY });
 otpLimits.grantReadWriteData(otpSender);
 otpSender.addEnvironment('OTP_LIMIT_TABLE', otpLimits.tableName);
+// "Codes when abroad" (shared/account-preferences.ts): a copy of a code to the verified email of someone who asked.
+if (process.env.OTP_EMAIL_FROM) otpSender.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // The same table holds the time of a forgotten-password reset for a day (shared/password-reset-guard.ts): the
 // sign-in service writes it, and the release path reads it to decide when released money is sent.
 const resetRecorder = backend.cognitoPostConfirmation.resources.lambda as LambdaFn;
@@ -422,6 +424,8 @@ tables['Agreement'].grantReadData(backend.dispatchActivityNotification.resources
 if (notificationFromEmail()) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
 if (notificationFromEmail()) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+// Terms & policies → "Email me a copy" (growth-action policiesEmail).
+if (notificationFromEmail()) backend.growthAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 if (pushEnabled()) {
   backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
     actions: ['mobiletargeting:SendMessages'],

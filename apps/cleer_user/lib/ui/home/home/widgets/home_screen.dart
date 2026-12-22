@@ -29,6 +29,8 @@ import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/profile/account_security/widgets/new_device_screen.dart';
 import 'package:cleer/ui/security/takeover/takeover_screens.dart';
+import 'package:cleer/domain/providers/security_lock_provider.dart' show securityLockProvider;
+import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart' show AccountOnHoldBanner;
 import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -99,6 +101,7 @@ class HomeScreen extends HookConsumerWidget {
     // Nothing more can move until the account is verified: either it has used its phone-only allowance, or (where ID
     // is required before the first transaction) it never had one. The figure is the server's.
     final legacyGate = !guest && limit != null && limit.mustVerifyId;
+    final lock = guest ? null : ref.watch(securityLockProvider).value;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
@@ -141,6 +144,11 @@ class HomeScreen extends HookConsumerWidget {
       // Prototype v2 order: what needs you first, then the two actions, then the balance card.
       // Shops the buyer asked on Find a product, while any request is open.
       const ProductRequestsHomeCard(),
+      // Prototype v2: payouts are paused while the account is locked for its owner's protection.
+      if (lock?.locked == true) ...[
+        AccountOnHoldBanner(onTap: () => TakeoverScreen.open(context, lock!)),
+        const Gap(20),
+      ],
       if (legacyGate) ...[
         LegacyNinBanner(firstTime: limit.idRequired && limit.used == 0),
         const Gap(20),

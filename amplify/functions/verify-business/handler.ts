@@ -6,6 +6,7 @@ import { env } from '$amplify/env/verify-business';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { listAll } from '../shared/list-all';
+import { cleanTin } from '../shared/tin';
 import { businessNamesMatch, identityNamesMatch } from '../shared/name-match';
 import { getIdentityProvider, type IdentityProvider, type CacResult } from '../shared/providers/identity-provider';
 import { identityProviderFailure } from '../shared/identity-verification-flow';
@@ -57,6 +58,8 @@ export const handler = async (event: any) => {
   const docs: string[] = event.arguments.documentKeys ?? [];
   if (!user.identityId || !docs.length || docs.length > 5 ||
       docs.some(k => typeof k !== 'string' || !k.startsWith(`kyb/${user.identityId}/`))) fail('DOCS_REQUIRED', 'Upload your CAC certificate.');
+  // Optional Tax ID (TIN): kept for staff and receipts, never checked here.
+  const tin = cleanTin((event.arguments as any).tin);
   const existing = await listAll<any>(nextToken => client.models.BusinessVerification.businessVerificationsByUser({ userId: sub }, { nextToken }));
   if (existing.some(b => b.status === 'SUBMITTED' || b.status === 'UNDER_REVIEW')) fail('ALREADY_SUBMITTED', 'You already have a business under review.');
 
@@ -67,7 +70,7 @@ export const handler = async (event: any) => {
   const onRecord = !!cac.people?.some(p => identityNamesMatch(p.name, user.legalFirstName ?? '', user.legalLastName ?? ''));
   const saved = await client.models.BusinessVerification.create({
     userId: sub, type, number, registeredName: cac.name, registryStatus: cac.status, role,
-    documentKeys: docs, status: onRecord ? 'UNDER_REVIEW' : 'SUBMITTED', participants: [sub], createdAt: new Date().toISOString(),
+    documentKeys: docs, ...(tin ? { tin } : {}), status: onRecord ? 'UNDER_REVIEW' : 'SUBMITTED', participants: [sub], createdAt: new Date().toISOString(),
   });
   if (saved.errors?.length || !saved.data) fail('BUSINESS_SAVE_FAILED', 'We could not save your business check. Try again.');
   return saved.data;

@@ -97,6 +97,10 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 
 part 'routes.g.dart';
 
@@ -141,7 +145,14 @@ class PolicyRoute extends GoRouteData with $PolicyRoute {
   const PolicyRoute({required this.docKey});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      DeferredScreen(load: policies_page.loadLibrary, builder: () => policies_page.PolicyReaderScreen(docKey: docKey));
+      Consumer(builder: (context, ref, _) {
+        // "Ask Ava about this" needs a signed-in account (the page is also open before sign-up).
+        final signedIn = !ref.watch(guestModeProvider) && (ref.watch(authUseCaseProvider).value?.isFullyAuthenticated ?? false);
+        return DeferredScreen(load: policies_page.loadLibrary, builder: () => policies_page.PolicyReaderScreen(
+          docKey: docKey,
+          onAskAva: signedIn ? () => openAvaWith(context, policies_page.policyAskAvaQuestion(docKey)) : null,
+        ));
+      });
 }
 
 @TypedGoRoute<TrustedLinkRoute>(path: '/t/:token')
@@ -764,6 +775,7 @@ class StatementsRoute extends GoRouteData with $StatementsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => StatementsScreen(
     onOpenMonth: (m) => StatementRoute(month: m).push(context),
+    onOpenReceipt: (id, who) => ReceiptRoute(id: id, counterparty: who).push(context),
   );
 }
 
@@ -817,7 +829,10 @@ class ManageNotificationsRoute extends GoRouteData
 class TermsAndPoliciesRoute extends GoRouteData with $TermsAndPoliciesRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      DeferredScreen(load: policies_page.loadLibrary, builder: () => policies_page.PoliciesListScreen(onOpen: (k) => PolicyRoute(docKey: k).push(context))); // v6 F8
+      Consumer(builder: (context, ref, _) => DeferredScreen(load: policies_page.loadLibrary, builder: () => policies_page.PoliciesListScreen(
+        onOpen: (k) => PolicyRoute(docKey: k).push(context),
+        onEmailCopy: () => guestGuard(context, ref, () => emailPoliciesCopy(context, ref)),
+      ))); // v6 F8
 }
 
 class DataPrivacyRoute extends GoRouteData with $DataPrivacyRoute {
@@ -1003,4 +1018,21 @@ bool buyLinkFresh(String? tapped, [DateTime? now]) {
   if (at == null) return false;
   final age = (now ?? DateTime.now()).millisecondsSinceEpoch - at;
   return age >= 0 && age <= 20000;
+}
+
+
+/// Opens the Ava chat and asks [question] at once ("Ask Ava about this" on a policy).
+void openAvaWith(BuildContext context, String question) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DeferredScreen(load: support_chat.loadLibrary, builder: () => support_chat.SupportChatScreen(initialMessage: question)),
+    ));
+
+/// Terms & policies → "Email me a copy": the list of documents with their links, to the verified email.
+Future<void> emailPoliciesCopy(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final r = await runGrowth(ref.read(growthRepositoryProvider), 'policiesEmail');
+    messenger?.showSnackBar(SnackBar(content: Text(tr.pfxPoliciesEmailed('${(r as Map?)?['email'] ?? ''}'))));
+  } catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text(failureText(e))));
+  }
 }

@@ -160,12 +160,16 @@ class AmplifyV5ServiceClient {
     String number,
     String role,
     String businessName,
-    List<String> keys,
-  ) async => Map<String, dynamic>.from(
+    List<String> keys, {
+    String? tin,
+  }) async => Map<String, dynamic>.from(
     await _run(
-      r'mutation S($type: String!, $number: String!, $role: String!, $name: String!, $keys: [String]!) { submitBusinessVerification(type: $type, number: $number, role: $role, businessName: $name, documentKeys: $keys) { id type number registeredName status reviewNote } }',
+      // The optional TIN is only named when given, so a server without it still takes the form.
+      tin == null || tin.trim().isEmpty
+          ? r'mutation S($type: String!, $number: String!, $role: String!, $name: String!, $keys: [String]!) { submitBusinessVerification(type: $type, number: $number, role: $role, businessName: $name, documentKeys: $keys) { id type number registeredName status reviewNote } }'
+          : r'mutation S($type: String!, $number: String!, $role: String!, $name: String!, $keys: [String]!, $tin: String) { submitBusinessVerification(type: $type, number: $number, role: $role, businessName: $name, documentKeys: $keys, tin: $tin) { id type number registeredName status reviewNote } }',
       'submitBusinessVerification',
-      {'type': type, 'number': number, 'role': role, 'name': businessName, 'keys': keys},
+      {'type': type, 'number': number, 'role': role, 'name': businessName, 'keys': keys, if (tin != null && tin.trim().isNotEmpty) 'tin': tin.trim()},
       true,
     ),
   );

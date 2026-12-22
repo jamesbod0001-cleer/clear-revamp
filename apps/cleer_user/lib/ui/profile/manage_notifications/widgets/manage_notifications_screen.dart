@@ -29,7 +29,12 @@ class ManageNotificationsScreen extends HookConsumerWidget {
           if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.pushAllowInPhoneSettings)));
           return;
         }
-        await runGrowth(ref.read(growthRepositoryProvider), channel == 'shops' ? 'shopRemindersSet' : 'notificationSet', {if (channel != 'shops') 'channel': channel, 'enabled': enabled});
+        final event = channel.startsWith('event:') ? channel.substring(6) : null;
+        if (event != null) {
+          await runGrowth(ref.read(growthRepositoryProvider), 'notificationEventSet', {'key': event, 'enabled': enabled});
+        } else {
+          await runGrowth(ref.read(growthRepositoryProvider), channel == 'shops' ? 'shopRemindersSet' : 'notificationSet', {if (channel != 'shops') 'channel': channel, 'enabled': enabled});
+        }
         ref.invalidate(notificationSettingsProvider);
         await ref.read(notificationSettingsProvider.future);
       } catch (e) {
@@ -52,6 +57,24 @@ class ManageNotificationsScreen extends HookConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => RemindersScreen.open(context),
           ),
+          const Divider(height: 24),
+          // Prototype v2: what Cleer tells you about. Money always goes; the rest can be turned off.
+          Text(tr.pfxNotifMoneyGroup, style: Theme.of(context).textTheme.titleSmall),
+          SwitchListTile(
+            key: const ValueKey('notification-event-money'), contentPadding: EdgeInsets.zero,
+            title: Text(tr.pfxNotifMoney),
+            subtitle: Text('${tr.pfxNotifRequired} · ${tr.pfxNotifMoneySub}'),
+            value: true,
+            onChanged: null,
+          ),
+          for (final (key, title, sub) in [('delivery', tr.pfxNotifDelivery, tr.pfxNotifDeliverySub), ('chat', tr.pfxNotifChat, tr.pfxNotifChatSub), ('offers', tr.pfxNotifOffers, tr.pfxNotifOffersSub)])
+            SwitchListTile(
+              key: ValueKey('notification-event-$key'), contentPadding: EdgeInsets.zero,
+              title: Text(title),
+              subtitle: Text(sub),
+              value: s.events[key] ?? false,
+              onChanged: busy.value ? null : (value) => guestGuard(context, ref, () => save('event:$key', value)),
+            ),
           const Divider(height: 24),
           Text(tr.notificationPreferencesExplanation),
           const SizedBox(height: 16),

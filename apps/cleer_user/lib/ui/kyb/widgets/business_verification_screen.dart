@@ -38,6 +38,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
     final number = useTextEditingController();
     final businessName = useTextEditingController();
     useListenable(businessName);
+    final tin = useTextEditingController();
     final role = useState<String?>(null);
     final lookup = useState<BusinessLookup?>(null);
     final docs = useState<List<XFile>>([]);
@@ -70,7 +71,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
       try {
         final keys = <String>[];
         for (final d in docs.value) { keys.add(await ref.uploadProof(d, folder: 'kyb', scope: 'cac')); }
-        final r = (await ref.read(kycRepositoryProvider).submitBusiness(type: type.value, number: number.text, role: role.value!, businessName: businessName.text.trim(), documentKeys: keys)).getOrThrow();
+        final r = (await ref.read(kycRepositoryProvider).submitBusiness(type: type.value, number: number.text, role: role.value!, businessName: businessName.text.trim(), documentKeys: keys, tin: tin.text.trim().isEmpty ? null : tin.text.trim())).getOrThrow();
         submitted.value = r;
         step.value = 4;
       } catch (e) {
@@ -126,6 +127,11 @@ class BusinessVerificationScreen extends HookConsumerWidget {
             const Gap(16),
             TextField(controller: businessName, enabled: !busy.value,
                 decoration: InputDecoration(labelText: tr.registeredName)),
+            const Gap(16),
+            // Prototype v2: "Tax ID (TIN) · optional".
+            TextField(key: const ValueKey('kyb-tin'), controller: tin, enabled: !busy.value, keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')), LengthLimitingTextInputFormatter(14)],
+                decoration: InputDecoration(labelText: tr.pfxKybTin, hintText: '12345678-0001')),
             const Gap(16),
             Text(tr.yourRole, style: context.typo.titleSmall),
             const Gap(8),

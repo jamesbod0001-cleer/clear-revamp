@@ -9,6 +9,9 @@ import { getMessaging } from '../shared/providers/messaging-provider';
 import { sendTermiiSms, termiiSmsReady } from '../shared/termii-sms';
 import { requireOtpAllowance } from '../shared/otp-send-limits';
 import { sendTermiiVoiceOtp, voiceOtpReady } from '../shared/termii-voice';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { abroadCodesOn, codeEmail, codeMayGoToEmail } from '../shared/account-preferences';
+import { cleerFromAddress } from '../shared/message-branding';
 
 const logger = new Logger({ serviceName: 'cognito-custom-sms' });
 const { decrypt } = buildClient(CommitmentPolicy.REQUIRE_ENCRYPT_ALLOW_DECRYPT);
@@ -43,7 +46,11 @@ export const handler: Handler = async (event) => {
 
   const { plaintext } = await decrypt(keyring, Buffer.from(event.request.code, 'base64'));
   const code = plaintext.toString('utf8');
-  const purpose = event.triggerSource === 'CustomSMSSender_ForgotPassword' ? 'reset your password' : 'verify your number';
+  const purpose = event.triggerSource === 'CustomSMSSender_ForgotPassword' ? 'reset your password'
+    : event.request.clientMetadata?.purpose === 'PASSWORD_CHANGE' ? 'confirm your password change' : 'verify your number';
+  // "Codes when abroad": a copy to the verified email as well, for the person who turned it on. Sent beside the text,
+  // never instead of it, and never for a code that proves a number (account-preferences.ts). A failed copy is logged.
+  await copyToEmail(event, attrs, code, purpose);
 
   if (whatsapp) { await sendWhatsAppOtp(phone, code); return event; }
   if (voice) {
@@ -66,6 +73,19 @@ export const handler: Handler = async (event) => {
   }
   return event;
 };
+
+async function copyToEmail(event: any, attrs: Record<string, string | undefined>, code: string, purpose: string) {
+  const from = process.env.OTP_EMAIL_FROM;
+  if (!from || !codeMayGoToEmail(event.triggerSource, attrs)) return;
+  try {
+    if (!(await abroadCodesOn(attrs.sub!))) return;
+    const mail = codeEmail(code, purpose);
+    await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: cleerFromAddress(from), Destination: { ToAddresses: [attrs.email!] },
+      Content: { Simple: { Subject: { Data: mail.subject, Charset: 'UTF-8' }, Body: { Text: { Data: mail.text, Charset: 'UTF-8' } } } } }));
+  } catch (e: any) {
+    logger.warn('Code email copy failed', { reason: String(e?.name ?? e?.message ?? e).slice(0, 60) });
+  }
+}
 
 async function sendWithAws(phone: string, text: string) {
   // Nigerian numbers go through Termii, which costs a fraction of AWS's rate there. If Termii fails, AWS still

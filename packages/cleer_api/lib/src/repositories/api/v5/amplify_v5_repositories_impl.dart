@@ -43,8 +43,8 @@ class AmplifyKycRepository with AmplifyApiRepositoryMixin implements KycReposito
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number}) =>
       performDataOperation(operation: () async => BusinessLookup.fromJson(await _c.lookupBusiness(type, number)), operationName: 'LookupBusiness', timeoutDuration: const Duration(seconds: 25));
   @override
-  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys}) =>
-      performDataOperation(operation: () async => BusinessVerificationInfo.fromJson(await _c.submitBusiness(type, number, role, businessName, documentKeys)), operationName: 'SubmitBusiness', timeoutDuration: const Duration(seconds: 40));
+  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys, String? tin}) =>
+      performDataOperation(operation: () async => BusinessVerificationInfo.fromJson(await _c.submitBusiness(type, number, role, businessName, documentKeys, tin: tin)), operationName: 'SubmitBusiness', timeoutDuration: const Duration(seconds: 40));
   @override
   Future<ResultDart<List<BusinessVerificationInfo>, DataFailure>> myBusinessVerifications(String userId) => performDataOperation(
       operation: () async => (await _c.businessVerificationsByUser(userId)).map(BusinessVerificationInfo.fromJson).toList(), operationName: 'MyBusinessVerifications');
