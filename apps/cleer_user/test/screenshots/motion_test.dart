@@ -1,6 +1,7 @@
 // Films the shared motion parts frame by frame (25 a second) so the morph can be watched without a phone:
 // the frames land in build/shots as motion_<scene>_<nnn>.png, and the Screens job saves them with the other pictures.
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
