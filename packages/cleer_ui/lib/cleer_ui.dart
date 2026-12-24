@@ -24,3 +24,9 @@ export 'widgets/on_mint.dart';
 export 'widgets/on_navy.dart';
 
 // Add any other widgets you want the app to see
+export 'themes/tokens/cleer_motion.dart';
+export 'widgets/motion/cleer_morph_painter.dart' show CleerBadgeMark;
+export 'widgets/motion/cleer_morph.dart';
+export 'widgets/motion/cleer_badge.dart';
+export 'widgets/motion/cleer_loader.dart';
+export 'widgets/motion/cleer_motion_gallery.dart';
