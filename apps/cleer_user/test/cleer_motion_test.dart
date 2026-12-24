@@ -7,6 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// A controller is done on the first frame after its time is up, so a pump of the exact duration is followed by one
+// more millisecond wherever a test waits for what comes next.
+const _next = Duration(milliseconds: 1);
+
 Widget _app(Widget child, {bool lessMotion = false}) => MaterialApp(
   localizationsDelegates: UiLocalizations.localizationsDelegates,
   supportedLocales: UiLocalizations.supportedLocales,
@@ -67,9 +71,11 @@ void main() {
     expect(p.form.value, closeTo(0.5, 0.01));
     await tester.pump(const Duration(milliseconds: 450));
     expect(p.form.value, 1);
-    await tester.pump();
+    await tester.pump(_next);
+    await tester.pump(_next);
+    final start = p.turn.value;
     await tester.pump(const Duration(milliseconds: 400));
-    expect(p.turn.value, closeTo(0.25, 0.02));
+    expect((p.turn.value - start) % 1, closeTo(0.25, 0.01));
     // However long the wait, the badge and the tick stay away until the state says done.
     await tester.pump(const Duration(seconds: 5));
     expect(p.merge.value, 0);
@@ -82,11 +88,12 @@ void main() {
     await tester.pumpWidget(at(CleerMorphState.idle));
     await tester.pumpWidget(at(CleerMorphState.checking));
     await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump();
+    await tester.pump(_next);
+    await tester.pump(_next);
     await tester.pump(const Duration(milliseconds: 7200));
     final p = _painter(tester);
-    // 8.1 s in: the slow turn has just begun again from the top.
-    await tester.pump();
+    // 8.1 s in: the ring is turning at the slow speed, from where it was.
+    await tester.pump(_next);
     final before = p.turn.value;
     await tester.pump(const Duration(milliseconds: 800));
     // 800 ms is a quarter of the slow 3.2 s turn, where it was half of the 1.6 s one.
@@ -99,7 +106,7 @@ void main() {
     Widget at(CleerMorphState s) => _app(CleerMorph(state: s));
     await tester.pumpWidget(at(CleerMorphState.checking));
     await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump();
+    await tester.pump(_next);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpWidget(at(CleerMorphState.done));
     final p = _painter(tester);
@@ -107,10 +114,12 @@ void main() {
     expect(p.merge.value, greaterThan(0));
     expect(p.mark.value, 0, reason: 'the tick waits for the badge');
     await tester.pump(const Duration(milliseconds: 225));
-    await tester.pump();
     expect(p.merge.value, closeTo(1, 0.001));
+    expect(p.mark.value, 0);
+    await tester.pump(_next);
+    await tester.pump(_next);
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.pump();
+    await tester.pump(_next);
     expect(p.mark.value, 1);
     expect(find.bySemanticsLabel('Done'), findsOneWidget);
     // It plays once: more time changes nothing.
@@ -143,7 +152,7 @@ void main() {
     await tester.pumpWidget(at(CleerMorphState.idle));
     await tester.pumpWidget(at(CleerMorphState.checking));
     await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump();
+    await tester.pump(_next);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpWidget(at(CleerMorphState.failed));
     final p = _painter(tester);
@@ -151,8 +160,8 @@ void main() {
     expect(p.form.value, closeTo(0.5, 0.01));
     expect(settled, 0);
     await tester.pump(const Duration(milliseconds: 450));
-    await tester.pump();
     expect(p.form.value, 0);
+    await tester.pump(_next);
     expect(p.merge.value, 0, reason: 'a failure never shows the badge');
     expect(settled, 1);
     expect(field.text, '123', reason: 'what was typed is kept');
@@ -174,7 +183,7 @@ void main() {
     expect(taps, 0);
     await tester.pumpWidget(at(CleerMorphState.failed));
     await tester.pump(const Duration(milliseconds: 900));
-    await tester.pump();
+    await tester.pump(_next);
     await tester.tap(find.text('tap'));
     expect(taps, 1);
   });
@@ -186,12 +195,14 @@ void main() {
     await tester.pumpWidget(at(CleerMorphState.checking));
     expect(find.byKey(const ValueKey('cleer-morph-ring')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 150));
-    await tester.pump();
+    await tester.pump(_next);
+    await tester.pump(_next);
     expect(tester.hasRunningAnimations, isFalse, reason: 'the ring stands still');
     await tester.pumpWidget(at(CleerMorphState.done));
     expect(find.byKey(const ValueKey('cleer-morph-badge')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 150));
-    await tester.pump();
+    await tester.pump(_next);
+    await tester.pump(_next);
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.bySemanticsLabel('Done'), findsOneWidget);
   });
@@ -227,7 +238,7 @@ void main() {
     await tester.pumpWidget(_app(const CleerBadge(key: ValueKey('pop'), pop: true, semanticLabel: 'Paid')));
     expect(tester.hasRunningAnimations, isTrue);
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.pump();
+    await tester.pump(_next);
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.bySemanticsLabel('Paid'), findsOneWidget);
   });

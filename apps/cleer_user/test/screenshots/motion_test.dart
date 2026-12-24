@@ -21,38 +21,40 @@ class _Stage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CleerMorph(
-            state: state,
-            origin: boxes ? CleerMorphOrigin.boxes : CleerMorphOrigin.centre,
-            boxSize: _boxSize,
-            mark: mark,
-            size: 72,
-            child: boxes
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: [
-                      for (final d in '482915'.split(''))
-                        Container(
-                          width: _boxSize.width,
-                          height: _boxSize.height,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AppColors.outline, width: 1.5),
-                            borderRadius: BorderRadius.circular(10),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CleerMorph(
+              state: state,
+              origin: boxes ? CleerMorphOrigin.boxes : CleerMorphOrigin.centre,
+              boxSize: _boxSize,
+              mark: mark,
+              size: 72,
+              child: boxes
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        for (final d in '482915'.split(''))
+                          Container(
+                            width: _boxSize.width,
+                            height: _boxSize.height,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: AppColors.outline, width: 1.5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(d, style: Theme.of(context).textTheme.titleLarge),
                           ),
-                          child: Text(d, style: Theme.of(context).textTheme.titleLarge),
-                        ),
-                    ],
-                  )
-                : const SizedBox.square(dimension: 72),
-          ),
-          const SizedBox(height: 28),
-          Text(caption, style: Theme.of(context).textTheme.bodyMedium),
-        ],
+                      ],
+                    )
+                  : const SizedBox.square(dimension: 72),
+            ),
+            const SizedBox(height: 28),
+            Text(caption, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ),
       ),
     );
   }
