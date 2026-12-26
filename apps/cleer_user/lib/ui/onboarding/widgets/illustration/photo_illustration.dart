@@ -37,11 +37,17 @@ class PhotoIllustration extends StatelessWidget {
     // hard edge anywhere. The mask is rasterised once and then only moved, inside the repaint boundary below.
     final blended = ShaderMask(
       blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => const RadialGradient(
+      shaderCallback: (bounds) => RadialGradient(
         radius: 0.5,
-        colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x73FFFFFF), Color(0x00FFFFFF)],
-        stops: <double>[0, 0.5, 0.8, 1],
-        transform: _Widen(1.36),
+        // Only the mask's opacity matters: solid in the middle, nothing at the edge.
+        colors: <Color>[
+          AppColors.white,
+          AppColors.white,
+          AppColors.white.withValues(alpha: 0.45),
+          AppColors.white.withValues(alpha: 0),
+        ],
+        stops: const <double>[0, 0.5, 0.8, 1],
+        transform: const _Widen(1.36),
       ).createShader(bounds),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
