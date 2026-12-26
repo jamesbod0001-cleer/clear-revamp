@@ -42,11 +42,11 @@ class OnboardingCarousel extends HookWidget {
       return timer.cancel;
     }, []);
 
-    // Slides 1 and 3 are photographs of real people with a small drawn badge; slide 2 is drawn. Each runs only while
-    // its slide is the one on screen.
+    // Slides 1 and 3 are photographs of real people that melt into the page, edge to edge, with a small drawn badge;
+    // slide 2 is drawn. Each runs only while its slide is the one on screen.
     Widget photoArt(int index, AssetGenImage photo, List<IllustrationLayer> badge) => ConstrainedBox(
       key: Key('onboarding-art-${index + 1}'),
-      constraints: const BoxConstraints(maxWidth: 330),
+      constraints: const BoxConstraints(maxWidth: 460),
       child: AspectRatio(
         aspectRatio: 4 / 3,
         child: IllustrationPlayer(
@@ -144,44 +144,55 @@ class OnboardingCarousel extends HookWidget {
                 onPageChanged: (index) => currentPage.value = index,
                 itemBuilder: (context, index) {
                   final (first, second, body, image) = slides[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
-                    child: Column(
-                      children: [
-                        Gap(Dimens.spacing.sp16),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            first,
-                            textAlign: TextAlign.center,
-                            style: titleStyle.copyWith(color: AppColors.onHero),
-                          ),
-                        ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            second,
-                            textAlign: TextAlign.center,
-                            style: titleStyle.copyWith(color: AppColors.primary),
-                          ),
-                        ),
-                        const Gap(14),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 310),
-                          child: Text(
-                            body,
-                            textAlign: TextAlign.center,
-                            style: context.typo.bodyLarge.copyWith(
-                              fontSize: 15,
-                              height: 1.5,
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.onHeroSoft,
+                  // The words keep their side margins; a photograph runs the full width of the page.
+                  final photo = index != 1;
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: Column(
+                          children: [
+                            Gap(Dimens.spacing.sp16),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                first,
+                                textAlign: TextAlign.center,
+                                style: titleStyle.copyWith(color: AppColors.onHero),
+                              ),
                             ),
-                          ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                second,
+                                textAlign: TextAlign.center,
+                                style: titleStyle.copyWith(color: AppColors.primary),
+                              ),
+                            ),
+                            const Gap(14),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 310),
+                              child: Text(
+                                body,
+                                textAlign: TextAlign.center,
+                                style: context.typo.bodyLarge.copyWith(
+                                  fontSize: 15,
+                                  height: 1.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.onHeroSoft,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        Expanded(child: Center(child: image)),
-                      ],
-                    ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: photo ? 0 : 28),
+                          child: Center(child: image),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),

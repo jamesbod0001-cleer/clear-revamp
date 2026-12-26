@@ -5,8 +5,8 @@ import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.da
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/widgets.dart';
 
-/// A welcome picture made from a photograph: real people, in a rounded frame, with a small drawn Cleer badge on its
-/// corner.
+/// A welcome picture made from a photograph: real people, melting into the page with no frame, a touch of Cleer's
+/// navy over it so it sits in the page's colours, and a small drawn Cleer badge.
 ///
 /// It runs on the same two clocks as the drawn illustrations. As [progress] goes from 0 to 1 the photograph pops in
 /// with a slight overshoot and settles from a little too close to its true size, and then the badge arrives and
@@ -25,19 +25,29 @@ class PhotoIllustration extends StatelessWidget {
   /// The photograph, filling its frame (BoxFit.cover).
   final Widget photo;
 
-  /// The drawn badge on the bottom right corner. It plays over the last 55% of the story.
+  /// The drawn badge near the bottom right. It plays over the last 55% of the story.
   final List<IllustrationLayer> badge;
 
   final Animation<double> progress;
   final Animation<double> drift;
 
-  static const double _corner = 28;
-
   @override
   Widget build(BuildContext context) {
-    final framed = ClipRRect(
-      borderRadius: BorderRadius.circular(_corner),
-      child: _Settle(progress: progress, child: photo),
+    // The photograph fades to nothing towards its edges, so the page's own gradient shows through and there is no
+    // hard edge anywhere. The mask is rasterised once and then only moved, inside the repaint boundary below.
+    final blended = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const RadialGradient(
+        radius: 0.62,
+        colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x73FFFFFF), Color(0x00FFFFFF)],
+        stops: <double>[0, 0.58, 0.82, 1],
+        transform: _Widen(1.3),
+      ).createShader(bounds),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(color: AppColors.secondary.withValues(alpha: 0.22)),
+        child: _Settle(progress: progress, child: photo),
+      ),
     );
     return ExcludeSemantics(
       child: RepaintBoundary(
@@ -54,23 +64,14 @@ class PhotoIllustration extends StatelessWidget {
           },
           child: LayoutBuilder(
             builder: (context, box) {
-              final badgeSide = math.min(box.maxWidth, box.maxHeight) * 0.34;
+              final badgeSide = math.min(box.maxWidth, box.maxHeight) * 0.3;
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      position: DecorationPosition.foreground,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(_corner),
-                        border: Border.all(color: AppColors.onHeroFaint, width: 1.5),
-                      ),
-                      child: framed,
-                    ),
-                  ),
+                  Positioned.fill(child: ClipRect(child: blended)),
                   Positioned(
-                    right: -badgeSide * 0.12,
-                    bottom: -badgeSide * 0.16,
+                    right: box.maxWidth * 0.1,
+                    bottom: 0,
                     width: badgeSide,
                     height: badgeSide,
                     child: LayeredIllustration(layers: badge, progress: progress),
@@ -82,6 +83,21 @@ class PhotoIllustration extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Stretches the round fade sideways, so it follows the photograph's wide shape.
+class _Widen extends GradientTransform {
+  const _Widen(this.by);
+  final double by;
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    final cx = bounds.center.dx;
+    // x' = by * (x - cx) + cx
+    return Matrix4.identity()
+      ..setEntry(0, 0, by)
+      ..setEntry(0, 3, cx * (1 - by));
   }
 }
 
