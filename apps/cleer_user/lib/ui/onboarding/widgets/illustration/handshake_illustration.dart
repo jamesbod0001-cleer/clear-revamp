@@ -13,6 +13,7 @@ const List<IllustrationLayer> handshakeLayers = <IllustrationLayer>[
   IllustrationLayer(name: 'sparkles', paint: _sparkles),
 ];
 
+const _size = 1.45;
 const _slideEnd = 0.46;
 const _shakeFrom = 0.50, _shakeTo = 0.86;
 const _sparklesFrom = 0.58, _sparkleGap = 0.07, _sparkleTime = 0.22;
@@ -23,8 +24,9 @@ void _hand(Canvas canvas, IllustrationFrame f, {required bool mirrored, required
   // One shake: up, down and back to rest, the two hands moving as one.
   final shake = math.sin(2 * math.pi * f.span(_shakeFrom, _shakeTo, Curves.easeInOut));
   canvas
-    ..translate(150, 150 - 12 * shake)
-    ..scale(mirrored ? -1 : 1, 1)
+    ..translate(150, 158 - 14 * shake)
+    // Bold and large: the clasp fills the middle of the picture and the sleeves run off its sides.
+    ..scale(mirrored ? -_size : _size, _size)
     ..translate((slide - 1) * 200, 0)
     ..rotate(-0.14 + 0.03 * shake);
   final paint = Paint()..color = sleeve;
@@ -46,8 +48,8 @@ void _hand(Canvas canvas, IllustrationFrame f, {required bool mirrored, required
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..color = AppColors.blue700.withValues(alpha: 0.55);
-    for (final y in <double>[-9, 1, 11]) {
-      canvas.drawLine(Offset(-2, y), Offset(17, y), groove);
+    for (final y in <double>[-10, 0, 10]) {
+      canvas.drawLine(Offset(-6, y), Offset(18, y), groove);
     }
   }
 }
@@ -59,8 +61,8 @@ void _rightHand(Canvas canvas, IllustrationFrame f) =>
     _hand(canvas, f, mirrored: true, hand: AppColors.primaryBlue, sleeve: AppColors.blue200, inFront: true);
 
 void _sparkles(Canvas canvas, IllustrationFrame f) {
-  const at = <Offset>[Offset(150, 76), Offset(96, 96), Offset(206, 100), Offset(180, 58)];
-  const size = <double>[13, 8, 9, 6];
+  const at = <Offset>[Offset(150, 62), Offset(84, 88), Offset(218, 92), Offset(190, 40)];
+  const size = <double>[17, 10, 11, 8];
   const colour = <Color>[AppColors.amberBright, AppColors.onHero, AppColors.primary, AppColors.onHero];
   for (var i = 0; i < at.length; i++) {
     final from = _sparklesFrom + i * _sparkleGap;
