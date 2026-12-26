@@ -10,6 +10,13 @@ import 'signup_test.dart' show signedOutOverrides;
 
 void main() {
   testWidgets('the three welcome slides: safe, parcel with shield and tick, handshake', (tester) async {
+    // Any framework error is printed in full where it happens, so a failure says what and where.
+    final reportError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      debugPrint('ONBOARDING ART ERROR: ${details.exceptionAsString()}\n${details.context}\n${details.stack}');
+      reportError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = reportError);
     await pumpScreen(tester, const OnboardingScreen(), overrides: signedOutOverrides, settled: false);
     // The photographs are decoded before the first frame, as they are from the app's bundle on a phone.
     await tester.runAsync(() async {
