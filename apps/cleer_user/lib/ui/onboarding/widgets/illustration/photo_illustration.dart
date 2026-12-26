@@ -38,10 +38,10 @@ class PhotoIllustration extends StatelessWidget {
     final blended = ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (bounds) => const RadialGradient(
-        radius: 0.62,
+        radius: 0.5,
         colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x73FFFFFF), Color(0x00FFFFFF)],
-        stops: <double>[0, 0.58, 0.82, 1],
-        transform: _Widen(1.3),
+        stops: <double>[0, 0.5, 0.8, 1],
+        transform: _Widen(1.36),
       ).createShader(bounds),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
@@ -70,8 +70,8 @@ class PhotoIllustration extends StatelessWidget {
                 children: [
                   Positioned.fill(child: ClipRect(child: blended)),
                   Positioned(
-                    right: box.maxWidth * 0.1,
-                    bottom: 0,
+                    right: box.maxWidth * 0.13,
+                    bottom: box.maxHeight * 0.05,
                     width: badgeSide,
                     height: badgeSide,
                     child: LayeredIllustration(layers: badge, progress: progress),
