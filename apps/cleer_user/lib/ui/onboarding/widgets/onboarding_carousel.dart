@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/handshake_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/parcel_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/safe_illustration.dart';
-import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -42,33 +43,19 @@ class OnboardingCarousel extends HookWidget {
       return timer.cancel;
     }, []);
 
-    // Slide 1 is drawn and animated in code. It runs only while its slide is the one on screen.
+    // Each slide's picture is drawn and animated in code. It runs only while its slide is the one on screen.
+    Widget art(int index, List<IllustrationLayer> layers) => ConstrainedBox(
+      key: Key('onboarding-art-${index + 1}'),
+      constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: AnimatedIllustration(layers: layers, active: currentPage.value == index),
+      ),
+    );
     final slides = <(String, String, String, Widget)>[
-      (
-        l10n.onboardingTitle1a,
-        l10n.onboardingTitle1b,
-        l10n.onboardingBody1,
-        ConstrainedBox(
-          key: const Key('onboarding-art-1'),
-          constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: AnimatedIllustration(layers: safeLayers, active: currentPage.value == 0),
-          ),
-        ),
-      ),
-      (
-        l10n.onboardingTitle2a,
-        l10n.onboardingTitle2b,
-        l10n.onboardingBody2,
-        ui_assets.Assets.images.shield.image(width: 180),
-      ),
-      (
-        l10n.onboardingTitle3a,
-        l10n.onboardingTitle3b,
-        l10n.onboardingBody3,
-        ui_assets.Assets.images.handshake.image(width: 280),
-      ),
+      (l10n.onboardingTitle1a, l10n.onboardingTitle1b, l10n.onboardingBody1, art(0, safeLayers)),
+      (l10n.onboardingTitle2a, l10n.onboardingTitle2b, l10n.onboardingBody2, art(1, parcelLayers)),
+      (l10n.onboardingTitle3a, l10n.onboardingTitle3b, l10n.onboardingBody3, art(2, handshakeLayers)),
     ];
     final titleStyle = context.typo.displayMedium.copyWith(fontSize: 40, height: 1.15, letterSpacing: -0.8);
 

@@ -1,6 +1,8 @@
 // The layered illustration behind the welcome slides. Fixed pumps only: the gentle float never ends, so
 // pumpAndSettle would not return.
+import 'package:cleer/ui/onboarding/widgets/illustration/handshake_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/parcel_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/safe_illustration.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -33,18 +35,25 @@ void main() {
     expect(safeLayers.where((l) => !l.floats).map((l) => l.name), ['shadow']);
   });
 
+  test('slides 2 and 3 are built from layers too', () {
+    expect(parcelLayers.map((l) => l.name), ['shadow', 'box inside', 'shield', 'box', 'flaps', 'tick']);
+    expect(handshakeLayers.map((l) => l.name), ['left hand', 'right hand', 'sparkles']);
+  });
+
   testWidgets('every layer paints at every point of the story, at any size', (tester) async {
     final progress = ValueNotifier<double>(0);
     addTearDown(progress.dispose);
     final animation = _Value(progress);
-    for (final side in <double>[40, 180, 300]) {
-      await tester.pumpWidget(
-        _host(Center(child: SizedBox.square(dimension: side, child: LayeredIllustration(layers: safeLayers, progress: animation)))),
-      );
-      for (var p = 0.0; p <= 1.0001; p += 0.02) {
-        progress.value = p;
-        await tester.pump();
-        expect(tester.takeException(), isNull, reason: 'progress $p at $side px');
+    for (final layers in [safeLayers, parcelLayers, handshakeLayers]) {
+      for (final side in <double>[40, 180, 300]) {
+        await tester.pumpWidget(
+          _host(Center(child: SizedBox.square(dimension: side, child: LayeredIllustration(layers: layers, progress: animation)))),
+        );
+        for (var p = 0.0; p <= 1.0001; p += 0.02) {
+          progress.value = p;
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${layers.first.name}: progress $p at $side px');
+        }
       }
     }
   });
