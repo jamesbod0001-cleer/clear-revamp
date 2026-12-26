@@ -3,10 +3,9 @@ import 'dart:async';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer/ui/onboarding/widgets/illustration/handshake_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/parcel_illustration.dart';
-import 'package:cleer/ui/onboarding/widgets/illustration/safe_illustration.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/photo_illustration.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -43,8 +42,25 @@ class OnboardingCarousel extends HookWidget {
       return timer.cancel;
     }, []);
 
-    // Each slide's picture is drawn and animated in code. It runs only while its slide is the one on screen.
-    Widget art(int index, List<IllustrationLayer> layers) => ConstrainedBox(
+    // Slides 1 and 3 are photographs of real people with a small drawn badge; slide 2 is drawn. Each runs only while
+    // its slide is the one on screen.
+    Widget photoArt(int index, AssetGenImage photo, List<IllustrationLayer> badge) => ConstrainedBox(
+      key: Key('onboarding-art-${index + 1}'),
+      constraints: const BoxConstraints(maxWidth: 330),
+      child: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: IllustrationPlayer(
+          active: currentPage.value == index,
+          builder: (context, progress, drift) => PhotoIllustration(
+            photo: photo.image(fit: BoxFit.cover, excludeFromSemantics: true),
+            badge: badge,
+            progress: progress,
+            drift: drift,
+          ),
+        ),
+      ),
+    );
+    Widget drawnArt(int index, List<IllustrationLayer> layers) => ConstrainedBox(
       key: Key('onboarding-art-${index + 1}'),
       constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
       child: AspectRatio(
@@ -53,9 +69,19 @@ class OnboardingCarousel extends HookWidget {
       ),
     );
     final slides = <(String, String, String, Widget)>[
-      (l10n.onboardingTitle1a, l10n.onboardingTitle1b, l10n.onboardingBody1, art(0, safeLayers)),
-      (l10n.onboardingTitle2a, l10n.onboardingTitle2b, l10n.onboardingBody2, art(1, parcelLayers)),
-      (l10n.onboardingTitle3a, l10n.onboardingTitle3b, l10n.onboardingBody3, art(2, handshakeLayers)),
+      (
+        l10n.onboardingTitle1a,
+        l10n.onboardingTitle1b,
+        l10n.onboardingBody1,
+        photoArt(0, Assets.images.onboardingSave, lockBadgeLayers),
+      ),
+      (l10n.onboardingTitle2a, l10n.onboardingTitle2b, l10n.onboardingBody2, drawnArt(1, parcelLayers)),
+      (
+        l10n.onboardingTitle3a,
+        l10n.onboardingTitle3b,
+        l10n.onboardingBody3,
+        photoArt(2, Assets.images.onboardingHandshake, tickBadgeLayers),
+      ),
     ];
     final titleStyle = context.typo.displayMedium.copyWith(fontSize: 40, height: 1.15, letterSpacing: -0.8);
 

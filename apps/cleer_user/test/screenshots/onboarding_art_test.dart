@@ -11,6 +11,14 @@ import 'signup_test.dart' show signedOutOverrides;
 void main() {
   testWidgets('the three welcome slides: safe, parcel with shield and tick, handshake', (tester) async {
     await pumpScreen(tester, const OnboardingScreen(), overrides: signedOutOverrides, settled: false);
+    // The photographs are decoded before the first frame, as they are from the app's bundle on a phone.
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(OnboardingScreen));
+      for (final name in ['onboarding_save', 'onboarding_handshake']) {
+        await precacheImage(AssetImage('assets/images/$name.webp'), context);
+      }
+    });
+    await tester.pump();
     var clock = 0;
     // Films from [from] to [to] ms on the test's own clock, a frame every 40 ms.
     Future<void> film(String name, int from, int to) async {

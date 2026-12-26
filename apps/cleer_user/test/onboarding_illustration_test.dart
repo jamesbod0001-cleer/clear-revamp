@@ -3,6 +3,7 @@
 import 'package:cleer/ui/onboarding/widgets/illustration/handshake_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/parcel_illustration.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/photo_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/safe_illustration.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -44,7 +45,7 @@ void main() {
     final progress = ValueNotifier<double>(0);
     addTearDown(progress.dispose);
     final animation = _Value(progress);
-    for (final layers in [safeLayers, parcelLayers, handshakeLayers]) {
+    for (final layers in [safeLayers, parcelLayers, handshakeLayers, lockBadgeLayers, tickBadgeLayers]) {
       for (final side in <double>[40, 180, 300]) {
         await tester.pumpWidget(
           _host(Center(child: SizedBox.square(dimension: side, child: LayeredIllustration(layers: layers, progress: animation)))),
@@ -128,6 +129,35 @@ void main() {
       find.descendant(of: find.byType(LayeredIllustration), matching: find.byType(RepaintBoundary)).evaluate().first.renderObject,
       isA<RenderRepaintBoundary>(),
     );
+  });
+  testWidgets('a photograph plays on the same clocks: it paints at every point, and stands still with reduce motion', (
+    tester,
+  ) async {
+    final progress = ValueNotifier<double>(0);
+    addTearDown(progress.dispose);
+    const photo = ColoredBox(color: Color(0xFF7A4A1E));
+    await tester.pumpWidget(
+      _host(PhotoIllustration(photo: photo, badge: lockBadgeLayers, progress: _Value(progress))),
+    );
+    for (var p = 0.0; p <= 1.0001; p += 0.02) {
+      progress.value = p;
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'progress $p');
+    }
+    expect(find.ancestor(of: find.byType(ColoredBox).last, matching: find.byType(ExcludeSemantics)), findsWidgets);
+
+    await tester.pumpWidget(
+      _host(
+        IllustrationPlayer(
+          builder: (context, progress, drift) =>
+              PhotoIllustration(photo: photo, badge: tickBadgeLayers, progress: progress, drift: drift),
+        ),
+        reduceMotion: true,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(_drawing(tester).progress.value, 1);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 }
 

@@ -107,13 +107,8 @@ class _IllustrationPainter extends CustomPainter {
 }
 
 /// Plays a [LayeredIllustration]: the pieces arrive over [buildDuration], then the drawing floats very gently for as
-/// long as it is [active].
-///
-/// - While it is not [active] (its slide is off screen) nothing runs. It carries on from where it was when it is
-///   active again.
-/// - With the phone's "reduce motion" setting on, it shows the finished drawing and never moves.
-/// - It never blocks a touch: it is paint only.
-class AnimatedIllustration extends StatefulWidget {
+/// long as it is [active]. See [IllustrationPlayer] for when it runs and when it rests.
+class AnimatedIllustration extends StatelessWidget {
   const AnimatedIllustration({
     super.key,
     required this.layers,
@@ -133,10 +128,41 @@ class AnimatedIllustration extends StatefulWidget {
   final Duration floatPeriod;
 
   @override
-  State<AnimatedIllustration> createState() => _AnimatedIllustrationState();
+  Widget build(BuildContext context) {
+    return IllustrationPlayer(
+      active: active,
+      buildDuration: buildDuration,
+      floatPeriod: floatPeriod,
+      builder: (context, progress, drift) => LayeredIllustration(layers: layers, progress: progress, drift: drift),
+    );
+  }
 }
 
-class _AnimatedIllustrationState extends State<AnimatedIllustration> with TickerProviderStateMixin {
+/// Owns the two clocks every welcome picture runs on, drawn or photographed: `progress` (0 to 1, the entrance) and
+/// `drift` (-1 to 1, the gentle float after it).
+///
+/// - While it is not [active] (its slide is off screen) nothing runs. It carries on from where it was when it is
+///   active again.
+/// - With the phone's "reduce motion" setting on, progress is 1 and nothing ever moves.
+class IllustrationPlayer extends StatefulWidget {
+  const IllustrationPlayer({
+    super.key,
+    required this.builder,
+    this.active = true,
+    this.buildDuration = const Duration(milliseconds: 900),
+    this.floatPeriod = const Duration(milliseconds: 3200),
+  });
+
+  final Widget Function(BuildContext context, Animation<double> progress, Animation<double> drift) builder;
+  final bool active;
+  final Duration buildDuration;
+  final Duration floatPeriod;
+
+  @override
+  State<IllustrationPlayer> createState() => _IllustrationPlayerState();
+}
+
+class _IllustrationPlayerState extends State<IllustrationPlayer> with TickerProviderStateMixin {
   late final AnimationController _build = AnimationController(vsync: this, duration: widget.buildDuration)
     ..addStatusListener(_onBuildStatus);
   late final AnimationController _float = AnimationController(vsync: this, duration: widget.floatPeriod);
@@ -156,7 +182,7 @@ class _AnimatedIllustrationState extends State<AnimatedIllustration> with Ticker
   }
 
   @override
-  void didUpdateWidget(AnimatedIllustration old) {
+  void didUpdateWidget(IllustrationPlayer old) {
     super.didUpdateWidget(old);
     _build.duration = widget.buildDuration;
     _float.duration = widget.floatPeriod;
@@ -194,9 +220,7 @@ class _AnimatedIllustrationState extends State<AnimatedIllustration> with Ticker
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayeredIllustration(layers: widget.layers, progress: _build, drift: _drift);
-  }
+  Widget build(BuildContext context) => widget.builder(context, _build, _drift);
 }
 
 /// One smooth rise and fall per turn of the controller, starting and ending at rest in the middle.
