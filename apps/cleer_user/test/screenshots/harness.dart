@@ -39,6 +39,7 @@ Future<void> pumpScreen(
   List<Override> overrides = const [],
   Size size = const Size(390, 844),
   List<GoRoute> extraRoutes = const [],
+  bool settled = true,
 }) async {
   await tester.runAsync(loadAppFonts);
   tester.view.physicalSize = size * 2;
@@ -60,7 +61,8 @@ Future<void> pumpScreen(
       ),
     ),
   );
-  await settle(tester);
+  // A test that films an entrance animation from its first frame passes settled: false.
+  if (settled) await settle(tester);
 }
 
 /// Pumps a few frames and decodes any images; pumpAndSettle hangs on screens with timers.

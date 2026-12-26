@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/safe_illustration.dart';
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -40,8 +42,21 @@ class OnboardingCarousel extends HookWidget {
       return timer.cancel;
     }, []);
 
-    final slides = [
-      (l10n.onboardingTitle1a, l10n.onboardingTitle1b, l10n.onboardingBody1, Assets.images.safeClose.image(width: 300)),
+    // Slide 1 is drawn and animated in code. It runs only while its slide is the one on screen.
+    final slides = <(String, String, String, Widget)>[
+      (
+        l10n.onboardingTitle1a,
+        l10n.onboardingTitle1b,
+        l10n.onboardingBody1,
+        ConstrainedBox(
+          key: const Key('onboarding-art-1'),
+          constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: AnimatedIllustration(layers: safeLayers, active: currentPage.value == 0),
+          ),
+        ),
+      ),
       (
         l10n.onboardingTitle2a,
         l10n.onboardingTitle2b,
