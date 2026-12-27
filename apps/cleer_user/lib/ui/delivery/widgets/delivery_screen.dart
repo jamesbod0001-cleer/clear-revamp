@@ -1,4 +1,5 @@
 import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadDealLinks;
+import 'package:cleer/domain/providers/page_notes_store.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_scene.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen, CourierQuietBanner;
 import 'package:cleer/ui/core/widgets/share_text.dart';
@@ -419,7 +420,17 @@ class _NowCard extends StatelessWidget {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // The picture of where the parcel is, from the real status only. Nothing for a kind this app does not know.
-        DeliveryScene(shipmentId: s.id, status: s.status, kind: s.kind, releaseHeld: releaseHeld),
+        // The parcel opens in front of them once per delivery, remembered on this phone.
+        Consumer(
+          builder: (context, ref, _) => DeliveryScene(
+            shipmentId: s.id,
+            status: s.status,
+            kind: s.kind,
+            releaseHeld: releaseHeld,
+            opened: ref.watch(openedParcelsProvider),
+            onOpened: ref.read(openedParcelsProvider.notifier).mark,
+          ),
+        ),
         if (s.kind != DeliveryKind.unknown) const Gap(14),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(

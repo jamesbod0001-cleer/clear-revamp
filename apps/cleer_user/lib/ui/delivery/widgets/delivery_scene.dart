@@ -39,7 +39,15 @@ double _along(ShipmentStatus status) => switch (status) {
 /// The picture at the top of the Delivery page's white card: the shop, the vehicle on its way, the parcel at the door,
 /// then the parcel open with a tick. Decoration only: the title under it says the same in words.
 class DeliveryScene extends StatefulWidget {
-  const DeliveryScene({super.key, required this.status, required this.kind, required this.releaseHeld, this.shipmentId});
+  const DeliveryScene({
+    super.key,
+    required this.status,
+    required this.kind,
+    required this.releaseHeld,
+    this.shipmentId,
+    this.opened,
+    this.onOpened,
+  });
 
   final ShipmentStatus status;
   final DeliveryKind kind;
@@ -47,6 +55,13 @@ class DeliveryScene extends StatefulWidget {
 
   /// The parcel opens in front of them the first time this delivery is seen confirmed. After that it is already open.
   final String? shipmentId;
+
+  /// With [onOpened], the deliveries already seen open, kept by the app (null while it is still being read). Without
+  /// it, they are remembered until the app closes.
+  final Set<String>? opened;
+
+  /// Told the delivery whose parcel has just opened in front of them, for the app to remember.
+  final ValueChanged<String>? onOpened;
 
   /// The drawing's own size; it scales to the width it is given.
   static const Size size = Size(360, 164);
@@ -75,6 +90,9 @@ class _DeliverySceneState extends State<DeliveryScene> with TickerProviderStateM
   _Look? _now;
   bool _reduced = false, _started = false;
 
+  /// The parcel is open now, but whether it was seen open before is still being read.
+  bool _waiting = false;
+
   _Look? _look() {
     final picture = deliveryPictureFor(widget.status, widget.kind, releaseHeld: widget.releaseHeld);
     return picture == null ? null : _Look(picture, widget.kind, _along(widget.status));
@@ -101,6 +119,8 @@ class _DeliverySceneState extends State<DeliveryScene> with TickerProviderStateM
   void didUpdateWidget(DeliveryScene old) {
     super.didUpdateWidget(old);
     final next = _look();
+    // The saved list has been read: open the parcel now, or show it already open.
+    if (_waiting && _started && !_reduced && widget.opened != null && next == _now) return _opening();
     if (next == _now) return;
     _was = _now;
     _now = next;
@@ -128,14 +148,37 @@ class _DeliverySceneState extends State<DeliveryScene> with TickerProviderStateM
   }
 
   void _opening() {
+    _waiting = false;
+    final id = widget.shipmentId;
     if (_now?.picture != DeliveryPicture.opened && _now?.picture != DeliveryPicture.held) {
       _open.value = 0;
-    } else if (_now?.picture == DeliveryPicture.opened && widget.shipmentId != null && DeliveryScene._opened.add(widget.shipmentId!)) {
+    } else if (_now?.picture == DeliveryPicture.opened && id != null && _firstLook(id) == null) {
+      // Not known yet whether they have seen it open: wait for the saved list rather than open an old parcel again.
+      _waiting = true;
+    } else if (_now?.picture == DeliveryPicture.opened && id != null && _firstLook(id)!) {
+      _remember(id);
       Future<void>.delayed(Duration(milliseconds: _enter.isAnimating ? 500 : 0), () {
         if (mounted && _now?.picture == DeliveryPicture.opened) _open.forward(from: 0);
       });
     } else {
       _open.value = 1;
+    }
+  }
+
+  /// True the first time this delivery's parcel is seen open; null while the app's saved list is still being read.
+  bool? _firstLook(String id) {
+    if (widget.onOpened == null) return !DeliveryScene._opened.contains(id);
+    final opened = widget.opened;
+    return opened == null ? null : !opened.contains(id);
+  }
+
+  void _remember(String id) {
+    final tell = widget.onOpened;
+    if (tell == null) {
+      DeliveryScene._opened.add(id);
+    } else {
+      // After this frame: the app's list cannot change while the page is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) => tell(id));
     }
   }
 
