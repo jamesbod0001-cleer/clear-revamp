@@ -14725,6 +14725,10 @@
       }
     }
   },
+  "bankIdCheckTitle": "Confirm it’s you",
+  "@bankIdCheckTitle": { "description": "The ID-and-selfie check asked before a payout bank change from a phone the server cannot identify." },
+  "bankIdCheckBody": "We can’t recognise this phone, so before your payout bank changes, enter the NIN or BVN this account is verified with and take a selfie.",
+  "bankIdCheckSubmit": "Check and continue",
   "findExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap {action} on a shop to send it a secure link, so your money stays held until you have the item.",
   "@findExternalWarning": {
     "placeholders": {

@@ -110,6 +110,8 @@ dependencies:
   printing: ^5.13.4
   http: ^1.2.0
   package_info_plus: ^10.2.2
+  # Names this phone for Signed-in devices and the new sign-in alert (domain/services/device_label.dart).
+  device_info_plus: ^13.2.0
   record: ^6.2.1
   flutter_tts: ^4.2.5
   # Plays Ava's own voice (MP3 from the server); flutter_tts stays as the fallback.

@@ -411,8 +411,18 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                                 // A new payout bank is where money will go: a shared phone asks again first.
                                 if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
                                 // Edge-ID-Takeover: a bank change from a phone that is new to the account is
-                                // refused by the server, which locks the account and says why.
-                                final lock = await ref.read(securityLockActionsProvider).guardBankChange();
+                                // refused by the server, which locks the account and says why. From a phone it can't
+                                // identify, it asks for the account's ID and a selfie first.
+                                final actions = ref.read(securityLockActionsProvider);
+                                var lock = await actions.guardBankChange();
+                                if (lock != null && lock.needsIdCheck) {
+                                  if (!context.mounted) return;
+                                  await proveForBankChange(context, ref);
+                                  // Asked again either way: a pass lets this change through, and a last failed try
+                                  // has locked the account, which is shown below. Backing out changes nothing.
+                                  lock = await actions.guardBankChange();
+                                  if (lock != null && lock.needsIdCheck) return;
+                                }
                                 if (lock != null) {
                                   if (context.mounted) await showLockIfLocked(context, ref, known: lock);
                                   return;

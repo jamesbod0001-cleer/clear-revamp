@@ -52,19 +52,21 @@ class SignedInDevicesScreen extends HookConsumerWidget {
 
     Widget row(AuthDevice device, {required bool current, required bool out}) {
       final last = deviceFacts(device).lastUsed;
+      // The sign-in service's own name, else the one the phone sent when it signed in.
+      final name = inventory.value?.nameOf(device) ?? device.name;
       final sub = current ? tr.devActiveNow : last == null ? null : agoText(last, now);
       return Padding(
         key: Key('device-${device.id}'),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            PhosphorIcon(looksLikeBrowser(device.name) ? PhosphorIconsDuotone.globe : PhosphorIconsDuotone.deviceMobile, size: 24, color: AppColors.brandDeep),
+            PhosphorIcon(looksLikeBrowser(name) ? PhosphorIconsDuotone.globe : PhosphorIconsDuotone.deviceMobile, size: 24, color: AppColors.brandDeep),
             const Gap(12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(device.name ?? tr.unnamedDevice, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                  Text(name ?? tr.unnamedDevice, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
                   if (sub != null) Text(sub, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: AppColors.grey600)),
                 ],
               ),

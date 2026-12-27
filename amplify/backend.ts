@@ -7,7 +7,7 @@ import { paymentWebhookGateway } from './functions/payment-webhook-gateway/resou
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
 import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
-import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
+import { cognitoCustomSms, otpDelivery } from './functions/cognito-custom-sms/resource';
 import { cognitoPostConfirmation } from './functions/cognito-post-confirmation/resource';
 import { cognitoPreSignup } from './functions/cognito-pre-signup/resource';
 import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
@@ -161,8 +161,9 @@ backend.auth.resources.cfnResources.cfnUserPoolClient.explicitAuthFlows = ['ALLO
 const otpSender = backend.cognitoCustomSms.resources.lambda as LambdaFn;
 const senderKmsKey = otpSender.stack.node.findAll().find(c => c.node.id.endsWith('CustomSenderKey')) as { keyArn: string } | undefined;
 if (senderKmsKey) otpSender.addEnvironment('KMS_KEY_ARN', senderKmsKey.keyArn);
+// Codes go by SNS whenever no real messaging provider is set (cognito-custom-sms/resource.ts otpDelivery).
+if (otpDelivery() === 'aws') otpSender.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
 if (process.env.OTP_DELIVERY === 'aws') {
-  otpSender.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
   // The code for a first PIN on the WhatsApp PIN page goes out the same way (shared/otp-sms.ts). Direct SMS only.
   backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
 }
@@ -533,7 +534,8 @@ backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
 // AdminGetUser and AdminUpdateUserAttributes: recovering an account by ID onto the owner's new number.
 backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminUpdateUserAttributes', 'cognito-idp:AdminSetUserPassword',
   // The account lock (shared/takeover-lock.ts): which devices an account has used, and forgetting one.
-  'cognito-idp:AdminListDevices', 'cognito-idp:AdminForgetDevice'], resources: [pool.userPoolArn] }));
+  // AdminUpdateDeviceStatus: "remember this phone" for the device in the caller's token (shared/device-labels.ts).
+  'cognito-idp:AdminListDevices', 'cognito-idp:AdminForgetDevice', 'cognito-idp:AdminUpdateDeviceStatus'], resources: [pool.userPoolArn] }));
 // The lock checks the account password the same way a release does.
 (backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 // A recovered account waits a day before money it releases is sent, like one whose password was reset.

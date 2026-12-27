@@ -15,6 +15,7 @@ import { confirmIdentity } from '../shared/release-auth';
 import { recordPasswordChange, securitySettings, setAbroadCodes } from '../shared/account-preferences';
 import { requestNameRefresh } from '../shared/name-refresh';
 import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount, signInAlert } from '../shared/takeover-lock';
+import { myDeviceLabels, rememberCallerDevice, saveDeviceLabel } from '../shared/device-labels';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -62,7 +63,11 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     }
     case 'resume': {
       // Called by the app after every sign-in: a sign-in on a new phone tells the owner (Alerts-Map). Never fails it.
-      if (p.onSignIn === true) await signInAlert(client, sub, callerDeviceKey(event), { cognito });
+      if (p.onSignIn === true) {
+        // The phone's own label ("iPhone 15 · iOS 27.2") first, so the alert below can name it (shared/device-labels.ts).
+        await saveDeviceLabel(sub, callerDeviceKey(event), p.deviceLabel).catch(() => false);
+        await signInAlert(client, sub, callerDeviceKey(event), { cognito });
+      }
       return JSON.stringify(await resumeAccount(client, sub, p.onSignIn === true));
     }
     case 'contactSupport':
@@ -157,6 +162,11 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       return JSON.stringify(await myBlocks(client, sub));
     case 'securityLock':
       return JSON.stringify(await lockStatus(sub, callerDeviceKey(event)));
+    // The signed-in devices page: each device's label, and "remember this phone" for the device in this sign-in's token.
+    case 'deviceLabels':
+      return JSON.stringify(await myDeviceLabels(sub, { cognito }));
+    case 'rememberThisDevice':
+      return JSON.stringify(await rememberCallerDevice(sub, callerDeviceKey(event), { cognito }));
     case 'bankChangeGuard':
       return JSON.stringify(await guardBankChange(client, sub, callerDeviceKey(event), { cognito }));
     case 'lockItWasMe':

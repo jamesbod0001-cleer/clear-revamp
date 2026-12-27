@@ -38,9 +38,10 @@ class _Device extends Fake implements AuthDevice {
 
 /// The sign-in service's list of devices, and what was asked of it.
 class _Devices extends DeviceManagementService {
-  _Devices(this.devices, {this.currentId = 'this'});
+  _Devices(this.devices, {this.currentId = 'this', this.labels = const {}});
   List<AuthDevice> devices;
   String? currentId;
+  Map<String, String> labels;
   bool fail = false;
   final forgotten = <String>[];
   int confirmedThisPhone = 0, leftThisPhone = 0;
@@ -48,7 +49,7 @@ class _Devices extends DeviceManagementService {
   @override
   Future<DeviceInventory> load() async {
     if (fail) throw StateError('The sign-in service is not available.');
-    return DeviceInventory([...devices], currentId);
+    return DeviceInventory([...devices], currentId, labels);
   }
 
   @override
@@ -189,6 +190,27 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('iPhone 14'), findsOneWidget);
+    });
+  });
+
+  group('device names', () {
+    testWidgets('a phone the sign-in service has no name for shows the name it sent when it signed in', (tester) async {
+      final service = _Devices([_iphone(), _Device('tecno', null, lastUsed: _now.subtract(const Duration(days: 2)))], labels: {'tecno': 'Tecno Camon 20 · Android 14'});
+      await pumpScreen(tester, const SignedInDevicesScreen(), size: const Size(390, 1200), overrides: _app(service));
+      expect(find.descendant(of: find.byKey(const Key('device-tecno')), matching: find.text('Tecno Camon 20 · Android 14')), findsOneWidget);
+      // The sign-in service's own name still comes first.
+      final named = _Device('a', 'iPhone 14');
+      expect(DeviceInventory([named], 'a', const {'a': 'Something else'}).nameOf(named), 'iPhone 14');
+    });
+
+    test('"This is my phone" is asked of the server, which goes by this sign-in\'s own device', () async {
+      final asked = <String>[];
+      final service = DeviceManagementService(accountAction: (action, payload) async {
+        asked.add(action);
+        return {'ok': true};
+      });
+      await service.rememberCurrent();
+      expect(asked, ['rememberThisDevice']);
     });
   });
 
