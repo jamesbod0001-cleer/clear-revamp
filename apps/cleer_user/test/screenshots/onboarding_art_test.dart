@@ -1,11 +1,16 @@
 // Films the three welcome slides with the finished art: on the welcome screen (phone), in AuthResponsiveLayout
 // (tablet and wider) and with reduce motion on. Frames land in build/shots as welcome_*.png.
+import 'package:cleer/ui/auth/create_account/widgets/create_account_screen.dart';
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer/ui/core/art/art_pieces.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/onboarding_screen.dart';
+import 'package:cleer/ui/onboarding/widgets/welcome_art_header.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'harness.dart';
 import 'signup_test.dart' show signedOutOverrides;
@@ -38,6 +43,14 @@ Future<void> _play(WidgetTester tester, int ms) async {
     await tester.pump(const Duration(milliseconds: 20));
   }
 }
+
+final _signUp = [GoRoute(path: '/create_account', builder: (_, _) => const CreateAccountScreen())];
+
+/// The welcome drawing wherever it is drawn still: in flight, or in the sign-up header.
+Size _stillSize(WidgetTester tester) => tester.getSize(find.byType(WelcomeArtStill));
+
+double _textOpacity(WidgetTester tester, int slide) =>
+    tester.widget<AnimatedOpacity>(find.byKey(Key('onboarding-text-$slide'))).opacity;
 
 void main() {
   testWidgets('welcome screen: each slide plays, the art follows the finger, and touching stops the auto-advance', (tester) async {
@@ -142,6 +155,90 @@ void main() {
     await _play(tester, 1500);
     expect((drawing.progress.value, drawing.drift.value), (1.0, 0.0), reason: 'never moves');
     await snap(tester, 'welcome_reduced_s1_t1500');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Create an account: the text fades, the drawing shrinks into the sign-up header, and the form works at once',
+    (tester) async {
+      final platform = debugDefaultTargetPlatformOverride!.name;
+      await pumpScreen(tester, const OnboardingScreen(), overrides: signedOutOverrides, extraRoutes: _signUp, settled: false);
+      await _ready(tester);
+      // On slide 2, with its story played.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+      await _play(tester, 1000);
+      await _ready(tester);
+      await _play(tester, 2200);
+      await snap(tester, 'welcome_signup_${platform}_0000ms');
+      await tester.tap(find.text('Create an account'));
+      await tester.pump();
+      int? landed;
+      var typed = false;
+      for (var ms = 20; ms <= 700; ms += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+        if (ms == 100) {
+          // Mid-flight the drawing is still big, and the sign-up form already takes a phone number.
+          expect(_stillSize(tester).width, greaterThan(WelcomeArtHeader.size * 1.5));
+          expect(_textOpacity(tester, 2), lessThan(1));
+          await tester.enterText(find.byType(TextField).first, '8035551234');
+          typed = true;
+        }
+        if (landed == null && typed && _stillSize(tester) == const Size.square(WelcomeArtHeader.size)) landed = ms;
+        if (ms % 100 == 0) await snap(tester, 'welcome_signup_${platform}_${ms.toString().padLeft(4, '0')}ms');
+      }
+      debugPrint('[$platform] the drawing landed in the header after $landed ms');
+      expect(landed, inInclusiveRange(400, 560), reason: 'about 500 ms');
+      expect(
+        find.byWidgetPredicate((w) => w is EditableText && w.controller.text.replaceAll(' ', '') == '8035551234'),
+        findsOneWidget,
+        reason: 'what was typed mid-flight is there',
+      );
+      final still = tester.widget<WelcomeArtStill>(find.byType(WelcomeArtStill));
+      expect(still.slide, 1, reason: 'the drawing that was on screen');
+      final container = ProviderScope.containerOf(tester.element(find.byType(CreateAccountScreen)));
+      expect(container.read(welcomeArtCarriedProvider), isNull, reason: 'taken once');
+
+      // Back to the welcome slides: the drawing flies home, the text comes back, and the story does not replay.
+      GoRouter.of(tester.element(find.byType(CreateAccountScreen))).pop();
+      for (var ms = 100; ms <= 700; ms += 100) {
+        await _play(tester, 100);
+        if (ms <= 300) await snap(tester, 'welcome_signup_${platform}_back_${ms.toString().padLeft(4, '0')}ms');
+      }
+      expect(_textOpacity(tester, 2), 1);
+      final home = tester.widget<LayeredIllustration>(
+        find.descendant(of: find.byKey(const Key('onboarding-art-2')), matching: find.byType(LayeredIllustration)),
+      );
+      expect(home.progress.value, 1, reason: 'kept alive under the flight, not replayed');
+      expect(find.byType(WelcomeArtStill), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant(const {TargetPlatform.android, TargetPlatform.iOS}),
+  );
+
+  testWidgets('Create an account with reduce motion: nothing flies or fades, sign-up shows the finished drawing', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpScreen(tester, const OnboardingScreen(), overrides: signedOutOverrides, extraRoutes: _signUp, settled: false);
+    await _ready(tester);
+    await tester.tap(find.text('Create an account'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(_textOpacity(tester, 1), 1, reason: 'no fade');
+    expect(_stillSize(tester), const Size.square(WelcomeArtHeader.size), reason: 'already small: no flight');
+    await _play(tester, 700);
+    await _ready(tester);
+    await snap(tester, 'welcome_signup_reduced');
+    expect(tester.widget<WelcomeArtStill>(find.byType(WelcomeArtStill)).slide, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sign-up opened any other way (Skip) has no welcome drawing', (tester) async {
+    await pumpScreen(tester, const OnboardingScreen(), overrides: signedOutOverrides, extraRoutes: _signUp, settled: false);
+    await _ready(tester);
+    await tester.tap(find.text('Skip'));
+    await _play(tester, 700);
+    expect(find.byType(CreateAccountScreen), findsOneWidget);
+    expect(find.byType(WelcomeArtStill), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

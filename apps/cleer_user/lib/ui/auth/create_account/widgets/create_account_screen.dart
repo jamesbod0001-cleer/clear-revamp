@@ -14,6 +14,7 @@ import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.da
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer/ui/auth/widgets/invite_banner.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
+import 'package:cleer/ui/onboarding/widgets/welcome_art_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -27,6 +28,14 @@ class CreateAccountScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final step = useState(0);
+    // The welcome drawing comes along only from Create an account on the welcome slides, and only once.
+    final welcomeSlide = useMemoized(() => ref.read(welcomeArtCarriedProvider));
+    useEffect(() {
+      if (welcomeSlide != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(welcomeArtCarriedProvider.notifier).carry(null));
+      }
+      return null;
+    }, const []);
     String? shortCode;
     if (redirectTo != null && redirectTo!.startsWith('/a/')) {
       shortCode = redirectTo!.split('/a/').last.split('?').first;
@@ -128,6 +137,10 @@ class CreateAccountScreen extends HookConsumerWidget {
                           ? Dimens.spacing.sp16
                           : Dimens.spacing.sp56,
                     ),
+                    if (welcomeSlide != null && context.isMobile) ...[
+                      WelcomeArtHeader(slide: welcomeSlide),
+                      Gap(Dimens.spacing.sp8),
+                    ],
                     SignupStepHeader(
                       step: 1,
                       onBack: step.value == 0 ? null : () => step.value = 0,
