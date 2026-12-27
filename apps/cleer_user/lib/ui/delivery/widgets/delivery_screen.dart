@@ -1,4 +1,5 @@
 import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadDealLinks;
+import 'package:cleer/ui/delivery/widgets/delivery_scene.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen, CourierQuietBanner;
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'dart:convert';
@@ -417,6 +418,9 @@ class _NowCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // The picture of where the parcel is, from the real status only. Nothing for a kind this app does not know.
+        DeliveryScene(shipmentId: s.id, status: s.status, kind: s.kind, releaseHeld: releaseHeld),
+        if (s.kind != DeliveryKind.unknown) const Gap(14),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 44,

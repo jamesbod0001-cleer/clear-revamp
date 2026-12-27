@@ -33,6 +33,7 @@ void main() {
       expect(find.text(label), findsWidgets, reason: label);
     }
     expect(find.text('Your delivery code'), findsNothing, reason: 'the code is shown only after the checks');
+    await settleArt(tester);
     await snap(tester, 'track_meetup');
     expect(tester.takeException(), isNull);
   });
@@ -54,6 +55,7 @@ void main() {
     expect(find.text('Collected · it’s fine'), findsOneWidget);
     expect(find.text('Problem with it'), findsOneWidget);
     expect(find.text('Your delivery code'), findsNothing);
+    await settleArt(tester);
     await snap(tester, 'track_bus');
     expect(tester.takeException(), isNull);
   });
