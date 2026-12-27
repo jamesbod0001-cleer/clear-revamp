@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/core/art/art_pieces.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/handshake_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/parcel_illustration.dart';
-import 'package:cleer/ui/onboarding/widgets/illustration/photo_illustration.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/safe_illustration.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -26,8 +28,18 @@ class OnboardingCarousel extends HookWidget {
     final pageController = usePageController();
     final currentPage = useState<int>(0);
 
+    // Where the slides are, in pages, for the art to follow the finger.
+    final page = useValueNotifier<double>(0);
     useEffect(() {
-      final timer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      void moved() => page.value = pageController.hasClients ? pageController.page ?? 0 : 0;
+      pageController.addListener(moved);
+      return () => pageController.removeListener(moved);
+    }, [pageController]);
+
+    // The slides move on by themselves until someone touches them.
+    final autoAdvance = useRef<Timer?>(null);
+    useEffect(() {
+      final timer = autoAdvance.value = Timer.periodic(const Duration(seconds: 4), (timer) {
         if (!pageController.hasClients) return;
         if (currentPage.value < _pageCount - 1) {
           pageController.animateToPage(
@@ -42,30 +54,20 @@ class OnboardingCarousel extends HookWidget {
       return timer.cancel;
     }, []);
 
-    // Slides 1 and 3 are photographs of real people that melt into the page, edge to edge, with a small drawn badge;
-    // slide 2 is drawn. Each runs only while its slide is the one on screen.
-    Widget photoArt(int index, AssetGenImage photo, List<IllustrationLayer> badge) => ConstrainedBox(
-      key: Key('onboarding-art-${index + 1}'),
-      constraints: const BoxConstraints(maxWidth: 460),
-      child: AspectRatio(
-        aspectRatio: 4 / 3,
-        child: IllustrationPlayer(
-          active: currentPage.value == index,
-          builder: (context, progress, drift) => PhotoIllustration(
-            photo: photo.image(fit: BoxFit.cover, excludeFromSemantics: true),
-            badge: badge,
-            progress: progress,
-            drift: drift,
-          ),
-        ),
-      ),
-    );
-    Widget drawnArt(int index, List<IllustrationLayer> layers) => ConstrainedBox(
+    // Each slide's art runs only while its slide is the one on screen.
+    Widget art(int index, String asset, List<IllustrationLayer> layers, Duration story) => ConstrainedBox(
       key: Key('onboarding-art-${index + 1}'),
       constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
       child: AspectRatio(
         aspectRatio: 1,
-        child: AnimatedIllustration(layers: layers, active: currentPage.value == index),
+        child: AnimatedIllustration(
+          layers: layers,
+          asset: asset,
+          active: currentPage.value == index,
+          page: page,
+          index: index,
+          buildDuration: story,
+        ),
       ),
     );
     final slides = <(String, String, String, Widget)>[
@@ -73,14 +75,19 @@ class OnboardingCarousel extends HookWidget {
         l10n.onboardingTitle1a,
         l10n.onboardingTitle1b,
         l10n.onboardingBody1,
-        photoArt(0, Assets.images.onboardingSave, lockBadgeLayers),
+        art(0, SafeArt.asset, safeLayers, safeStory),
       ),
-      (l10n.onboardingTitle2a, l10n.onboardingTitle2b, l10n.onboardingBody2, drawnArt(1, parcelLayers)),
+      (
+        l10n.onboardingTitle2a,
+        l10n.onboardingTitle2b,
+        l10n.onboardingBody2,
+        art(1, ParcelArt.asset, parcelLayers, parcelStory),
+      ),
       (
         l10n.onboardingTitle3a,
         l10n.onboardingTitle3b,
         l10n.onboardingBody3,
-        photoArt(2, Assets.images.onboardingHandshake, tickBadgeLayers),
+        art(2, HandshakeArt.asset, handshakeLayers, handshakeStory),
       ),
     ];
     final titleStyle = context.typo.displayMedium.copyWith(fontSize: 40, height: 1.15, letterSpacing: -0.8);
@@ -138,63 +145,55 @@ class OnboardingCarousel extends HookWidget {
               ]),
             ),
             Expanded(
-              child: PageView.builder(
+              child: Listener(
+                onPointerDown: (_) => autoAdvance.value?.cancel(),
+                child: PageView.builder(
                 controller: pageController,
                 itemCount: _pageCount,
                 onPageChanged: (index) => currentPage.value = index,
                 itemBuilder: (context, index) {
                   final (first, second, body, image) = slides[index];
-                  // The words keep their side margins; a photograph runs the full width of the page.
-                  final photo = index != 1;
-                  return Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: Column(
-                          children: [
-                            Gap(Dimens.spacing.sp16),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                first,
-                                textAlign: TextAlign.center,
-                                style: titleStyle.copyWith(color: AppColors.onHero),
-                              ),
-                            ),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                second,
-                                textAlign: TextAlign.center,
-                                style: titleStyle.copyWith(color: AppColors.primary),
-                              ),
-                            ),
-                            const Gap(14),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 310),
-                              child: Text(
-                                body,
-                                textAlign: TextAlign.center,
-                                style: context.typo.bodyLarge.copyWith(
-                                  fontSize: 15,
-                                  height: 1.5,
-                                  fontWeight: FontWeight.w400,
-                                  color: AppColors.onHeroSoft,
-                                ),
-                              ),
-                            ),
-                          ],
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(
+                      children: [
+                        Gap(Dimens.spacing.sp16),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            first,
+                            textAlign: TextAlign.center,
+                            style: titleStyle.copyWith(color: AppColors.onHero),
+                          ),
                         ),
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: photo ? 0 : 28),
-                          child: Center(child: image),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            second,
+                            textAlign: TextAlign.center,
+                            style: titleStyle.copyWith(color: AppColors.primary),
+                          ),
                         ),
-                      ),
-                    ],
+                        const Gap(14),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 310),
+                          child: Text(
+                            body,
+                            textAlign: TextAlign.center,
+                            style: context.typo.bodyLarge.copyWith(
+                              fontSize: 15,
+                              height: 1.5,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.onHeroSoft,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Center(child: image)),
+                      ],
+                    ),
                   );
                 },
+                ),
               ),
             ),
             if (footer != null) ...[footer!, Gap(Dimens.spacing.sp12)],
