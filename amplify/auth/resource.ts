@@ -10,7 +10,9 @@ import { cognitoPreSignup } from '../functions/cognito-pre-signup/resource';
  */
 export const auth = defineAuth({
   loginWith: { phone: true, email: true },
-  accountRecovery: 'EMAIL_AND_PHONE_WITHOUT_MFA',
+  // Forgotten passwords are reset by a text to the verified phone; email only for an account with no verified phone
+  // (email sign-ups), so an email a stolen sign-in swapped in can't reset the password (shared/contact-change.ts).
+  accountRecovery: 'PHONE_WITHOUT_MFA_AND_EMAIL',
   userAttributes: {
     phoneNumber: { required: true, mutable: true },
     email: { required: false, mutable: true },

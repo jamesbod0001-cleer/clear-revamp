@@ -12,6 +12,8 @@ import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
 import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
 import { numberMovedTo } from '../shared/number-recovery';
+import { alertContactChange, contactChanges, sendNoticeEmail } from '../shared/contact-change';
+import { sendCodeSms } from '../shared/otp-sms';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
@@ -147,8 +149,11 @@ export const handler = async (event: any): Promise<string> => {
           const before = computeTrust(profile), after = computeTrust(next);
           const updated = await client.models.User.update({ id: sub, ...patch, trustScore: after, level: computeLevel(next) } as any);
           if (!updated.errors?.length && updated.data) {
+            const previous = profile;
             profile = updated.data;
             if (patch.isEmailVerified === true) await recordTrustMove(client, sub, before, after, 'Verified your email address');
+            // A changed phone or email: the old number and old email are told, and payouts wait a day (contact-change.ts).
+            await alertContactChange(client, sub, previous, contactChanges(previous, patch), { sms: sendCodeSms, email: sendNoticeEmail });
           }
         }
       }

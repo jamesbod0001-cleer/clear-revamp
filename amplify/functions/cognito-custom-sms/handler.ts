@@ -14,6 +14,7 @@ import { abroadCodesOn, codeEmail, codeMayGoToEmail } from '../shared/account-pr
 import { cleerFromAddress } from '../shared/message-branding';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { refuseNumberMove } from '../shared/number-guard';
+import { requirePhoneChangeApproval } from '../shared/contact-change';
 
 const logger = new Logger({ serviceName: 'cognito-custom-sms' });
 const { decrypt } = buildClient(CommitmentPolicy.REQUIRE_ENCRYPT_ALLOW_DECRYPT);
@@ -44,6 +45,9 @@ export const handler: Handler = async (event) => {
   // (shared/number-guard.ts). Sign-in and reset codes go to the account's own number and move nothing.
   if (PROVES_NUMBER.has(event.triggerSource)) {
     await refuseNumberMove(cognito, event.userPoolId, phone, { sub: attrs.sub, email: attrs.email });
+    // A code to a number the account doesn't already have needs the owner's password first (shared/contact-change.ts),
+    // so a stolen sign-in can't move the account, and its password resets, to another phone.
+    await requirePhoneChangeApproval(event, phone, { cognito, table: process.env.OTP_LIMIT_TABLE });
   }
   const whatsapp = channel === 'WHATSAPP';
   if (whatsapp && !whatsappOtpReady()) throw new Error('WHATSAPP_NOT_READY');
@@ -90,7 +94,9 @@ async function copyToEmail(event: any, attrs: Record<string, string | undefined>
   const from = process.env.OTP_EMAIL_FROM;
   if (!from || !codeMayGoToEmail(event.triggerSource, attrs)) return;
   try {
-    if (!(await abroadCodesOn(attrs.sub!))) return;
+    // The account security table is the send-limit table here. The copy goes only to the email that was verified when
+    // the setting was turned on, never to one a stolen sign-in put on the account since.
+    if (!(await abroadCodesOn(attrs.sub!, undefined, process.env.OTP_LIMIT_TABLE, attrs.email))) return;
     const mail = codeEmail(code, purpose);
     await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: cleerFromAddress(from), Destination: { ToAddresses: [attrs.email!] },
       Content: { Simple: { Subject: { Data: mail.subject, Charset: 'UTF-8' }, Body: { Text: { Data: mail.text, Charset: 'UTF-8' } } } } }));

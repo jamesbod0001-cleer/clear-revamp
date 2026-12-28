@@ -2,6 +2,7 @@ import { deploymentPublicWebBase, deploymentCheckoutHosts } from '../shared/publ
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
+import { messagingProvider, notificationFromEmail, termiiSmsEnv } from '../../config';
 
 export const clientWrite = defineFunction({
   name: 'client-write',
@@ -32,5 +33,9 @@ export const clientWrite = defineFunction({
     CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleerpayments.com',
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     PUBLIC_WEB_BASE: deploymentPublicWebBase(),
+    // A changed phone or email is told to the old number and the old email (shared/contact-change.ts). Termii's
+    // settings only, and only when it is the provider: this function is near Lambda's 4 KB settings cap.
+    ...(messagingProvider() === 'termii' ? { MESSAGING_PROVIDER: 'termii', ...termiiSmsEnv(secret) } : {}),
+    ...(notificationFromEmail() ? { NOTIFICATION_FROM_EMAIL: notificationFromEmail() } : {}),
   },
 });
