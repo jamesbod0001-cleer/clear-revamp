@@ -1,133 +1,75 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:cleer/ui/core/art/art_pieces.dart';
+import 'package:cleer/ui/core/art/art_sheet.dart';
+import 'package:cleer/ui/onboarding/widgets/illustration/illustration_parts.dart';
 import 'package:cleer/ui/onboarding/widgets/illustration/layered_illustration.dart';
-import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/widgets.dart';
 
-/// Welcome slide 3: two people's hands slide in from each side, meet and shake once, with a few small sparkles.
-/// Real hands: fingers gripping, a thumb with its nail, shirt cuffs, two skin tones.
+/// Welcome slide 3: two hands come in from each side, meet and shake, and the money and the parcel pop up between the
+/// buyer and the seller.
+const Duration handshakeStory = Duration(milliseconds: 1900);
+
 const List<IllustrationLayer> handshakeLayers = <IllustrationLayer>[
-  IllustrationLayer(name: 'left hand', paint: _leftHand),
-  IllustrationLayer(name: 'right hand', paint: _rightHand),
-  IllustrationLayer(name: 'sparkles', paint: _sparkles),
+  IllustrationLayer(name: 'glow', paint: _glow, floats: false, foldBy: Offset.zero, pivot: Offset(150, 150)),
+  IllustrationLayer(name: 'right hand', paint: _right, pivot: Offset(300, 200), foldAfter: 0.3, foldBy: Offset(60, 20)),
+  IllustrationLayer(name: 'left hand', paint: _left, pivot: Offset(0, 200), foldAfter: 0.3, foldBy: Offset(-60, 20)),
+  IllustrationLayer(name: 'grip', paint: _grip, pivot: Offset(300, 200), foldAfter: 0.3, foldBy: Offset(60, 20)),
+  IllustrationLayer(name: 'coin', paint: _coin, pivot: Offset(92, 90), foldBy: Offset(-14, -20), foldTurn: -0.8),
+  IllustrationLayer(name: 'parcel', paint: _parcel, pivot: Offset(206, 90), foldAfter: 0.08, foldBy: Offset(14, -20), foldTurn: 0.8),
+  IllustrationLayer(name: 'sparkles', paint: _sparkles, pivot: Offset(150, 100)),
 ];
 
-const _slideEnd = 0.46;
-const _shakeFrom = 0.50, _shakeTo = 0.86;
-const _sparklesFrom = 0.58, _sparkleGap = 0.07, _sparkleTime = 0.22;
+const _meet = 0.36;
 
-const _skinDeep = AppColors.cFF7A4A1E;
-const _skinWarm = AppColors.cFFC39E71;
-const _nail = AppColors.cFFF3DFCB;
+void _glow(Canvas canvas, IllustrationFrame f) => paintGlow(canvas, f, centre: const Offset(150, 165), radius: 190);
 
-/// Moves the canvas for one arm: in from its own side, then the single shake the two hands make together.
-void _place(Canvas canvas, IllustrationFrame f, {required double from}) {
-  final slide = f.span(0, _slideEnd, Curves.easeOutBack);
-  final shake = math.sin(2 * math.pi * f.span(_shakeFrom, _shakeTo, Curves.easeInOut));
-  canvas
-    ..translate(150, 160)
-    ..rotate(0.03 * shake)
-    ..translate(-150 + from * (1 - slide), -160 - 14 * shake);
+/// Up and down twice, dying away, once the hands have met.
+double _shake(IllustrationFrame f) {
+  final t = f.span(_meet + 0.02, 0.74);
+  return math.sin(t * math.pi * 4) * 9 * (1 - t);
 }
 
-/// A filled shape with softly rounded corners.
-void _shape(Canvas canvas, List<Offset> points, double soften, Color color) {
-  final path = Path()..addPolygon(points, true);
-  canvas
-    ..drawPath(path, Paint()..color = color)
-    ..drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = soften
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
-    );
-}
-
-/// A finger or thumb: a thick stroke with round ends.
-void _finger(Canvas canvas, Offset from, Offset to, double width, Color color) {
-  canvas.drawLine(
-    from,
-    to,
-    Paint()
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round
-      ..color = color,
+void _hand(Canvas canvas, IllustrationFrame f, ArtPiece piece, double side, {double opacity = 1}) {
+  if (f.sheet == null) return;
+  // The swipe brings them into view, still apart; then they meet.
+  final near = 0.52 * f.span(0, AnimatedIllustration.swipeShare, Curves.easeOut) + 0.48 * f.span(AnimatedIllustration.swipeShare, _meet, Curves.easeOutBack);
+  // The arm turns about its elbow, far out to the side, so both hands move together where they meet.
+  canvas.drawPiece(
+    f.sheet!,
+    piece,
+    shift: Offset(side * 170 * (1 - near), 26 * (1 - near)),
+    turn: -side * _shake(f) / 170 + side * 0.10 * (1 - near),
+    pivot: Offset(150 + side * 170, 190),
+    opacity: opacity,
   );
 }
 
-/// The hand from the left: a white shirt sleeve and cuff, the palm, and the fingertips that wrap under the other
-/// hand.
-void _leftHand(Canvas canvas, IllustrationFrame f) {
-  _place(canvas, f, from: -230);
-  _shape(canvas, const [Offset(-90, 150), Offset(64, 134), Offset(70, 196), Offset(-90, 214)], 6, AppColors.blueWash);
-  _shape(canvas, const [Offset(60, 131), Offset(78, 129), Offset(84, 198), Offset(66, 200)], 4, AppColors.brandLine);
-  _shape(
-    canvas,
-    const [Offset(80, 146), Offset(118, 130), Offset(176, 136), Offset(180, 172), Offset(150, 186), Offset(84, 182)],
-    10,
-    _skinDeep,
+void _left(Canvas canvas, IllustrationFrame f) => _hand(canvas, f, HandshakeArt.leftHand.first, -1);
+void _right(Canvas canvas, IllustrationFrame f) => _hand(canvas, f, HandshakeArt.rightHand.first, 1);
+
+/// The right hand's thumb and fingertips close over the left hand as they meet.
+void _grip(Canvas canvas, IllustrationFrame f) =>
+    _hand(canvas, f, HandshakeArt.rightGrip.first, 1, opacity: f.span(_meet - 0.10, _meet - 0.05));
+
+void _pop(Canvas canvas, IllustrationFrame f, ArtPiece piece, double from, double beat) {
+  final on = f.span(from, from + 0.18, Curves.easeOutBack);
+  if (on <= 0 || f.sheet == null) return;
+  canvas.drawPiece(
+    f.sheet!,
+    piece,
+    shift: Offset(0, lerpDouble(60, 0, on)! + 2.5 * beat * f.drift),
+    scale: on,
+    turn: 0.5 * beat * (1 - on) + 0.03 * beat * f.drift,
   );
-  _finger(canvas, const Offset(170, 176), const Offset(178, 196), 13, _skinDeep);
-  _finger(canvas, const Offset(185, 176), const Offset(193, 194), 13, _skinDeep);
-  _finger(canvas, const Offset(200, 172), const Offset(207, 188), 12, _skinDeep);
 }
 
-/// The hand from the right, in front: a blue sleeve with a white cuff, the back of the hand, four fingers gripping
-/// and the thumb over the top.
-void _rightHand(Canvas canvas, IllustrationFrame f) {
-  _place(canvas, f, from: 230);
-  _shape(canvas, const [Offset(390, 150), Offset(236, 134), Offset(230, 196), Offset(390, 214)], 6, AppColors.blue700);
-  _shape(canvas, const [Offset(240, 131), Offset(222, 129), Offset(216, 198), Offset(234, 200)], 4, AppColors.blueWash);
-  _shape(
-    canvas,
-    const [Offset(220, 146), Offset(182, 128), Offset(140, 132), Offset(134, 150), Offset(142, 184), Offset(216, 182)],
-    10,
-    _skinWarm,
-  );
-  const tips = <Offset>[Offset(110, 135), Offset(107, 149), Offset(108, 163), Offset(112, 176)];
-  for (var i = 0; i < tips.length; i++) {
-    _finger(canvas, Offset(146, 132 + 14.0 * i), tips[i], 13.5, _skinWarm);
-  }
-  // The lines between the fingers.
-  final line = Paint()
-    ..strokeWidth = 2
-    ..strokeCap = StrokeCap.round
-    ..color = AppColors.cFF3D2300.withValues(alpha: 0.3);
-  canvas
-    ..drawLine(const Offset(114, 141.5), const Offset(150, 139), line)
-    ..drawLine(const Offset(112, 155.5), const Offset(150, 153), line)
-    ..drawLine(const Offset(114, 169.5), const Offset(150, 167), line);
-  // The thumb and its nail.
-  _finger(canvas, const Offset(170, 127), const Offset(128, 116), 19, _skinWarm);
-  _finger(canvas, const Offset(134, 117), const Offset(128, 115.5), 9, _nail);
-}
+void _coin(Canvas canvas, IllustrationFrame f) => _pop(canvas, f, HandshakeArt.coin.first, 0.56, 1);
+void _parcel(Canvas canvas, IllustrationFrame f) => _pop(canvas, f, HandshakeArt.parcel.first, 0.63, -1);
 
 void _sparkles(Canvas canvas, IllustrationFrame f) {
-  const at = <Offset>[Offset(150, 62), Offset(84, 88), Offset(218, 92), Offset(190, 40)];
-  const size = <double>[17, 10, 11, 8];
-  const colour = <Color>[AppColors.amberBright, AppColors.onHero, AppColors.primary, AppColors.onHero];
-  for (var i = 0; i < at.length; i++) {
-    final from = _sparklesFrom + i * _sparkleGap;
-    final t = f.span(from, from + _sparkleTime, Curves.easeOutBack);
-    if (t <= 0) continue;
-    final r = size[i];
-    // A four-pointed star with pinched sides.
-    final star = Path()
-      ..moveTo(0, -r)
-      ..quadraticBezierTo(0, 0, r, 0)
-      ..quadraticBezierTo(0, 0, 0, r)
-      ..quadraticBezierTo(0, 0, -r, 0)
-      ..quadraticBezierTo(0, 0, 0, -r)
-      ..close();
-    canvas
-      ..save()
-      ..translate(at[i].dx, at[i].dy)
-      ..rotate(lerpDouble(0.8, 0, t.clamp(0.0, 1.0).toDouble())!)
-      ..scale(t)
-      ..drawPath(star, Paint()..color = colour[i])
-      ..restore();
-  }
+  paintSpark(canvas, f, HandshakeArt.sparkMint, const Offset(149, 40), 30, 0.76);
+  paintSpark(canvas, f, HandshakeArt.sparkSky, const Offset(28, 88), 19, 0.81, beat: -1);
+  paintSpark(canvas, f, HandshakeArt.sparkGold, const Offset(272, 82), 23, 0.86);
 }
