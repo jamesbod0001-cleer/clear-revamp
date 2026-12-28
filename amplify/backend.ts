@@ -156,6 +156,11 @@ const { cfnUserPool } = backend.auth.resources.cfnResources;
 cfnUserPool.policies = { passwordPolicy: { minimumLength: 8, requireLowercase: true, requireNumbers: true, requireSymbols: false, requireUppercase: true } };
 cfnUserPool.usernameAttributes = [];
 cfnUserPool.deviceConfiguration = { challengeRequiredOnNewDevice: false, deviceOnlyRememberedOnUserPrompt: true };
+// Threat protection, log only: Cognito scores every sign-in for risk and records it (device, IP, leaked password)
+// in the user's sign-in history, but never blocks or challenges anyone. It needs the Plus plan. Set here, not in the
+// console, because each deploy rewrites the whole user pool and would switch a console setting back off.
+cfnUserPool.userPoolTier = 'PLUS';
+cfnUserPool.userPoolAddOns = { advancedSecurityMode: 'AUDIT' };
 backend.auth.resources.cfnResources.cfnUserPoolClient.explicitAuthFlows = ['ALLOW_USER_SRP_AUTH', 'ALLOW_USER_PASSWORD_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'];
 // Phone verification uses SNS only. Email verification is a separate Cognito flow.
 const otpSender = backend.cognitoCustomSms.resources.lambda as LambdaFn;
