@@ -91,5 +91,12 @@
   "offlineLineSendFunds": "You can’t start a payment while offline. Your amount is kept. Reconnect to continue.",
   "offlineLineAgreements": "Please check your internet connection and try again.",
   "offlineLineAgreementDetail": "Saved details stay readable offline. Status updates when you reconnect.",
-  "offlineLineProfile": "Adding a bank account needs a connection."
+  "offlineLineProfile": "Adding a bank account needs a connection.",
+  "motionChecking": "Checking",
+  "@motionChecking": {"description": "Read out by a screen reader while the server checks a code, an ID or a payment."},
+  "motionFailed": "That did not go through",
+  "@motionFailed": {"description": "Read out by a screen reader when a check fails and the screen goes back to what was there."},
+  "motionDone": "Done",
+  "@motionDone": {"description": "Read out by a screen reader when the server has confirmed and the badge shows."},
+  "motionLoading": "Loading"
 }

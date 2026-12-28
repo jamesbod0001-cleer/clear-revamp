@@ -13,6 +13,7 @@ import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
 import 'package:cleer_ui/utils/keys.dart';
+import 'package:cleer_ui/widgets/motion/cleer_motion_gallery.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -23,6 +24,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'router.g.dart';
+
+/// The debug-only page of motion parts (packages/cleer_ui). The route exists in debug builds only.
+const String debugMotionPath = '/debug/motion';
 
 /// v5 full replacement. Adds: guest preview, quick unlock, public /p /s /verify_link deep links.
 @riverpod
@@ -52,6 +56,8 @@ GoRouter router(Ref ref) {
           trackKey: state.uri.queryParameters['k'] ?? '',
         ),
       ),
+      // Every motion part in every state. Debug builds only: a release build has no such page.
+      if (kDebugMode) GoRoute(path: debugMotionPath, builder: (context, state) => const CleerMotionGallery()),
       GoRoute(
         path: NotFoundScreen.path,
         builder: (context, state) => const NotFoundScreen(),
@@ -106,6 +112,7 @@ GoRouter router(Ref ref) {
           p == '/pay' ||
           p == '/check' ||
           p == NotFoundScreen.path ||
+          (kDebugMode && p == debugMotionPath) ||
           p.startsWith('/policy/') ||
           p.startsWith('/t/') ||
           p.startsWith('/o/') ||
