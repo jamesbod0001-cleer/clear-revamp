@@ -2,6 +2,7 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeDb } from '../test-support/fake-backend';
+import { hashPin } from '../functions/shared/pin';
 import {
   KINDS, kindOf, usesHandoverCode, proofOf, canMove, refusalFor, allowedActions, courierName,
   SHIPMENT_ACTIONS, START_ACTIONS, ALL_ACTIONS, ACTIVE_STATUSES, type Kind, type Role,
@@ -139,6 +140,7 @@ test('people see courier names, never internal ids', () => {
 beforeEach(() => {
   db.tables.clear();
   db.seed('User', { id: 'buyer', identityId: 'buyer-storage' });
+  db.seed('UserPin', { id: 'buyer', hash: hashPin('482913', ''), attempts: 0 });
   db.seed('User', { id: 'seller', identityId: 'seller-storage' });
   db.seed('Agreement', { id: 'a', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'], status: 'IN_PROGRESS', activeShipmentId: 's', category: 'physical_goods', disbursementType: 'ONE_TIME' });
 });
@@ -208,7 +210,7 @@ test('during a dispute only looking and reporting are offered and accepted', asy
   db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'DISPUTED' });
   const view = await call('get');
   assert.deepEqual(view.actions, ['reportIssue']);
-  await assert.rejects(call('buyerConfirm'), /DISPUTED/);
+  await assert.rejects(call('buyerConfirm', { pin: '482913' }), /DISPUTED/);
 });
 
 test('meetup actions are refused on other deliveries', async () => {

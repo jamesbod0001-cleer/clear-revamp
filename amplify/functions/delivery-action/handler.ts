@@ -33,6 +33,8 @@ import { cleanQuery, configuredPlaceSearch, venuePoint } from '../shared/place-s
 import { riderText, riderLang, ussdCode } from '../shared/rider-texts';
 import { ensurePickupCode, pickupCodeFor } from '../shared/rider-web';
 import { buyerPhoneChecked } from '../shared/paid-locked';
+import { refuseWhileLocked } from '../shared/takeover-lock';
+import { requireReleaseApproval, pinPepper, pinEnforced } from '../shared/pin';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -1004,6 +1006,10 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
   },
   async buyerConfirm(c) {
     const s = needShipment(c);
+    // "I received it" sends the money, so it asks what releaseFunds asks: no release while the account is locked,
+    // and the buyer's PIN (or password, until they set one). A stolen session alone can't pay the seller.
+    await refuseWhileLocked(c.sub);
+    await requireReleaseApproval(client, c.sub, c.p, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
     const now = new Date().toISOString();
     await moveShipment(client, s, 'CONFIRMED', { confirmedAt: now, ...(s.deliveredAt ? {} : { deliveredAt: now }) });
     // Where the buyer was when they confirmed (for bus parcels, proof they were at the park). Optional: web may have none.

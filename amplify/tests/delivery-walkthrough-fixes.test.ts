@@ -1,6 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDb } from '../test-support/fake-backend';
+import { hashPin } from '../functions/shared/pin';
 
 // Delivery fixes from the owner's tap-through: the seller's own courier gets the buyer's address before the waybill,
 // the rider pickup code is on the seller's screen, the delivery code stays the same until it expires, a booking under
@@ -23,6 +24,7 @@ const silently = async <T>(f: () => Promise<T>) => { const log = console.log; co
 beforeEach(() => {
   db.tables.clear();
   db.seed('User', { id: 'buyer', identityId: 'buyer-storage', phoneNumber: '+2348000000001', isPhoneVerified: true });
+  db.seed('UserPin', { id: 'buyer', hash: hashPin('482913', ''), attempts: 0 });
   db.seed('User', { id: 'seller', identityId: 'seller-storage', phoneNumber: '+2348000000002', firstName: 'Ada' });
   db.seed('Agreement', { id: 'a', shortCode: 'CLR1', amount: 25000, currency: 'NGN', category: 'physical_goods', disbursementType: 'ONE_TIME', senderId: 'buyer', recipientId: 'seller',
     participants: ['buyer', 'seller'], status: 'FUNDED', description: 'Wig', deliveryDropoff: sealAddress(KEY, home as any), deliveryDropoffArea: 'Lagos' });
@@ -122,7 +124,7 @@ test('“I received it” lifts a hold from the buyer’s own report, but a sell
     db.seed('Agreement', { ...deal(), status: 'IN_PROGRESS', activeShipmentId: 'w1', autoReleaseBlocked: false, autoReleaseBlockReason: null });
     if (reporter) await call('reportIssue', { note: 'Box was wet' }, reporter);
     if (reason) db.seed('Agreement', { ...deal(), autoReleaseBlocked: true, autoReleaseBlockReason: reason });
-    const r = await call('buyerConfirm', {}, 'buyer');
+    const r = await call('buyerConfirm', { pin: '482913' }, 'buyer');
     const told = db.rows('Activity').find((x: any) => x.userId === 'seller' && x.heading === 'Buyer confirmed delivery');
     return { held: r.held, blocked: deal().autoReleaseBlocked, told: JSON.stringify(told) };
   };

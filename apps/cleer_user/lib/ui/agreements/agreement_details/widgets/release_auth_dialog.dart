@@ -15,6 +15,37 @@ Future<bool> confirmReleaseAuthentication(BuildContext context, WidgetRef ref, S
   return await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _ReleaseAuthDialog(agreementId: agreementId, milestoneId: milestoneId)) ?? false;
 }
 
+/// Asks for the password a release needs and hands it back, for releases that go through another action
+/// ("I received it" on the delivery page). Null when the person cancels.
+Future<String?> askReleasePassword(BuildContext context, WidgetRef ref) async {
+  final biometrics = ref.read(biometricServiceProvider);
+  if (await biometrics.isAvailable() && !await biometrics.unlock(reason: tr.confirmReleaseIdentity)) return null;
+  if (!context.mounted) return null;
+  return showDialog<String>(context: context, barrierDismissible: false, builder: (_) => const _ReleasePasswordDialog());
+}
+
+class _ReleasePasswordDialog extends HookWidget {
+  const _ReleasePasswordDialog();
+  @override
+  Widget build(BuildContext context) {
+    final password = useTextEditingController();
+    final hidden = useState(true);
+    void done() { if (password.text.isNotEmpty) Navigator.pop(context, password.text); }
+    return AlertDialog(
+      title: Text(tr.confirmReleaseIdentity),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(tr.releaseAuthenticationExplanation),
+        const SizedBox(height: 16),
+        TextField(key: const ValueKey('releasePassword'), controller: password, obscureText: hidden.value, autofocus: true, autocorrect: false, enableSuggestions: false,
+          autofillHints: const [AutofillHints.password], onSubmitted: (_) => done(),
+          decoration: InputDecoration(labelText: tr.password, suffixIcon: IconButton(onPressed: () => hidden.value = !hidden.value, icon: Icon(hidden.value ? Icons.visibility : Icons.visibility_off)))),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+        FilledButton(onPressed: done, child: Text(tr.releaseFunds))],
+    );
+  }
+}
+
 class _ReleaseAuthDialog extends HookConsumerWidget {
   const _ReleaseAuthDialog({required this.agreementId, this.milestoneId});
   final String agreementId;

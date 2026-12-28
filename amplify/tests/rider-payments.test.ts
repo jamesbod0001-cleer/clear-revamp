@@ -1,6 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDb } from '../test-support/fake-backend';
+import { hashPin } from '../functions/shared/pin';
 import { riderWebAction, type RiderPayeeDeps } from '../functions/shared/rider-web';
 import { advanceRiderFees, externalRiderId, riderFeeId } from '../functions/shared/rider-payments';
 
@@ -22,6 +23,7 @@ const tokenOf = (link: string) => link.split('#')[1];
 beforeEach(() => {
   db.tables.clear();
   db.seed('User', { id: 'buyer', identityId: 'buyer-storage', phoneNumber: '+2348000000001' });
+  db.seed('UserPin', { id: 'buyer', hash: hashPin('482913', ''), attempts: 0 });
   db.seed('User', { id: 'seller', identityId: 'seller-storage', phoneNumber: '+2348000000002' });
   db.seed('Agreement', { id: 'a', shortCode: 'CLR1', amount: 50000, currency: 'NGN', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'], status: 'FUNDED', description: 'Phone' });
 });
@@ -211,7 +213,7 @@ test('a rider whose delivery was confirmed is paid even if the item is later ref
 
 test('the buyer can confirm receipt even if the seller never paid the rider fee', async () => {
   await assignWithFee();
-  await call('buyerConfirm', {}, 'buyer');
+  await call('buyerConfirm', { pin: '482913' }, 'buyer');
   assert.equal(db.rows('Shipment')[0].status, 'CONFIRMED');
 });
 

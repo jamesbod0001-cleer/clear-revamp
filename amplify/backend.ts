@@ -524,6 +524,16 @@ const pool = backend.auth.resources.userPool;
 backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+// "I received it" (delivery-action buyerConfirm) sends the money, so it asks what releaseFunds asks: the account lock
+// and the buyer's PIN or password. The password check finds the user, then signs in with the app's client.
+{
+  const delivery = backend.deliveryAction.resources.lambda as LambdaFn;
+  otpLimits.grantReadData(delivery);
+  delivery.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+  delivery.addEnvironment('USER_POOL_ID', pool.userPoolId);
+  delivery.addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+  delivery.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
+}
 // AdminGetUser: who a phone number signs in to now, for a number that has changed hands (number-recovery.ts).
 backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.verifyIdentity.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
