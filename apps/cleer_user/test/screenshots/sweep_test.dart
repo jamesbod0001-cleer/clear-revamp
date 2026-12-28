@@ -57,6 +57,7 @@ void main() {
   });
   testWidgets('delivery', (tester) async {
     await pumpScreen(tester, const DeliveryScreen(agreementId: 'a1'), overrides: guestOverrides);
+    await settleArt(tester);
     await snap(tester, 'sc_delivery');
   });
   testWidgets('dispute', (tester) async {

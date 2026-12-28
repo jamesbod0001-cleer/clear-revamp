@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cleer/ui/core/art/art_sheet.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart';
 
@@ -78,6 +79,19 @@ Future<void> settle(WidgetTester tester) async {
     }
   });
   await tester.pump(const Duration(milliseconds: 150));
+}
+
+/// Decodes the picture sheets of the drawings on screen (ArtSheet), then lets their entrance play out, so a shot shows
+/// the finished picture rather than an empty or half-drawn one.
+Future<void> settleArt(WidgetTester tester, {int ms = 2600}) async {
+  await tester.runAsync(() async {
+    for (final e in find.byType(ArtSheet).evaluate()) {
+      await precacheImage(AssetImage((e.widget as ArtSheet).asset), e);
+    }
+  });
+  for (var t = 0; t < ms; t += 50) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 Future<void> snap(WidgetTester tester, String name) async {
