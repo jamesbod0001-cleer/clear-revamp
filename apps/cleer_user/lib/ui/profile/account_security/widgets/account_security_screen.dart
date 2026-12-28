@@ -315,6 +315,13 @@ class AccountSecurityScreen extends HookConsumerWidget {
                           onTap: () => user?.email == null ? AddEmailRoute().push(context) : VerifyEmailRoute().push(context),
                         ),
                       _SecurityRow(
+                        key: const Key('security-phone'),
+                        icon: PhosphorIconsDuotone.phone,
+                        title: l10n.secChangePhone,
+                        subtitle: l10n.secChangePhoneSub,
+                        onTap: () => const ChangePhoneRoute().push(context),
+                      ),
+                      _SecurityRow(
                         key: const Key('security-password'),
                         icon: PhosphorIconsDuotone.password,
                         title: l10n.changePasswordLabel,

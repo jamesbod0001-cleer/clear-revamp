@@ -27,6 +27,7 @@ import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart'
     deferred as abroad_signup;
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
 import 'package:cleer/ui/profile/account_security/widgets/shared_phone_screen.dart';
+import 'package:cleer/ui/profile/account_security/widgets/change_phone_screen.dart';
 import 'package:cleer/ui/policies/policy_screens.dart'
     deferred as policies_page;
 import 'package:cleer/ui/statements/statement_screens.dart';
@@ -337,6 +338,14 @@ class ChangePasswordRoute extends GoRouteData with $ChangePasswordRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const ChangePasswordScreen();
+}
+
+@TypedGoRoute<ChangePhoneRoute>(path: '/change_phone')
+class ChangePhoneRoute extends GoRouteData with $ChangePhoneRoute {
+  const ChangePhoneRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ChangePhoneScreen();
 }
 
 @TypedGoRoute<AddEmailRoute>(path: '/add_email')

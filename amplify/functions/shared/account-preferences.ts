@@ -45,6 +45,19 @@ export async function setAbroadCodes(user: { email?: string | null; isEmailVerif
   return { abroadCodes: enabled };
 }
 
+/**
+ * "Codes when abroad" turned on before the setting kept its email: ties it to `email`, the address the profile
+ * already had. Only called when that address is not changing, so it can never pick up one a stolen sign-in added.
+ */
+export async function bindAbroadCodesEmail(sub: string, email: string, store: Store = db, table?: string) {
+  const t = tableOf(table);
+  if (!t || !sub || !email) return false;
+  const { Item } = await store.send(new GetCommand({ TableName: t, Key: abroadKey(sub) }));
+  if (Item?.on !== true || typeof Item.email === 'string') return false;
+  await store.send(new PutCommand({ TableName: t, Item: { ...Item, email } }));
+  return true;
+}
+
 /** Notes that the password was just changed in the app (Change password), for "Last changed …". */
 export async function recordPasswordChange(sub: string, store: Store = db, table?: string, nowMs = Date.now()) {
   const t = tableOf(table);

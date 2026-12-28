@@ -2,8 +2,8 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeDb } from '../test-support/fake-backend';
-import { alertContactChange, approvePhoneChange, contactChanges, CONTACT_CHANGE_HOLD_MS, PHONE_CHANGE_APPROVAL_MS, phoneChangeApproved, requirePhoneChangeApproval } from '../functions/shared/contact-change';
-import { abroadCodesOn, securitySettings, setAbroadCodes } from '../functions/shared/account-preferences';
+import { alertContactChange, approvePhoneChange, contactChanges, emailChangeRequest, CONTACT_CHANGE_HOLD_MS, PHONE_CHANGE_APPROVAL_MS, phoneChangeApproved, requirePhoneChangeApproval } from '../functions/shared/contact-change';
+import { abroadCodesOn, bindAbroadCodesEmail, securitySettings, setAbroadCodes } from '../functions/shared/account-preferences';
 
 const db = new FakeDb(), client = db.client();
 (globalThis as any).__fakeClient = client;
@@ -106,4 +106,41 @@ test('syncProfile alerts when Cognito shows a changed email, and holds payouts',
   assert.equal(user.email, 'thief@example.com');
   assert.ok(Date.parse(user.firstPayoutHoldUntil) > Date.now() + CONTACT_CHANGE_HOLD_MS - 60_000, 'payouts wait a day');
   assert.ok([...db.table('Activity').values()].some((a: any) => a.userId === 'u1' && /email changed to t•••@example\.com/.test(a.supportingText ?? '')));
+});
+
+test('an email change is caught the moment it is asked for, with the old contacts to tell', async () => {
+  const cognito = { send: async () => ({ UserAttributes: [
+    { Name: 'email', Value: 'ada@example.com' }, { Name: 'email_verified', Value: 'true' },
+    { Name: 'phone_number', Value: OLD }, { Name: 'phone_number_verified', Value: 'true' }] }) };
+  const ev = (trigger: string, email: string) => ({ triggerSource: trigger, userPoolId: 'pool', userName: 'u1', request: { userAttributes: { sub: 'u1', email } } });
+  assert.deepEqual(await emailChangeRequest(ev('CustomMessage_UpdateUserAttribute', 'thief@example.com'), cognito),
+    { oldEmail: 'ada@example.com', oldPhone: OLD, newEmail: 'thief@example.com' });
+  assert.equal(await emailChangeRequest(ev('CustomMessage_UpdateUserAttribute', 'ADA@example.com'), cognito), null, 'the same address is no change');
+  assert.equal(await emailChangeRequest(ev('CustomMessage_ForgotPassword', 'thief@example.com'), cognito), null);
+  assert.equal(await emailChangeRequest(ev('CustomMessage_VerifyUserAttribute', 'thief@example.com'), cognito), null, 'a resend is not told twice');
+});
+
+test('the SMS sender is also the message trigger, and never stops Cognito’s message', () => {
+  const src = readFileSync(new URL('../functions/cognito-custom-sms/handler.ts', import.meta.url), 'utf8');
+  assert.match(src, /startsWith\('CustomMessage_'\)\) \{ await alertEmailChange\(event\); return event; \}/);
+  const auth = readFileSync(new URL('../auth/resource.ts', import.meta.url), 'utf8');
+  assert.match(auth, /customMessage: cognitoCustomSms/);
+});
+
+test('codes when abroad saved before the email was kept are tied to the profile’s email, once', async () => {
+  const store = table();
+  store.rows.set('CODESEMAIL#u1', { id: 'CODESEMAIL#u1', on: true, at: NOW });
+  assert.equal(await bindAbroadCodesEmail('u1', 'ada@example.com', store, T), true);
+  assert.equal(await abroadCodesOn('u1', store, T, 'ada@example.com'), true);
+  assert.equal(await bindAbroadCodesEmail('u1', 'thief@example.com', store, T), false, 'an email already kept is never replaced');
+  assert.equal(await abroadCodesOn('u1', store, T, 'thief@example.com'), false);
+  assert.equal(await bindAbroadCodesEmail('u2', 'ada@example.com', store, T), false, 'nothing to tie when it is off');
+});
+
+test('syncProfile ties the setting only while the email is unchanged, and ends it when the email changes', () => {
+  const src = readFileSync(new URL('../functions/client-write/handler.ts', import.meta.url), 'utf8');
+  assert.match(src, /if \(!\('email' in patch\) && profile\.email && profile\.isEmailVerified\) await bindAbroadCodesEmail\(sub, profile\.email\)/);
+  assert.match(src, /if \(changes\.some\(c => c\.kind === 'EMAIL'\)\) await setAbroadCodes\(null, sub, false\)/);
+  const res = readFileSync(new URL('../functions/client-write/resource.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(res, /TERMII|NOTIFICATION_FROM_EMAIL/, 'client-write stays clear of the 4 KB settings cap');
 });

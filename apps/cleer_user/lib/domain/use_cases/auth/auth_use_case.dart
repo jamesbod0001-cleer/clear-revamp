@@ -806,6 +806,12 @@ class AuthUseCase extends _$AuthUseCase {
     );
   }
 
+  /// Reads the profile again from the sign-in service, after a contact change confirmed outside this class.
+  Future<void> refreshProfile() async {
+    state = AsyncData(await _syncUserProfile());
+    ref.invalidate(userProfileProvider);
+  }
+
   Future<ResultDart<UpdateUserAttributeDomainResult, AuthFailure>> updateEmail(
     String newEmail,
   ) async {

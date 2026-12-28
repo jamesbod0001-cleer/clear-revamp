@@ -438,8 +438,8 @@ tables['Agreement'].grantReadData(backend.dispatchActivityNotification.resources
 if (notificationFromEmail()) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
 if (notificationFromEmail()) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
-// The notice to the old email when a profile's email or phone changes (shared/contact-change.ts).
-if (notificationFromEmail()) backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+// The notice to the old email when someone asks to move the account to a new phone (shared/contact-change.ts).
+if (notificationFromEmail()) backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // Terms & policies → "Email me a copy" (growth-action policiesEmail).
 if (notificationFromEmail()) backend.growthAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 if (pushEnabled()) {

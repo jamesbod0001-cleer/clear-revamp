@@ -118,3 +118,32 @@ export async function sendNoticeEmail(to: string, subject: string, text: string,
   await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: cleerFromAddress(from), Destination: { ToAddresses: [to] },
     Content: { Simple: { Subject: { Data: subject, Charset: 'UTF-8' }, Body: { Text: { Data: text, Charset: 'UTF-8' } } } } }));
 }
+
+/**
+ * Cognito's message trigger, when someone asks to change the account's email (CustomMessage_UpdateUserAttribute). The
+ * event carries the address the code is going to; Cognito keeps the old one on the account until the new one is
+ * confirmed. Returns the old contacts to tell, or null when this is not an email change.
+ */
+export async function emailChangeRequest(event: any, cognito: Store): Promise<{ oldEmail: string | null; oldPhone: string | null; newEmail: string } | null> {
+  if (event?.triggerSource !== 'CustomMessage_UpdateUserAttribute') return null;
+  const requested = String(event?.request?.userAttributes?.email ?? '');
+  if (!requested) return null;
+  const user = await cognito.send(new AdminGetUserCommand({ UserPoolId: event.userPoolId, Username: event.userName }));
+  const attr = (name: string) => (user?.UserAttributes ?? []).find((a: any) => a.Name === name)?.Value ?? '';
+  const current = attr('email');
+  if (current.toLowerCase() === requested.toLowerCase()) return null;
+  const phone = attr('phone_number');
+  return {
+    oldEmail: current && attr('email_verified') === 'true' ? current : null,
+    oldPhone: E164.test(phone) && attr('phone_number_verified') === 'true' ? phone : null,
+    newEmail: requested,
+  };
+}
+
+/** The words for an email change someone has just asked for: sent at once, before the new address is confirmed. */
+export function emailChangeRequestText(newEmail: string) {
+  return {
+    heading: 'Someone asked to change your email',
+    body: `Someone signed in to your Cleer account asked to change its email to ${maskEmail(newEmail)}. If this wasn't you, open Cleer and change your password now, or contact support. Cleer will never ask for your PIN or a code.`,
+  };
+}

@@ -27,5 +27,7 @@ export const auth = defineAuth({
   senders: { sms: { handler: cognitoCustomSms } },
   // Notes the time of a forgotten-password reset (shared/password-reset-guard.ts), and turns away a sign-up on a
   // number an account in use signs in with (shared/number-guard.ts).
-  triggers: { postConfirmation: cognitoPostConfirmation, preSignUp: cognitoPreSignup },
+  // customMessage: the SMS sender also hears of an email change the moment it is asked for, and tells the old number
+  // and old email (shared/contact-change.ts). It leaves Cognito's message as it is.
+  triggers: { postConfirmation: cognitoPostConfirmation, preSignUp: cognitoPreSignup, customMessage: cognitoCustomSms },
 });

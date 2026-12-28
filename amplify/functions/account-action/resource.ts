@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { messagingProvider, termiiSmsEnv } from '../../config';
+import { messagingProvider, notificationFromEmail, termiiSmsEnv } from '../../config';
 import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const accountAction = defineFunction({
@@ -16,5 +16,6 @@ export const accountAction = defineFunction({
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Texts to the account's own number: a new sign-in, a lock, a requested phone change (Termii when it is the provider).
     ...(messagingProvider() === 'termii' ? { MESSAGING_PROVIDER: 'termii', ...termiiSmsEnv(secret) } : {}),
+    ...(notificationFromEmail() ? { NOTIFICATION_FROM_EMAIL: notificationFromEmail() } : {}),
   },
 });

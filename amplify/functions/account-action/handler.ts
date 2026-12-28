@@ -16,7 +16,7 @@ import { recordPasswordChange, securitySettings, setAbroadCodes } from '../share
 import { requestNameRefresh } from '../shared/name-refresh';
 import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, refuseWhileLocked, secureAccount, signInAlert } from '../shared/takeover-lock';
 import { myDeviceLabels, rememberCallerDevice, saveDeviceLabel } from '../shared/device-labels';
-import { approvePhoneChange, maskPhone, CONTACT_CHANGE_TARGET } from '../shared/contact-change';
+import { approvePhoneChange, maskPhone, sendNoticeEmail, CONTACT_CHANGE_TARGET } from '../shared/contact-change';
 import { createActivityRecord } from '../shared/activity.utils';
 import { sendCodeSms } from '../shared/otp-sms';
 
@@ -196,6 +196,7 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       const body = `Someone with your password asked to move your Cleer account to the number ${maskPhone(p.phone)}. If this wasn't you, open Cleer and change your password now.`;
       await createActivityRecord(client, sub, 'PAYMENT', 'A new phone number was requested', body, CONTACT_CHANGE_TARGET).catch(() => undefined);
       if (me?.phoneNumber && me.phoneNumber !== p.phone) await sendCodeSms(me.phoneNumber, `Cleer: ${body}`).catch(() => undefined);
+      if (me?.email && me.isEmailVerified) await sendNoticeEmail(me.email, 'A new phone number was requested', body).catch(() => undefined);
       return JSON.stringify({ ok: true, ...approved });
     }
     case 'passwordChanged':

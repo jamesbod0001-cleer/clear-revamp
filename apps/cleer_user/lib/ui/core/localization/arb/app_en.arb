@@ -17845,5 +17845,16 @@
   "payAgainSomeoneElse": "Someone else",
   "payAgainPerson": "Pay {name} again",
   "@payAgainPerson": {"placeholders": {"name": {"type": "String"}}},
-  "avaHandleHint": "Ask Ava · drag up or down"
+  "avaHandleHint": "Ask Ava · drag up or down",
+  "secChangePhone": "Change phone number",
+  "secChangePhoneSub": "Needs your password and a code sent to the new number",
+  "changePhoneTitle": "Change phone number",
+  "changePhoneNote": "We'll text a code to your new number. Your current number and email get a message about the change, and payouts wait 24 hours once it's done.",
+  "changePhoneNewNumber": "New phone number",
+  "changePhonePassword": "Current password",
+  "changePhoneSameNumber": "That's already your number.",
+  "changePhoneCodeLabel": "Code sent to your new number",
+  "changePhoneSubmit": "Change number",
+  "changePhoneDone": "Your phone number has changed",
+  "changePhoneApprovalExpired": "Enter your password again, then send a new code."
 }

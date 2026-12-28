@@ -14,7 +14,7 @@ import { abroadCodesOn, codeEmail, codeMayGoToEmail } from '../shared/account-pr
 import { cleerFromAddress } from '../shared/message-branding';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { refuseNumberMove } from '../shared/number-guard';
-import { requirePhoneChangeApproval } from '../shared/contact-change';
+import { emailChangeRequest, emailChangeRequestText, requirePhoneChangeApproval } from '../shared/contact-change';
 
 const logger = new Logger({ serviceName: 'cognito-custom-sms' });
 const { decrypt } = buildClient(CommitmentPolicy.REQUIRE_ENCRYPT_ALLOW_DECRYPT);
@@ -28,6 +28,9 @@ const PROVES_NUMBER = new Set(['CustomSMSSender_SignUp', 'CustomSMSSender_Resend
  * Email verification is a separate Cognito flow; failed SMS must never fall back to email.
  */
 export const handler: Handler = async (event) => {
+  // The same function is Cognito's message trigger, so an email change is told to the old number and old email the
+  // moment it is asked for. Cognito's own message is left as it is, and nothing here ever stops it.
+  if (String(event.triggerSource ?? '').startsWith('CustomMessage_')) { await alertEmailChange(event); return event; }
   const attrs = event.request.userAttributes ?? {};
   const phone: string = attrs.phone_number ?? '';
   // EMAIL marks how the account signed up (email-signup sets it). This trigger only ever delivers to the phone,
@@ -103,6 +106,30 @@ async function copyToEmail(event: any, attrs: Record<string, string | undefined>
   } catch (e: any) {
     logger.warn('Code email copy failed', { reason: String(e?.name ?? e?.message ?? e).slice(0, 60) });
   }
+}
+
+async function alertEmailChange(event: any) {
+  try {
+    const change = await emailChangeRequest(event, cognito);
+    if (!change) return;
+    const { heading, body } = emailChangeRequestText(change.newEmail);
+    logger.info('Email change requested; old contacts told', { phone: !!change.oldPhone, email: !!change.oldEmail });
+    const from = process.env.OTP_EMAIL_FROM;
+    await Promise.all([
+      change.oldPhone ? sendText(change.oldPhone, `Cleer: ${body}`).catch((e: any) => logger.warn('Email change text failed', { reason: String(e?.message ?? e).slice(0, 60) })) : null,
+      change.oldEmail && from ? new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: cleerFromAddress(from), Destination: { ToAddresses: [change.oldEmail] },
+        Content: { Simple: { Subject: { Data: heading, Charset: 'UTF-8' }, Body: { Text: { Data: `${body}\n\nThis message went to the email your account has now.`, Charset: 'UTF-8' } } } } }))
+        .catch((e: any) => logger.warn('Email change email failed', { reason: String(e?.name ?? e).slice(0, 60) })) : null,
+    ]);
+  } catch (e: any) {
+    logger.warn('Email change alert failed', { reason: String(e?.name ?? e?.message ?? e).slice(0, 60) });
+  }
+}
+
+/** A plain text to the account's own number, by the same route as the codes. */
+async function sendText(phone: string, text: string) {
+  if (process.env.OTP_DELIVERY === 'aws') return sendWithAws(phone, text);
+  await getMessaging().sendSms(phone, text);
 }
 
 async function sendWithAws(phone: string, text: string) {

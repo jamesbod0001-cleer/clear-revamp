@@ -1,6 +1,7 @@
 import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -50,6 +51,12 @@ class SecuritySettingsActions {
     _ref.invalidate(securitySettingsProvider);
   }
 
+  /// Change phone number, step one: the current password lets Cleer text a code to [phone] for 15 minutes
+  /// (amplify/functions/shared/contact-change.ts). The current number and email are told.
+  Future<void> approvePhoneChange({required String password, required String phone}) async {
+    await _act('approvePhoneChange', {'password': password, 'phone': phone});
+  }
+
   /// "I've updated my NIN · refresh my name": a request staff check against NIMC or NIBSS. True when one was already open.
   Future<bool> requestNameRefresh() async => (await _act('nameRefresh'))['alreadyRequested'] == true;
 }
@@ -80,3 +87,33 @@ class CognitoPasswordCodeService implements PasswordCodeService {
 }
 
 final passwordCodeServiceProvider = Provider<PasswordCodeService>((ref) => const CognitoPasswordCodeService());
+
+/// Change phone number, after the server's approval: the sign-in service texts a code to the new number and keeps the
+/// old one on the account until that code is confirmed.
+abstract class PhoneChangeService {
+  Future<void> request(String phone);
+  Future<void> resend();
+  Future<void> confirm(String code);
+}
+
+class CognitoPhoneChangeService implements PhoneChangeService {
+  CognitoPhoneChangeService(this._ref);
+  final Ref _ref;
+
+  @override
+  Future<void> request(String phone) async {
+    await Amplify.Auth.updateUserAttribute(userAttributeKey: AuthUserAttributeKey.phoneNumber, value: phone);
+  }
+
+  @override
+  Future<void> resend() => Amplify.Auth.sendUserAttributeVerificationCode(userAttributeKey: AuthUserAttributeKey.phoneNumber);
+
+  /// Confirms the code, then the profile is read again from the sign-in service so it shows the new number.
+  @override
+  Future<void> confirm(String code) async {
+    await Amplify.Auth.confirmUserAttribute(userAttributeKey: AuthUserAttributeKey.phoneNumber, confirmationCode: code);
+    await _ref.read(authUseCaseProvider.notifier).refreshProfile();
+  }
+}
+
+final phoneChangeServiceProvider = Provider<PhoneChangeService>(CognitoPhoneChangeService.new);
