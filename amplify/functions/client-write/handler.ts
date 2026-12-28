@@ -12,6 +12,8 @@ import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
 import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
 import { numberMovedTo } from '../shared/number-recovery';
+import { alertContactChange, contactChanges } from '../shared/contact-change';
+import { bindAbroadCodesEmail, setAbroadCodes } from '../shared/account-preferences';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
@@ -141,14 +143,22 @@ export const handler = async (event: any): Promise<string> => {
           if (contacts.refused.length) console.warn('CONTACT_IN_USE_ON_REFRESH', { sub, refused: contacts.refused });
           patch = { ...contacts.patch, ...(contacts.returning ? { returningContact: true } : {}) };
         }
+        // "Codes when abroad" saved before it kept the email: tied now to the email this profile already had.
+        if (!('email' in patch) && profile.email && profile.isEmailVerified) await bindAbroadCodesEmail(sub, profile.email).catch(() => undefined);
         if (Object.keys(patch).length) {
           // The Trust Score counts a verified email, so the stored score and its history move with the profile.
           const next = { ...profile, ...patch };
           const before = computeTrust(profile), after = computeTrust(next);
           const updated = await client.models.User.update({ id: sub, ...patch, trustScore: after, level: computeLevel(next) } as any);
           if (!updated.errors?.length && updated.data) {
+            const previous = profile;
             profile = updated.data;
             if (patch.isEmailVerified === true) await recordTrustMove(client, sub, before, after, 'Verified your email address');
+            // A changed phone or email: the owner's phones get the activity and payouts wait a day. The old number and old
+            // email were told when the change was asked for (contact-change.ts). A changed email ends "Codes when abroad".
+            const changes = contactChanges(previous, patch);
+            await alertContactChange(client, sub, previous, changes);
+            if (changes.some(c => c.kind === 'EMAIL')) await setAbroadCodes(null, sub, false).catch(() => undefined);
           }
         }
       }

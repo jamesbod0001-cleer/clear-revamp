@@ -19,6 +19,8 @@ export const deliveryAction = defineFunction({
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
+    // "I received it" refuses while the account is locked (shared/takeover-lock.ts), wherever the lock is switched on.
+    ...only('TAKEOVER_LOCK_ENABLED', process.env.TAKEOVER_LOCK_ENABLED, 'false'),
     ...only('SHIPBUBBLE_CONTACT_DOMAIN', process.env.SHIPBUBBLE_CONTACT_DOMAIN, 'cleerpayments.com'),
     ...only('SHIPBUBBLE_BASE_URL', process.env.SHIPBUBBLE_BASE_URL, 'https://api.shipbubble.com'),
     SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),

@@ -16,6 +16,7 @@ import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/change_password/widgets/change_password_screen.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer/ui/profile/manage_notifications/widgets/manage_notifications_screen.dart';
+import 'package:cleer/ui/profile/account_security/widgets/change_phone_screen.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart' show popularBanks;
 import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart';
 import 'package:cleer/ui/statements/statement_screens.dart' show receiptDeals;
@@ -64,6 +65,28 @@ class _Actions extends SecuritySettingsActions {
     refreshes++;
     return false;
   }
+}
+
+class _PhoneActions extends SecuritySettingsActions {
+  _PhoneActions(super.ref, this.log, {this.refuse = false});
+  final List<String> log;
+  final bool refuse;
+  @override
+  Future<void> approvePhoneChange({required String password, required String phone}) async {
+    if (refuse) throw StateError('Your password or verification code wasn’t accepted.');
+    log.add('approve $phone $password');
+  }
+}
+
+class _PhoneChange implements PhoneChangeService {
+  _PhoneChange(this.log);
+  final List<String> log;
+  @override
+  Future<void> request(String phone) async => log.add('request $phone');
+  @override
+  Future<void> resend() async => log.add('resend');
+  @override
+  Future<void> confirm(String code) async => log.add('confirm $code');
 }
 
 class _Codes implements PasswordCodeService {
@@ -181,6 +204,57 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('password-code')), '123456');
     await settle(tester);
     expect(enabled(), isTrue);
+  });
+
+  testWidgets('Change phone number: the password is approved by the server before a code goes to the new number', (tester) async {
+    final log = <String>[];
+    await pumpScreen(tester, const ChangePhoneScreen(), size: const Size(390, 1400), overrides: [
+      ..._profile(),
+      securitySettingsActionsProvider.overrideWith((ref) => _PhoneActions(ref, log)),
+      phoneChangeServiceProvider.overrideWithValue(_PhoneChange(log)),
+    ]);
+    bool sendEnabled() => tester.widget<OutlinedButton>(find.byKey(const ValueKey('change-phone-send'))).onPressed != null;
+    bool submitEnabled() => tester.widget<PrimaryButton>(find.byKey(const ValueKey('change-phone-submit'))).onPressed != null;
+    expect(sendEnabled(), isFalse);
+    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('change-phone-number')), matching: find.byType(TextField)), '8039999999');
+    await settle(tester);
+    expect(sendEnabled(), isFalse, reason: 'needs the password too');
+    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('change-phone-password')), matching: find.byType(TextField)), 'Secret123');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('change-phone-send')));
+    await settle(tester);
+    expect(log, ['approve +2348039999999 Secret123', 'request +2348039999999']);
+    expect(submitEnabled(), isFalse, reason: 'no code yet');
+    await tester.enterText(find.byKey(const ValueKey('change-phone-code')), '123456');
+    await settle(tester);
+    expect(submitEnabled(), isTrue);
+    // The "Code sent" note covers the button in a test window, so press it directly.
+    tester.widget<PrimaryButton>(find.byKey(const ValueKey('change-phone-submit'))).onPressed!();
+    await settle(tester);
+    expect(log.last, 'confirm 123456');
+  });
+
+  testWidgets('Change phone number: a refused password sends no code, and the same number is caught', (tester) async {
+    final log = <String>[];
+    await pumpScreen(tester, const ChangePhoneScreen(), size: const Size(390, 1400), overrides: [
+      ..._profile(),
+      securitySettingsActionsProvider.overrideWith((ref) => _PhoneActions(ref, log, refuse: true)),
+      phoneChangeServiceProvider.overrideWithValue(_PhoneChange(log)),
+    ]);
+    final number = find.descendant(of: find.byKey(const ValueKey('change-phone-number')), matching: find.byType(TextField));
+    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('change-phone-password')), matching: find.byType(TextField)), 'wrong');
+    await tester.enterText(number, '8039999999');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('change-phone-send')));
+    await settle(tester);
+    expect(log, isEmpty);
+    expect(find.byKey(const ValueKey('change-phone-error')), findsOneWidget);
+    await tester.enterText(number, '8034127790');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('change-phone-send')));
+    await settle(tester);
+    expect(find.text("That's already your number."), findsOneWidget);
+    expect(log, isEmpty);
   });
 
   testWidgets('Quick unlock offers "Not Ada? Switch account"', (tester) async {

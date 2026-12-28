@@ -2,6 +2,7 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeDb } from '../test-support/fake-backend';
+import { hashPin } from '../functions/shared/pin';
 import {
   KINDS, kindOf, usesHandoverCode, proofOf, canMove, refusalFor, allowedActions, courierName,
   SHIPMENT_ACTIONS, START_ACTIONS, ALL_ACTIONS, ACTIVE_STATUSES, type Kind, type Role,
@@ -139,6 +140,7 @@ test('people see courier names, never internal ids', () => {
 beforeEach(() => {
   db.tables.clear();
   db.seed('User', { id: 'buyer', identityId: 'buyer-storage' });
+  db.seed('UserPin', { id: 'buyer', hash: hashPin('482913', ''), attempts: 0 });
   db.seed('User', { id: 'seller', identityId: 'seller-storage' });
   db.seed('Agreement', { id: 'a', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'], status: 'IN_PROGRESS', activeShipmentId: 's', category: 'physical_goods', disbursementType: 'ONE_TIME' });
 });
@@ -208,7 +210,7 @@ test('during a dispute only looking and reporting are offered and accepted', asy
   db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'DISPUTED' });
   const view = await call('get');
   assert.deepEqual(view.actions, ['reportIssue']);
-  await assert.rejects(call('buyerConfirm'), /DISPUTED/);
+  await assert.rejects(call('buyerConfirm', { pin: '482913' }), /DISPUTED/);
 });
 
 test('meetup actions are refused on other deliveries', async () => {
@@ -239,4 +241,15 @@ test('the shared delivery rules file matches the server', async () => {
   const text = `${JSON.stringify(expected, null, 2)}\n`;
   if (process.env.UPDATE_DELIVERY_RULES === '1') writeFileSync(file, text);
   assert.equal(readFileSync(file, 'utf8'), text, 'run the backend tests with UPDATE_DELIVERY_RULES=1 to refresh the shared delivery rules file');
+});
+
+test('a staged deal never starts a delivery, so a handover can’t release stages the buyer didn’t approve', () => {
+  const staged = deal({ disbursementType: 'MILESTONES', status: 'FUNDED', activeShipmentId: null });
+  for (const action of Object.keys(START_ACTIONS).filter(a => START_ACTIONS[a].startsDelivery)) {
+    for (const role of START_ACTIONS[action].roles) {
+      assert.equal(refusalFor({ action, role, actor: role === 'BUYER' ? 'buyer' : 'seller', agreement: staged, shipment: null, staffActions: new Set([action]) })?.code, 'NOT_FOR_STAGES', `${action} ${role}`);
+    }
+  }
+  // A one-off sale still can.
+  assert.equal(refusalFor({ action: 'assignRider', role: 'SELLER', actor: 'seller', agreement: deal({ disbursementType: 'ONE_TIME', status: 'FUNDED', activeShipmentId: null }), shipment: null }), null);
 });

@@ -1,3 +1,6 @@
+import 'package:cleer/domain/services/biometric_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:local_auth/local_auth.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -28,6 +31,13 @@ class _Delivery extends AgreementDelivery {
 }
 
 /// Records each step asked of the server and answers with [reply].
+/// A phone with no fingerprint or face sensor, so a release goes straight to the password.
+class _NoFingerprint extends BiometricService {
+  _NoFingerprint() : super(LocalAuthentication(), const FlutterSecureStorage());
+  @override
+  Future<bool> isAvailable() async => false;
+}
+
 class _Repo implements DeliveryRepository {
   _Repo([this.reply = _ok]);
   final Map<String, dynamic> Function(String action, Map<String, dynamic> payload) reply;
@@ -75,6 +85,7 @@ Future<void> _show(WidgetTester tester, DeliveryState st, {bool seller = false, 
     ...guestOverrides,
     agreementDeliveryProvider('a1').overrideWith(() => _Delivery(st)),
     if (repo != null) deliveryRepositoryProvider.overrideWithValue(repo),
+    biometricServiceProvider.overrideWith((ref) => _NoFingerprint()),
   ]);
   await settle(tester);
   if (name.isNotEmpty) await snap(tester, name);
@@ -146,7 +157,13 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Release money'));
     await settle(tester);
+    // It sends the money, so it asks for the password first, and the server gets it to check.
+    expect(repo.calls.where((c) => c.$1 == 'buyerConfirm'), isEmpty);
+    await tester.enterText(find.byKey(const ValueKey('releasePassword')), 'secret-pass');
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    await settle(tester);
     expect(repo.calls.last.$1, 'buyerConfirm');
+    expect(repo.calls.last.$2['password'], 'secret-pass');
     expect(find.textContaining('The money is with Cleer for a quick check'), findsOneWidget);
     expect(find.text('Thanks! Funds are on the way to the seller.'), findsNothing);
   });

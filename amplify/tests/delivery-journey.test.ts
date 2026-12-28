@@ -1,6 +1,7 @@
 import test, {beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {FakeDb} from '../test-support/fake-backend';
+import { hashPin } from '../functions/shared/pin';
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
 const {handler} = await import('../functions/delivery-action/handler');
@@ -8,20 +9,29 @@ const call = (action:string,payload:any={},sub='buyer') => Promise.resolve(handl
 beforeEach(()=>{
  db.tables.clear();
  db.seed('User',{id:'buyer',identityId:'buyer-storage'});
+ db.seed('UserPin',{id:'buyer',hash:hashPin('482913',''),attempts:0});
  db.seed('User',{id:'seller',identityId:'seller-storage'});
  db.seed('Agreement',{id:'a',senderId:'buyer',recipientId:'seller',participants:['buyer','seller'],status:'IN_PROGRESS',activeShipmentId:'s',autoReleaseBlocked:true,autoReleaseBlockReason:'DELIVERY_ISSUE'});
  db.seed('Shipment',{id:'s',agreementId:'a',method:'RIDER',status:'DELIVERED',participants:['buyer','seller']});
 });
 test('buyer receipt preserves a release hold and seller cannot confirm for buyer',async()=>{
  await assert.rejects(call('buyerConfirm',{},'seller'),/FORBIDDEN/);
- await call('buyerConfirm');
+ await call('buyerConfirm',{pin:'482913'});
  assert.equal(db.table('Agreement').get('a')!.autoReleaseBlocked,true);
  assert.equal(db.table('Agreement').get('a')!.autoReleaseBlockReason,'DELIVERY_ISSUE');
  assert.equal(db.table('Shipment').get('s')!.status,'CONFIRMED');
 });
+test('"I received it" sends the money only with the buyer’s PIN, like any release',async()=>{
+ await assert.rejects(call('buyerConfirm',{}),/PIN_REQUIRED/);
+ await assert.rejects(call('buyerConfirm',{pin:'111111'}),/PIN/);
+ assert.equal(db.table('Shipment').get('s')!.status,'DELIVERED','a refused confirmation changes nothing');
+ assert.equal(db.table('Agreement').get('a')!.status,'IN_PROGRESS');
+ await call('buyerConfirm',{pin:'482913'});
+ assert.equal(db.table('Shipment').get('s')!.status,'CONFIRMED');
+});
 test('cross-account proof and malformed arrays are refused before delivery writes',async()=>{
  for (const photoKeys of [['deliveries/seller-storage/a/proof.jpg'],{}]) {
-  await assert.rejects(call('buyerConfirm',{photoKeys}),/INVALID_MEDIA_KEY/);
+  await assert.rejects(call('buyerConfirm',{photoKeys,pin:'482913'}),/INVALID_MEDIA_KEY/);
   assert.equal(db.table('Shipment').get('s')!.status,'DELIVERED');
  }
 });
@@ -59,7 +69,7 @@ test('overseas tracking links to the carrier and cannot release funds without th
   await runAutoRelease(db.client());
   assert.equal(db.rows('Agreement')[0].status, 'IN_PROGRESS');
 
-  await call('buyerConfirm');
+  await call('buyerConfirm',{pin:'482913'});
   await runAutoRelease(db.client());
   assert.equal(db.rows('Agreement')[0].status, 'PROCESSING_RELEASE');
   assert.equal(db.rows('Shipment').find(r => r.id === payload.shipment.id)?.status, 'CONFIRMED');

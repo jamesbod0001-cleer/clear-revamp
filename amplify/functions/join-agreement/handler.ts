@@ -1,3 +1,4 @@
+import { staleCourierPatch, STALE_COURIER_NOTICE } from '../shared/stale-courier-quote';
 import { cleanPickup, cleanParcel } from '../shared/courier-quote';
 import { storedPlace } from '../shared/delivery-commit';
 import { createActivityRecord } from '../shared/activity.utils';
@@ -111,10 +112,10 @@ export async function courierOnAccept(item: any, sellerId: string, raw: unknown)
   let quote: any = null;
   try { quote = typeof item.deliveryQuote === 'string' ? JSON.parse(item.deliveryQuote) : item.deliveryQuote; } catch { /* none */ }
   if (item.deliveryFeeState === 'QUOTED' && quote) {
-    if (quote.sellerId && quote.sellerId !== sellerId) {
-      const itemNgn = Math.round((item.amount - (item.deliveryFee ?? 0)) * 100) / 100;
-      await client.models.Agreement.update({ id: item.id, amount: itemNgn, deliveryFee: null, deliveryQuote: null, deliveryFeeState: null, deliveryPickup: null, deliveryParcel: null, deliveryParcelConfirmed: null, deliveryChoice: null } as any);
-      if (item.senderId ?? item.initiatorId) await createActivityRecord(client, item.senderId ?? item.initiatorId, 'DELIVERY', 'Choose delivery again', 'Someone else accepted this deal, so the courier price you saw no longer applies. Open the deal to see courier prices before you pay.', item.id, undefined, item.description);
+    const stale = staleCourierPatch(item, sellerId);
+    if (stale) {
+      await client.models.Agreement.update({ id: item.id, ...stale } as any);
+      if (item.senderId ?? item.initiatorId) await createActivityRecord(client, item.senderId ?? item.initiatorId, 'DELIVERY', STALE_COURIER_NOTICE.title, STALE_COURIER_NOTICE.body, item.id, undefined, item.description);
       return;
     }
     if (options?.parcelConfirmed === true) await client.models.Agreement.update({ id: item.id, deliveryParcelConfirmed: true } as any);

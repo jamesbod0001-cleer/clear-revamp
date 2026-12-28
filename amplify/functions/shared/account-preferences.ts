@@ -20,12 +20,17 @@ const abroadKey = (sub: string) => ({ id: `CODESEMAIL#${sub}` });
 const changedKey = (sub: string) => ({ id: `PWCHANGED#${sub}` });
 const tableOf = (table?: string) => table ?? process.env.ACCOUNT_SECURITY_TABLE;
 
-/** Whether this person asked for their codes to go to their email too. False when it can't be read. */
-export async function abroadCodesOn(sub: string, store: Store = db, table?: string): Promise<boolean> {
+/**
+ * Whether this person asked for their codes to go to their email too. False when it can't be read. Given `email`,
+ * also false unless it is the email that was verified when the setting was turned on: a changed email gets no copies
+ * until the owner turns the setting on again. Settings saved before the email was kept fail closed the same way.
+ */
+export async function abroadCodesOn(sub: string, store: Store = db, table?: string, email?: string): Promise<boolean> {
   const t = tableOf(table);
   if (!t || !sub) return false;
   const { Item } = await store.send(new GetCommand({ TableName: t, Key: abroadKey(sub) }));
-  return Item?.on === true;
+  if (Item?.on !== true) return false;
+  return email === undefined || (typeof Item.email === 'string' && Item.email.toLowerCase() === email.toLowerCase());
 }
 
 /** Turns "Codes when abroad" on or off. On needs an email the person has proved they own. */
@@ -35,9 +40,22 @@ export async function setAbroadCodes(user: { email?: string | null; isEmailVerif
   if (typeof enabled !== 'boolean') fail('INVALID_PREFERENCE');
   if (!t) fail('UNAVAILABLE', 'This setting is not available right now.');
   if (enabled && (!user?.email || user.isEmailVerified !== true)) fail('VERIFY_EMAIL', 'Verify your email first, then turn this on.');
-  if (enabled) await store.send(new PutCommand({ TableName: t, Item: { ...abroadKey(sub), on: true, at: nowMs } }));
+  if (enabled) await store.send(new PutCommand({ TableName: t, Item: { ...abroadKey(sub), on: true, at: nowMs, email: user!.email } }));
   else await store.send(new DeleteCommand({ TableName: t, Key: abroadKey(sub) }));
   return { abroadCodes: enabled };
+}
+
+/**
+ * "Codes when abroad" turned on before the setting kept its email: ties it to `email`, the address the profile
+ * already had. Only called when that address is not changing, so it can never pick up one a stolen sign-in added.
+ */
+export async function bindAbroadCodesEmail(sub: string, email: string, store: Store = db, table?: string) {
+  const t = tableOf(table);
+  if (!t || !sub || !email) return false;
+  const { Item } = await store.send(new GetCommand({ TableName: t, Key: abroadKey(sub) }));
+  if (Item?.on !== true || typeof Item.email === 'string') return false;
+  await store.send(new PutCommand({ TableName: t, Item: { ...Item, email } }));
+  return true;
 }
 
 /** Notes that the password was just changed in the app (Change password), for "Last changed …". */
@@ -60,7 +78,7 @@ export async function passwordChangedAtMs(sub: string, store: Store = db, table?
 
 /** What Profile → Security shows: the abroad switch, whether it can be turned on, and when the password changed. */
 export async function securitySettings(user: { email?: string | null; isEmailVerified?: boolean | null } | null | undefined, sub: string, store: Store = db, table?: string) {
-  const [on, changed] = await Promise.all([abroadCodesOn(sub, store, table), passwordChangedAtMs(sub, store, table)]);
+  const [on, changed] = await Promise.all([abroadCodesOn(sub, store, table, user?.email ?? ''), passwordChangedAtMs(sub, store, table)]);
   const emailVerified = !!user?.email && user.isEmailVerified === true;
   return {
     // An address that is no longer verified gets nothing, so the switch reads as off.

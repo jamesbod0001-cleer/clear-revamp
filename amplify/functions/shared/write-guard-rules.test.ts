@@ -74,6 +74,10 @@ test('static rules', () => {
     assert.equal(checkStatic('listPayoutDestinations', {}, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'you' } } }, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
     assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount: 1_500 } }, 'me'), null);
+    // Only the creator is on a new deal.
+    for (const extra of [{ senderId: 'stranger' }, { recipientId: 'stranger' }, { participants: ['me', 'stranger'] }, { participants: ['stranger'] }, { participants: 'me' }])
+      assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount: 5_000, ...extra } }, 'me'), 'CREATOR_ONLY_ON_NEW_DEAL');
+    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount: 5_000, senderId: 'me', participants: ['me'] } }, 'me'), null);
     // The smallest deal: refused below it, when missing, and when it is not a number.
     assert.equal(MIN_DEAL_AMOUNT, RULES.minDealAmount);
     for (const amount of [1_499.99, 1, 0, -5, undefined, '5000', NaN]) assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount } }, 'me'), 'AMOUNT_BELOW_MINIMUM');

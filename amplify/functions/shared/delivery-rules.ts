@@ -252,6 +252,9 @@ export function refusalFor(i: GateInput): Refusal | null {
       if (open && !(kindOf(shipment) === 'RIDER' && shipment.status === 'CREATED' && !shipment.riderAcceptedAt)) return { code: 'USE_NEW_ADDRESS', message: 'Your delivery is already booked. Change the address on the delivery.' };
     }
     if (start.startsDelivery) {
+      // A staged deal is paid stage by stage, each approved by the buyer. A delivery hands over the whole item and its
+      // handover moves the whole deal to release, which would pay every stage the buyer never approved.
+      if (a.disbursementType === 'MILESTONES') return { code: 'NOT_FOR_STAGES', message: 'This deal is paid in stages. Release each stage from the deal page.' };
       // A new delivery is only for a paid deal that has not been delivered yet.
       if (!['FUNDED', 'IN_PROGRESS'].includes(a.status)) return { code: 'TOO_LATE', message: 'This order has already been delivered.' };
       // assignRider may complete its own unpaid-fee rider (a retry after a timeout); the action checks it is the same one.

@@ -1,3 +1,4 @@
+import { staleCourierPatch, STALE_COURIER_NOTICE } from './stale-courier-quote';
 import { deliveryUnderWay, isActive, kindOf, courierName } from './delivery-rules';
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { bookingLateCancelReason, bookingNoShowPercent, isLateBookingSettlement } from './booking-no-show';
@@ -465,11 +466,15 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
       recipientAccountNumber: d.data.accountNumber, recipientBankCode: d.data.bankCode,
       acceptedAt: iso(), status: 'AWAITING_RECIPIENT', lastUpdatedBy: sub,
       // Accepting answers any price the seller proposed: the deal goes ahead at its current price.
-      proposedAmount: null, proposedById: null, proposedAt: null, proposalNote: null };
+      proposedAmount: null, proposedById: null, proposedAt: null, proposalNote: null,
+      // A courier price worked out from another seller's pickup goes in the same write, so this seller never reads
+      // that seller's address and no courier is booked to collect from it.
+      ...(staleCourierPatch(a, sub) ?? {}) };
     const r = await client.graphql({ query: 'mutation AcceptBuyerInvitation($input: UpdateAgreementInput!, $condition: ModelAgreementConditionInput) { updateAgreement(input: $input, condition: $condition) { id } }', variables: { input: patch, condition: invitationClaimCondition(a) } });
     if (r.errors?.length || !r.data?.updateAgreement?.id) fail('CHANGED', 'This agreement changed. Refresh before accepting.');
     accepted = { ...a, ...patch };
     if (overLimit) await recordOverLimitAcceptance(client, sub, a, overLimit);
+    if (staleCourierPatch(a, sub)) await createActivityRecord(client, buyerOf(a), 'DELIVERY', STALE_COURIER_NOTICE.title, STALE_COURIER_NOTICE.body, a.id, undefined, a.description).catch(() => null);
   }
   if (accepted.disbursementType === 'MILESTONES') {
     const milestones = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));

@@ -18,7 +18,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
     if (rec.eventName !== 'INSERT') continue;
     const m = unmarshall(rec.dynamodb?.NewImage as any);
     if (await dropBlockedMessage(client, m as any).catch(() => false)) continue;
-    if (m.kind !== 'TEXT' || !m.body) continue;
+    // A photo's caption is read like any message: "pay me directly" under a picture is the same scam.
+    if (!['TEXT', 'PHOTO'].includes(m.kind) || !m.body) continue;
     const hit = scanChatMessage(String(m.body));
     if (!hit) continue;
     await client.models.AgreementMessage.update({ id: m.id, flagged: true, flagReason: hit.flag });

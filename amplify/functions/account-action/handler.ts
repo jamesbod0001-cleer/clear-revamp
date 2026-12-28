@@ -11,11 +11,14 @@ import { caller, fail } from '../shared/auth.utils';
 import { resumeAccount } from '../shared/account-resume';
 import { recoverAccount } from '../shared/number-recovery';
 import { recordPasswordReset } from '../shared/password-reset-guard';
-import { confirmIdentity } from '../shared/release-auth';
+import { confirmIdentity, requireReleaseAuthentication } from '../shared/release-auth';
 import { recordPasswordChange, securitySettings, setAbroadCodes } from '../shared/account-preferences';
 import { requestNameRefresh } from '../shared/name-refresh';
-import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount, signInAlert } from '../shared/takeover-lock';
+import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, refuseWhileLocked, secureAccount, signInAlert } from '../shared/takeover-lock';
 import { myDeviceLabels, rememberCallerDevice, saveDeviceLabel } from '../shared/device-labels';
+import { approvePhoneChange, maskPhone, sendNoticeEmail, CONTACT_CHANGE_TARGET } from '../shared/contact-change';
+import { createActivityRecord } from '../shared/activity.utils';
+import { sendCodeSms } from '../shared/otp-sms';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -41,6 +44,8 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   abroadCodesSet {enabled}             → codes Cleer texts also go to the verified email
  *   passwordChanged {}                   → notes the time the app changed the password, for "Last changed …"
  *   nameRefresh {}                       → "I've updated my NIN · refresh my name": a case for staff (name-refresh.ts)
+ *   approvePhoneChange {password, phone} → after the password, Cleer may text a code to this new number for 15 minutes
+ *                                          (contact-change.ts); the old number is told
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -180,6 +185,19 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     case 'abroadCodesSet': {
       const { data: me } = await client.models.User.get({ id: sub });
       return JSON.stringify(await setAbroadCodes(me, sub, p.enabled));
+    }
+    case 'approvePhoneChange': {
+      // A stolen sign-in can't move the account to another phone, and so take over its password resets, without the
+      // password. The SMS sender refuses a code to a new number without this approval (shared/contact-change.ts).
+      await refuseWhileLocked(sub);
+      await requireReleaseAuthentication(sub, p.password, p.totp, cognito);
+      const approved = await approvePhoneChange(sub, p.phone);
+      const { data: me } = await client.models.User.get({ id: sub });
+      const body = `Someone with your password asked to move your Cleer account to the number ${maskPhone(p.phone)}. If this wasn't you, open Cleer and change your password now.`;
+      await createActivityRecord(client, sub, 'PAYMENT', 'A new phone number was requested', body, CONTACT_CHANGE_TARGET).catch(() => undefined);
+      if (me?.phoneNumber && me.phoneNumber !== p.phone) await sendCodeSms(me.phoneNumber, `Cleer: ${body}`).catch(() => undefined);
+      if (me?.email && me.isEmailVerified) await sendNoticeEmail(me.email, 'A new phone number was requested', body).catch(() => undefined);
+      return JSON.stringify({ ok: true, ...approved });
     }
     case 'passwordChanged':
       return JSON.stringify(await recordPasswordChange(sub));

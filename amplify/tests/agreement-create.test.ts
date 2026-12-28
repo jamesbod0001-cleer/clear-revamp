@@ -1,5 +1,6 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FakeDb, installFlutterwave } from '../test-support/fake-backend';
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
@@ -42,6 +43,33 @@ test('a seller request needs the seller’s own payout account and goes straight
   const out = JSON.parse(await create({ agreement: req }, 'seller'));
   const a = db.table('Agreement').get(out.id)!;
   assert.equal(a.status, 'AWAITING_FUNDING'); assert.equal(a.recipientId, 'seller'); assert.equal('senderId' in a, false);
+});
+
+test('the creator is the only person on a new deal: an id for the other side is never taken from the app', async () => {
+  // A seller naming someone as the buyer would put the deal in their account and reveal their verified name.
+  const req = { ...base, initiatorRole: 'RECIPIENT', recipientAccountNumber: '0123456789', recipientBankCode: '044', senderId: 'invitee', participants: ['seller', 'invitee'] };
+  const out = JSON.parse(await create({ agreement: req }, 'seller'));
+  const a = db.table('Agreement').get(out.id)!;
+  assert.equal('senderId' in a, false); assert.deepEqual(a.participants, ['seller']);
+  await assert.rejects(handler({ identity: { sub: 'seller' }, arguments: { action: 'agreementContext', input: JSON.stringify({ ids: [out.id] }) } }).then(r => {
+    if (JSON.parse(r as string)[out.id].senderName) throw new Error('NAME_LEAKED');
+    throw new Error('NO_NAME');
+  }), /NO_NAME/);
+  // The same for a buyer naming a seller.
+  const offer = JSON.parse(await create({ agreement: { ...base, recipientId: 'seller' } }, 'buyer'));
+  const b = db.table('Agreement').get(offer.id)!;
+  assert.equal('recipientId' in b, false); assert.deepEqual(b.participants, ['buyer']);
+});
+
+test('the app can’t create a deal directly, only through this checked action', async () => {
+  const guard = readFileSync(new URL('../data/write-guard/static.ts', import.meta.url), 'utf8');
+  assert.match(guard, /fieldName === 'createAgreement'\) util\.error\('USE_CREATE_AGREEMENT_ACTION'/);
+});
+
+test('a deal below the smallest amount is refused', async () => {
+  await assert.rejects(create({ agreement: { ...base, amount: 1_000 } }), /at least ₦1,500|AMOUNT_BELOW_MINIMUM/);
+  assert.equal(db.rows('Agreement').length, 0);
+  JSON.parse(await create({ agreement: { ...base, amount: 1_500 } }));
 });
 
 test('bad input is refused before anything is written', async () => {

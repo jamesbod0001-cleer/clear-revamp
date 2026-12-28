@@ -117,6 +117,11 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
         if (input.serviceKind || input.deliveryParentAgreementId || input.deliveryShipmentId || input.riderFeeSource || input.deliveryRiderFeeId || input.activeDisputeId || input.pendingDispute) return 'SERVER_FIELDS_ONLY';
         if (input.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
         if (input.initiatorId !== callerId) return 'INITIATOR_MUST_BE_CALLER';
+        // Only the creator is on a new deal; the other side joins by accepting. Naming anyone else would put the
+        // deal in their account without their say and reveal their verified name to the creator.
+        if (input.senderId != null && input.senderId !== callerId) return 'CREATOR_ONLY_ON_NEW_DEAL';
+        if (input.recipientId != null && input.recipientId !== callerId) return 'CREATOR_ONLY_ON_NEW_DEAL';
+        if (input.participants != null && !(Array.isArray(input.participants) && input.participants.length === 1 && input.participants[0] === callerId)) return 'CREATOR_ONLY_ON_NEW_DEAL';
         // The smallest deal one person can start with another. Shop orders and payment links are created by the
         // server with their own floor and never pass through here.
         return typeof input.amount === 'number' && input.amount >= MIN_DEAL_AMOUNT ? null : 'AMOUNT_BELOW_MINIMUM';

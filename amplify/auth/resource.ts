@@ -10,7 +10,9 @@ import { cognitoPreSignup } from '../functions/cognito-pre-signup/resource';
  */
 export const auth = defineAuth({
   loginWith: { phone: true, email: true },
-  accountRecovery: 'EMAIL_AND_PHONE_WITHOUT_MFA',
+  // Forgotten passwords are reset by a text to the verified phone; email only for an account with no verified phone
+  // (email sign-ups), so an email a stolen sign-in swapped in can't reset the password (shared/contact-change.ts).
+  accountRecovery: 'PHONE_WITHOUT_MFA_AND_EMAIL',
   userAttributes: {
     phoneNumber: { required: true, mutable: true },
     email: { required: false, mutable: true },
@@ -25,5 +27,7 @@ export const auth = defineAuth({
   senders: { sms: { handler: cognitoCustomSms } },
   // Notes the time of a forgotten-password reset (shared/password-reset-guard.ts), and turns away a sign-up on a
   // number an account in use signs in with (shared/number-guard.ts).
-  triggers: { postConfirmation: cognitoPostConfirmation, preSignUp: cognitoPreSignup },
+  // customMessage: the SMS sender also hears of an email change the moment it is asked for, and tells the old number
+  // and old email (shared/contact-change.ts). It leaves Cognito's message as it is.
+  triggers: { postConfirmation: cognitoPostConfirmation, preSignUp: cognitoPreSignup, customMessage: cognitoCustomSms },
 });

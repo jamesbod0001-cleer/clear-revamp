@@ -1,6 +1,7 @@
 import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadDealLinks;
 import 'package:cleer/domain/providers/page_notes_store.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_scene.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/release_auth_dialog.dart' show askReleasePassword;
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen, CourierQuietBanner;
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'dart:convert';
@@ -495,8 +496,11 @@ Future<void> _runDelivery(BuildContext context, WidgetRef ref, String agreementI
 /// report, a review) keeps it with Cleer for a quick check. The server says which, so the message is never wrong.
 Future<void> _confirmReceived(BuildContext context, WidgetRef ref, String agreementId, Map<String, dynamic> payload) async {
   if (ref.read(guestModeProvider)) { guestGuard(context, ref, () {}); return; }
+  // This sends the money, so it asks for the password like any release; the server checks it.
+  final password = await askReleasePassword(context, ref);
+  if (password == null || !context.mounted) return;
   try {
-    final r = await ref.read(agreementDeliveryProvider(agreementId).notifier).run('buyerConfirm', payload);
+    final r = await ref.read(agreementDeliveryProvider(agreementId).notifier).run('buyerConfirm', {...payload, 'password': password});
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r['held'] == true ? tr.dlvThanksMoneyHeldForCheck : tr.thanksFundsAreOnTheWay)));
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));

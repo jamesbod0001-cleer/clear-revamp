@@ -102,3 +102,23 @@ test('a pay-to-bank-account deal keeps the account the buyer named', async () =>
  assert.equal(done.recipientId, 'seller'); assert.equal(done.status, 'AWAITING_FUNDING');
  assert.equal(done.recipientAccountNumber, '5555555555'); assert.equal(done.recipientBankCode, '044');
 });
+test('another seller accepting a forwarded offer never gets the quoted seller’s pickup address or courier price', async () => {
+ const a = db.table('Agreement').get('a')!;
+ Object.assign(a, { amount: 3500, deliveryFee: 2500, deliveryFeeState: 'QUOTED', deliveryChoice: 'COURIER',
+  deliveryQuote: JSON.stringify({ provider: 'fez', sellerId: 'quoted-seller', fee: 2500 }),
+  deliveryPickup: JSON.stringify({ address: '12 Allen Avenue, Ikeja', phone: '+2348011111111' }) });
+ await acceptBuyerInvitation(db.client(), 'seller', request);
+ const after = db.table('Agreement').get('a')!;
+ assert.equal(after.recipientId, 'seller');
+ assert.equal(after.deliveryPickup ?? null, null, 'the first seller’s address is gone in the same write');
+ assert.equal(after.deliveryQuote ?? null, null); assert.equal(after.deliveryFeeState ?? null, null);
+ assert.equal(after.amount, 1000, 'the buyer pays for the item only until they choose delivery again');
+ assert.equal(db.rows('Activity').filter((r: any) => r.userId === 'buyer' && r.heading === 'Choose delivery again').length, 1);
+});
+test('the quoted seller accepting keeps the courier price', async () => {
+ const a = db.table('Agreement').get('a')!;
+ Object.assign(a, { amount: 3500, deliveryFee: 2500, deliveryFeeState: 'QUOTED', deliveryQuote: JSON.stringify({ provider: 'fez', sellerId: 'seller', fee: 2500 }), deliveryPickup: '{"address":"x"}' });
+ await acceptBuyerInvitation(db.client(), 'seller', request);
+ const after = db.table('Agreement').get('a')!;
+ assert.equal(after.deliveryFeeState, 'QUOTED'); assert.equal(after.amount, 3500); assert.equal(after.deliveryPickup, '{"address":"x"}');
+});
