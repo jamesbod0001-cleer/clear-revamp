@@ -292,9 +292,12 @@ final selfieUploadProvider = Provider<Future<String> Function(WidgetRef ref, Uin
 );
 
 /// "It was me", on the phone that set the lock off: the NIN or BVN this account is verified with, and a selfie.
+/// With [forBankChange] it is asked before a payout bank change from a phone the server can't identify instead, and
+/// [onUnlocked] runs once the change may go through.
 class FaceProofScreen extends HookConsumerWidget {
-  const FaceProofScreen({super.key, required this.onUnlocked});
+  const FaceProofScreen({super.key, required this.onUnlocked, this.forBankChange = false});
   final VoidCallback onUnlocked;
+  final bool forBankChange;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -331,10 +334,15 @@ class FaceProofScreen extends HookConsumerWidget {
           if (context.mounted) error.value = tr.selfieUploadFailed;
           return;
         }
-        final r = await ref.read(securityLockActionsProvider).proveByFace(number: number.text, idType: idType.value, selfieKey: key);
+        final r = await ref.read(securityLockActionsProvider).proveByFace(number: number.text, idType: idType.value, selfieKey: key, purpose: forBankChange ? 'BANK_CHANGE' : 'UNLOCK');
         if (!context.mounted) return;
         if (r['status'] == 'VERIFIED') {
           onUnlocked();
+          return;
+        }
+        // The day's last try for a bank change locked the account: back to the bank form, which shows the lock.
+        if (r['locked'] == true) {
+          _closeLockPages(context);
           return;
         }
         final left = (r['attemptsLeft'] as num?)?.toInt();
@@ -349,11 +357,11 @@ class FaceProofScreen extends HookConsumerWidget {
     }
 
     return _LockPage(
-      buttons: [KitPrimaryButton(key: const Key('lock-face-submit'), label: tr.lockFaceSubmit, busy: busy.value, onPressed: ready ? submit : null)],
+      buttons: [KitPrimaryButton(key: const Key('lock-face-submit'), label: forBankChange ? tr.bankIdCheckSubmit : tr.lockFaceSubmit, busy: busy.value, onPressed: ready ? submit : null)],
       children: [
-        Text(tr.lockFaceTitle, style: context.typo.headlineSmall.copyWith(fontSize: 24, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+        Text(forBankChange ? tr.bankIdCheckTitle : tr.lockFaceTitle, style: context.typo.headlineSmall.copyWith(fontSize: 24, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
         const Gap(8),
-        Text(tr.lockFaceBody, style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grey800)),
+        Text(forBankChange ? tr.bankIdCheckBody : tr.lockFaceBody, style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grey800)),
         const Gap(18),
         KitSegments<String>(
           items: [('NIN', tr.idTypeNin, null), ('BVN', tr.idTypeBvn, null)],
@@ -388,6 +396,17 @@ class FaceProofScreen extends HookConsumerWidget {
       ],
     );
   }
+}
+
+/// Before a payout bank change from a phone the server can't identify: the account's ID and a selfie. True once the
+/// change may go through; false when the person backs out or the check doesn't pass.
+Future<bool> proveForBankChange(BuildContext context, WidgetRef ref) async {
+  var passed = false;
+  await _push(context, FaceProofScreen(forBankChange: true, onUnlocked: () {
+    passed = true;
+    _closeLockPages(context);
+  }));
+  return passed;
 }
 
 /// Run once Home is on screen, and before a bank is added: shows the lock page when the account is locked.

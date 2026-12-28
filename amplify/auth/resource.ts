@@ -3,10 +3,6 @@ import { cognitoCustomSms } from '../functions/cognito-custom-sms/resource';
 import { cognitoPostConfirmation } from '../functions/cognito-post-confirmation/resource';
 import { cognitoPreSignup } from '../functions/cognito-pre-signup/resource';
 
-// Login codes only go through our sender once a real provider is set: on the mock they would never arrive.
-const realMessaging = !!process.env.MESSAGING_PROVIDER && process.env.MESSAGING_PROVIDER !== 'mock';
-// OTP_DELIVERY=aws uses our SNS sender for phone ownership verification.
-const awsDelivery = process.env.OTP_DELIVERY === 'aws';
 
 /**
  * v5: staff groups. Every staff member is in ADMIN plus exactly one role group.
@@ -24,7 +20,9 @@ export const auth = defineAuth({
   },
   groups: ['ADMIN', 'SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'],
   multifactor: { mode: 'OPTIONAL', totp: true, sms: true },
-  ...(realMessaging || awsDelivery ? { senders: { sms: { handler: cognitoCustomSms } } } : {}),
+  // Every code goes through Cleer's sender, so none that proves a number skips the number check (shared/number-guard.ts).
+  // Without a real messaging provider it sends through AWS SNS (cognito-custom-sms/resource.ts otpDelivery).
+  senders: { sms: { handler: cognitoCustomSms } },
   // Notes the time of a forgotten-password reset (shared/password-reset-guard.ts), and turns away a sign-up on a
   // number an account in use signs in with (shared/number-guard.ts).
   triggers: { postConfirmation: cognitoPostConfirmation, preSignUp: cognitoPreSignup },

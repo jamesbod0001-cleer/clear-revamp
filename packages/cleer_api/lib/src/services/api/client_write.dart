@@ -26,14 +26,15 @@ Future<Map<String, dynamic>> sendClientWriteForResult(APICategory api, String ac
 Future<String> sendClientWrite(APICategory api, String action, Map<String, dynamic> input) async =>
     (await sendClientWriteForResult(api, action, input))['id'] as String;
 
-/// The selfie proof that lifts an account lock: verifyIdentity asked with the purpose UNLOCK
-/// (amplify/functions/shared/takeover-lock.ts proveByFace). The person gives the NIN or BVN the account is verified
-/// with and a selfie already uploaded at [selfieKey]. Answers with status (VERIFIED or FAILED), reason and
-/// attemptsLeft. Nothing about the account's identity record is changed.
-Future<Map<String, dynamic>> sendIdentityProof(APICategory api, {required String number, required String selfieKey, required String idType}) async {
+/// The selfie proof of an account's own ID (amplify/functions/shared/takeover-lock.ts): with the purpose UNLOCK it
+/// lifts an account lock (proveByFace); with BANK_CHANGE it lets one payout bank change through from a phone the
+/// server can't identify (proveForBankChange). The person gives the NIN or BVN the account is verified with and a
+/// selfie already uploaded at [selfieKey]. Answers with status (VERIFIED or FAILED), reason and attemptsLeft, and
+/// locked when the last try of the day locked the account. Nothing about the account's identity record is changed.
+Future<Map<String, dynamic>> sendIdentityProof(APICategory api, {required String number, required String selfieKey, required String idType, String purpose = 'UNLOCK'}) async {
   final request = GraphQLRequest<String>(
     document: r'mutation P($nin: String!, $selfieKey: String!, $idType: String, $purpose: String) { verifyIdentity(nin: $nin, selfieKey: $selfieKey, idType: $idType, purpose: $purpose) { status reason attemptsLeft } }',
-    variables: {'nin': number, 'selfieKey': selfieKey, 'idType': idType, 'purpose': 'UNLOCK'},
+    variables: {'nin': number, 'selfieKey': selfieKey, 'idType': idType, 'purpose': purpose},
     authorizationMode: APIAuthorizationType.userPools,
   );
   final response = await api.mutate(request: request).response;

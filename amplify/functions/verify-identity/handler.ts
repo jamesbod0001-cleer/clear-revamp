@@ -12,7 +12,7 @@ import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { verifyIdentityRequest } from '../shared/identity-verification-flow';
 import { previewIdentityRequest } from '../shared/identity-preview';
 import { settleNumberMove } from '../shared/number-recovery';
-import { proveByFace } from '../shared/takeover-lock';
+import { proveByFace, proveForBankChange } from '../shared/takeover-lock';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 
 const logger = new Logger({ serviceName: 'verify-identity' });
@@ -60,6 +60,10 @@ export const handler = async (event: any) => {
   // Someone locked out after a bank change from a new phone proves who they are with the account's own ID and a selfie.
   if (event.arguments.purpose === 'UNLOCK') {
     return proveByFace(client, sub, event.arguments, { pepper: env.NIN_PEPPER, previousPepper: process.env.NIN_PEPPER_PREVIOUS, readSelfie, provider: getIdentityProvider });
+  }
+  // A payout bank change from a phone the server can't identify waits for the same proof (takeover-lock.ts). App callers only.
+  if (!wa && event.arguments.purpose === 'BANK_CHANGE') {
+    return proveForBankChange(client, sub, event.arguments, { pepper: env.NIN_PEPPER, previousPepper: process.env.NIN_PEPPER_PREVIOUS, readSelfie, provider: getIdentityProvider });
   }
   const result = await verifyIdentityRequest(client, sub, event.arguments, {
     pepper: env.NIN_PEPPER,

@@ -220,6 +220,10 @@ void main() {
       expect(c.read(authUseCaseProvider).value?.isAuthenticated, isTrue);
       expect(c.read(sessionUnlockedProvider), isTrue);
       expect(await c.read(biometricEnabledProvider.future), isFalse);
+      // The resume goes once the phone's name has been read (none in a test).
+      for (var i = 0; i < 50 && kyc.actions.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(kyc.actions.single.$1, 'resume');
       expect(kyc.actions.single.$2, {'onSignIn': true});
     });

@@ -58,8 +58,8 @@ class _Actions extends Fake implements SecurityLockActions {
   }
 
   @override
-  Future<Map<String, dynamic>> proveByFace({required String number, required String idType, required String selfieKey}) async {
-    asked.add('face:$idType:$number:$selfieKey');
+  Future<Map<String, dynamic>> proveByFace({required String number, required String idType, required String selfieKey, String purpose = 'UNLOCK'}) async {
+    asked.add('face:$idType:$number:$selfieKey${purpose == 'UNLOCK' ? '' : ':$purpose'}');
     _maybeRefuse();
     return faceAnswer;
   }
@@ -503,6 +503,45 @@ void main() {
       expect(find.text('We locked your account to protect it'), findsNothing);
       expect(shown, [false]);
       expect(server.asked, isEmpty);
+    });
+  });
+
+  group('A bank change from a phone the server can’t identify', () {
+    Widget host(void Function(bool) done) => Consumer(
+          builder: (context, ref, _) => TextButton(key: const Key('change-bank'), onPressed: () async => done(await proveForBankChange(context, ref)), child: const Text('Change bank')),
+        );
+
+    testWidgets('asks for the account’s ID and a selfie in its own words, and a pass lets the change through', (tester) async {
+      final actions = _Actions();
+      final results = <bool>[];
+      await pumpScreen(tester, host(results.add), overrides: _app(actions));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('change-bank')));
+      await settle(tester);
+      expect(find.text('Confirm it’s you'), findsOneWidget);
+      expect(find.textContaining('We can’t recognise this phone'), findsOneWidget);
+      expect(find.text('Check and continue'), findsOneWidget);
+      expect(find.text('Check and unlock'), findsNothing);
+      await tester.enterText(find.byKey(const Key('lock-face-number')), '70123456789');
+      await _tap(tester, 'lock-face-selfie');
+      await _tap(tester, 'lock-face-submit');
+      expect(actions.asked, ['face:NIN:70123456789:kyc/eu-west-1:ngozi/selfie/1.jpg:BANK_CHANGE']);
+      expect(results, [true]);
+      expect(find.text('Confirm it’s you'), findsNothing);
+    });
+
+    testWidgets('a last failed try closes the page without a pass, so the bank form shows the lock', (tester) async {
+      final actions = _Actions()..faceAnswer = const {'status': 'FAILED', 'reason': 'FACE_MISMATCH', 'attemptsLeft': 0, 'locked': true};
+      final results = <bool>[];
+      await pumpScreen(tester, host(results.add), overrides: _app(actions));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('change-bank')));
+      await settle(tester);
+      await tester.enterText(find.byKey(const Key('lock-face-number')), '70123456789');
+      await _tap(tester, 'lock-face-selfie');
+      await _tap(tester, 'lock-face-submit');
+      expect(results, [false]);
+      expect(find.text('Confirm it’s you'), findsNothing);
     });
   });
 }

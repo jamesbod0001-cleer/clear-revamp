@@ -70,7 +70,9 @@ export const RULES = {
   // numberInUseWindowMs: a phone number never leaves an account that was opened, signed in to or changed within this
   // time (number-guard.ts). Longer than a sign-in lasts without a password (30 days), so an account kept open on a
   // phone is never mistaken for a dead one.
-  security: { passwordResetReleaseWaitMs: 24 * H, newDeviceWindowMs: 24 * H, takeoverPayoutHoldMs: 30 * 24 * H, takeoverFaceTriesPerDay: 3, numberInUseWindowMs: 90 * 24 * H },
+  security: { passwordResetReleaseWaitMs: 24 * H, newDeviceWindowMs: 24 * H, takeoverPayoutHoldMs: 30 * 24 * H, takeoverFaceTriesPerDay: 3, numberInUseWindowMs: 90 * 24 * H,
+    // A passed ID-and-selfie check from a phone the server can't identify allows one payout bank change this long.
+    bankIdCheckPassMs: 15 * 60_000 },
   // When a payment goes wrong (shared/payment-issue.ts). An underpaid transfer is held this long for the rest; a bank
   // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
   // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.

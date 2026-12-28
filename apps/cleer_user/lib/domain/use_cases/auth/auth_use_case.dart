@@ -2,6 +2,7 @@ import 'package:cleer/domain/providers/account_recovery_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureCode;
 import 'package:cleer/domain/services/biometric_service.dart';
+import 'package:cleer/domain/services/device_label.dart';
 import 'package:cleer/domain/services/email_signup_session.dart';
 import 'package:cleer/domain/services/sign_in_memory.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart'
@@ -331,10 +332,10 @@ class AuthUseCase extends _$AuthUseCase {
         ref.read(sessionUnlockedProvider.notifier).unlock();
         state = AsyncData(signedIn);
         // Pausing promises "log in any time to resume", so a sign-in ends the pause.
+        // The phone's own name goes with it, so Signed-in devices and a new sign-in alert can name this phone.
         unawaited(
-          ref
-              .read(kycRepositoryProvider)
-              .accountAction('resume', {'onSignIn': true})
+          deviceLabel()
+              .then((label) => ref.read(kycRepositoryProvider).accountAction('resume', {'onSignIn': true, if (label != null) 'deviceLabel': label}))
               .then<void>((_) {})
               .catchError(
                 (_) => _log.warn('Could not check for a paused account.'),

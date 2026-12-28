@@ -10,3 +10,5 @@ e15971670f18bfad52f637a80282ae3f5cf4ece6:amplify/functions/shared/wa-bot/voice-d
 # Two CocoaPods checksums in the iOS lock file (hashes of pod specs written by `pod install`, not secrets).
 e7789900c51f159121e081d7d053ecc749af6e54:apps/cleer_user/ios/Podfile.lock:generic-api-key:174
 e7789900c51f159121e081d7d053ecc749af6e54:apps/cleer_user/ios/Podfile.lock:generic-api-key:191
+# Made-up Cognito device keys ('eu-west-1_no-label') in the device-label test (not secrets; the scanner reads 'DeviceKey:' as an API key).
+79d03641e8460ae293debc47788ff9b904ff9498:amplify/tests/device-labels.test.ts:generic-api-key:51

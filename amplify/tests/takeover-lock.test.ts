@@ -4,8 +4,9 @@ import { hmac } from '../functions/shared/limits';
 import { RULES } from '../functions/shared/rules';
 import { SELFIE_MATCH_THRESHOLD } from '../functions/shared/providers/dojah';
 import {
-  callerDeviceKey, UNIDENTIFIED_DEVICE, confirmItWasMe, lockAlertText, signInAlert, signInAlertText, SIGN_IN_ALERT_TARGET, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
+  callerDeviceKey, UNIDENTIFIED_DEVICE, confirmItWasMe, lockAlertText, signInAlert, signInAlertText, SIGN_IN_ALERT_TARGET, deviceStanding, guardBankChange, lockStatus, proveByFace, proveForBankChange, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
 } from '../functions/shared/takeover-lock';
+import { saveDeviceLabel } from '../functions/shared/device-labels';
 
 /**
  * Sample account: Ngozi has used Cleer on her Tecno for three months. At 2:14 AM someone signs in to her account on a
@@ -25,6 +26,17 @@ class Table {
     const kind = command.constructor.name, input = command.input;
     if (kind === 'GetCommand') return { Item: this.rows.get(input.Key.id) };
     if (kind === 'DeleteCommand') { this.rows.delete(input.Key.id); return {}; }
+    if (kind === 'UpdateCommand') {
+      // Only the one update the code makes: using up an ID-check pass.
+      const row = this.rows.get(input.Key.id);
+      if (!row || row.passedUntil !== input.ExpressionAttributeValues[':p']) { const e = new Error('changed'); e.name = 'ConditionalCheckFailedException'; throw e; }
+      delete row.passedUntil;
+      return {};
+    }
+    if (kind === 'BatchGetCommand') {
+      const [table, { Keys }] = Object.entries(input.RequestItems)[0] as [string, { Keys: { id: string }[] }];
+      return { Responses: { [table]: Keys.map(k => this.rows.get(k.id)).filter(Boolean) } };
+    }
     if (kind === 'PutCommand') {
       if (input.ConditionExpression && this.rows.has(input.Item.id)) { const e = new Error('exists'); e.name = 'ConditionalCheckFailedException'; throw e; }
       this.rows.set(input.Item.id, { ...input.Item });
@@ -141,20 +153,52 @@ test('Edge-ID-Takeover: a bank change from a brand-new phone is refused and the 
   assert.equal(store.rows.size, 1);
 });
 
-test('a bank change from a device that can\'t be identified locks the account like a new phone', async () => {
+test('a bank change from a device that can\'t be identified waits for her ID and a selfie, and a pass allows one change', async () => {
   for (const key of [null, 'eu-west-1_unlisted']) {
     const store = new Table(), client = account(), cognito = new SignIn(bothPhones());
-    const r: any = await guardBankChange(client, 'ngozi', key, { cognito, store, source: ON, now: NOW, alert: async () => undefined });
-    assert.equal(r.allowed, false); assert.equal(r.locked, true); assert.equal(r.thisDevice, true);
-    assert.equal(store.rows.get('LOCK#ngozi').deviceKey, key ?? UNIDENTIFIED_DEVICE);
-    // Only her established phone, or her face, lifts it; the unidentified one can't.
-    await assert.rejects(confirmItWasMe(client, 'ngozi', key, { password: PASSWORD }, { cognito, store, source: ON, now: NOW, checkPassword }), /USE_KNOWN_DEVICE/);
-    // Securing the account from her usual phone works without trying to forget a device that has no key.
-    const done = await secureAccount(client, 'ngozi', OLD_PHONE, { password: PASSWORD, newPassword: 'Fresh-start-2027' }, { cognito, store, source: ON, now: NOW, checkPassword });
-    assert.equal(done.signedOut, true);
-    const forgot = cognito.did('AdminForgetDeviceCommand');
-    assert.deepEqual(forgot.map((f: any) => f.DeviceKey), key ? [key] : []);
+    const deps = { cognito, store, source: ON, now: NOW, alert: async () => { throw new Error('no alert without a lock'); } };
+    // Not locked: her own phone with device tracking broken looks just like this, so it is asked to prove who it is.
+    assert.deepEqual(await guardBankChange(client, 'ngozi', key, deps), { allowed: false, locked: false, needsIdCheck: true });
+    assert.equal(await readLock('ngozi', store, ON), null);
+    assert.equal(client.user.firstPayoutHoldUntil, null);
+    const p = provider({});
+    assert.deepEqual(await proveForBankChange(client, 'ngozi', { nin: NIN, ...selfie }, face(store, p)), { status: 'VERIFIED', attemptsLeft: RULES.security.takeoverFaceTriesPerDay - 1 });
+    // One change per pass.
+    assert.deepEqual(await guardBankChange(client, 'ngozi', key, { ...deps, now: NOW + 60_000 }), { allowed: true });
+    assert.equal((await guardBankChange(client, 'ngozi', key, { ...deps, now: NOW + 120_000 }) as any).needsIdCheck, true);
+    // A pass not used in time lapses.
+    await proveForBankChange(client, 'ngozi', { nin: NIN, ...selfie }, face(store, p, NOW + 180_000));
+    assert.equal((await guardBankChange(client, 'ngozi', key, { ...deps, now: NOW + 180_000 + RULES.security.bankIdCheckPassMs + 1 }) as any).needsIdCheck, true);
   }
+});
+
+test('using up the day\'s ID checks from an unidentified device locks the account and tells the owner', async () => {
+  const store = new Table(), client = account(), cognito = new SignIn(bothPhones());
+  const alerts: any[] = [];
+  const p = provider({ faceMatchScore: 0.2 });
+  const deps = { ...face(store, p), alert: async (_c: any, sub: string, _u: any, lock: any) => { alerts.push([sub, lock.deviceKey]); } };
+  for (let i = 1; i < RULES.security.takeoverFaceTriesPerDay; i++) {
+    assert.deepEqual(await proveForBankChange(client, 'ngozi', { nin: NIN, ...selfie }, deps), { status: 'FAILED', reason: 'FACE_MISMATCH', attemptsLeft: RULES.security.takeoverFaceTriesPerDay - i });
+    assert.equal(await readLock('ngozi', store, ON), null);
+  }
+  assert.deepEqual(await proveForBankChange(client, 'ngozi', { nin: NIN, ...selfie }, deps), { status: 'FAILED', reason: 'FACE_MISMATCH', attemptsLeft: 0, locked: true });
+  assert.equal((await readLock('ngozi', store, ON))!.deviceKey, UNIDENTIFIED_DEVICE);
+  assert.deepEqual(alerts, [['ngozi', UNIDENTIFIED_DEVICE]]);
+  assert.ok(Date.parse(client.user.firstPayoutHoldUntil) > NOW);
+  // Locked now: no more ID checks for a bank change, and no bank change.
+  await assert.rejects(proveForBankChange(client, 'ngozi', { nin: NIN, ...selfie }, deps), /ACCOUNT_LOCKED/);
+  assert.equal((await guardBankChange(client, 'ngozi', null, { cognito, store, source: ON, now: NOW }) as any).locked, true);
+  // Only her established phone, or her face, lifts it; the unidentified one can't, and there is no device to forget.
+  await assert.rejects(confirmItWasMe(client, 'ngozi', null, { password: PASSWORD }, { cognito, store, source: ON, now: NOW, checkPassword }), /USE_KNOWN_DEVICE/);
+  const done = await secureAccount(client, 'ngozi', OLD_PHONE, { password: PASSWORD, newPassword: 'Fresh-start-2027' }, { cognito, store, source: ON, now: NOW, checkPassword });
+  assert.equal(done.signedOut, true);
+  assert.deepEqual(cognito.did('AdminForgetDeviceCommand'), []);
+});
+
+test('the ID check for a bank change is not asked while the lock is off', async () => {
+  const p = provider({});
+  assert.deepEqual(await proveForBankChange(account(), 'ngozi', { nin: NIN, ...selfie }, { ...face(new Table(), p), source: OFF }), { status: 'VERIFIED', reason: 'NOT_NEEDED', attemptsLeft: 0 });
+  assert.deepEqual(p.calls, []);
 });
 
 test('a bank change from a phone the account has long used goes through', async () => {
@@ -327,12 +371,20 @@ test('no sign-in alert for the usual phone, a first phone, or with the switch of
 
 test('a sign-in on a device that can\'t be identified alerts the owner, once a day', async () => {
   const { c, rows } = withActivity(), texts: string[] = [];
-  const deps = (now: number) => ({ cognito: new SignIn(bothPhones()), source: ON, now, sms: async (_p: string, t: string) => { texts.push(t); } });
+  const deps = (now: number) => ({ cognito: new SignIn(bothPhones()), store: new Table(), source: ON, now, sms: async (_p: string, t: string) => { texts.push(t); } });
   assert.deepEqual(await signInAlert(c, 'ngozi', null, deps(NOW)), { alerted: true });
   assert.deepEqual(await signInAlert(c, 'ngozi', null, deps(NOW + H)), { alerted: false });
   assert.deepEqual(await signInAlert(c, 'ngozi', 'eu-west-1_unlisted', deps(NOW + H)), { alerted: true });
   assert.deepEqual(await signInAlert(c, 'ngozi', null, deps(NOW + 25 * H)), { alerted: true });
   assert.equal(rows.size, 3); assert.equal(texts.length, 3);
+});
+
+test('a phone the sign-in service gives no name is named in the alert by the label it sent at sign-in', async () => {
+  const { c, rows } = withActivity(), store = new Table();
+  const nameless = [device(OLD_PHONE, 'Tecno Camon 20', 90 * 24 * H), { DeviceKey: NEW_PHONE, DeviceCreateDate: new Date(NOW - 60_000) }];
+  await saveDeviceLabel('ngozi', NEW_PHONE, 'iPhone 15 · iOS 27.2', { store, source: ON, now: NOW });
+  assert.deepEqual(await signInAlert(c, 'ngozi', NEW_PHONE, { cognito: new SignIn(nameless), store, source: ON, now: NOW, sms: async () => undefined }), { alerted: true });
+  assert.match([...rows.values()][0].supportingText, /on a new phone \(iPhone 15 · iOS 27\.2\)/);
 });
 
 test('a sign-in alert that fails never fails the sign-in', async () => {

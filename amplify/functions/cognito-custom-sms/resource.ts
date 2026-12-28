@@ -2,7 +2,19 @@ import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv } from '../shared/business-env';
 
 /**
- * Attach in auth/resource.ts:  triggers: { customSmsSender: cognitoCustomSms }  (+ senderKmsKey in backend.ts)
+ * How codes are sent. Cleer's sender is attached on every deployment, so every code that proves a phone number passes
+ * the number check (shared/number-guard.ts), whoever would deliver it. With a real messaging provider codes go
+ * through it unless OTP_DELIVERY says 'aws'; with none (the mock), through AWS SNS, which is what Cognito itself
+ * would have used.
+ */
+export function otpDelivery(source: NodeJS.ProcessEnv = process.env): 'aws' | '' {
+  if (source.OTP_DELIVERY === 'aws') return 'aws';
+  const realMessaging = !!source.MESSAGING_PROVIDER && source.MESSAGING_PROVIDER !== 'mock';
+  return realMessaging ? '' : 'aws';
+}
+
+/**
+ * Attached in auth/resource.ts as the SMS sender on every deployment (+ senderKmsKey in backend.ts)
  * and add the user attribute  'custom:otp_channel': { dataType: 'String', mutable: true }.
  * Abroad sign-up uses loginWith { phone: true, email: true } and email as a required attribute.
  */
@@ -14,7 +26,7 @@ export const cognitoCustomSms = defineFunction({
   resourceGroupName: 'auth',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
-    OTP_DELIVERY: process.env.OTP_DELIVERY || '',
+    OTP_DELIVERY: otpDelivery(),
     WHATSAPP_OTP_ENABLED: process.env.WHATSAPP_OTP_ENABLED ?? 'false',
     NANP_SMS_READY: process.env.NANP_SMS_READY ?? 'false',
     // Daily ceilings on codes sent (all numbers, and numbers outside Nigeria). OTP_LIMIT_TABLE is added in backend.ts.

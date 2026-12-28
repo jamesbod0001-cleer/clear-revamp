@@ -7,7 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// account has only just been used on (amplify/functions/shared/takeover-lock.ts). The server has it switched off
 /// until it has been rehearsed; while it is off the app never asks and nothing here shows.
 class SecurityLock {
-  const SecurityLock({this.locked = false, this.lockedAt, this.deviceName, this.tried, this.thisDevice = false});
+  const SecurityLock({this.locked = false, this.lockedAt, this.deviceName, this.tried, this.thisDevice = false, this.needsIdCheck = false});
 
   factory SecurityLock.fromJson(Map<String, dynamic> j) => SecurityLock(
         locked: j['locked'] == true,
@@ -15,6 +15,7 @@ class SecurityLock {
         deviceName: j['deviceName'] as String?,
         tried: j['tried'] as String?,
         thisDevice: j['thisDevice'] == true,
+        needsIdCheck: j['needsIdCheck'] == true,
       );
 
   static const none = SecurityLock();
@@ -26,6 +27,10 @@ class SecurityLock {
   /// The phone asking is the one that set the lock off (or can't be told apart from it). The password is not
   /// enough there: only a selfie that matches the account's ID unlocks.
   final bool thisDevice;
+
+  /// Not locked: the bank change came from a phone the server can't identify, which may be the owner's own with
+  /// device tracking broken. The account's ID and a selfie let this one change through (purpose BANK_CHANGE).
+  final bool needsIdCheck;
 }
 
 /// Whether the server has the lock switched on. False when that can't be read.
@@ -71,9 +76,10 @@ class SecurityLockActions {
   /// "It wasn't me": a new password, every phone signed out, the new phone removed.
   Future<void> secure(String password, String newPassword) => _act('lockSecure', {'password': password, 'newPassword': newPassword});
 
-  /// "It was me", on the new phone: the account's own ID and a selfie. Status VERIFIED lifts the lock.
-  Future<Map<String, dynamic>> proveByFace({required String number, required String idType, required String selfieKey}) =>
-      sendIdentityProof(_ref.read(amplifyAPIProvider), number: number, idType: idType, selfieKey: selfieKey);
+  /// The account's own ID and a selfie. With [purpose] UNLOCK ("It was me", on the new phone) status VERIFIED lifts
+  /// the lock; with BANK_CHANGE it lets the payout bank change through from a phone the server can't identify.
+  Future<Map<String, dynamic>> proveByFace({required String number, required String idType, required String selfieKey, String purpose = 'UNLOCK'}) =>
+      sendIdentityProof(_ref.read(amplifyAPIProvider), number: number, idType: idType, selfieKey: selfieKey, purpose: purpose);
 }
 
 final securityLockActionsProvider = Provider<SecurityLockActions>(SecurityLockActions.new);

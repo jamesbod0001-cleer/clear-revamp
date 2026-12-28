@@ -2,12 +2,22 @@ import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 
 class DeviceInventory {
-  const DeviceInventory(this.devices, this.currentId);
+  const DeviceInventory(this.devices, this.currentId, [this.labels = const {}]);
   final List<AuthDevice> devices;
   final String? currentId;
+
+  /// The names the phones sent when they signed in, by device id (amplify/functions/shared/device-labels.ts).
+  final Map<String, String> labels;
+
+  /// The device's name: the sign-in service's own, else the label the phone sent. Null when there is neither.
+  String? nameOf(AuthDevice device) => device.name ?? labels[device.id];
 }
+
+/// Asks Cleer's account service (the `accountAction` mutation). Null where it isn't wired, as in tests.
+typedef AccountActionCall = Future<Map<String, dynamic>> Function(String action, Map<String, dynamic> payload);
 
 /// What the sign-in service knows of one device beyond its name: when it was first and last used, and whether the
 /// account's owner has confirmed it as theirs. Each is null when the service did not say.
@@ -31,6 +41,9 @@ DeviceFacts deviceFacts(AuthDevice device) {
 }
 
 class DeviceManagementService {
+  DeviceManagementService({this.accountAction});
+  final AccountActionCall? accountAction;
+
   Future<DeviceInventory> load() async {
     final devices = await Amplify.Auth.fetchDevices();
     // "This phone" is the device named in this sign-in's own token: the one Cleer's server sees and the alerts and
@@ -45,7 +58,20 @@ class DeviceManagementService {
         currentId = null;
       }
     }
-    return DeviceInventory(devices, currentId);
+    return DeviceInventory(devices, currentId, await _labels());
+  }
+
+  /// The labels the account's phones sent when they signed in. Empty when they can't be read: names are a nicety.
+  Future<Map<String, String>> _labels() async {
+    final call = accountAction;
+    if (call == null) return const {};
+    try {
+      final labels = (await call('deviceLabels', const {}))['labels'];
+      if (labels is! Map) return const {};
+      return {for (final e in labels.entries) if (e.value is String) '${e.key}': e.value as String};
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<String?> _tokenDeviceKey() async {
@@ -61,7 +87,21 @@ class DeviceManagementService {
 
   /// Signs that device out: its sign-in can no longer be renewed, so it stops working when its current hour runs out.
   Future<void> forget(AuthDevice device) => Amplify.Auth.forgetDevice(device);
-  Future<void> rememberCurrent() => Amplify.Auth.rememberDevice();
+  /// "This is my phone". Asked of the server first, which marks the device named in this sign-in's token: the key
+  /// Amplify keeps on the phone can be left over from another account signed in with the same number. Amplify's own
+  /// call is the fallback when the server can't be asked.
+  Future<void> rememberCurrent() async {
+    final call = accountAction;
+    if (call != null) {
+      try {
+        await call('rememberThisDevice', const {});
+        return;
+      } catch (_) {
+        // Fall through to the phone's own record.
+      }
+    }
+    await Amplify.Auth.rememberDevice();
+  }
 
   /// Signs this phone out and forgets it, for someone who says the account is not theirs to be in.
   Future<void> leaveThisDevice() async {
@@ -94,7 +134,9 @@ class DeviceManagementService {
   }
 }
 
-final deviceManagementServiceProvider = Provider((_) => DeviceManagementService());
+final deviceManagementServiceProvider = Provider(
+  (ref) => DeviceManagementService(accountAction: (action, payload) async => (await ref.read(kycRepositoryProvider).accountAction(action, payload)).getOrThrow()),
+);
 final deviceInventoryProvider = FutureProvider.autoDispose<DeviceInventory>((ref) async {
   if (ref.watch(guestModeProvider)) return const DeviceInventory([], null);
   return ref.watch(deviceManagementServiceProvider).load();
