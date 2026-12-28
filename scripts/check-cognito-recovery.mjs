@@ -9,9 +9,11 @@ const resources = readdirSync(directory)
 const pools = resources.filter(resource => resource.Type === 'AWS::Cognito::UserPool');
 assert.ok(pools.length, 'The synthesized templates must contain a Cognito user pool');
 for (const pool of pools) {
+  // The verified phone first: an email a stolen sign-in swapped in must not be where resets go
+  // (amplify/functions/shared/contact-change.ts). Email stays for accounts with no verified phone (email sign-ups).
   assert.deepEqual(pool.Properties.AccountRecoverySetting?.RecoveryMechanisms, [
-    { Name: 'verified_email', Priority: 1 },
-    { Name: 'verified_phone_number', Priority: 2 },
-  ], 'Password recovery must support verified email and phone');
+    { Name: 'verified_phone_number', Priority: 1 },
+    { Name: 'verified_email', Priority: 2 },
+  ], 'Password recovery must go to the verified phone first, then the verified email');
 }
-console.log('Cognito recovery supports both verified contact methods.');
+console.log('Cognito recovery goes to the verified phone first, then the verified email.');
