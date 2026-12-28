@@ -17,9 +17,10 @@ test('a bank deal needs the name the lookup returned', () => {
   assert.deepEqual(r, { refusal: 'INVALID_BANK_DEAL' });
 });
 
-test('a bank deal cannot name a recipient up front', () => {
-  const r = buildDraft({ ...base, payoutLocked: true, expectedRecipientName: 'Ada Obi', recipientId: 'someone' }, undefined, 'buyer1', now);
-  assert.deepEqual(r, { refusal: 'INVALID_BANK_DEAL' });
+test('a bank deal cannot name a recipient up front: an id sent by the app is never stored', () => {
+  const r = buildDraft({ ...base, payoutLocked: true, expectedRecipientName: 'Ada Obi', recipientId: 'someone' }, undefined, 'buyer1', now) as any;
+  assert.equal('recipientId' in r.draft, false);
+  assert.deepEqual(r.draft.participants, ['buyer1']);
 });
 
 test('a valid bank deal keeps the account and the checked name', () => {

@@ -242,3 +242,14 @@ test('the shared delivery rules file matches the server', async () => {
   if (process.env.UPDATE_DELIVERY_RULES === '1') writeFileSync(file, text);
   assert.equal(readFileSync(file, 'utf8'), text, 'run the backend tests with UPDATE_DELIVERY_RULES=1 to refresh the shared delivery rules file');
 });
+
+test('a staged deal never starts a delivery, so a handover can’t release stages the buyer didn’t approve', () => {
+  const staged = deal({ disbursementType: 'MILESTONES', status: 'FUNDED', activeShipmentId: null });
+  for (const action of Object.keys(START_ACTIONS).filter(a => START_ACTIONS[a].startsDelivery)) {
+    for (const role of START_ACTIONS[action].roles) {
+      assert.equal(refusalFor({ action, role, actor: role === 'BUYER' ? 'buyer' : 'seller', agreement: staged, shipment: null, staffActions: new Set([action]) })?.code, 'NOT_FOR_STAGES', `${action} ${role}`);
+    }
+  }
+  // A one-off sale still can.
+  assert.equal(refusalFor({ action: 'assignRider', role: 'SELLER', actor: 'seller', agreement: deal({ disbursementType: 'ONE_TIME', status: 'FUNDED', activeShipmentId: null }), shipment: null }), null);
+});
