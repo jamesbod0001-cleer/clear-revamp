@@ -82,3 +82,43 @@ class ShopSharedNotifier extends Notifier<bool> {
 }
 
 final shopSharedProvider = NotifierProvider<ShopSharedNotifier, bool>(ShopSharedNotifier.new);
+
+/// The deliveries whose parcel this phone has already seen open on the Delivery page, so the opening plays once per
+/// delivery, not on every visit. Null until the saved list has been read, so an old delivery does not open again while
+/// the page loads. Only a picture depends on it.
+class OpenedParcelsNotifier extends Notifier<Set<String>?> {
+  static const key = 'delivery_opened';
+
+  /// The newest ones are kept; an old delivery forgotten here would only open once more.
+  static const keep = 200;
+
+  @override
+  Set<String>? build() {
+    _load();
+    return null;
+  }
+
+  Future<void> _load() async {
+    Set<String> seen = const {};
+    try {
+      seen = {...?(await ref.read(localFlagsProvider).read(key))?.split(',').where((s) => s.isNotEmpty)};
+    } catch (_) {
+      // Nothing remembered: each delivery opens once more, which is harmless.
+    }
+    if (ref.mounted) state = {...seen, ...?state};
+  }
+
+  Future<void> mark(String shipmentId) async {
+    if (state?.contains(shipmentId) ?? false) return;
+    final all = [...?state, shipmentId];
+    final kept = all.length > keep ? all.sublist(all.length - keep) : all;
+    state = {...kept};
+    try {
+      await ref.read(localFlagsProvider).write(key, kept.join(','));
+    } catch (_) {
+      // Remembered for this visit only.
+    }
+  }
+}
+
+final openedParcelsProvider = NotifierProvider<OpenedParcelsNotifier, Set<String>?>(OpenedParcelsNotifier.new);
