@@ -60,11 +60,16 @@ export function buildDraft(a: Row, rawMilestones: unknown, sub: string, nowMs: n
   { refusal: string } | { draft: Row; milestones: Row[]; publishTo: string } {
   const role = a?.initiatorRole;
   if (role !== 'SENDER' && role !== 'RECIPIENT') return { refusal: 'INVALID_ROLE' };
-  const senderId = role === 'SENDER' ? sub : (typeof a.senderId === 'string' && a.senderId ? a.senderId : null);
-  const recipientId = role === 'RECIPIENT' ? sub : (typeof a.recipientId === 'string' && a.recipientId ? a.recipientId : null);
-  if (senderId && recipientId && senderId === recipientId) return { refusal: 'SELF_AGREEMENT' };
+  // The creator is the only person on a new deal. The other side joins by accepting (join-agreement or
+  // acceptBuyerInvitation). An id sent by the app would put the deal in a stranger's account without their say, and
+  // hand the creator that person's verified legal name (clientWrite agreementContext).
+  const senderId = role === 'SENDER' ? sub : null;
+  const recipientId = role === 'RECIPIENT' ? sub : null;
   const amount = Number(a.amount);
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9) return { refusal: 'INVALID_AMOUNT' };
+  // The smallest deal one person can start with another. Shop orders and payment links are created by the server
+  // with their own floor and never pass through here.
+  if (amount < RULES.minDealAmount) return { refusal: 'AMOUNT_BELOW_MINIMUM' };
   if ((a.currency ?? 'NGN') !== 'NGN') return { refusal: 'INVALID_CURRENCY' };
   if (!['ONE_TIME', 'MILESTONES'].includes(a.disbursementType)) return { refusal: 'INVALID_DISBURSEMENT' };
   if (typeof a.category !== 'string' || !a.category) return { refusal: 'INVALID_CATEGORY' };
