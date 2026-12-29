@@ -17,9 +17,9 @@ export async function findTransactionByRef(reference: string) {
   if (rows.length > 1) throw new Error('Ambiguous charge reference');
   return rows[0];
 }
-export async function updatePaymentSuccess(transactionId: string, _agreementId: string, _nextStatus: string, _disbursementType: string, gatewayFee?: number | null, chargeId?: string) {
+export async function updatePaymentSuccess(transactionId: string, _agreementId: string, _nextStatus: string, _disbursementType: string, chargeId?: string) {
   if (!chargeId) throw new Error('Missing charge ID');
-  const result = await settleFunding(client, transactionId, chargeId, gatewayFee);
+  const result = await settleFunding(client, transactionId, chargeId);
   if (result.late) await flagLatePayment(client, result.agreement, await moneyRecord(client, 'Transaction', transactionId));
   return result;
 }

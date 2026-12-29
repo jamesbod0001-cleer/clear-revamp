@@ -133,9 +133,8 @@ async function processCharge(data: any, isV3Event: boolean) {
         // Legacy pay-first agreements (no acceptedAt) keep the old AWAITING_RECIPIENT step.
         const nextStatus = agreement?.initiatorRole === 'SENDER' && !agreement?.acceptedAt ? 'AWAITING_RECIPIENT' : 'FUNDED';
 
-        // Extract actual app fee from Flutterwave fees breakdown if available
-        const feesList: Array<{ type: string; amount: number }> = verification.data.fees || [];
-        const appFee = (feesList.find(f => f.type === 'app')?.amount ?? transaction.gatewayFee) ?? undefined;
+        // The payment fee stays the one set when the payment started: Flutterwave's own fee breakdown is not stored over
+        // it, since refunds keep that fee back and every other settlement path keeps it too (payment-settlement.ts).
         const actualChargeId = verification.data?.id || data.id;
 
         const settled = await db.updatePaymentSuccess(
@@ -143,7 +142,6 @@ async function processCharge(data: any, isV3Event: boolean) {
             transaction.agreementId,
             nextStatus,
             agreement?.disbursementType ?? 'ONE_TIME',
-            appFee,
             actualChargeId
         );
         // Too much money, or a transfer from someone else's account: the deal is funded, and the problem is shown on it.

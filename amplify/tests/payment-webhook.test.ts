@@ -1,6 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { marshall } from '@aws-sdk/util-dynamodb';
 import { FakeDb, installFlutterwave } from '../test-support/fake-backend';
 const db = new FakeDb();
 const client = db.client();
@@ -185,4 +186,27 @@ test('a card payment whose webhook never came is settled by the payment check, f
     globalThis.fetch = realFetch;
     if (previousKey === undefined) delete process.env.FLW_V3_SECRET_KEY; else process.env.FLW_V3_SECRET_KEY = previousKey;
   }
+});
+
+test('the webhook and the payment check store the same fee for the same charge, so the refund is the same', async () => {
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  const { handler: refunds } = await import('../functions/process-refund/handler');
+  // Flutterwave's own fee breakdown on the verified charge. Its app fee is not the ₦250 fee the buyer was charged.
+  const withFees = { ...charge, fees: [{ type: 'app', amount: 17.5 }] };
+  const outcome = async (settle: () => Promise<unknown>) => {
+    db.tables.clear(); seed();
+    db.seed('Transaction', { ...db.table('Transaction').get('tx'), gatewayFee: 250 });
+    const flw = installFlutterwave({ charges: { chg_1: withFees } });
+    await settle();
+    const paid = { ...db.table('Agreement').get(id)!, participants: ['buyer', 'seller'] };
+    const cancelled = { ...paid, status: 'CANCELLED', cancelReason: 'MUTUAL', cancelledAt: new Date().toISOString() };
+    db.seed('Agreement', cancelled);
+    await refunds({ Records: [{ eventName: 'MODIFY', dynamodb: { SequenceNumber: '1', OldImage: marshall(paid, { removeUndefinedValues: true }),
+      NewImage: marshall(cancelled, { removeUndefinedValues: true }) } }] } as any, {} as any, () => {});
+    return { fee: db.table('Transaction').get('tx')!.gatewayFee, refunds: flw.refunds.map(r => r.amount) };
+  };
+  const byWebhook = await outcome(() => send('charge.completed', withFees));
+  const byCheck = await outcome(() => refreshCollection(client, 'tx', 'token', 'sandbox'));
+  assert.deepEqual(byWebhook, byCheck);
+  assert.deepEqual(byCheck, { fee: 250, refunds: [1000] }, 'charged 1,250 less the 250 fee');
 });

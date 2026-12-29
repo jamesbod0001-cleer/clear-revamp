@@ -315,5 +315,5 @@ test('both verify paths save a card only after the payment has settled', () => {
   const webhook = readFileSync(new URL('../flutterwave-webhook/handler.ts', import.meta.url), 'utf8');
   const refresh = readFileSync(new URL('./collection-refresh.ts', import.meta.url), 'utf8');
   assert.ok(webhook.indexOf('db.saveCardIfAsked(') > webhook.indexOf('db.updatePaymentSuccess('));
-  assert.ok(refresh.indexOf('saveCardAfterVerifiedCharge(client') > refresh.indexOf("settleFunding(client, tx.id, charge.id, undefined, 'SYSTEM:COLLECTION_REFRESH')"));
+  assert.ok(refresh.indexOf('saveCardAfterVerifiedCharge(client') > refresh.indexOf("settleFunding(client, tx.id, charge.id, 'SYSTEM:COLLECTION_REFRESH')"));
 });

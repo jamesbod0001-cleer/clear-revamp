@@ -100,8 +100,13 @@ async function createDraftTrustedPerson(client: any, agreement: any) {
   }
 }
 
-/** A successful money row is NOT a completion marker for its agreement projection. */
-export async function settleFunding(client: any, txId: string, chargeId: string, gatewayFee?: number | null, changedBy = actor) {
+/**
+ * A successful money row is NOT a completion marker for its agreement projection.
+ * The payment fee on the Transaction is the one set when the payment was started (the fee the buyer was charged).
+ * Refunds keep it back (rules.ts refundGatewayFee), so no settlement path rewrites it: the webhook, the payment check
+ * and the reconcile sweep then leave the same fee, and the same refund, for the same charge.
+ */
+export async function settleFunding(client: any, txId: string, chargeId: string, changedBy = actor) {
   const tx = await moneyRecord(client, 'Transaction', txId);
   if (tx.status === 'CANCELLED' && tx.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR) {
     const agreement = await moneyRecord(client, 'Agreement', tx.agreementId);
@@ -136,8 +141,7 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     return { agreement, late: false, closed: true };
   }
   const keepVan = typeof tx.flutterwaveId === 'string' && tx.flutterwaveId.startsWith('van_') && tx.flutterwaveId !== chargeId && !tx.virtualAccountId;
-  await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}),
-    ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) },
+  await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}) },
     { ...statusIs(tx.status), flutterwaveId: tx.flutterwaveId == null ? { attributeExists: false } : { eq: tx.flutterwaveId } });
   let a = await moneyRecord(client, 'Agreement', tx.agreementId);
   const other = await listAll<any>(nextToken => client.models.Transaction.transactionsByAgreement({ agreementId: a.id }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }));

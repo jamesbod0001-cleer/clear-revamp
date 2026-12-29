@@ -20,7 +20,7 @@ export async function refreshCollection(client: any, txId: string, token: string
     for (const extra of received) {
       if (extra?.id && extra.id !== tx.flutterwaveId && isChargeSuccessful(extra) &&
           isChargeBoundToAgreement(extra, a.id, tx.reference) && Number(extra.amount) > 0) {
-        await settleFunding(client, tx.id, extra.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
+        await settleFunding(client, tx.id, extra.id, 'SYSTEM:COLLECTION_REFRESH');
       }
     }
   }
@@ -30,7 +30,7 @@ export async function refreshCollection(client: any, txId: string, token: string
   if (tx.status === 'CANCELLED' && tx.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR) {
     for (const c of charges) {
       if (c?.id && isChargeSuccessful(c) && isChargeBoundToAgreement(c, a.id, tx.reference)) {
-        await settleFunding(client, tx.id, c.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
+        await settleFunding(client, tx.id, c.id, 'SYSTEM:COLLECTION_REFRESH');
       }
     }
     return;
@@ -44,7 +44,7 @@ export async function refreshCollection(client: any, txId: string, token: string
   if (charge?.id) {
     const claims = await deps.listTransactionsByChargeId(charge.id);
     if (claims.some(c => c.agreementId !== a.id)) throw new Error('CHARGE_REUSED');
-    const settled = await settleFunding(client, tx.id, charge.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
+    const settled = await settleFunding(client, tx.id, charge.id, 'SYSTEM:COLLECTION_REFRESH');
     if (settled.late) await flagFundingReview(client, settled.agreement, tx);
     else if (!settled.closed) await flagFundingIssues(client, settled.agreement, charge,
       expectedCollection({ ...a, status: 'AWAITING_FUNDING' }, charge, tx));
