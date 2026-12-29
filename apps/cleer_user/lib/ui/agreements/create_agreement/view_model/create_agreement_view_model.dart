@@ -10,6 +10,7 @@ import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart'
 import 'package:cleer/ui/agreements/create_agreement/models/create_agreement_prefill.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity.dart';
 import 'package:command_it/command_it.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -173,6 +174,8 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
       final result = await ref
           .read(agreementUseCaseProvider.notifier)
           .initiateAgreement(formData);
+      final created = result.getOrNull();
+      if (created != null) await _saveItemIdentity(created, formData);
 
       return await result.fold(
         (agreement) {
@@ -259,6 +262,18 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
     final current = state.value;
     if (current == null) return;
     state = AsyncValue.data(current.copyWith(formData: current.formData.copyWith(repeatOf: '', repeatName: '', repeatInitials: '')));
+  }
+
+  /// The seller's IMEI or VIN, saved on the new deal. Best effort: the deal is made either way, and the seller can
+  /// add it from the deal page until it is paid.
+  Future<void> _saveItemIdentity(Agreement agreement, CreateAgreementFormData form) async {
+    final kind = formItemIdentityKind(form);
+    if (kind == null || agreement.id == null || form.itemIdentity.trim().isEmpty || !formItemIdentityOk(form)) return;
+    try {
+      await sendItemIdentity(ref.read(itemIdentityCallProvider), agreement.id!, kind, form.itemIdentity, form.itemIdentity2);
+    } catch (e) {
+      _log.warn('Could not save the IMEI/VIN on the new deal: $e');
+    }
   }
 
   /// Links the new deal to the buyer's request, so "not accepted yet" reminders follow it. Best effort: the deal

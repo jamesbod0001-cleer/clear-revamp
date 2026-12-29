@@ -25,6 +25,7 @@ import 'package:cleer/ui/agreements/agreement_details/widgets/split_payout_sheet
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_screen.dart' show statusText;
 import 'package:cleer/ui/delivery/widgets/door_widgets.dart' show PartSplitNote;
+import 'package:cleer/ui/delivery/widgets/door_pay.dart' show DoorPayCard, showAlreadyPaid;
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/awaiting_response_card.dart';
@@ -40,6 +41,7 @@ import 'package:cleer/ui/agreements/agreement_details/widgets/dynamic_agreement_
 import 'package:cleer/ui/agreements/agreement_details/widgets/issue_status_timeline.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity_widgets.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/agreement_details_view_model.dart';
@@ -175,6 +177,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           // The seller, before the money is in: a bank alert or a screenshot is not payment.
                           if (agreement.status == AgreementStatus.awaitingFunding && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
                             _GapAbove(child: FakeAlertWarning(agreementId: agreement.id)),
+                          // Pay on delivery by QR: the buyer chooses to pay at the door; the seller opens the door screen.
+                          if (agreement.status == AgreementStatus.awaitingFunding)
+                            _GapAbove(child: DoorPayCard(agreement: agreement, userId: user?.id)),
                           if (agreement.id != null) _GapAbove(child: DecidedDisputeLink(agreement: agreement)),
                           if (agreement.id != null) _GapAbove(child: DealCourierQuiet(agreement: agreement, isBuyer: (agreement.senderId ?? agreement.sender?.id) == user?.id)),
                         ],
@@ -637,6 +642,13 @@ class _V5AgreementActions extends ConsumerWidget {
               place: ChatTilePlace.top, onOpen: () => guarded(() => AgreementChatRoute(id: id).push(context))),
         // A made-to-order deal: the buyer sees the terms agreed before paying; the seller gets the order's own screen.
         if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
+        // A phone's IMEI or a car's VIN the seller recorded: the buyer sees it before paying and checks it at
+        // handover; the seller can add or change it until the deal is paid. Nothing shows when there is none.
+        // The buyer's check buttons sit in the inspection card instead when that card is on the page.
+        if (!ended && physical)
+          ItemIdentityCard(agreement: agreement, userId: userId, gapBelow: Dimens.spacing.sp12,
+              showCheck: !(isBuyer && agreement.status == AgreementStatus.readyForRelease &&
+                  agreement.physicalDeliveryContext?.status == PhysicalDeliveryContextStatus.inTransit)),
         // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
         if (!isBuyer && agreement.status == AgreementStatus.processingRelease) PayoutFailedBanner(agreementId: id),
         // "What arrived?": the buyer accepted only some items. Both sides see the split before the payout goes.
@@ -1220,6 +1232,8 @@ String? linkStep(Agreement a, String? userId, String? action, String? tab) {
   switch (action) {
     case 'pay':
       if (isBuyer && a.status == AgreementStatus.awaitingFunding && !deliveryPendingBeforePayment(a)) return 'pay';
+      // A pay link (a door QR scanned again, an old WhatsApp message) on a deal that is already paid: say so, never charge twice.
+      if (isBuyer && (funded.contains(a.status) || const [AgreementStatus.processingRelease, AgreementStatus.released].contains(a.status))) return 'alreadyPaid';
     case 'release':
       final milestoneReady = a.disbursementType == DisbursementType.milestones && a.activeMilestoneStatus == 'READY_FOR_RELEASE';
       if (isBuyer && (a.status == AgreementStatus.readyForRelease || milestoneReady)) return 'release';
@@ -1244,6 +1258,7 @@ class _LinkActionRunnerState extends ConsumerState<_LinkActionRunner> {
     final a = widget.agreement;
     switch (linkStep(a, widget.userId, widget.action, widget.tab)) {
       case 'pay': openPayIntoEscrow(context, a);
+      case 'alreadyPaid': showAlreadyPaid(context);
       case 'release': ReleaseFundsBottomSheet.show(context, agreement: a);
       case 'receipt': ReceiptRoute(id: a.id!, counterparty: a.counterpartyName(ref.read(userProfileProvider).value)).push(context);
       case 'delivery': DeliveryRoute(id: a.id!).push(context);

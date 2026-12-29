@@ -49,4 +49,8 @@ export const AgreementPreview = a.customType({
     deliveryArea: a.string(),
     deliveryAddressGiven: a.boolean(),
     goodsDestination: a.string(),
+    // The IMEI or VIN the seller recorded (shared/item-identity.ts), so the invited buyer sees it before paying.
+    itemIdKind: a.string(),
+    itemIdValue: a.string(),
+    itemIdValue2: a.string(),
 });

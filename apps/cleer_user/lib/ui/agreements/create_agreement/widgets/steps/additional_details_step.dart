@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/item_identity/item_identity_widgets.dart';
 import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_estimate_card.dart';
 import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadProtectScreen;
@@ -238,7 +239,24 @@ class AdditionalDetailsStep extends HookConsumerWidget {
         ? goodsDestination.value != null && (!needsTrusted || trustedComplete) && (!askAddress || formData?.dropoff != null)
         : serviceLocation.value != null && (!needsTrusted || trustedComplete);
 
+    // A seller's deal for a phone, tablet or car: the optional IMEI or VIN box, under the description.
+    final idKind = formData == null ? null : formItemIdentityKind(formData);
+    List<Widget> identityField() => idKind == null ? const [] : [
+          Gap(Dimens.spacing.sp12),
+          ItemIdentityFields(
+            key: ValueKey('item-id-${idKind.code}'),
+            kind: idKind,
+            initialValue: formData?.itemIdentity ?? '',
+            initialValue2: formData?.itemIdentity2 ?? '',
+            onChanged: (v, v2) {
+              final current = ref.read(createAgreementViewModelProvider(type)).value;
+              if (current != null) viewModel.onFormChanged(current.formData.copyWith(itemIdentity: v, itemIdentity2: v2));
+            },
+          ),
+        ];
+
     final bool isFormComplete =
+        (formData == null || formItemIdentityOk(formData)) &&
         destinationComplete &&
         ((formData?.description.isNotEmpty ?? false) &&
             ((formData?.description.length ?? 0) > 2)) &&
@@ -350,6 +368,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         return null;
                       },
                     ),
+                    ...identityField(),
                   ]),
                 ),
               ),
@@ -494,6 +513,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         return null;
                       },
                     ),
+                    ...identityField(),
                   ]),
                 ),
               ),

@@ -448,7 +448,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
           recipientAccountNumber
           milestones { id name amount order expectedReleaseDate }
           amountRange lockedToMasked isInvitee initiatorTrust initiatorCompleted initiatorRating initiatorRatings initiatorVerified proposedAmount proposedByMe priceAgreed fundsSecured
-          feeBearer feeWaived deliveryFee deliveryChoice courierAvailable deliveryParcelKg deliveryArea deliveryAddressGiven goodsDestination
+          feeBearer feeWaived deliveryFee deliveryChoice courierAvailable deliveryParcelKg deliveryArea deliveryAddressGiven goodsDestination itemIdKind itemIdValue itemIdValue2
         }
       }
     ''';

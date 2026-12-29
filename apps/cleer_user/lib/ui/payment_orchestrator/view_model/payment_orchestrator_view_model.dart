@@ -9,6 +9,8 @@ import 'package:cleer_core/models/transaction/transaction_enums.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show feeOfferProvider;
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
+import 'package:cleer/domain/providers/saved_cards/saved_cards_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/ui/payment_orchestrator/state/payment_orchestrator_state.dart';
 import 'package:collection/collection.dart';
 import 'package:command_it/command_it.dart';
@@ -477,20 +479,56 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     );
   }
 
+  /// Why the saved card just tried can't be used, shown above the payment choices. Null when there is nothing to say.
+  String? get savedCardNotice => _savedCardNotice;
+  String? _savedCardNotice;
+
   /// Card details are only ever entered on Flutterwave's page. The server sets the amount and creates the record.
-  Future<void> payWithCard({bool foreignCard = false}) async {
+  /// [saveCard]: keep this card for next time, once Flutterwave has verified the payment.
+  Future<void> payWithCard({bool foreignCard = false, bool saveCard = false}) async {
+    _savedCardNotice = null;
     state = AsyncData(_current.copyWith(currentStep: .securingYourPayment));
     final reviewed = _current.agreement.breakdown.buyerTotal + (foreignCard ? foreignCardExtra(_current.agreement.amount) : 0);
     await _run(() async {
       final charge = await ref
           .read(flutterwaveUseCaseProvider.notifier)
-          .startHostedCheckout(_current.agreement, expectedTotal: (reviewed * 100).roundToDouble() / 100, foreignCard: foreignCard)
+          .startHostedCheckout(_current.agreement, expectedTotal: (reviewed * 100).roundToDouble() / 100, foreignCard: foreignCard, saveCard: saveCard && !foreignCard)
           .then((r) => r.getOrThrow());
       return _current.copyWith(
         ongoingCharge: charge,
         currentStep: PaymentOrchestratorStep.authorizing,
       );
     });
+  }
+
+  /// Pays with a card saved before. The server charges it and only the payment check marks the deal paid, so this
+  /// waits for the deal like the hosted page does. A card that is declined or needs the bank's OTP sends the buyer
+  /// back to the choices with a plain note, to use a new card.
+  Future<void> payWithSavedCard(SavedCard card) async {
+    _savedCardNotice = null;
+    final agreement = _current.agreement;
+    final reviewed = (agreement.breakdown.buyerTotal * 100).roundToDouble() / 100;
+    state = AsyncData(_current.copyWith(currentStep: .securingYourPayment));
+    SavedCardCharge result;
+    try {
+      result = await ref.read(savedCardsApiProvider).pay(agreementId: agreement.id!, cardId: card.id, expectedTotal: reviewed);
+    } catch (e) {
+      _log.warn('Saved card refused');
+      _savedCardNotice = failureText(e);
+      ref.invalidate(savedCardsProvider);
+      state = AsyncData(_current.copyWith(currentStep: .choosePaymentMethod));
+      return;
+    }
+    if (result.useNewCard) {
+      _savedCardNotice = result.message ?? tr.savedCardUseNew;
+      state = AsyncData(_current.copyWith(currentStep: .choosePaymentMethod));
+      return;
+    }
+    state = AsyncData(_current.copyWith(
+      ongoingCharge: Charge(id: result.id!, agreementId: agreement.id!, reference: result.reference ?? '', amount: result.amount ?? reviewed,
+          currency: agreement.currency, status: ChargeStatus.pending, action: const ChargeAction.none()),
+    ));
+    await verifyTransaction();
   }
 
   /// The webhook settles a hosted payment. The redirect only tells us when to start looking.

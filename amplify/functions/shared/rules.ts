@@ -77,6 +77,11 @@ export const RULES = {
   // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
   // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.
   paymentIssues: { underpaidTopUpMs: 48 * H, debitWatchMs: 24 * H, reversalRepayMs: 24 * H, overpaidRefundWorkingDays: 1, ussdSessionSeconds: 30 },
+  // Saved cards (owner, 28 Dec 2026; shared/saved-cards.ts). A buyer may keep a card after a verified card payment and
+  // pay with it next time. Above maxChargeNaira the buyer pays with a new card on Flutterwave's page (the full card
+  // check). Never offered, and refused by the server, while the account is under a security hold (locked, a recent
+  // password reset, or a phone new to the account).
+  savedCards: { on: true, maxChargeNaira: 500_000 },
   delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7, riderNearMinutes: 5, riderCitySpeedKmh: 20,
     // Edge-Del-Lost: a courier parcel with no scan for courierQuietMs is chased; the courier then has courierFindMs to
     // find it before Cleer declares it lost (buyer refunded from the held money, claim on the courier's cover for the seller).

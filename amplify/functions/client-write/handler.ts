@@ -1,4 +1,5 @@
 import { lockedHostedCheckout } from '../shared/hosted-checkout-lock';
+import { deleteSavedCard, payWithSavedCard, rememberSaveChoice, savedCardsOffer } from '../shared/saved-cards';
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
@@ -56,6 +57,7 @@ import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
 import { callerDeviceKey, enforceBankChange, refuseWhileLocked } from '../shared/takeover-lock';
 import { submitDealRating } from '../shared/deal-rating';
+import { readItemIdentity, setItemIdentity, answerItemIdentity } from '../shared/item-identity';
 import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { reclaimPayoutAccount } from '../shared/payout-reclaim';
@@ -253,6 +255,14 @@ export const handler = async (event: any): Promise<string> => {
     case 'submitRating':
       // A rating sent from WhatsApp ("RATE 5"): the app's own rule (shared/deal-rating.ts).
       return JSON.stringify(await submitDealRating(client, sub, input, new Date().toISOString()));
+    // A phone's IMEI or a car's VIN on the deal (shared/item-identity.ts): read by either side, set by the seller
+    // before payment, checked by the buyer after.
+    case 'itemIdentity':
+      return JSON.stringify(await readItemIdentity(client, sub, input));
+    case 'setItemIdentity':
+      return JSON.stringify(await setItemIdentity(client, sub, input, new Date().toISOString()));
+    case 'answerItemIdentity':
+      return JSON.stringify(await answerItemIdentity(client, sub, input, new Date().toISOString()));
     case 'confirmWithPin':
       // The Cleer PIN (or, for an account with no PIN yet, its password) checked on its own, with the PIN's own lock.
       // Asked before a second bank account is added from WhatsApp (shared/wa-bot/bank-page.ts).
@@ -585,33 +595,61 @@ export const handler = async (event: any): Promise<string> => {
     }
     case 'startHostedCheckout': {
       if (!hostedCardsEnabled()) fail('PAYMENT_METHOD_UNAVAILABLE', 'Please choose bank transfer or USSD.');
-      const { data: a } = await client.models.Agreement.get({ id: input.agreementId });
-      await assertPayable(client, a, sub);
-      if (!isBuyer(a!, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
-      // A waiver left on an unpaid deal by a retired fee-free promo comes off before the card is charged.
-      const agreement = await settleFeeOffer(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
       const redirect = new URL(String(input.redirectUrl));
       const hosts = (process.env.CHECKOUT_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim());
       if (redirect.protocol !== 'https:' || !hosts.includes(redirect.host)) fail('INVALID_REDIRECT', 'This payment page isn’t allowed.');
-      const { data: me } = await client.models.User.get({ id: sub });
-      if (!me) fail('NOT_FOUND');
-      const shares = feeShares(agreement.amount, agreement.feeBearer, agreement.feeWaived);
       // A card from outside Nigeria costs more to take. The buyer chose it, so the buyer pays the whole difference.
       const foreignCard = input.foreignCard === true;
       if (foreignCard && !paymentCapabilities().internationalCardEnabled) fail('PAYMENT_METHOD_UNAVAILABLE', 'Foreign cards aren’t available yet. Choose bank transfer.');
-      const cardExtra = foreignCard ? foreignCardExtra(agreement.amount) : 0;
-      const amount = Math.round((agreement.amount + shares.buyer + cardExtra) * 100) / 100;
-      // The total the buyer reviewed must be the one charged: a delivery price changed meanwhile sends them back to review.
-      if (input.expectedTotal != null && Math.round(Number(input.expectedTotal) * 100) !== Math.round(amount * 100)) {
-        fail('PRICE_CHANGED', 'The total changed since you opened this. Check the new total before paying.');
-      }
-      return JSON.stringify(await lockedHostedCheckout(client,sub,{amount,currency:agreement.currency,redirectUrl:redirect.toString(),agreementId:agreement.id,
-        customer:{email:me!.email??`no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`,name:`${me!.firstName} ${me!.lastName}`,phone:me!.phoneNumber}},Math.round((gatewayFeeFor(agreement.amount)+cardExtra)*100)/100));
+      const { agreement, me, amount, gatewayFee } = await cardCheckoutTotal(input, sub, foreignCard);
+      const checkout = await lockedHostedCheckout(client,sub,{amount,currency:agreement.currency,redirectUrl:redirect.toString(),agreementId:agreement.id,
+        customer:{email:me.email??`no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`,name:`${me.firstName} ${me.lastName}`,phone:me.phoneNumber}},gatewayFee);
+      // "Save this card for next time": kept with the payment reference. The card is saved only once Flutterwave has
+      // verified the payment (shared/saved-cards.ts); a failure to note the choice never stops the payment.
+      await rememberSaveChoice(sub, agreement.id, checkout.reference, input.saveCard === true && !foreignCard).catch(() => undefined);
+      return JSON.stringify(checkout);
+    }
+    // Saved cards (shared/saved-cards.ts): the buyer's cards (brand, last four, expiry only) and whether they may be used now.
+    case 'listSavedCards':
+      return JSON.stringify(await savedCardsOffer(client, sub, callerDeviceKey(event)));
+    case 'deleteSavedCard':
+      return JSON.stringify(await deleteSavedCard(client, sub, input.cardId));
+    // Pays the deal with a saved card. The total is worked out here exactly as for the hosted page; only the verify
+    // path marks it paid. DECLINED / NEEDS_AUTH tell the app to offer a new card.
+    case 'payWithSavedCard': {
+      if (!hostedCardsEnabled()) fail('PAYMENT_METHOD_UNAVAILABLE', 'Please choose bank transfer or USSD.');
+      const { agreement, amount, gatewayFee } = await cardCheckoutTotal(input, sub, false);
+      const result = await payWithSavedCard(client, sub, callerDeviceKey(event), { agreement, amount, gatewayFee, cardId: input.cardId }, {
+        settle: async (txId) => { await refreshCollection(client, txId, await token(), env.AMPLIFY_DATA_BUSINESS_ENV!); },
+      });
+      return JSON.stringify(result);
     }
     default:
       return fail('UNKNOWN_ACTION');
   }
 };
+
+/**
+ * The card total for a deal the caller is about to pay, the same for the hosted page and a saved card: the deal must
+ * be the caller's to pay, a retired fee waiver comes off first, and the total they reviewed must still be the total.
+ */
+async function cardCheckoutTotal(input: any, sub: string, foreignCard: boolean) {
+  const { data: a } = await client.models.Agreement.get({ id: input.agreementId });
+  await assertPayable(client, a, sub);
+  if (!isBuyer(a!, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
+  // A waiver left on an unpaid deal by a retired fee-free promo comes off before the card is charged.
+  const agreement = await settleFeeOffer(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
+  const { data: me } = await client.models.User.get({ id: sub });
+  if (!me) fail('NOT_FOUND');
+  const shares = feeShares(agreement.amount, agreement.feeBearer, agreement.feeWaived);
+  const cardExtra = foreignCard ? foreignCardExtra(agreement.amount) : 0;
+  const amount = Math.round((agreement.amount + shares.buyer + cardExtra) * 100) / 100;
+  // The total the buyer reviewed must be the one charged: a delivery price changed meanwhile sends them back to review.
+  if (input.expectedTotal != null && Math.round(Number(input.expectedTotal) * 100) !== Math.round(amount * 100)) {
+    fail('PRICE_CHANGED', 'The total changed since you opened this. Check the new total before paying.');
+  }
+  return { agreement, me: me!, amount, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100 };
+}
 
 /** How long a repeated createAgreement request gets the first agreement back instead of a refusal. */
 /** One of the caller's own saved payout accounts that passes the payout name rule, or a refusal. */

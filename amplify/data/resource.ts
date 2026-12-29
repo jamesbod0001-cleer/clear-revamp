@@ -8,6 +8,7 @@ import { flutterwaveWebhook } from '../functions/flutterwave-webhook/resource';
 import { User } from "./models/user";
 import { Agreement, ServiceKind } from "./models/agreement";
 import { PayoutDestination, MainPayout } from "./models/payout-destination";
+import { SavedCard } from "./models/saved-card";
 import { Transaction } from "./models/transaction";
 import { Milestone } from "./models/milestone";
 import { StatusHistory } from "./models/status-history";
@@ -46,7 +47,7 @@ import { GrowthBrand, ShareTagDay, ShareTagOrder } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup } from "./models/kyc";
-import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice } from "./models/delivery";
+import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice, DoorPay } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, ListingFloor } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
 import { UserBlock } from "./models/block";
@@ -78,21 +79,23 @@ import { reconcileLedger } from "../functions/reconcile-ledger/resource";
 import { bankCheckWebhook } from "../functions/bank-check-webhook/resource";
 import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, StatementEmail, FeeRecovery } from "./models/v6";
 import { monthlyStatements } from "../functions/monthly-statements/resource";
+import { ItemIdentity } from "./models/item-identity";
 
 const schema = a.schema({
   LiveChange, AvaRequest, RiskAssessment, RiskLabel, RiskLabelReview,
-  User, Agreement, ServiceKind, PayoutDestination, MainPayout, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
+  User, Agreement, ServiceKind, PayoutDestination, MainPayout, SavedCard, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
   IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup,
-  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice,
+  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice, DoorPay,
   Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, ListingFloor, BusinessExpense,
   AgreementMessage,
   GrowthBrand, ShareTagDay, ShareTagOrder,
   StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult, OpsSwitch,
   UserBlock,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
+  ItemIdentity,
 
   trustedLinkAction: a.mutation()
     .arguments({ token: a.string().required(), action: a.string().required(), payload: a.json() })

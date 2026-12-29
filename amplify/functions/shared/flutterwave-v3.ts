@@ -54,6 +54,42 @@ export async function fetchV3Charge(id: string): Promise<ProviderCharge | null> 
     return toProviderCharge((await response.json())?.data);
 }
 
+/**
+ * The verified transaction as Flutterwave holds it, card object included (saved cards read the token from it). Never
+ * pass this on to anything that stores or returns charges: use fetchV3Charge for that.
+ */
+export async function fetchV3Transaction(id: string): Promise<any | null> {
+    if (!id.startsWith(V3_PREFIX)) return null;
+    const response = await fetch(`${BASE}/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/verify`, { headers: headers(), signal: AbortSignal.timeout(12000) });
+    if (response.status === 400 || response.status === 404) return null;
+    if (!response.ok) throw new Error(`Verification failed with status ${response.status}`);
+    return (await response.json())?.data ?? null;
+}
+
+export interface TokenizedChargeRequest { token: string; amount: number; currency: string; email: string; reference: string; agreementId: string; }
+/** What Flutterwave answered to a saved-card charge. This never marks anything paid: the verify path does that. */
+export interface TokenizedChargeAnswer { httpStatus: number; status: string | null; chargeStatus: string | null; message: string | null; needsAuth: boolean; }
+
+/** Charges a saved card (Flutterwave's tokenized charge). The answer is only a hint; callers verify by reference. */
+export async function chargeV3Token(r: TokenizedChargeRequest): Promise<TokenizedChargeAnswer> {
+    const response = await fetch(`${BASE}/tokenized-charges`, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20000), headers: headers(),
+        body: JSON.stringify({ token: r.token, amount: r.amount, currency: r.currency, country: 'NG', email: r.email, tx_ref: r.reference,
+            narration: 'Cleer payment', meta: { cleer_agreement_id: r.agreementId, cleer_saved_card: true } }),
+    });
+    const body: any = await response.json().catch(() => null);
+    const data = body?.data ?? {};
+    const auth = data?.meta?.authorization ?? body?.meta?.authorization;
+    const message = typeof body?.message === 'string' ? body.message.slice(0, 200) : null;
+    return {
+        httpStatus: response.status,
+        status: typeof body?.status === 'string' ? body.status.toLowerCase() : null,
+        chargeStatus: typeof data?.status === 'string' ? data.status.toLowerCase() : null,
+        message,
+        needsAuth: !!auth?.mode || !!data?.auth_url || /authori[sz]|otp|redirect|pin/i.test(message ?? ''),
+    };
+}
+
 export async function refundV3Charge(id: string, amount: number): Promise<any> {
     const response = await fetch(`${BASE}/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/refund`, { method: 'POST', headers: headers(), body: JSON.stringify({ amount }) });
     if (!response.ok) throw new Error(`Refund failed with status ${response.status}`);

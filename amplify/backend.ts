@@ -596,6 +596,16 @@ for(const fn of [backend.clientWrite,backend.publicLookup]){
   hostedCheckoutLocks.grantReadWriteData(lambda);
   lambda.addEnvironment('HOSTED_CHECKOUT_TABLE',hostedCheckoutLocks.tableName);
 }
+// Saved cards (shared/saved-cards.ts): Flutterwave card tokens, and a buyer's "save this card" choice until the payment
+// is verified. Only the payment functions below can read it: no app user or staff member reads a token.
+const savedCardVault = new Table(costStack,'SavedCardVault',{partitionKey:{name:'id',type:AttributeType.STRING},billingMode:BillingMode.PAY_PER_REQUEST,encryption:TableEncryption.AWS_MANAGED,timeToLiveAttribute:'expiresAt',removalPolicy:RemovalPolicy.RETAIN,pointInTimeRecovery:true});
+for(const fn of [backend.clientWrite,backend.flutterwaveWebhook,backend.reconcileLedger]){
+  const lambda=fn.resources.lambda as LambdaFn;
+  savedCardVault.grantReadWriteData(lambda);
+  lambda.addEnvironment('SAVED_CARD_TABLE',savedCardVault.tableName);
+}
+// A saved card is not offered on a phone new to the account (shared/saved-cards.ts savedCardHold).
+backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:AdminListDevices'], resources: [pool.userPoolArn] }));
 const aiBudget = new Table(costStack, 'AiAllowance', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
 for (const fn of [backend.publishLiveChange, backend.adminQuery]) {
   (fn.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_PROJECTION_TABLE', overviewProjection.tableName);
