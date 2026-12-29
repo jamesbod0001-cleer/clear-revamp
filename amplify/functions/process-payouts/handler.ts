@@ -35,7 +35,7 @@ import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
 import { insurancePayoutsToSend } from '../shared/insurance-payout';
-import { refreshOutflow, verifiedRefundStatus } from '../shared/outflow-refresh';
+import { refreshOutflow, REQUESTED_PREFIX, verifiedRefundStatus } from '../shared/outflow-refresh';
 import { stuckItems } from '../shared/ledger';
 import { doorItemShare, doorRefundReason } from '../shared/door-outcome';
 
@@ -306,17 +306,27 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
 }
 
 /**
- * Sends approved courier insurance payouts. The row id is the bank's idempotency key, so a try whose answer was lost is
- * safe to repeat next run; only a definite refusal marks it failed. A frozen or closed seller is held for staff.
+ * Sends approved courier insurance payouts. Each is marked as handed to the bank (flutterwaveId "requested_<ref>")
+ * before the call, under a condition that it was not marked already, so no later run sends it again. The row id is
+ * also the bank's idempotency key. An unclear answer is never retried here: the transfer is looked up by its
+ * reference (refreshSentOutflows) until the provider says how it ended. Only a definite refusal marks it failed. A
+ * frozen or closed seller is held for staff.
  */
 async function sendInsurancePayouts(flwBaseUrl: string, flwToken: string, businessEnv: string) {
   for (const p of await insurancePayoutsToSend(client)) {
+    let marked = false;
     try {
       const { data: seller } = await client.models.User.get({ id: p.payeeId });
       if (!seller || seller.accountStatus === 'FROZEN' || seller.accountStatus === 'CLOSED') {
         logger.warn('Insurance payout held: seller not active', { id: p.id });
         continue;
       }
+      const requested = `${REQUESTED_PREFIX}${p.reference}`;
+      try {
+        await moneyUpdate(client, 'Payout', { id: p.id, flutterwaveId: requested }, { status: { eq: 'PENDING' },
+          or: [{ flutterwaveId: { attributeExists: false } }, { flutterwaveId: { attributeType: '_null' } }] });
+      } catch { continue; } // another run marked it first, or the mark wasn't saved: either way it is not sent from here
+      marked = true;
       const headers: Record<string, string> = { Authorization: `Bearer ${flwToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': p.reference };
       if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
       const res = await fetch(`${flwBaseUrl}/direct-transfers`, {
@@ -331,15 +341,20 @@ async function sendInsurancePayouts(flwBaseUrl: string, flwToken: string, busine
       const body: any = await res.json().catch(() => null);
       if (!res.ok || body?.status === 'failed') {
         if (isDefiniteFailure(res.status, body)) await settleMoneyFailure(client, 'Payout', p.id, 'FAILED', `[${body?.error?.code ?? res.status}] ${body?.error?.message ?? 'Insurance payout refused'}`, 'SYSTEM:PAYOUT_SWEEPER');
+        else logger.error('PAYOUT_AMBIGUOUS', { reference: p.reference, httpStatus: res.status });
         continue;
       }
-      if (typeof body?.data?.id === 'string') await client.models.Payout.update({ id: p.id, flutterwaveId: body.data.id });
+      if (typeof body?.data?.id === 'string') {
+        await moneyUpdate(client, 'Payout', { id: p.id, flutterwaveId: body.data.id }, { flutterwaveId: { eq: requested } })
+          .catch((error: unknown) => logger.error('PAYOUT_ID_NOT_SAVED', { reference: p.reference, flutterwaveId: body.data.id, error }));
+      }
       await createActivityRecord(client, p.payeeId, 'PAYMENT', 'Insurance payout sent',
         `${plainMoney(p.amount, p.currency)} sent to your bank account: the courier’s insurance for your lost parcel. ${plainMoney(Number(p.fee ?? 0), p.currency)} bank transfer charge taken.`,
         undefined, formatCurrency(p.amount, p.currency), undefined, `insurance-sent-${p.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)).catch(() => {});
     } catch (error) {
-      // No answer: tried again next run with the same idempotency key.
-      logger.error('Insurance payout try failed', { id: p.id, error });
+      // Once marked, no answer means it may have gone: it is looked up by its reference, never sent again.
+      // Before the mark, nothing was sent and the next run tries again.
+      logger.error(marked ? 'PAYOUT_AMBIGUOUS' : 'Insurance payout try failed', { reference: p.reference, id: p.id, error });
     }
   }
 }

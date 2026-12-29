@@ -423,6 +423,37 @@ test('a payout the provider has no record of stays pending and is not sent again
   assert.equal(db.rows('Payout')[0].status, 'PENDING');
 });
 
+test('an approved insurance payout with an unclear answer is sent once, then found by its reference', async () => {
+  db.tables.clear();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('Payout', { id: 'INSURE-a1', reference: 'INSURE-a1', agreementId: 'INSURANCE', payeeId: 'seller', participants: ['seller'], amount: 5000, fee: 0, currency: 'NGN',
+    status: 'PENDING', recipientAccountNumber: '0123456789', recipientBankCode: '058', lastUpdatedBy: 'staff-1|courier-ref:GIG-77', createdAt: new Date().toISOString() });
+  const flw = installFlutterwave({ transferResponse: () => new Response('oops', { status: 502 }) });
+  await payouts({});
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1, 'not sent again every run');
+  assert.equal(db.rows('Payout')[0].status, 'PENDING');
+  assert.equal(db.rows('Payout')[0].lastUpdatedBy, 'staff-1|courier-ref:GIG-77', 'the courier reference kept with it is untouched');
+  db.seed('Payout', { ...db.rows('Payout')[0], createdAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+  flw.transferRecords.trf_ins = { id: 'trf_ins', reference: 'INSURE-a1', amount: 5000, destination_currency: 'NGN', status: 'SUCCESSFUL' };
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(db.rows('Payout')[0].flutterwaveId, 'trf_ins');
+  assert.equal(db.rows('Payout')[0].status, 'SUCCESSFUL');
+});
+
+test('an approved insurance payout whose answer carries no id is not sent again', async () => {
+  db.tables.clear();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('Payout', { id: 'INSURE-a2', reference: 'INSURE-a2', agreementId: 'INSURANCE', payeeId: 'seller', participants: ['seller'], amount: 5000, fee: 0, currency: 'NGN',
+    status: 'PENDING', recipientAccountNumber: '0123456789', recipientBankCode: '058', createdAt: new Date().toISOString() });
+  const flw = installFlutterwave({ transferResponse: () => new Response(JSON.stringify({ status: 'success', data: {} }), { status: 200 }) });
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+});
+
 function seedPaidMilestone(agreement: Record<string, unknown>) {
   const a = seed({ disbursementType: 'MILESTONES', ...agreement });
   db.seed('Milestone', { id: 'm1', agreementId: AGREEMENT_ID, amount: 500, status: 'RELEASED', order: 0 });
