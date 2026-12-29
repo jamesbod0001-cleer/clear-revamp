@@ -15,7 +15,7 @@ import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { moneyUpdate, settleMoneyFailure, settlePayout } from '../shared/payment-settlement';
 import { reserveOutflow } from '../shared/outflow-reservations';
 import { feeShares } from '../shared/level-perks';
-import { itemAmountOf, deliveryFeeOf, deliverySpentOf, payoutSendCost, refundSendCost, refundSendCostOfSent } from '../shared/rules';
+import { itemAmountOf, deliveryFeeOf, deliverySpentOf, payoutSendCost, refundSendCost, refundSendCostOfSent, RULES } from '../shared/rules';
 import { advanceTopUps } from '../shared/delivery-topup';
 import { buyerChargesOf } from '../shared/delivery-charges';
 import { Amplify } from 'aws-amplify';
@@ -68,11 +68,12 @@ export const splitOf = (statusReason?: string | null) => {
   return m ? Math.min(90, Math.max(10, parseInt(m[1], 10))) : null;
 };
 
-async function hold(agreementId: string, reason: string, summary: string, userId?: string | null, sellerText?: string) {
+async function hold(agreementId: string, reason: string, summary: string, userId?: string | null, sellerText?: string, sellerTitle?: string, staffAction?: string) {
   await client.models.Agreement.update({ id: agreementId, payoutHold: true, payoutHoldReason: reason, lastUpdatedBy: 'PAYOUT_SWEEPER' });
   await client.models.ExceptionCase.create({ kind: reason === 'NAME_MISMATCH' ? 'NAME_MISMATCH' : 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId, userId, summary,
-    suggestedAction: reason === 'NAME_MISMATCH' ? 'Compare the bank’s name with the seller’s verified name on the transaction. Same person: use “Accept this bank name”. Different person: ask the seller for an account in their own name, then “Change payout account”.' : 'Check the bank/account, then press “Retry payout” on the transaction', createdAt: new Date().toISOString() });
-  if (userId) await createActivityRecord(client, userId, 'PAYMENT', 'Your payout didn’t reach your bank',
+    suggestedAction: staffAction ?? (reason === 'NAME_MISMATCH' ? 'Compare the bank’s name with the seller’s verified name on the transaction. Same person: use “Accept this bank name”. Different person: ask the seller for an account in their own name, then “Change payout account”.' : 'Check the bank/account, then press “Retry payout” on the transaction'), createdAt: new Date().toISOString() });
+  // A name mismatch is a safety hold: nothing was sent, so it is not called a bank failure.
+  if (userId) await createActivityRecord(client, userId, 'PAYMENT', sellerTitle ?? (reason === 'NAME_MISMATCH' ? 'Your payout is on hold' : 'Your payout didn’t reach your bank'),
     sellerText ?? (reason === 'NAME_MISMATCH' ? 'Your payout account name doesn’t match your verified name. Open the deal and tap “Use another account” to choose an account in your own name (add one in Profile → Payout account first if needed).' : 'We couldn’t complete your payout. Our team is on it — your money is safe.'), agreementId);
 }
 
@@ -171,9 +172,27 @@ async function payoutHoldEndsMs(user: any, destination: any): Promise<number> {
   try { return await holdForNewBank(client, user.id, fromBank, user); } catch (error) { logger.error('New bank hold not saved', { userId: user.id, error }); return fromBank; }
 }
 
+/** Held reason for a payout a safety rule stopped before anything went to the bank: SAFETY_HOLD:<the rule's code>. */
+const SAFETY_HOLD_PREFIX = 'SAFETY_HOLD:';
+
+/** What the seller is told about a safety hold, by the rule that stopped the payout. */
+function safetyHoldText(reason: string) {
+  if (reason === 'SELLER_FROZEN') return 'Your Cleer account is on hold, so we paused this payout. Contact Cleer support to sort it out. Your money is safe.';
+  if (reason === 'SELLER_CLOSED') return 'Your Cleer account is closed, so we can’t send this payout. Contact Cleer support. Your money is safe.';
+  return 'We paused this payout for a safety check on the deal’s payment. Our team is checking it. Your money is safe.';
+}
+
+/**
+ * A safety rule stopped the payout before anything was sent: a frozen or closed account, a payment that doesn't
+ * cover it, a split that isn't ready. It is stored, shown to staff and told to the seller as a safety hold with its
+ * real reason, never as a bank failure, so nobody chases the bank and the seller's own "try again" doesn't lift it.
+ */
 async function blockPayout(agreement: any, reason: string, milestoneId?: string) {
   logger.error('PAYOUT_BLOCKED', { reason, agreementId: agreement.id, milestoneId });
-  await hold(agreement.id, 'PAYOUT_FAILED', `Payout blocked: ${reason}`, agreement.recipientId);
+  await hold(agreement.id, `${SAFETY_HOLD_PREFIX}${reason}`, `Safety hold, not a bank failure: ${reason}. Nothing was sent to the bank.`, agreement.recipientId,
+    safetyHoldText(reason), 'Your payout is on hold',
+    reason.startsWith('SELLER_') ? 'The seller’s account is frozen or closed. Sort that out first; only then press “Retry payout”.'
+      : 'Nothing was sent to the bank. Find out why the safety check stopped it (the reason above) and fix that before pressing “Retry payout”.');
 }
 
 async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', entityId: string, agreement: any, amount: number, participants: string[], destination: any, flwBaseUrl: string, flwToken: string, businessEnv: string, verifiedChargeAmount: number, payeeId?: string, feeBase?: number, sellerFeeOverride?: number) {
@@ -182,7 +201,10 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
     const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
     const holdEnds = await payoutHoldEndsMs(seller, destination);
     if (holdEnds > Date.now()) {
-      await tellSellerOnce(agreement, entityId, 'newbank', 'Payout waiting: new bank account',
+      // A bank wait is a day at most. A longer one is the account lock (shared/takeover-lock.ts): say that, not "new bank".
+      if (holdEnds - Date.now() > RULES.payouts.changedBankHoldMs) await tellSellerOnce(agreement, entityId, 'locked', 'Payout paused: account locked',
+        'We locked your account to keep it safe, so payouts are paused. Open Cleer to confirm it was you, and your payout will be sent. Your money is safe.');
+      else await tellSellerOnce(agreement, entityId, 'newbank', 'Payout waiting: new bank account',
         `Your first payout to a new bank account waits a short time as a safety check. It will be sent after ${new Date(holdEnds).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short', hour: 'numeric', minute: '2-digit' })}. You don't need to do anything.`);
       return false;
     }

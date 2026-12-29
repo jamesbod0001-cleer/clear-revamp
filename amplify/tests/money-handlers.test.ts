@@ -467,6 +467,45 @@ test('an insurance payout the bank refuses opens a staff case and tells the sell
   assert.equal(db.rows('Activity').filter(a => a.userId === 'seller' && a.heading === 'Insurance payout delayed').length, 1);
 });
 
+test('a payout a safety rule stops is held and told as a safety hold with its reason, not as a bank failure', async () => {
+  seed();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'FROZEN' });
+  installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  const a = db.table('Agreement').get(AGREEMENT_ID)!;
+  assert.deepEqual([a.payoutHold, a.payoutHoldReason], [true, 'SAFETY_HOLD:SELLER_FROZEN']);
+  assert.match(db.rows('ExceptionCase')[0].summary, /^Safety hold, not a bank failure: SELLER_FROZEN/);
+  assert.doesNotMatch(db.rows('ExceptionCase')[0].suggestedAction, /Check the bank/);
+  const told = db.rows('Activity').filter(r => r.userId === 'seller');
+  assert.deepEqual(told.map(r => r.heading), ['Your payout is on hold']);
+  assert.match(told[0].supportingText, /Your Cleer account is on hold/);
+});
+
+test('a payment check that stops a payout is a safety hold too, not a failed transfer', async () => {
+  seed();
+  installFlutterwave({ charges: {} });
+  await payouts({});
+  const a = db.table('Agreement').get(AGREEMENT_ID)!;
+  assert.match(a.payoutHoldReason, /^SAFETY_HOLD:/);
+  assert.equal(db.rows('Activity').filter(r => r.heading === 'Your payout didn’t reach your bank').length, 0);
+});
+
+test('a bank name that does not match is told as a hold, not as money that failed to arrive', async () => {
+  seed();
+  installFlutterwave({ charges: { chg_1: realCharge }, accountName: 'Somebody Else' });
+  await payouts({});
+  assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller').map(r => r.heading), ['Your payout is on hold']);
+});
+
+test('payouts paused by the account lock say so, not that a new bank is waiting', async () => {
+  seed();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE', firstPayoutHoldUntil: new Date(Date.now() + 30 * 86_400_000).toISOString() });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  assert.equal(flw.transfers.length, 0);
+  assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller').map(r => r.heading), ['Payout paused: account locked']);
+});
+
 function seedPaidMilestone(agreement: Record<string, unknown>) {
   const a = seed({ disbursementType: 'MILESTONES', ...agreement });
   db.seed('Milestone', { id: 'm1', agreementId: AGREEMENT_ID, amount: 500, status: 'RELEASED', order: 0 });
