@@ -14,6 +14,7 @@ import { checkSellerLimit, recordOverLimitAcceptance } from '../shared/over-limi
 import { PENDING_PAYOUT } from '../shared/cancel';
 import { holdForNewBank } from '../shared/new-bank-hold';
 import { blockedEitherWay } from '../shared/blocks';
+import { listAll } from '../shared/list-all';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -65,7 +66,21 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
     } catch (e) { console.error('PayoutDestination link failed', e); }
   };
 
-  if (participants.includes(callerId!)) { await ensurePayoutDestinationUser(); return item!.id; } // idempotent
+  /**
+   * Everyone on the deal goes on each of its stages, or the person joining can't see or release them. Safe to run
+   * again: a join that stopped after the deal was claimed is finished by the next try, which comes through here.
+   */
+  const syncStages = async (onDeal: string[]) => {
+    if (item!.disbursementType !== 'MILESTONES') return;
+    const ms = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: item!.id } }, nextToken }));
+    for (const m of ms) {
+      if (onDeal.every(p => (m.participants ?? []).includes(p))) continue;
+      const r = await client.models.Milestone.update({ id: m.id, participants: [...new Set([...(m.participants ?? []), ...onDeal])] });
+      if (r.errors?.length) err('JOIN_RETRY_REQUIRED', 'You have joined, but the stages are not set up yet. Try again to finish.');
+    }
+  };
+
+  if (participants.includes(callerId!)) { await ensurePayoutDestinationUser(); await syncStages(participants); return item!.id; } // idempotent
   // Report and block: no new deal with someone either side has blocked.
   if (await blockedEitherWay(client, callerId, item!.initiatorId)) err('BLOCKED', 'You can’t start a deal with this person on Cleer.');
 
@@ -87,15 +102,13 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   const overLimit = await checkSellerLimit(client, callerId!, item as any, acceptOverLimit);
 
   await claimInvitation(client, item!, callerId!);
+  // The stages first: they are what a failure in a later step would otherwise leave without the new person.
+  await syncStages([...new Set([...participants, callerId!])]);
   if (overLimit) await recordOverLimitAcceptance(client, callerId!, item as any, overLimit);
   await log('ACCEPTED');
   await courierOnAccept(item!, callerId!, (event.arguments as any).options);
   await ensurePayoutDestinationUser();
 
-  if (item!.disbursementType === 'MILESTONES') {
-    const { data: ms } = await client.models.Milestone.list({ filter: { agreementId: { eq: item!.id } } });
-    await Promise.all(ms.map(m => (m.participants ?? []).includes(callerId!) ? null : client.models.Milestone.update({ id: m.id, participants: [...(m.participants ?? []), callerId!] })));
-  }
   return item!.id;
 };
 

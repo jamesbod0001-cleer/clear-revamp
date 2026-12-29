@@ -155,15 +155,31 @@ export function canAcceptFunding(status?: string | null): boolean {
     return !!status && !NO_FUNDING_AFTER.has(status);
 }
 
-/** Most that can go back to the buyer: what Flutterwave charged, less anything committed to the seller. */
+/**
+ * The agreed amounts of the stages that are the seller's: the buyer released them (paid out, being paid, or waiting
+ * out the pause before payout) or a payout for them was sent. A payout row holds less than the stage (the seller's
+ * fee share and money owed come off first), so the stage's own amount is what leaves the held money.
+ */
+export function releasedStageTotal(stages: { id: string; amount: number; status?: string | null }[], payouts: (PriorPayout & { milestoneId?: string | null })[]): number {
+    const sent = new Set(payouts.filter((p) => p.milestoneId && (p.status === 'PENDING' || p.status === 'SUCCESSFUL')).map((p) => p.milestoneId));
+    const total = stages.filter((m) => m.status === 'RELEASED' || m.status === 'PROCESSING_RELEASE' || sent.has(m.id))
+        .reduce((sum, m) => sum + (Number(m.amount) || 0), 0);
+    return Math.round(total * 100) / 100;
+}
+
+/**
+ * Most that can go back to the buyer: what Flutterwave charged, less anything committed to the seller. On a staged
+ * deal `releasedStages` (releasedStageTotal) is never refunded, even before its payout row exists.
+ */
 export function refundCeiling(
     oldStatus: string | null | undefined,
     chargedAmount: number,
     priorPayouts: PriorPayout[],
-    isMilestoneAgreement: boolean
+    isMilestoneAgreement: boolean,
+    releasedStages = 0
 ): number {
     if (oldStatus && NO_REFUND_AFTER.has(oldStatus)) return 0;
-    const paid = committedPayouts(priorPayouts);
+    const paid = isMilestoneAgreement ? Math.max(committedPayouts(priorPayouts), releasedStages) : committedPayouts(priorPayouts);
     if (paid > 0 && !isMilestoneAgreement) return 0;
     return Math.max(0, Math.round((chargedAmount - paid) * 100) / 100);
 }

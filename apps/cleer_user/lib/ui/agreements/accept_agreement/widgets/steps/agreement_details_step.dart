@@ -651,7 +651,8 @@ class _FullCard extends StatelessWidget {
         tr.acceptPaidTo,
         pendingPayout || p.recipientBankName == null
             ? (paysMe ? tr.acceptYourBank : tr.acceptSellersBank)
-            : '${p.recipientBankName} · ${p.recipientAccountName ?? ''}',
+            // Someone not yet on the deal gets the bank and the last four digits only, not the name on the account.
+            : '${p.recipientBankName} · ${p.recipientAccountName ?? p.recipientAccountNumber ?? ''}',
       ),
       (tr.acceptCategory, p.category.label.isEmpty ? '' : p.category.label[0] + p.category.label.substring(1).toLowerCase()),
     ];

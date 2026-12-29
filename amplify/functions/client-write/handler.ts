@@ -47,7 +47,7 @@ import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
 import { repeatInvite } from '../shared/pay-again';
-import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
+import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, stagesRefusal, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
 import { orderTermsAtCreate } from '../shared/order-terms';
 import { verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
@@ -398,18 +398,20 @@ export const handler = async (event: any): Promise<string> => {
       }
       const id = created.data!.id;
       const writtenMilestones: string[] = [];
+      const writtenRows: any[] = [];
       try {
         // Check every milestone before writing any, so a refused one leaves nothing behind.
         const inputs = milestones.map(m => ({ ...m, agreementId: id, status: 'PENDING' }));
         for (const mInput of inputs) refuse(checkStatic('createMilestone', { input: mInput }, sub));
         const results = await Promise.all(inputs.map(async (mInput) => {
           const r = await client.models.Milestone.create(milestoneCreateInput(mInput, draft.participants) as any);
-          if (r.data?.id) writtenMilestones.push(r.data.id);
+          if (r.data?.id) { writtenMilestones.push(r.data.id); writtenRows.push(r.data); }
           return !r.errors?.length && !!r.data;
         }));
         // Never publish a milestone deal with missing milestones.
         if (results.some(ok => !ok)) fail('CREATE_FAILED', 'We couldn’t save the milestones. Please try again.');
-        await applyAgreementUpdate({ id, status: publishTo }, sub, now);
+        // The rows just written are passed in: a fresh row can be missing from a scan straight after it is written.
+        await applyAgreementUpdate({ id, status: publishTo }, sub, now, writtenRows);
       } catch (error) {
         await discardUnpublishedDraft(id, writtenMilestones);
         throw error;
@@ -426,15 +428,9 @@ export const handler = async (event: any): Promise<string> => {
       if (errors?.length) fail('CHANGED', 'This milestone just changed. Pull to refresh.');
       return JSON.stringify({ id: stored!.id });
     }
-    case 'createMilestone': {
-      refuse(checkStatic('createMilestone', { input: { ...input, status: input.status ?? 'PENDING' } }, sub));
-      const { data: parent } = await client.models.Agreement.get({ id: input.agreementId });
-      if (!parent || parent.initiatorId !== sub || parent.status !== 'DRAFT') fail('NOT_ALLOWED', 'Milestones are set when the agreement is created.');
-      if (typeof input.amount !== 'number' || !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > parent!.amount) fail('INVALID_AMOUNT', 'Each stage needs an amount above zero and no more than the deal.');
-      const { data, errors } = await client.models.Milestone.create(milestoneCreateInput(input, parent!.participants as string[]) as any);
-      if (errors?.length || !data) fail('CREATE_FAILED');
-      return JSON.stringify({ id: data!.id });
-    }
+    // Stages are written only with their deal, in createAgreement, which checks they add up to the total. A stage
+    // added on its own could be slipped onto a draft while createAgreement publishes it (the app picks the deal's id).
+    case 'createMilestone': return fail('NOT_ALLOWED', 'Stages are set when the agreement is created.');
     case 'createTransaction': {
       const parentResult = await client.models.Agreement.get({ id: input.agreementId });
       if (parentResult.errors?.length) fail('LOOKUP_FAILED');
@@ -717,7 +713,7 @@ async function discardUnpublishedDraft(id: string, written: string[] = []): Prom
 }
 
 /** Every agreement change from the app, including publishing a new draft, goes through these checks. */
-async function applyAgreementUpdate(input: any, sub: string, now: number): Promise<string> {
+async function applyAgreementUpdate(input: any, sub: string, now: number, stages?: any[]): Promise<string> {
   const { data: stored } = await client.models.Agreement.get({ id: input.id });
   if (!stored || !isParticipant(stored, sub)) fail('NOT_FOUND');
   const a: any = stored;
@@ -730,6 +726,10 @@ async function applyAgreementUpdate(input: any, sub: string, now: number): Promi
     }
   }
   if (to === 'PROCESSING_RELEASE' && a.status !== to) fail('REAUTH_REQUIRED', 'Use the release confirmation flow.');
+  // Publishing: the stages must be the whole deal, with nobody on them who is not on the deal.
+  if (a.status === 'DRAFT' && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(to)) {
+    refuse(stagesRefusal(a, stages ?? await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, limit: 1000, nextToken } as any))));
+  }
   if (needsVerifiedFunding(a.status, to)) {
     const funding = await verifyAgreementFunding(a, createFundingDeps(client, await token(), env.AMPLIFY_DATA_BUSINESS_ENV!));
     if (!funding.ok) fail('PAYMENT_NOT_CONFIRMED', 'We haven’t received confirmation of this payment yet.');
