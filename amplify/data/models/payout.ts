@@ -21,6 +21,7 @@ export const Payout = a.model({
     // Lifecycle Status
     status: a.enum(['PENDING', 'SUCCESSFUL', 'FAILED']),
     settledAt: a.datetime(),
+    createdAt: a.datetime(), // declared so it can sort an index; still filled in on create
 
     // Additional Audit Metadata
     failureReason: a.string(),
@@ -38,7 +39,10 @@ export const Payout = a.model({
     // The payout run and the transfer webhook read a deal's payouts, or one by reference, without a table scan.
     index("agreementId").queryField("payoutsByAgreement"),
     index("reference").queryField("payoutsByReference"),
-    index("status").queryField("payoutsByStatus"),
+    // Statements, books and the service desk read a period's paid payouts by date, never the whole table
+    // (participants is a list, which DynamoDB cannot index per person). Rows with no settledAt are left out of the second.
+    index("status").sortKeys(["createdAt"]).queryField("payoutsByStatus"),
+    index("status").sortKeys(["settledAt"]).queryField("payoutsByStatusAndSettledAt"),
 ]).authorization(allow => [
     // Allow both the sender and recipient to track the history of the payout
     allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),

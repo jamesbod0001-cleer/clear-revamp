@@ -58,10 +58,12 @@ export async function guardFunding(method: string, endpoint: string, headersStr:
     const params = new URLSearchParams(endpoint.split('?')[1] ?? '');
     const van = params.get('virtual_account_id');
     // After settlement flutterwaveId holds the charge ID; the virtual account stays in virtualAccountId.
-    // By index where there is one: the charge id, or the reference. A virtual account may sit in either of two fields.
+    // By index: the charge id, the reference, or a virtual account, which may sit in either of two fields.
     const reference = params.get('reference') ?? '';
-    const rows = id ? await listAll<any>(nextToken => client.models.Transaction.transactionsByFlutterwaveId({ flutterwaveId: id }, { nextToken }))
-      : van ? await listAll<any>(nextToken => client.models.Transaction.list({ filter: { or: [{ flutterwaveId: { eq: van } }, { virtualAccountId: { eq: van } }] }, nextToken }))
+    const byChargeId = (flutterwaveId: string) => listAll<any>(nextToken => client.models.Transaction.transactionsByFlutterwaveId({ flutterwaveId }, { nextToken }));
+    const rows = id ? await byChargeId(id)
+      : van ? [...new Map([...await byChargeId(van),
+          ...await listAll<any>(nextToken => client.models.Transaction.transactionsByVirtualAccount({ virtualAccountId: van }, { nextToken }))].map(t => [t.id, t])).values()]
       : reference ? await listAll<any>(nextToken => client.models.Transaction.transactionsByReference({ reference }, { nextToken })) : [];
     if (!rows.length || rows.some(t => t.owner !== identity.sub)) fail('NOT_FOUND', 'Payment not found.');
   }

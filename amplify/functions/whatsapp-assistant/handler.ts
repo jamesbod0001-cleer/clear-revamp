@@ -229,7 +229,7 @@ async function createAsUser(userId: string, request: Record<string, any>) {
 }
 
 const create = {
-  payouts: async (userId: string) => (await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken })))
+  payouts: async (userId: string) => (await listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: userId }, { nextToken })))
     .filter(r => r.userId === userId && r.accountNumber && r.bankCode)
     .sort((a, b) => String(b.updatedAt ?? b.createdAt ?? '').localeCompare(String(a.updatedAt ?? a.createdAt ?? '')))
     .map(r => ({ accountNumber: r.accountNumber, bankCode: r.bankCode, bankName: r.bankName, accountName: r.accountName })),

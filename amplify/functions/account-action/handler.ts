@@ -116,9 +116,8 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       ]);
       if (closing.errors?.length || !closing.data) fail('CLOSE_FAILED', 'We couldn’t check your account. Try again.');
       if (['FROZEN', 'SUSPENDED'].includes(closing.data.accountStatus ?? '')) fail('ACCOUNT_RESTRICTED', 'Contact Cleer Support about closing your account.');
-      const pending = await listAll<any>(nextToken => client.models.ReferralWithdrawal.list({
-        filter: { userId: { eq: sub }, status: { eq: 'PENDING' } }, nextToken,
-      }));
+      const pending = await listAll<any>(nextToken => client.models.ReferralWithdrawal.referralWithdrawalsByUser({ userId: sub },
+        { filter: { status: { eq: 'PENDING' } }, nextToken }));
       if (pending.length) fail('WITHDRAWAL_PENDING', 'Wait for your referral withdrawal to finish before closing your account.');
       if ((closing.data?.referralBalance ?? 0) > 0) fail('BALANCE_REMAINING', 'Withdraw your referral balance first.');
       const open = [...sent, ...received].filter(a => OPEN.includes(a.status!));

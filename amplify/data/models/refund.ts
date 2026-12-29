@@ -35,7 +35,7 @@ export const Refund = a.model({
     index("agreementId").queryField("refundsByAgreement"),
     index("chargeId").queryField("refundsByCharge"),
     index("flutterwaveRefundId").queryField("refundsByFlutterwaveRefundId"),
-    index("status").queryField("refundsByStatus"),
+    index("status").sortKeys(["createdAt"]).queryField("refundsByStatus"),
 ]).authorization(allow => [
     allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]);

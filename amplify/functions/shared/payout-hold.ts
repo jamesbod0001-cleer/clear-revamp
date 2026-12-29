@@ -18,7 +18,7 @@ export async function payoutWaiting(client: any, agreement: { id: string; status
 
 /** The seller's saved payout accounts, as staff may see them: bank and last four digits only. */
 export async function sellerPayoutAccounts(client: any, sellerId: string): Promise<any[]> {
-  return listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: sellerId } }, nextToken }));
+  return listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: sellerId }, { nextToken }));
 }
 
 /**

@@ -117,7 +117,7 @@ export async function enforceLinkedAccount(client: any, staff: any, action: stri
     const user = await client.models.User.get({ id });
     if (user.errors?.length) fail('SECURITY_UNAVAILABLE');
     if (user.data?.deviceInstallationHash) devices.add(user.data.deviceInstallationHash);
-    const banks = await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: id } }, nextToken }));
+    const banks = await listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: id }, { nextToken }));
     banks.forEach(b => ownBanks.add(`${b.bankCode}:${b.accountNumber}`));
     const ids = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser({ userId: id }, { nextToken }));
     ids.filter(r => r.status === 'VERIFIED').forEach(r => { if (r.canonicalHash) ownHashes.add(r.canonicalHash); });
@@ -127,7 +127,7 @@ export async function enforceLinkedAccount(client: any, staff: any, action: stri
     const user = await client.models.User.get({ id });
     if (user.errors?.length) fail('SECURITY_UNAVAILABLE');
     if (user.data?.deviceInstallationHash && devices.has(user.data.deviceInstallationHash)) fail('LINKED_ACCOUNT', 'A different employee must handle this linked device.');
-    const banks = await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: id } }, nextToken }));
+    const banks = await listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: id }, { nextToken }));
     if (banks.some(b => ownBanks.has(`${b.bankCode}:${b.accountNumber}`))) fail('LINKED_ACCOUNT', 'A different employee must handle this linked bank account.');
     const ids = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser({ userId: id }, { nextToken }));
     if (ids.some(r => r.status === 'VERIFIED' && r.canonicalHash && ownHashes.has(r.canonicalHash))) fail('LINKED_ACCOUNT', 'A different employee must handle this linked identity.');

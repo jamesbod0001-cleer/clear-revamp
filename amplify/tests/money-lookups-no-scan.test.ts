@@ -7,12 +7,14 @@ import { FakeDb } from '../test-support/fake-backend';
 const db = new FakeDb();
 const client = db.client();
 const models: any = client.models;
-client.models = new Proxy({}, { get: (_t, name: string) => !['Transaction', 'Payout', 'Refund'].includes(name) ? models[name]
+client.models = new Proxy({}, { get: (_t, name: string) => !['Transaction', 'Payout', 'Refund', 'ReferralWithdrawal', 'PayoutDestination'].includes(name) ? models[name]
   : new Proxy(models[name], { get: (t: any, prop: string) => prop === 'list'
     ? async () => { throw new Error(`${name}.list scanned the table`); } : t[prop] }) });
 (globalThis as any).__fakeClient = client;
 const lookups = await import('../functions/flutterwave-webhook/db.utils');
 const { createFundingDeps } = await import('../functions/shared/funding-deps');
+const { paidPayoutsIn } = await import('../functions/shared/paid-payouts');
+const { buildStatement } = await import('../functions/shared/statement');
 
 db.seed('Transaction', { id: 't1', agreementId: 'a1', reference: 'ref-1', status: 'SUCCESSFUL', amount: 5000 });
 db.seed('Transaction', { id: 't2', agreementId: 'a1', reference: 'ref-2', status: 'FAILED', amount: 5000 });
@@ -34,4 +36,24 @@ test('the funding check reads only the deal’s successful payments, by index', 
   const deps = createFundingDeps(client, 'token', 'testing');
   const rows = await deps.listSuccessfulTransactions('a1');
   assert.deepEqual(rows.map((r: any) => r.id), ['t1']);
+});
+
+test('a person’s paid payouts for a period come from the date indexes, settled or not, theirs only', async () => {
+  const both = ['buyer', 'seller'];
+  db.seed('Payout', { id: 'm1', agreementId: 'a9', participants: both, status: 'SUCCESSFUL', amount: 1, currency: 'NGN', createdAt: '2026-10-30T09:00:00.000Z', settledAt: '2026-11-02T09:00:00.000Z' });
+  db.seed('Payout', { id: 'm2', agreementId: 'a9', participants: both, status: 'SUCCESSFUL', amount: 1, currency: 'NGN', createdAt: '2026-11-05T09:00:00.000Z' });
+  db.seed('Payout', { id: 'm3', agreementId: 'a9', participants: both, status: 'SUCCESSFUL', amount: 1, currency: 'NGN', createdAt: '2026-11-05T09:00:00.000Z', settledAt: '2026-12-01T09:00:00.000Z' });
+  db.seed('Payout', { id: 'm4', agreementId: 'a9', participants: ['x', 'y'], status: 'SUCCESSFUL', amount: 1, currency: 'NGN', createdAt: '2026-11-05T09:00:00.000Z' });
+  db.seed('Payout', { id: 'm5', agreementId: 'a9', participants: both, status: 'FAILED', amount: 1, currency: 'NGN', createdAt: '2026-11-05T09:00:00.000Z' });
+  const november = { between: ['2026-11-01T00:00:00.000Z', '2026-11-30T23:59:59.999Z'] as [string, string] };
+  const rows = await paidPayoutsIn(client, 'seller', november);
+  // Settled in November (m1, created in October), or never marked settled and created in November (m2).
+  assert.deepEqual(rows.map((r: any) => r.id).sort(), ['m1', 'm2']);
+});
+
+test('a statement is built without reading a whole money table', async () => {
+  db.seed('Agreement', { id: 's1', senderId: 'payer', recipientId: 'shop', amount: 3000, feeBearer: 'RECIPIENT', description: 'Bag', shortCode: 'SSSS' });
+  db.seed('Transaction', { id: 's-t', agreementId: 's1', owner: 'payer', status: 'SUCCESSFUL', amount: 3000, createdAt: '2026-11-10T09:00:00.000Z' });
+  const statement = await buildStatement(client, 'payer', '2026-11');
+  assert.deepEqual(statement.rows.map((r: any) => [r.title, r.amount]), [['Paid through Cleer', -3000]]);
 });

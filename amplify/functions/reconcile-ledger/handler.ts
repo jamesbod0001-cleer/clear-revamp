@@ -50,16 +50,22 @@ async function reconcile(event?: {mode?:string}): Promise<DailyReconcileResult |
   });
   if(event?.mode==='pendingCollections') return sweepPendingCollections(client,id=>refreshCollection(client,id,token,businessEnv),now);
   const deps = createFundingDeps(client, token, businessEnv);
-  const recent = { or: [{ createdAt: { ge: since } }, { status: { eq: 'PENDING' } }] };
-  const collections = await listAll<any>(nextToken => client.models.Transaction.list({ filter: recent, nextToken }));
+  // Every pending row, and rows of any other status created since the lookback: by index, never the whole table.
+  const recent = async (model: 'Transaction' | 'Payout' | 'Refund', statuses: string[]) => {
+    const query = model === 'Transaction' ? 'transactionsByStatusAndDate' : model === 'Payout' ? 'payoutsByStatus' : 'refundsByStatus';
+    const pages = await Promise.all(statuses.map(status => listAll<any>(nextToken => (client.models as any)[model][query](
+      status === 'PENDING' ? { status } : { status, createdAt: { ge: since } }, { nextToken }))));
+    return [...new Map(pages.flat().map(r => [r.id, r])).values()];
+  };
+  const collections = await recent('Transaction', ['PENDING', 'SUCCESSFUL', 'FAILED', 'CANCELLED']);
   let collectionFailures = 0;
   for (const tx of collections) {
     if (!['PENDING', 'SUCCESSFUL'].includes(tx.status) && tx.lastUpdatedBy !== EXPIRED_CHECKOUT_ACTOR) continue;
     try { await refreshCollection(client, tx.id, token, businessEnv); }
     catch (error) { collectionFailures++; logger.error('RECONCILE_CHECK_FAILED', { transactionId: tx.id, error }); }
   }
-  const payouts = await listAll<any>((nextToken) => client.models.Payout.list({ filter: recent, nextToken }));
-  const refunds = await listAll<any>((nextToken) => client.models.Refund.list({ filter: recent, nextToken }));
+  const payouts = await recent('Payout', ['PENDING', 'SUCCESSFUL', 'FAILED']);
+  const refunds = await recent('Refund', ['PENDING', 'SUCCESSFUL', 'FAILED']);
 
   for (const [kind, rows] of [['Payout', payouts], ['Refund', refunds]] as const) {
     for (const row of rows) if (['PENDING', 'SUCCESSFUL'].includes(row.status)) {

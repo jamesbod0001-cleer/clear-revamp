@@ -73,7 +73,7 @@ const client = { models: {
   User: { get: async () => ({ data: { kycTier: 'NIN', completedCount: 4 } }) },
   Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) => ({ data: listings[storefrontId] }) },
   Rating: { ratingsByRatee: async () => ({ data: [] }) },
-  PayoutDestination: { list: async ({ filter }: any) => ({ data: [{ userId: filter.userId.eq, accountNumber: '0123456789', bankCode: '058', createdAt: '2026-01-01T00:00:00.000Z' }] }) },
+  PayoutDestination: { payoutDestinationsByUser: async ({ userId }: any) => ({ data: [{ userId, accountNumber: '0123456789', bankCode: '058', createdAt: '2026-01-01T00:00:00.000Z' }] }) },
   MainPayout: { get: async () => ({ data: null }) },
 } };
 

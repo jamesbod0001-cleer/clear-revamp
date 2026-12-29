@@ -41,7 +41,10 @@ export const Transaction = a.model({
     index("status").sortKeys(["createdAt"]).queryField("transactionsByStatusAndDate"),
     index("agreementId").queryField("transactionsByAgreement"),
     // The payment webhook finds a payment by its reference without reading the whole table (15-second limit).
-    index("reference").queryField("transactionsByReference")
+    index("reference").queryField("transactionsByReference"),
+    // A customer's statement reads their own payments for the month; the card/USSD proxy checks a virtual account.
+    index("owner").sortKeys(["createdAt"]).queryField("transactionsByOwnerAndDate"),
+    index("virtualAccountId").queryField("transactionsByVirtualAccount"),
 ]).authorization(allow => [
     allow.owner().identityClaim('sub').to(['read']),
 ]);

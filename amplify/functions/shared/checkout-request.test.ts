@@ -22,7 +22,7 @@ test('resuming a deal requires the original owner and resource; a read error is 
 });
 test('payout selection never falls back to another bank during a read outage',async()=>{
   const rows=[{userId:'seller',accountNumber:'111',bankCode:'a',createdAt:'2025-01-01'},{userId:'seller',accountNumber:'222',bankCode:'b',createdAt:'2026-01-01'}];
-  const client=(result:any)=>({models:{PayoutDestination:{list:async()=>({data:rows})},MainPayout:{get:async()=>result}}});
+  const client=(result:any)=>({models:{PayoutDestination:{payoutDestinationsByUser:async()=>({data:rows})},MainPayout:{get:async()=>result}}});
   await assert.rejects(sellerPayoutDestination(client({errors:[{}]}),'seller'),/CHECKOUT_UNAVAILABLE/);
   assert.equal((await sellerPayoutDestination(client({data:null}),'seller'))?.accountNumber,'222');
   assert.equal((await sellerPayoutDestination(client({data:rows[0]}),'seller'))?.accountNumber,'111');
