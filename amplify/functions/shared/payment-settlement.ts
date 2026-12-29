@@ -5,6 +5,7 @@ import { storefrontStockStore } from './storefront-stock';
 import { deliverByFor } from './cancel';
 import { listAll } from './list-all';
 import { createActivityRecord } from './activity.utils';
+import { FEE_POLICY } from './rules';
 import { createHash, randomBytes } from 'node:crypto';
 
 export async function moneyRecord(client: any, model: string, id: string) {
@@ -196,7 +197,16 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
         { filter: { agreementId: { eq: a.id } }, nextToken }));
       if (refunds.length) return { agreement: a, late: false, closed: true };
     }
-    return { agreement: a, late: true };
+    // A late payment on a deal closed for a known reason goes back through the normal refund: refundRequestedAt starts
+    // process-refund, as staff's "Issue refund" does. That re-verifies the charge with Flutterwave, keeps the fee as for
+    // any refund, never refunds twice and opens a staff case if it can't send. Once the late-payment case exists this was
+    // handled, so a re-check never asks again. A deal closed with no reason is left to staff: process-refund refuses it.
+    const handled = await client.models.ExceptionCase.get({ id: `LATE-PAYMENT-${tx.id}` });
+    if (handled.errors?.length) throw new Error('Late payment review could not be checked');
+    if (handled.data || !Object.prototype.hasOwnProperty.call(FEE_POLICY, a.cancelReason ?? '')) return { agreement: a, late: true };
+    const refundRequestedAt = new Date(now).toISOString();
+    await moneyUpdate(client, 'Agreement', { id: a.id, refundRequestedAt, lastUpdatedBy: changedBy }, { ...statusIs(a.status), cancelReason: { eq: a.cancelReason } });
+    return { agreement: { ...a, refundRequestedAt }, late: true, refundStarted: true };
   }
   if (!active.includes(a.status)) {
     if (!['DRAFT', 'AWAITING_FUNDING', 'AWAITING_RECIPIENT'].includes(a.status)) throw new Error('Unsupported funding state');

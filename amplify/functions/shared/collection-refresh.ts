@@ -45,7 +45,7 @@ export async function refreshCollection(client: any, txId: string, token: string
     const claims = await deps.listTransactionsByChargeId(charge.id);
     if (claims.some(c => c.agreementId !== a.id)) throw new Error('CHARGE_REUSED');
     const settled = await settleFunding(client, tx.id, charge.id, 'SYSTEM:COLLECTION_REFRESH');
-    if (settled.late) await flagFundingReview(client, settled.agreement, tx);
+    if (settled.late) await flagFundingReview(client, settled.agreement, tx, settled.refundStarted);
     else if (!settled.closed) await flagFundingIssues(client, settled.agreement, charge,
       expectedCollection({ ...a, status: 'AWAITING_FUNDING' }, charge, tx));
     // Saved only now the payment is verified and settled, and only if the buyer asked (shared/saved-cards.ts). Never throws.
@@ -59,10 +59,22 @@ export async function refreshCollection(client: any, txId: string, token: string
   }
 }
 
-export async function flagFundingReview(client: any, a: any, tx: any) {
+/**
+ * A payment the deal didn't need: it arrived after the deal closed, or another payment had already paid it. When
+ * settlement started the refund itself (a closed deal, payment-settlement.ts), the buyer is told it is on its way back;
+ * otherwise staff return it from this case, and the buyer is told just that.
+ */
+export async function flagFundingReview(client: any, a: any, tx: any, refundStarted = false) {
+  const closed = ['CANCELLED', 'REJECTED'].includes(a.status);
+  const later = 'Our team will send it back to you, or our support team will contact you.';
   await moneyReview(client, `LATE-PAYMENT-${tx.id}`, a, `Payment arrived while agreement was ${a.status}`,
-    'Reconcile all collected charges and refund the late or duplicate payment through the provider. Do not reopen the agreement.',
-    'Your payment arrived after this agreement closed, so it wasn’t used. Cleer will refund it to your payment method.');
+    refundStarted
+      ? 'A refund of this payment was started automatically (process-refund). Check that it completes. Do not refund it again or reopen the agreement.'
+      : 'Reconcile all collected charges and refund the late or duplicate payment through the provider. Do not reopen the agreement.',
+    refundStarted ? 'Your payment arrived after this deal closed, so it wasn’t used. Cleer has started sending it back to your payment method.'
+      : closed ? `Your payment arrived after this deal closed, so it wasn’t used. ${later}`
+      : `We received another payment for this deal that it didn’t need, so it wasn’t used. ${later}`,
+    refundStarted ? 'Late payment going back' : undefined);
 }
 
 /** Money the provider collected that can't fund the agreement (short, wrong currency, wrong reference): refund, never fund. */

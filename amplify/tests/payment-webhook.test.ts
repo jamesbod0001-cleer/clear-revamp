@@ -228,3 +228,42 @@ test('the webhook and the payment check store the same fee for the same charge, 
   assert.deepEqual(byWebhook, byCheck);
   assert.deepEqual(byCheck, { fee: 250, refunds: [1000] }, 'charged 1,250 less the 250 fee');
 });
+
+test('a late payment on a cancelled deal starts its refund through the normal refund path, once', async () => {
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  const { handler: refunds } = await import('../functions/process-refund/handler');
+  const closed = { ...db.table('Agreement').get(id)!, status: 'CANCELLED', cancelReason: 'PAY_EXPIRED', cancelledAt: '2026-01-02T00:00:00Z', participants: ['buyer', 'seller'] };
+  db.seed('Agreement', closed);
+  db.seed('Transaction', { ...db.table('Transaction').get('tx'), gatewayFee: 250 });
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await send('charge.completed', charge);
+  const asked = db.table('Agreement').get(id)!;
+  assert.equal(asked.status, 'CANCELLED');
+  assert.ok(asked.refundRequestedAt, 'the refund is requested, as staff’s “Issue refund” does');
+  // The agreement stream hands the change to process-refund.
+  const stream = (o: any, n: any) => ({ Records: [{ eventName: 'MODIFY', dynamodb: { SequenceNumber: '1',
+    OldImage: marshall(o, { removeUndefinedValues: true }), NewImage: marshall(n, { removeUndefinedValues: true }) } }] }) as any;
+  await refunds(stream(closed, asked), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,250 less the 250 fee, as for any refund');
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer').map(r => r.supportingText);
+  assert.ok(told.some(t => /arrived after this deal closed/.test(t) && /started sending it back/.test(t)), 'the buyer is told it is going back');
+  assert.match(db.table('ExceptionCase').get('LATE-PAYMENT-tx')!.suggestedAction, /started automatically/);
+  // The webhook again, the payment check and a replayed stream record never ask for or send a second refund.
+  await send('charge.completed', charge);
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.equal(db.table('Agreement').get(id)!.refundRequestedAt, asked.refundRequestedAt);
+  await refunds(stream(closed, asked), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(db.rows('Refund').length, 1);
+});
+
+test('a late payment on a deal closed without a reason is left to staff, and the buyer is told that', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id)!, status: 'CANCELLED' });
+  await send('charge.completed', charge);
+  assert.equal(db.table('Agreement').get(id)!.refundRequestedAt, undefined);
+  assert.ok(db.table('ExceptionCase').get('LATE-PAYMENT-tx'));
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer');
+  assert.equal(told.length, 1);
+  assert.match(told[0].supportingText, /Our team will send it back to you, or our support team will contact you/);
+});
