@@ -47,6 +47,16 @@ export async function successfulCharge(client: any, agreementId: string) {
   return data.find((t: any) => (t.type ?? 'CHARGE') === 'CHARGE') ?? null;
 }
 
+/**
+ * A stage the buyer released is waiting out the pause before its payout. Agreeing to cancel now would end the deal
+ * before the seller is paid for work the buyer already approved, so it waits until that payout has gone.
+ */
+export async function stageBeingReleased(client: any, a: any) {
+  if (a.disbursementType !== 'MILESTONES' || !FUNDED_STATES.includes(a.status)) return false;
+  const stages = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+  return stages.some(m => m.status === 'PROCESSING_RELEASE');
+}
+
 /** Legacy buyer-first checkout could already have a successful charge while awaiting acceptance. */
 export async function wasFundedBeforeCancellation(client: any, previous: any) {
   if (!previous) return false;
@@ -180,6 +190,7 @@ export async function cancelOptions(client: any, a: any, sub: string) {
   const courierLive = FUNDED_STATES.includes(a.status) ? await courierBookingLive(client, a) : false;
   // Days couriers were not moving do not count against the seller.
   const noDeliveryFrom = a.deliverBy ? await noDeliveryStart(client, a) : null;
+  const stagePayoutDue = await stageBeingReleased(client, a);
 
   const creditedBack = tx ? await feeBackCredited(client, a) : 0;
   const preview = (reason: CancelReason) => tx ? refundBreakdown({ paid, gatewayFee: refundGatewayFee(tx.gatewayFee, a.amount), reason, feeWaived: a.feeWaived, deliverySpent: deliverySpentOf(a), buyerCharges: buyerChargesOf(a), creditedBack }) : null;
@@ -215,7 +226,8 @@ export async function cancelOptions(client: any, a: any, sub: string) {
     // buyer has confirmed receipt, nobody can cancel: a problem goes through a dispute, where staff decide and arrange
     // a return. A cancel then would refund the buyer in full while they keep the item.
     courierLive,
-    canRequest: !bookingCancelReason && FUNDED_STATES.includes(a.status) && !pendingReq && !shipped && !a.releaseEligibleAt && !courierLive,
+    canRequest: !bookingCancelReason && FUNDED_STATES.includes(a.status) && !pendingReq && !shipped && !a.releaseEligibleAt && !courierLive && !stagePayoutDue,
+    stagePayoutDue,
     mustDispute: FUNDED_STATES.includes(a.status) && (shipped || !!a.releaseEligibleAt),
     canNoDelivery: a.disbursementType !== 'MILESTONES' && FUNDED_STATES.includes(a.status) && buyer && !shipped && !courierLive && !!noDeliveryFrom && now >= noDeliveryFrom,
     noDeliveryFrom: noDeliveryFrom ? iso(noDeliveryFrom) : null,
@@ -230,6 +242,8 @@ export async function cancelOptions(client: any, a: any, sub: string) {
     },
   };
 }
+
+const STAGE_PAYOUT_DUE_TEXT = 'A released stage is being paid to the seller. Try again once that payment has gone through.';
 
 /** Reason on the dispute the sweeper opens when a cancel request gets no reply. */
 export const CANCEL_NOT_ANSWERED = 'CANCEL_NOT_ANSWERED';
@@ -312,6 +326,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
 
     case 'cancelRequest': {
       if (o.courierLive) fail('COURIER_BOOKED', 'A courier is booked for this order. Report a problem with the delivery so Cleer can close the booking with the courier first.');
+      if (o.stagePayoutDue) fail('STAGE_PAYOUT_DUE', STAGE_PAYOUT_DUE_TEXT);
       if (!o.canRequest) fail('NOT_ALLOWED', o.mustDispute ? 'The item is on its way, so cancelling needs a dispute. Tap “Report a problem”.' : 'You can’t ask to cancel right now.');
       if (reason.length < 5) fail('REASON_REQUIRED', 'Tell the other side why (at least a few words).');
       const respondBy = iso(Date.now() + C.requestReplyMs);
@@ -335,6 +350,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
       // A request made before the item was sent can't be accepted once it is on its way or delivered.
       if (p.accept === true && (o.shipped || a.releaseEligibleAt)) fail('ALREADY_SENT', 'The item has already been sent, so this can’t be cancelled now. If something is wrong, tap “Report a problem”.');
       if (!FUNDED_STATES.includes(a.status)) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+      if (p.accept === true && o.stagePayoutDue) fail('STAGE_PAYOUT_DUE', STAGE_PAYOUT_DUE_TEXT);
       if (!p.accept) {
         await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'DECLINED', lastUpdatedBy: sub });
         await notify(client, a.cancelRequestedById, a, 'Cancel request declined', 'The agreement continues. If something is wrong, open a dispute from the agreement.');

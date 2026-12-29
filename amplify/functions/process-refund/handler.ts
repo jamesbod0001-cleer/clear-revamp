@@ -17,7 +17,7 @@ import { refundBreakdown, refundGatewayFee, deliverySpentOf, FEE_POLICY, type Ca
 import { cleerCoversDelivery, recordCleerCoveredDelivery } from '../shared/door-outcome';
 import { feeBackCredited } from '../shared/promo-use';
 import { successfulCharge, sellerOf } from '../shared/cancel';
-import { refundCeiling, verifyAgreementFunding, type FundingAgreement } from '../shared/funding-check';
+import { refundCeiling, releasedStageTotal, verifyAgreementFunding, type FundingAgreement } from '../shared/funding-check';
 import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
@@ -49,6 +49,21 @@ async function refundBlocked(n: any, reason: string, detail: Record<string, unkn
     'Your refund needs a check by our team before it can start. We will update you here.', n.id);
 }
 
+
+/**
+ * A stage the buyer released but whose payout had not gone yet when the deal ended. The refund leaves its money out,
+ * and the payout run no longer pays stages of a closed deal, so staff must settle it with the seller.
+ * A fixed id per stage, so a redelivered stream record opens one case.
+ */
+async function flagUnpaidReleasedStages(n: any, stages: any[], payouts: any[]) {
+  const sent = new Set(payouts.filter(p => p.milestoneId && ['PENDING', 'SUCCESSFUL'].includes(p.status)).map(p => p.milestoneId));
+  for (const m of stages.filter(s => s.status === 'PROCESSING_RELEASE' && !sent.has(s.id))) {
+    await client.models.ExceptionCase.create({ id: `STAGE-RELEASED-AT-CANCEL-${m.id}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: n.id, userId: n.recipientId,
+      summary: `Stage “${m.name}” (${formatCurrency(m.amount, n.currency)}) was released by the buyer but not yet paid when the deal ended. It was left out of the refund.`,
+      suggestedAction: 'Pay this stage to the seller, or record why it goes back to the buyer. It is not paid or refunded by itself.', createdAt: new Date().toISOString() })
+      .catch((error: unknown) => logger.error('Released stage case not saved', { agreementId: n.id, milestoneId: m.id, error }));
+  }
+}
 
 /**
  * v7: fee policy + guard.
@@ -110,7 +125,11 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       // This closed deal’s refund rows track what was sent. Keep charges in the calculation
       // on every attempt, including when the provider refuses or never receives a refund.
       const staged = n.disbursementType === 'MILESTONES';
-      const capacity = refundCeiling(o?.status, charged, await listPayouts(client, n.id), staged);
+      const payouts = await listPayouts(client, n.id);
+      // A stage the buyer released is the seller's money, even while it waits out the pause before its payout.
+      const stages = staged ? await listAll<any>((nextToken) => client.models.Milestone.list({ filter: { agreementId: { eq: n.id } }, nextToken })) : [];
+      const capacity = refundCeiling(o?.status, charged, payouts, staged, releasedStageTotal(stages, payouts));
+      if (staged) await flagUnpaidReleasedStages(n, stages, payouts);
       const ceiling = staged ? Math.max(0, capacity - b.feeKept - b.deliveryKept) : capacity;
       if (ceiling <= 0) { await refundBlocked(n, 'SELLER_ALREADY_PAID', { oldStatus: o?.status }); continue; }
 
