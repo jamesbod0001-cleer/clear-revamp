@@ -18,10 +18,10 @@ test('month range is a Lagos calendar month, [1st, next 1st)', () => {
 });
 
 const fakeClient = (tables: Record<string, any[]>, failing?: string) => ({
-  models: new Proxy({}, { get: (_t, name: string) => ({
-    list: async () => name === failing ? { data: null, errors: [{ message: 'Validation error' }] } : { data: tables[name] ?? [], nextToken: null },
-    get: async ({ id }: { id: string }) => ({ data: (tables[name] ?? []).find(r => r.id === id) ?? null }),
-  }) }),
+  // Every list or index query returns the whole table: the statement must keep only this person's rows itself.
+  models: new Proxy({}, { get: (_t, name: string) => new Proxy({}, { get: (_m, op: string) => op === 'get'
+    ? async ({ id }: { id: string }) => ({ data: (tables[name] ?? []).find(r => r.id === id) ?? null })
+    : async () => name === failing ? { data: null, errors: [{ message: 'Validation error' }] } : { data: tables[name] ?? [], nextToken: null } }) }),
 });
 
 test('a statement lists what this person paid, was paid and was refunded, and nothing of the other side', async () => {

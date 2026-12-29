@@ -17,6 +17,7 @@ export const PayoutDestination = a.model({
     agreements: a.hasMany('Agreement', ['recipientAccountNumber', 'recipientBankCode']),
     payouts: a.hasMany('Payout', ['recipientAccountNumber', 'recipientBankCode']),
 }).identifier(['accountNumber', 'bankCode'])
+    .secondaryIndexes((index) => [index("userId").queryField("payoutDestinationsByUser")])
     .authorization(allow => [
         // Only the account owner reads their bank details. Payout functions use IAM.
         // No delete from the app: removal goes through clientWrite removePayoutAccount, which refuses while a deal

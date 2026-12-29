@@ -83,7 +83,7 @@ test('a cancellation review shows what the buyer paid, the chat count and all op
   assert.equal(out.feeRecoveries.openAmount, 500);
 });
 
-test('several cancellations in review read the payments table once, and each shows its own payment', async () => {
+test('several cancellations in review never read the whole payments table, and each shows its own payment', async () => {
   filler('Transaction', 9, { agreementId: 'other', status: 'SUCCESSFUL', amount: 1 });
   for (const [id, amount] of [['a', 60_000], ['b', 80_000], ['c', 90_000]] as const) {
     db.seed('Agreement', { id, cancelRequestStatus: 'REVIEW', amount, senderId: 'buyer', recipientId: 'seller', cancelRequestedById: 'buyer' });
@@ -94,7 +94,7 @@ test('several cancellations in review read the payments table once, and each sho
   const out = await query('cancellations', 'FINANCE_OPS');
   assert.deepEqual(Object.fromEntries(out.review.map((r: any) => [r.id, r.paid])), { a: 60_000, b: 80_000, c: 0 });
   assert.equal(out.review.find((r: any) => r.id === 'c').paidWith, null);
-  assert.equal(scans.get('Transaction'), 1);
+  assert.equal(scans.get('Transaction'), undefined); // each deal's payments by index
   // Nothing in review: the payments table is not read at all.
   for (const id of ['a', 'b', 'c']) db.seed('Agreement', { id, cancelRequestStatus: 'APPROVED' });
   scans.clear();

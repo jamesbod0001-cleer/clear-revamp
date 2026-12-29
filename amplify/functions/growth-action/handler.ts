@@ -333,7 +333,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       try {
         token = await getAccessToken({ clientId: businessEnv === 'prod' ? process.env.FLW_PROD_CLIENT_ID! : process.env.FLW_SANDBOX_CLIENT_ID!, clientSecret: businessEnv === 'prod' ? process.env.FLW_PROD_CLIENT_SECRET! : process.env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv });
       } catch { return fail('TRY_AGAIN', 'Please try again.'); }
-      const dests = (await listAll((nextToken) => client.models.PayoutDestination.list({ filter: { userId: { eq: sub } }, nextToken }))).filter(d => d.userId === sub && (d.currency ?? 'NGN') === 'NGN');
+      const dests = (await listAll((nextToken) => client.models.PayoutDestination.payoutDestinationsByUser({ userId: sub }, { nextToken }))).filter(d => d.userId === sub && (d.currency ?? 'NGN') === 'NGN');
       const legal = `${me.legalFirstName} ${me.legalLastName}`;
       // The bank's own name for the account, not the name typed in the app, must match the verified name.
       let dest: (typeof dests)[number] | undefined;

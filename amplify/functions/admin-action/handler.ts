@@ -573,7 +573,7 @@ const ACTIONS: Record<string, Def> = {
   } },
   'dispute.decide': { perm: 'dispute.decide', sensitive: true, run: async (c) => {
     const d = await get(client.models.Dispute, c.p.disputeId);
-    if (d.status === 'RESOLVED') fail('ALREADY_DECIDED');
+    if (d.status === 'RESOLVED' || d.status === 'DISMISSED') fail('ALREADY_DECIDED', 'This dispute is already closed.');
     const bookingClaim = d.reason === bookingNoShowReason;
     const { decision } = c.p;
     let splitPercentToSeller = decision === 'SPLIT' ? Math.min(90, Math.max(10, Math.round(Number(c.p.splitPercentToSeller ?? 50)))) : undefined;
@@ -581,9 +581,14 @@ const ACTIONS: Record<string, Def> = {
     const now = new Date().toISOString();
     const status = decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE';
     const current = await get(client.models.Agreement, d.agreementId);
+    // Only the dispute the deal is held for can be decided. A withdrawn or older one would pay out or refund a deal
+    // that has moved on (the same check the parties' own dispute actions make).
+    if (current.status !== 'DISPUTED' || (current.activeDisputeId && current.activeDisputeId !== d.id)) {
+      fail('NOT_OPEN', 'This dispute is no longer open on the deal. Refresh and check the deal.');
+    }
     if (bookingClaim) splitPercentToSeller = bookingNoShowAward(current, d.raisedById, decision);
     if (decision !== 'RELEASE_TO_SELLER' && current.collaboratorPayoutPlan && current.settlementRevision) {
-      const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: current.id } }, nextToken }));
+      const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: current.id }, { nextToken }));
       if (payouts.some(p => p.payeeId && ['PENDING', 'SUCCESSFUL'].includes(p.status))) {
         fail('PAYOUT_REVIEW_REQUIRED', 'A split payout has started. Ask finance to reconcile the transfers before deciding the refund.');
       }
@@ -669,16 +674,22 @@ const ACTIONS: Record<string, Def> = {
     const again = r.status === 'SENT';
     if (again && !(await openExportCases(r.userId)).length) fail('ALREADY_SENT', 'This data request has already been prepared and its case is closed. The customer needs to ask again in the app.');
     if (!again && r.status !== 'REQUESTED' && r.status !== 'PROCESSING') fail('NO_EXPORT_REQUEST', 'This customer has no data request waiting.');
-    const byUser = { filter: { or: [{ senderId: { eq: r.userId } }, { recipientId: { eq: r.userId } }, { initiatorId: { eq: r.userId } }] } };
-    const [user, agreements, transactions, raised, activities, destinations, verifications] = await Promise.all([
-      client.models.User.get({ id: r.userId }),
-      listAll<any>((nextToken) => client.models.Agreement.list({ ...byUser, nextToken })),
-      listAll<any>((nextToken) => client.models.Transaction.list({ filter: { owner: { eq: r.userId } } as any, nextToken })),
-      listAll<any>((nextToken) => client.models.Dispute.list({ filter: { raisedById: { eq: r.userId } }, nextToken })),
-      listAll<any>((nextToken) => client.models.Activity.list({ filter: { userId: { eq: r.userId } }, nextToken })),
-      listAll<any>((nextToken) => client.models.PayoutDestination.list({ filter: { userId: { eq: r.userId } }, nextToken })),
-      listAll<any>((nextToken) => client.models.IdentityVerification.list({ filter: { userId: { eq: r.userId } }, nextToken })),
+    // Every read by index on the customer: a scan of each table would grow with Cleer, not with the customer.
+    const userId = r.userId;
+    const dealsAs = (query: 'agreementsByBuyerAndDate' | 'agreementsBySellerAndDate' | 'agreementsByInitiatorAndDate', key: 'senderId' | 'recipientId' | 'initiatorId') =>
+      listAll<any>((nextToken) => (client.models.Agreement as any)[query]({ [key]: userId }, { nextToken }));
+    const [user, bought, sold, started, transactions, raised, activities, destinations, verifications] = await Promise.all([
+      client.models.User.get({ id: userId }),
+      dealsAs('agreementsByBuyerAndDate', 'senderId'),
+      dealsAs('agreementsBySellerAndDate', 'recipientId'),
+      dealsAs('agreementsByInitiatorAndDate', 'initiatorId'),
+      listAll<any>((nextToken) => client.models.Transaction.transactionsByOwnerAndDate({ owner: userId }, { nextToken })),
+      listAll<any>((nextToken) => client.models.Dispute.disputesByRaiser({ raisedById: userId }, { nextToken })),
+      listAll<any>((nextToken) => client.models.Activity.listActivitiesByUser({ userId }, { nextToken })),
+      listAll<any>((nextToken) => client.models.PayoutDestination.payoutDestinationsByUser({ userId }, { nextToken })),
+      listAll<any>((nextToken) => client.models.IdentityVerification.identityVerificationsByUser({ userId }, { nextToken })),
     ]);
+    const agreements = [...new Map([...bought, ...sold, ...started].map(a => [a.id, a])).values()];
     // Disputes and chats on every deal the customer is part of, not only the disputes they opened.
     const disputeById = new Map<string, any>(raised.map(d => [d.id, d]));
     const chats: any[] = [];
@@ -1107,7 +1118,12 @@ const ACTIONS: Record<string, Def> = {
       before: { kycTier: 'BUSINESS', businessName: u.businessName ?? null, approved: approved.length }, after: { kycTier } };
   } },
   'exception.update': { perm: 'risk.manage', run: async (c) => {
-    await client.models.ExceptionCase.update({ id: c.p.id, status: c.p.status, assigneeId: c.p.assigneeId ?? c.sub, resolution: c.p.resolution });
+    const ex = await get(client.models.ExceptionCase, c.p.id);
+    // A case about a staff member (an insider-risk alert, or one on their own customer account) is reviewed by
+    // someone else: they can't close it, change it, or take it on themselves.
+    const assigneeId = c.p.assigneeId ?? c.sub;
+    if (ex.userId && (ex.userId === c.sub || assigneeId === ex.userId)) fail('OWN_CASE', 'This case is about you or the person it would go to. Ask another team member to review it.');
+    await client.models.ExceptionCase.update({ id: c.p.id, status: c.p.status, assigneeId, resolution: c.p.resolution });
     return { message: 'Case updated', target: ['ExceptionCase', c.p.id] };
   } },
 

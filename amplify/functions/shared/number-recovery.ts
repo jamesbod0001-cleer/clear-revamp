@@ -7,7 +7,9 @@ import { createActivityRecord } from './activity.utils';
 import { canonicalPhone, contactClaimId } from './contact-claims';
 import { identityOwner, isOwnDuplicate, maskPhone } from './identity-verification-flow';
 import { listAll } from './list-all';
-import { NUMBER_MOVE_TEXT, numberMoveRefusal } from './number-guard';
+import { NUMBER_MOVE_TEXT, accountInUse, numberMoveRefusal } from './number-guard';
+import { sendCodeSms } from './otp-sms';
+import { sendNoticeEmail } from './contact-change';
 
 /**
  * Phone numbers change hands, and people lose theirs.
@@ -149,7 +151,13 @@ export async function settleNumberMove(client: any, sub: string, cognito: Cognit
   return { movedFrom: old.id as string };
 }
 
-type RecoveryDeps = { cognito: Cognito; password?: unknown; now?: () => number; recordRecovery?: (sub: string) => Promise<unknown> };
+type RecoveryDeps = { cognito: Cognito; password?: unknown; now?: () => number; recordRecovery?: (sub: string) => Promise<unknown>;
+  /** Tells the recovered account's previous number and email. Tests pass their own. */
+  tell?: (phone: string | null, email: string | null, text: string) => Promise<unknown> };
+const tellOldContacts = async (phone: string | null, email: string | null, text: string) => {
+  if (phone) await sendCodeSms(phone, `Cleer: ${text}`).catch(() => undefined);
+  if (email) await sendNoticeEmail(email, 'Your Cleer account was recovered', text).catch(() => undefined);
+};
 const DAY = 86_400_000;
 
 /**
@@ -199,6 +207,12 @@ export async function recoverAccount(client: any, sub: string, deps: RecoveryDep
   };
   const [mine, theirs] = [await username(sub), await username(owner.id)];
   if (!mine || !theirs) needsSupport();
+  // An account still in use is not moved here: its owner may be signing in with it today. The same test as start
+  // fresh (number-guard.ts). Support can still help after checking.
+  const held = await deps.cognito.send(new AdminGetUserCommand({ UserPoolId: pool(), Username: theirs! }));
+  if (held?.Enabled === false || await accountInUse(deps.cognito, pool(), { ...held, Username: theirs }, now)) {
+    fail('RECOVERY_NEEDS_SUPPORT', 'That account was used recently, so we can’t move it here. Contact Cleer Support with your ID and we’ll help you get it back.');
+  }
   const password = deps.password;
   if (typeof password !== 'string' || password.length < 8 || password.length > 256) fail('INVALID_PASSWORD', 'Choose a password of at least 8 characters.');
   const setPassword = (name: string) => deps.cognito.send(new AdminSetUserPasswordCommand({ UserPoolId: pool(), Username: name, Password: password, Permanent: true }));
@@ -243,6 +257,9 @@ export async function recoverAccount(client: any, sub: string, deps: RecoveryDep
   // The same wait as after a forgotten password: money released today is sent tomorrow, so a wrongly recovered
   // account can be reported before anything leaves it.
   await deps.recordRecovery?.(owner.id).catch(() => undefined);
+  // Outside the account too: its previous number and email hear of it, in case someone else did this.
+  const notice = `Your Cleer account was recovered with your ID and now signs in with ${maskPhone(number)}. If this wasn't you, contact Cleer Support now.`;
+  await (deps.tell ?? tellOldContacts)(previous && previous !== number ? previous : null, owner.email && owner.isEmailVerified ? owner.email : null, notice).catch(() => undefined);
   await createActivityRecord(client, owner.id, 'AGREEMENT', 'Account recovered',
     `You recovered this account with your ID. It now signs in with ${maskPhone(number)}. Money you release today is sent tomorrow.`, owner.id);
   await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'LOW', status: 'OPEN', userId: owner.id, createdAt: stamp,

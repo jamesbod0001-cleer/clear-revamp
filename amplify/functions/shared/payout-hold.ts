@@ -4,7 +4,7 @@ const MILESTONE_DEAL_STATUSES = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'];
 
 /** Every failed payout on the deal. The sweeper allows three failures beyond the number staff last cleared. */
 export async function failedPayoutCount(client: any, agreementId: string): Promise<number> {
-  const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: agreementId } }, nextToken }));
+  const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: agreementId }, { nextToken }));
   return payouts.filter(p => p.status === 'FAILED').length;
 }
 
@@ -18,7 +18,7 @@ export async function payoutWaiting(client: any, agreement: { id: string; status
 
 /** The seller's saved payout accounts, as staff may see them: bank and last four digits only. */
 export async function sellerPayoutAccounts(client: any, sellerId: string): Promise<any[]> {
-  return listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: sellerId } }, nextToken }));
+  return listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: sellerId }, { nextToken }));
 }
 
 /**
@@ -51,7 +51,7 @@ export async function openDealsOnAccount(client: any, sellerId: string, accountN
   const open: any[] = [];
   let amount = 0;
   for (const a of onAccount) {
-    const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+    const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: a.id }, { nextToken }));
     if (payouts.some(p => !p.milestoneId && !p.payeeId && p.status === 'SUCCESSFUL')) continue;
     open.push(a); amount += Number(a.amount ?? 0);
   }

@@ -83,7 +83,7 @@ export async function sellerSplitPayout(
   });
   if (action === 'splitPayoutDetails') {
     const payouts = !shares.length ? [] : await listAll<any>(nextToken =>
-      client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+      client.models.Payout.payoutsByAgreement({ agreementId: a.id }, { nextToken }));
     return { ...view(a, shares), payoutHold: !!a.payoutHold, disputeSplit: /^SPLIT:/.test(a.statusReason ?? ''),
       shares: shares.map(p => {
         const rows = payouts.filter(r => r.payeeId === p.id);

@@ -7,8 +7,8 @@ test('shop customer counts use genuine completed orders and show only a short na
   const db = new FakeDb();
   db.seed('User', { id: 'repeat', legalFirstName: 'Amaka', legalLastName: 'Okafor', phoneNumber: '+2348000000000', email: 'a@example.com' });
   const base = { recipientId: 'seller', storefrontListingId: 'listing', status: 'RELEASED' };
-  db.seed('Agreement', { ...base, id: 'a', senderId: 'repeat', fundedAt: '2026-10-03T00:00:00Z', amount: 60000 });
-  db.seed('Agreement', { ...base, id: 'b', senderId: 'repeat', fundedAt: '2026-10-04T00:00:00Z', amount: 58000 });
+  db.seed('Agreement', { ...base, id: 'a', senderId: 'repeat', createdAt: '2026-10-03T00:00:00Z', fundedAt: '2026-10-03T00:00:00Z', amount: 60000 });
+  db.seed('Agreement', { ...base, id: 'b', senderId: 'repeat', createdAt: '2026-10-04T00:00:00Z', fundedAt: '2026-10-04T00:00:00Z', amount: 58000 });
   db.seed('Agreement', { ...base, id: 'c', senderId: 'inactive', createdAt: '2026-05-01T00:00:00Z' });
   db.seed('Agreement', { ...base, id: 'd', senderId: 'too-old', createdAt: '2024-05-01T00:00:00Z' });
   db.seed('Agreement', { ...base, id: 'e', senderId: 'refunded', createdAt: '2026-10-04T00:00:00Z', statusReason: 'SPLIT:30' });

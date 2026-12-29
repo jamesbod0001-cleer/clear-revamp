@@ -13,7 +13,7 @@ export function newestPayout<T extends { updatedAt?: string | null; createdAt?: 
  * later, so where those sales are paid never moves quietly. All pages are read, never `limit: 1` before filtering.
  */
 export async function sellerPayoutDestination(client: any, userId: string) {
-  const rows = (await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken }))).filter(r => r.userId === userId);
+  const rows = (await listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: userId }, { nextToken }))).filter(r => r.userId === userId);
   // A read outage must not silently switch the destination of money. A genuinely absent choice retains the normal fallback.
   const result = await client.models.MainPayout.get({ id: userId });
   if (result.errors?.length) throw new Error('CHECKOUT_UNAVAILABLE|Could not confirm the seller’s payout account. Please try again.');

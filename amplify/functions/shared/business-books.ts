@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { fail } from './auth.utils';
 import { listAll } from './list-all';
+import { paidPayoutsIn } from './paid-payouts';
 
 const LAGOS_OFFSET = 3_600_000;
 
@@ -17,14 +18,7 @@ function lagosMonth(month: unknown) {
 
 export async function businessBooks(client: any, ownerId: string, month: unknown) {
   const { from, to, days } = lagosMonth(month);
-  const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: {
-    participants: { contains: ownerId }, status: { eq: 'SUCCESSFUL' }, currency: { eq: 'NGN' },
-    or: [
-      { settledAt: { between: [from, to] } },
-      { and: [{ or: [{ settledAt: { attributeExists: false } }, { settledAt: { attributeType: '_null' } }] },
-        { createdAt: { between: [from, to] } }] },
-    ],
-  }, nextToken }));
+  const payouts = await paidPayoutsIn(client, ownerId, { between: [from, to] }, { currency: { eq: 'NGN' } });
   const expenses = await listAll<any>(nextToken => client.models.BusinessExpense.businessExpensesByOwner(
     { ownerId, spentOn: { between: days } }, { nextToken },
   ));

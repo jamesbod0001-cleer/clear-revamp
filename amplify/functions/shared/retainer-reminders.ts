@@ -84,8 +84,8 @@ export async function runRetainerReminders(client: any, now = new Date().toISOSt
       if (!retainerAlertTarget(target)) throw new Error('Retainer payment link route was invalid');
       const a = await read(client, 'Agreement', retainerAgreementId(link.id, buyer.id, month));
       const attempts = a?.status === 'AWAITING_FUNDING' ? await listAll<any>(nextToken =>
-        client.models.Transaction.list({ filter: { agreementId: { eq: a.id },
-          or: [{ status: { eq: 'PENDING' } }, { status: { eq: 'SUCCESSFUL' } }] }, nextToken })) : [];
+        client.models.Transaction.transactionsByAgreement({ agreementId: a.id },
+          { filter: { or: [{ status: { eq: 'PENDING' } }, { status: { eq: 'SUCCESSFUL' } }] }, nextToken })) : [];
       if ((!a || a.status === 'AWAITING_FUNDING') && !attempts.length) {
         const id = 'retainer-due-' + digest(current.id, current.generation, month);
         const result = await client.models.Activity.create({

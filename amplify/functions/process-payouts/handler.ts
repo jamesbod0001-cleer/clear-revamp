@@ -112,7 +112,7 @@ async function fundingGate(agreement: any, amount: number, token: string, busine
   const funding = await verifyAgreementFunding(agreement, createFundingDeps(client, token, businessEnv));
   if (!funding.ok) return { blocked: funding.reason };
   const prior = observedPayouts ?? await listPayouts(client, agreement.id);
-  const refunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
+  const refunds = await listAll<any>(nextToken => client.models.Refund.refundsByAgreement({ agreementId: agreement.id }, { nextToken }));
   const refunded = refunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
   return canPayOut(amount, prior, agreement.amount, (funding.charge.amount as number) - refunded) ? { charge: funding.charge } : { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
 }
@@ -138,7 +138,7 @@ async function heldRiderFeeGate(fee: any, amount: number, token: string, busines
   const prior = observedPayouts ?? await listPayouts(client, fee.id);
   if (!canPayOut(amount, prior, fee.amount, fee.amount)) return { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
   const parentPayouts = await listPayouts(client, parent.id);
-  const parentRefunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: parent.id } }, nextToken }));
+  const parentRefunds = await listAll<any>(nextToken => client.models.Refund.refundsByAgreement({ agreementId: parent.id }, { nextToken }));
   const refunded = parentRefunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
   const leaving = committedPayouts(parentPayouts) + refunded + committedPayouts(prior) + amount;
   if (leaving > (funding.charge.amount as number) + 0.001) return { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
@@ -406,7 +406,7 @@ async function payCollaborators(a: any, prior: any[], flwBaseUrl: string, token:
  */
 async function settleBuyerSide(agreement: any, owedToBuyer: number, charge: ProviderCharge, flwToken: string, businessEnv: string, reasonText?: string): Promise<{ chargesTaken: number } | null> {
   const prefix = `REF-${agreement.id}-SPLIT`;
-  const rows = (await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken })))
+  const rows = (await listAll<any>((nextToken) => client.models.Refund.refundsByAgreement({ agreementId: agreement.id }, { nextToken })))
     .filter(r => String(r.id).startsWith(prefix));
   const charges = buyerChargesOf(agreement);
   let chargesTaken = 0, amount = 0, sendCost = 0;
@@ -432,7 +432,7 @@ async function settleBuyerSide(agreement: any, owedToBuyer: number, charge: Prov
     return null;
   }
   if (!(amount > 0)) return settled();
-  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreement.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: agreement.id }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }));
   const tx = txs[0], chargeId = charge.id;
   if (!tx || !chargeId) { await blockPayout(agreement, 'SPLIT_NO_CHARGE'); return null; }
   let reserved: Awaited<ReturnType<typeof reserveOutflow>>;
@@ -506,7 +506,8 @@ const REFRESH_AFTER_MS = 2 * 60_000;
 /** Ask the provider about transfers and refunds that were sent and are still unanswered. One failure never stops the rest. */
 async function refreshSentOutflows(nowMs: number, ensureToken: () => Promise<string>, businessEnv: string) {
   for (const kind of ['Payout', 'Refund'] as const) {
-    const pending = await listAll<any>(nextToken => (client.models as any)[kind].list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
+    const byStatus = kind === 'Payout' ? 'payoutsByStatus' : 'refundsByStatus';
+    const pending = await listAll<any>(nextToken => (client.models as any)[kind][byStatus]({ status: 'PENDING' }, { nextToken }));
     for (const row of stuckItems(pending, nowMs, REFRESH_AFTER_MS)) {
       if (!(kind === 'Payout' ? row.flutterwaveId : row.flutterwaveRefundId)) continue; // never reached the provider: staff case, not a lookup
       try { await refreshOutflow(client, kind, row.id, await ensureToken(), businessEnv); }
@@ -517,9 +518,8 @@ async function refreshSentOutflows(nowMs: number, ensureToken: () => Promise<str
 
 /** Retry only a second-admin-approved refund confirmed failed by Flutterwave. */
 async function retryReleasedRefunds(ensureToken: () => Promise<string>, businessEnv: string) {
-  const failed = await listAll<any>(nextToken => client.models.Refund.list({
-    filter: { status: { eq: 'FAILED' }, lastUpdatedBy: { beginsWith: 'REFUND_RETRY_APPROVED:' } }, nextToken,
-  }));
+  const failed = await listAll<any>(nextToken => client.models.Refund.refundsByStatus({ status: 'FAILED' },
+    { filter: { lastUpdatedBy: { beginsWith: 'REFUND_RETRY_APPROVED:' } }, nextToken }));
   for (const refund of failed) {
     try {
       if (!refund.flutterwaveRefundId) continue;

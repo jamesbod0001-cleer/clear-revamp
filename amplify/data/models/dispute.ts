@@ -48,6 +48,7 @@ export const Dispute = a.model({
   index("agreementId").queryField("disputesByAgreementId"),
   index("status"),
   index("assigneeId").queryField("disputesByAssignee"),
+  index("raisedById").queryField("disputesByRaiser"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']),
 ]);

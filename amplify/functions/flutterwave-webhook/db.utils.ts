@@ -13,7 +13,7 @@ const client = generateClient<Schema>();
 export async function getAgreement(id: string) { return moneyRecord(client, 'Agreement', id); }
 export async function findTransactionByRef(reference: string) {
   if (typeof reference !== 'string' || !reference) throw new Error('Invalid charge reference');
-  const rows = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { reference: { eq: reference } }, nextToken }));
+  const rows = await listAll<any>(nextToken => client.models.Transaction.transactionsByReference({ reference: reference }, { nextToken }));
   if (rows.length > 1) throw new Error('Ambiguous charge reference');
   return rows[0];
 }
@@ -42,7 +42,7 @@ export const updateTransactionFailed = (id: string) => settleMoneyFailure(client
 export const updateTransactionCancelled = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'CANCELLED', undefined, 'FLUTTERWAVE_WEBHOOK');
 export async function findPayoutByRef(reference: string) {
   if (typeof reference !== 'string' || !reference) throw new Error('Invalid transfer reference');
-  const rows = await listAll<any>(nextToken => client.models.Payout.list({ filter: { reference: { eq: reference } }, nextToken }));
+  const rows = await listAll<any>(nextToken => client.models.Payout.payoutsByReference({ reference: reference }, { nextToken }));
   if (rows.length > 1) throw new Error('Ambiguous payout reference');
   return rows[0];
 }
@@ -51,7 +51,7 @@ export const updatePayoutFailed = (id: string, reason: string) => settleMoneyFai
 /** Never guess among partial refunds sharing a charge. A matching amount permits the create-response race. */
 export async function findRefundByFlwIdOrChargeId(id?: string, chargeId?: string, amount?: number) {
   if (!id) throw new Error('Refund event has no provider ID');
-  const exact = await listAll<any>(nextToken => client.models.Refund.list({ filter: { flutterwaveRefundId: { eq: String(id) } }, nextToken }));
+  const exact = await listAll<any>(nextToken => client.models.Refund.refundsByFlutterwaveRefundId({ flutterwaveRefundId: String(id) }, { nextToken }));
   if (exact.length > 1) throw new Error('Ambiguous provider refund ID');
   if (exact[0]) {
     if (chargeId && exact[0].chargeId !== chargeId) throw new Error('Refund charge mismatch');
@@ -59,7 +59,7 @@ export async function findRefundByFlwIdOrChargeId(id?: string, chargeId?: string
     return exact[0];
   }
   if (!chargeId || !Number.isFinite(amount)) return null;
-  const candidates = await listAll<any>(nextToken => client.models.Refund.list({ filter: { chargeId: { eq: chargeId }, status: { eq: 'PENDING' } }, nextToken }));
+  const candidates = await listAll<any>(nextToken => client.models.Refund.refundsByCharge({ chargeId: chargeId }, { filter: { status: { eq: 'PENDING' } }, nextToken }));
   const matching = candidates.filter(r => !r.flutterwaveRefundId && Math.abs(r.amount - amount!) < 0.005);
   if (matching.length !== 1) return null;
   await moneyUpdate(client, 'Refund', { id: matching[0].id, flutterwaveRefundId: String(id) }, { status: { eq: 'PENDING' }, or: [{ flutterwaveRefundId: { attributeExists: false } }, { flutterwaveRefundId: { attributeType: '_null' } }] });

@@ -193,6 +193,8 @@ export const Agreement = a.model({
   // A buyer's deals, newest first. Without it a buyer's list was found by reading every deal on Cleer and keeping
   // theirs: slow, and more data for the customer, the more deals Cleer has.
   index("senderId").sortKeys(["createdAt"]).queryField("agreementsByBuyerAndDate"),
+  // Deals a customer started for others (a data export lists them).
+  index("initiatorId").sortKeys(["createdAt"]).queryField("agreementsByInitiatorAndDate"),
   index("status").sortKeys(["bookingStartsAt"]).queryField("bookingsByStatusAndStart"),
   index("status").sortKeys(["createdAt"]).queryField("agreementsByStatus"),
   index("cancelRequestStatus").sortKeys(["createdAt"]).queryField("agreementsByCancelRequestStatus"),

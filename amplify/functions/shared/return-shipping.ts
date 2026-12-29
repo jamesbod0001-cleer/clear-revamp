@@ -249,7 +249,7 @@ export async function expireUnpaidReturns(client: any, now = Date.now()) {
       // Paid, or a payment still going through: it is booked by the courier sweep instead.
       if (pay && ['FUNDED', 'IN_PROGRESS'].includes(pay.status)) continue;
       if (pay) {
-        const txs = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { agreementId: { eq: pay.id } }, nextToken }));
+        const txs = await listAll<any>(nextToken => client.models.Transaction.transactionsByAgreement({ agreementId: pay.id }, { nextToken }));
         if (txs.some(t => t.status === 'PENDING')) continue;
       }
       const a = (await client.models.Agreement.get({ id: d.agreementId })).data;

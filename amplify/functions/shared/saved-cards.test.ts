@@ -239,6 +239,17 @@ test('a declined saved card frees the deal for a new card on Flutterwave’s pag
   assert.equal(hosted.link, 'https://checkout.flutterwave.com/pay/1');
 });
 
+test('after a declined card page, a saved card takes the next attempt; a pending saved card holds the page back', async () => {
+  const s = await savedSetup();
+  const request = { agreementId: 'deal-2', amount: 10_400, currency: 'NGN', redirectUrl: 'https://x.test/p', customer: { email: 'b@x.test', name: 'B' } };
+  const hosted = await lockedHostedCheckout(s.f.client, 'buyer', request, 410, { store: s.locks.store, table: 'locks', now: NOW, create: async () => 'https://checkout.flutterwave.com/pay/1' });
+  s.f.txs.get('HOSTED-COL-' + hosted.reference).status = 'FAILED';
+  const result = await payWithSavedCard(s.f.client, 'buyer', null, s.pay, s.deps({ charge: async () => { throw new Error('timeout'); }, verify: async () => { throw new Error('timeout'); } }));
+  assert.equal(result.status, 'CHECKING');
+  assert.equal(s.locks.rows.get(hostedLockKey('deal-2', 1).id)?.state, 'SAVED_CARD');
+  await assert.rejects(lockedHostedCheckout(s.f.client, 'buyer', request, 410, { store: s.locks.store, table: 'locks', now: NOW, create: async () => 'https://checkout.flutterwave.com/pay/2' }), /PAYMENT_CONFIRMATION_PENDING/);
+});
+
 test('a bank asking for an OTP cancels the attempt and sends the buyer to a new card', async () => {
   const s = await savedSetup();
   const result = await payWithSavedCard(s.f.client, 'buyer', null, s.pay, s.deps({

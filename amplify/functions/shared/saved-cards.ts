@@ -6,7 +6,7 @@ import { fail } from './auth.utils';
 import { HOSTED_COLLECTION_ID_PREFIX } from './checkout-attempt-policy';
 import { HOSTED_PREFIX, chargeV3Token, fetchV3Charge, type TokenizedChargeAnswer } from './flutterwave-v3';
 import { isChargeSuccessful } from './funding-check';
-import { hostedLockKey, savedCardLockSpent } from './hosted-checkout-lock';
+import { clearOtherMethods, hostedLockKey, nextCardSlot, type CardSlot } from './hosted-checkout-lock';
 import { settleMoneyFailure } from './payment-settlement';
 import { RULES } from './rules';
 import { readLock, deviceStanding } from './takeover-lock';
@@ -141,31 +141,29 @@ export async function payWithSavedCard(client: any, sub: string, deviceKey: stri
   const { Item: secret } = await store.send(new GetCommand({ TableName: table, Key: cardKey(cardId), ConsistentRead: true }));
   if (!secret?.token || secret.ownerId !== sub) useNew('NOT_FOUND', 'This card is not saved. Use a new card.');
 
-  // The deal's one card-attempt lock, shared with the hosted page: no second card payment while one is open.
-  const agreementId = p.agreement.id as string, key = hostedLockKey(agreementId);
-  const reference = (deps.newReference ?? (() => randomBytes(16).toString('hex')))();
-  const claim = { ...key, owner: sub, amount: p.amount, currency: p.agreement.currency, createdAt: now, state: 'SAVED_CARD', reference };
+  // The deal's card-attempt slots, shared with the hosted page: no second card payment while one could still take money.
+  const agreementId = p.agreement.id as string;
   const open = () => useNew('PAYMENT_CONFIRMATION_PENDING', 'A card payment for this deal is already open. Check your deal before you pay again.');
+  const refused = (error: unknown): never => {
+    const [code, message] = String((error as Error)?.message ?? '').split('|');
+    if (code === 'ALREADY_PAID' || code === 'OTHER_PAYMENT_STARTED') useNew(code, message);
+    return open();
+  };
+  let slot: CardSlot;
+  try {
+    slot = await nextCardSlot(client, agreementId, { store: lockStore, table: lockTable, now });
+    // No card payment alongside a bank transfer or USSD payment that could still pay (the same rule as the hosted page).
+    await clearOtherMethods(client, agreementId, now);
+  } catch (error) { return refused(error); }
+  if (!slot.free) return open();
+  const key = hostedLockKey(agreementId, slot.attempt);
+  const reference = (deps.newReference ?? (() => randomBytes(16).toString('hex')))();
+  const claim = { ...key, owner: sub, amount: p.amount, currency: p.agreement.currency, createdAt: now, state: 'SAVED_CARD', reference, attempt: slot.attempt };
   try {
     await lockStore.send(new PutCommand({ TableName: lockTable, Item: claim, ConditionExpression: 'attribute_not_exists(id)' }));
-  } catch {
-    const { Item: old } = await lockStore.send(new GetCommand({ TableName: lockTable, Key: key, ConsistentRead: true }));
-    if (!old || !(await savedCardLockSpent(client, old))) open();
-    try {
-      await lockStore.send(new PutCommand({ TableName: lockTable, Item: claim, ConditionExpression: '#state = :saved AND #ref = :ref',
-        ExpressionAttributeNames: { '#state': 'state', '#ref': 'reference' }, ExpressionAttributeValues: { ':saved': 'SAVED_CARD', ':ref': old.reference } }));
-    } catch { open(); }
-  }
+  } catch { open(); }
   const release = () => lockStore.send(new DeleteCommand({ TableName: lockTable, Key: key, ConditionExpression: '#ref = :ref',
     ExpressionAttributeNames: { '#ref': 'reference' }, ExpressionAttributeValues: { ':ref': reference } })).catch(() => undefined);
-
-  // No card payment alongside one already waiting or paid (the same rule as the hosted page).
-  const history = await client.models.Transaction.transactionsByAgreement({ agreementId }, { limit: 100 });
-  if (history.errors?.length || history.nextToken || !Array.isArray(history.data) ||
-      history.data.some((t: any) => t.agreementId === agreementId && ['PENDING', 'SUCCESSFUL'].includes(t.status))) {
-    await release();
-    open();
-  }
   const txId = HOSTED_COLLECTION_ID_PREFIX + reference, hostedId = HOSTED_PREFIX + reference;
   const made = await client.models.Transaction.create({ id: txId, agreementId, reference, flutterwaveId: hostedId, amount: p.amount, currency: p.agreement.currency,
     cleerFee: 0, gatewayFee: p.gatewayFee, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub });

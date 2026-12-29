@@ -215,7 +215,7 @@ export async function claimGuestDeals(client: any, accountId: string, phone: str
     const participants = [...new Set((a.participants ?? []).map((p: string) => (p === guestId ? accountId : p)))];
     const { errors } = await client.models.Agreement.update({ id: a.id, senderId: accountId, initiatorId: a.initiatorId === guestId ? accountId : a.initiatorId, participants, lastUpdatedBy: accountId } as any);
     if (errors?.length) continue;
-    const txs = await client.models.Transaction.list({ filter: { agreementId: { eq: a.id } }, limit: 50 });
+    const txs = await client.models.Transaction.transactionsByAgreement({ agreementId: a.id }, { limit: 50 });
     for (const t of txs.data ?? []) if (t.owner === guestId) await client.models.Transaction.update({ id: t.id, owner: accountId } as any).catch(() => undefined);
     moved++;
   }

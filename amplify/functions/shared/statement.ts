@@ -1,5 +1,6 @@
 /** v6 · one statement builder for the app (growthAction 'statement') and the monthly email job. */
 import { listAll } from './list-all';
+import { paidPayoutsIn } from './paid-payouts';
 import { feeShares } from './level-perks';
 export type StatementRow = { at: string; title: string; note: string; amount: number; fee: number };
 export type Statement = { month: string; rows: StatementRow[]; moneyIn: number; moneyOut: number; fees: number };
@@ -27,14 +28,10 @@ export async function buildStatement(client: any, userId: string, month: string)
   const { from: fromDate, to: toDate, range } = monthRange(month);
   const from = fromDate.toISOString(), to = toDate.toISOString();
   const [tx, payouts, refunds, refs] = await Promise.all([
-    listAll<any>(nextToken => client.models.Transaction.list({ filter: { owner: { eq: userId }, status: { eq: 'SUCCESSFUL' }, createdAt: range }, nextToken })),
-    listAll<any>(nextToken => client.models.Payout.list({ filter: { participants: { contains: userId }, status: { eq: 'SUCCESSFUL' },
-      or: [
-        { settledAt: range },
-        { and: [{ or: [{ settledAt: { attributeExists: false } }, { settledAt: { attributeType: '_null' } }] }, { createdAt: range }] },
-      ] }, nextToken })),
-    listAll<any>(nextToken => client.models.Refund.list({ filter: { participants: { contains: userId }, status: { eq: 'SUCCESSFUL' }, createdAt: range }, nextToken })),
-    listAll<any>(nextToken => client.models.ReferralWithdrawal.list({ filter: { userId: { eq: userId }, createdAt: range }, nextToken })),
+    listAll<any>(nextToken => client.models.Transaction.transactionsByOwnerAndDate({ owner: userId, createdAt: range }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken })),
+    paidPayoutsIn(client, userId, range),
+    listAll<any>(nextToken => client.models.Refund.refundsByStatus({ status: 'SUCCESSFUL', createdAt: range }, { filter: { participants: { contains: userId } }, nextToken })),
+    listAll<any>(nextToken => client.models.ReferralWithdrawal.referralWithdrawalsByUser({ userId, createdAt: range }, { nextToken })),
   ]);
   const charges = tx.filter(t => t.owner === userId && t.status === 'SUCCESSFUL' && (t.type ?? 'CHARGE') === 'CHARGE' && within(t.createdAt, from, to));
   const paid = payouts.filter(x => x.status === 'SUCCESSFUL' && (x.participants ?? []).includes(userId) && within(x.settledAt ?? x.createdAt, from, to));
