@@ -1,16 +1,29 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDb } from '../test-support/fake-backend';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 
 // Close account → "I had a bad dispute experience" → "Request a review" files something staff actually see.
 
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
+process.env.USER_POOL_ID = 'pool';
+// The sign-in service: Ada signs in as "ada-login". Every call is kept so a test can see what was asked of it.
+const cognitoCalls: { kind: string; input: any }[] = [];
+let cognitoAnswer: (kind: string, input: any) => any = () => ({});
+(CognitoIdentityProviderClient.prototype as any).send = async (command: any) => {
+  const kind = command.constructor.name, input = command.input;
+  cognitoCalls.push({ kind, input });
+  if (kind === 'ListUsersCommand') return { Users: input.Filter === 'sub = "ada"' ? [{ Username: 'ada-login' }] : [] };
+  return cognitoAnswer(kind, input);
+};
 const { handler } = await import('../functions/account-action/handler');
 const act = async (action: string, payload: any = {}, sub = 'ada') =>
   JSON.parse(await handler({ identity: { sub }, arguments: { action, payload } } as any, {} as any, () => undefined) as string);
 
 beforeEach(() => {
+  cognitoCalls.length = 0;
+  cognitoAnswer = () => ({});
   db.tables.clear();
   db.seed('User', { id: 'ada', firstName: 'Ada', lastName: 'Okafor', accountStatus: 'ACTIVE' });
 });
@@ -49,4 +62,12 @@ test('the exit offer that waived a fee has ended: nothing is granted and pausing
   const paused = await act('pause', { reason: 'FEES' });
   assert.equal(paused.ok, true);
   assert.equal(db.table('User').get('ada')!.accountStatus, 'PAUSED');
+});
+
+test('signing out other devices ends every sign-in on the account, even ones with no device of their own', async () => {
+  // A browser sign-in has no device to forget; only ending every sign-in reaches it. The app then signs in again.
+  const out = await act('signOutEverywhere');
+  assert.equal(out.ok, true);
+  assert.deepEqual(cognitoCalls.filter(c => c.kind === 'AdminUserGlobalSignOutCommand').map(c => c.input), [{ UserPoolId: 'pool', Username: 'ada-login' }]);
+  await assert.rejects(act('signOutEverywhere', {}, 'nobody'), /SIGN_OUT_FAILED/);
 });

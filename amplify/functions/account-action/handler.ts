@@ -46,6 +46,7 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   nameRefresh {}                       → "I've updated my NIN · refresh my name": a case for staff (name-refresh.ts)
  *   approvePhoneChange {password, phone} → after the password, Cleer may text a code to this new number for 15 minutes
  *                                          (contact-change.ts); the old number is told
+ *   signOutEverywhere {}                 → every sign-in on the account ends, the caller's too; the app then signs in again
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -197,6 +198,16 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       if (me?.phoneNumber && me.phoneNumber !== p.phone) await sendCodeSms(me.phoneNumber, `Cleer: ${body}`).catch(() => undefined);
       if (me?.email && me.isEmailVerified) await sendNoticeEmail(me.email, 'A new phone number was requested', body).catch(() => undefined);
       return JSON.stringify({ ok: true, ...approved });
+    }
+    case 'signOutEverywhere': {
+      // "Sign out of all other devices". Forgetting devices one by one missed any sign-in with no device of its own
+      // (a browser, or a phone that never kept its device), and those stayed signed in. The sign-in service can only
+      // end every sign-in at once, so the caller's ends too and the app has them sign in again.
+      const found = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
+      const username = found.Users?.[0]?.Username;
+      if (!username) fail('SIGN_OUT_FAILED', 'We couldn’t sign out your devices. Try again.');
+      await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: process.env.USER_POOL_ID!, Username: username }));
+      return JSON.stringify({ ok: true });
     }
     case 'passwordChanged':
       return JSON.stringify(await recordPasswordChange(sub));

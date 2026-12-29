@@ -62,15 +62,17 @@ class ChangePasswordScreen extends HookConsumerWidget {
       final messenger = ScaffoldMessenger.maybeOf(context);
       final router = GoRouter.maybeOf(context);
       await ref.read(securitySettingsActionsProvider).passwordChanged();
-      var others = 0;
       if (signOutOthers.value) {
+        // Every sign-in ends at once, this phone's too (DeviceManagementService.signOutEverywhere): the person signs in
+        // again with the password they have just chosen.
         try {
-          others = await ref.read(deviceManagementServiceProvider).signOutOthers();
+          await ref.read(deviceManagementServiceProvider).signOutEverywhere();
+          messenger?.showSnackBar(SnackBar(content: Text(tr.pfxPwUpdatedSignedOutAll)));
+          return;
         } catch (_) {
           messenger?.showSnackBar(SnackBar(content: Text(tr.pfxPwSignOutFailed)));
         }
       }
-      if (others > 0) messenger?.showSnackBar(SnackBar(content: Text(tr.pfxPwUpdatedSignedOut(others))));
       router?.pop();
     }
 
@@ -223,7 +225,7 @@ class ChangePasswordScreen extends HookConsumerWidget {
                       KitSwitchRow(
                         key: const ValueKey('password-sign-out-others'),
                         title: tr.pfxPwSignOutOthers,
-                        subtitle: tr.pfxPwSignOutOthersSub,
+                        subtitle: tr.pfxPwSignOutOthersAllSub,
                         value: signOutOthers.value,
                         onChanged: (v) => signOutOthers.value = v,
                       ),

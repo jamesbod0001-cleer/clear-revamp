@@ -17856,5 +17856,9 @@
   "changePhoneCodeLabel": "Code sent to your new number",
   "changePhoneSubmit": "Change number",
   "changePhoneDone": "Your phone number has changed",
-  "changePhoneApprovalExpired": "Enter your password again, then send a new code."
+  "changePhoneApprovalExpired": "Enter your password again, then send a new code.",
+  "devSignOutAllConfirm": "This signs out every phone and browser on your account, this phone too. You’ll sign in again here.",
+  "devSignedOutEverywhere": "Every device is signed out. Sign in again to carry on.",
+  "pfxPwUpdatedSignedOutAll": "Password updated. Every device is signed out. Sign in with your new password.",
+  "pfxPwSignOutOthersAllSub": "After the change. This phone too: you’ll sign in again"
 }

@@ -61,6 +61,10 @@ class _Devices extends DeviceManagementService {
   @override
   Future<void> rememberCurrent() async => confirmedThisPhone++;
 
+  int everywhere = 0;
+  @override
+  Future<void> signOutEverywhere() async => everywhere++;
+
   @override
   Future<void> leaveThisDevice() async => leftThisPhone++;
 }
@@ -68,6 +72,23 @@ class _Devices extends DeviceManagementService {
 _Device _iphone({bool? confirmed = true}) => _Device('this', 'iPhone 14', lastUsed: _now, firstUsed: _now, confirmed: confirmed);
 _Device _tecno() => _Device('tecno', 'Tecno Camon 20', lastUsed: _now.subtract(const Duration(days: 2, hours: 1)), firstUsed: _now.subtract(const Duration(days: 90)), confirmed: true);
 _Device _chrome() => _Device('chrome', 'Chrome on Windows', lastUsed: _now.subtract(const Duration(days: 21, hours: 1)), firstUsed: _now.subtract(const Duration(days: 200)), confirmed: true);
+
+/// The real service, with only the sign-in service's device list stood in for.
+class _ListedDevices extends DeviceManagementService {
+  _ListedDevices(this.devices, {super.accountAction, super.signOutHere});
+  final List<AuthDevice> devices;
+  final forgotten = <String>[];
+  bool forgetFails = false;
+
+  @override
+  Future<DeviceInventory> load() async => DeviceInventory([...devices], 'this');
+
+  @override
+  Future<void> forget(AuthDevice device) async {
+    if (forgetFails) throw StateError('The sign-in service is not available.');
+    forgotten.add(device.id);
+  }
+}
 
 class _Guest extends GuestMode {
   _Guest(this.on);
@@ -158,23 +179,33 @@ void main() {
       expect(service.forgotten, ['tecno']);
     });
 
-    testWidgets('"Sign out of all other devices" signs out every device but this one', (tester) async {
+    testWidgets('"Sign out of all other devices" asks first, then ends every sign-in, this phone\'s too', (tester) async {
       final service = _Devices([_iphone(), _tecno(), _chrome()]);
       await pumpScreen(tester, const SignedInDevicesScreen(), size: const Size(390, 1200), overrides: _app(service));
       await tester.tap(find.byKey(const Key('devices-sign-out-others')));
       await tester.pumpAndSettle();
-      expect(service.forgotten, ['tecno', 'chrome']);
-      expect(service.leftThisPhone, 0);
-      expect(find.text('Signed out of all other devices'), findsOneWidget);
-      expect(find.text('Signed out'), findsNWidgets(2));
-      expect(find.descendant(of: find.byKey(const Key('device-this')), matching: find.text('This phone')), findsOneWidget);
+      expect(find.textContaining('this phone too'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('devices-sign-out-cancel')));
+      await tester.pumpAndSettle();
+      expect(service.everywhere, 0, reason: 'nothing happens without saying yes');
+      await tester.tap(find.byKey(const Key('devices-sign-out-others')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('devices-sign-out-confirm')));
+      await tester.pumpAndSettle();
+      expect(service.everywhere, 1);
+      expect(service.forgotten, isEmpty, reason: 'not device by device: that missed sign-ins with no device');
+      expect(find.text('Every device is signed out. Sign in again to carry on.'), findsOneWidget);
     });
 
-    testWidgets('with only this phone signed in there is nothing to sign out', (tester) async {
+    testWidgets('with only this phone listed, every other sign-in can still be ended: a browser has no device to list', (tester) async {
       final service = _Devices([_iphone()]);
       await pumpScreen(tester, const SignedInDevicesScreen(), size: const Size(390, 1200), overrides: _app(service));
-      expect(tester.widget<TextButton>(find.byKey(const Key('devices-sign-out-others'))).onPressed, isNull);
       expect(find.text('Sign out'), findsNothing);
+      await tester.tap(find.byKey(const Key('devices-sign-out-others')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('devices-sign-out-confirm')));
+      await tester.pumpAndSettle();
+      expect(service.everywhere, 1);
     });
 
     testWidgets('a device with no last-used time shows its name alone, and a failure offers another try', (tester) async {
@@ -190,6 +221,38 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('iPhone 14'), findsOneWidget);
+    });
+  });
+
+  group('signing out everywhere', () {
+    test('every sign-in on the account is ended by the server, the listed devices are tidied away, and this phone signs out', () async {
+      final log = <String>[];
+      final service = _ListedDevices(
+        [_iphone(), _tecno(), _chrome()],
+        accountAction: (action, payload) async {
+          log.add(action);
+          return {'ok': true};
+        },
+        signOutHere: () async => log.add('signed out here'),
+      );
+      await service.signOutEverywhere();
+      expect(service.forgotten, ['tecno', 'chrome'], reason: 'never this phone, or it would be new to the account next time');
+      expect(log, ['signOutEverywhere', 'signed out here']);
+    });
+
+    test('a device that can\'t be forgotten doesn\'t stop the sign-out, but a refused sign-out is reported', () async {
+      final log = <String>[];
+      final service = _ListedDevices([_iphone(), _tecno()], accountAction: (action, payload) async {
+        log.add(action);
+        return {'ok': true};
+      }, signOutHere: () async => log.add('signed out here'))
+        ..forgetFails = true;
+      await service.signOutEverywhere();
+      expect(log, ['signOutEverywhere', 'signed out here']);
+
+      final refused = _ListedDevices([_iphone()], accountAction: (action, payload) async => throw StateError('down'), signOutHere: () async => log.add('wrongly signed out'));
+      await expectLater(refused.signOutEverywhere(), throwsStateError);
+      expect(log.last, 'signed out here', reason: 'this phone stays signed in when the others could not be signed out');
     });
   });
 
