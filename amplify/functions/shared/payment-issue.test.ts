@@ -125,3 +125,17 @@ test('an underpaid transfer is recorded on the deal with its top-up deadline, an
   assert.equal(parsePaymentIssue(client.rows.Agreement.get('ag1').paymentIssue)?.deadline, first?.deadline);
   assert.ok(client.rows.ExceptionCase.has('FUNDING-REJECTED-c12'));
 });
+
+test('a re-check never puts back a name-check hold the buyer already cleared', async () => {
+  const client = fakeClient();
+  client.rows.Agreement.set('ag1', { ...deal, status: 'FUNDED' });
+  const needed = expectedCollection(deal, {});
+  const charge = { id: 'c12', amount: needed, currency: 'NGN', meta: { originatorname: 'CHIOMA ADEYEMI' } };
+  await flagFundingIssues(client, { ...deal, status: 'FUNDED' }, charge, needed);
+  // The buyer said it was family: the hold lifted and the case closed.
+  client.rows.Agreement.set('ag1', { ...client.rows.Agreement.get('ag1'), payoutHold: false, payoutHoldReason: null });
+  client.rows.ExceptionCase.set('PAYER-NAME-c12', { ...client.rows.ExceptionCase.get('PAYER-NAME-c12'), status: 'RESOLVED' });
+  await flagFundingIssues(client, { ...client.rows.Agreement.get('ag1') }, charge, needed);
+  assert.equal(client.rows.Agreement.get('ag1').payoutHold, false);
+  assert.equal(client.rows.ExceptionCase.get('PAYER-NAME-c12').status, 'RESOLVED');
+});

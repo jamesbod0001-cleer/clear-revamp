@@ -120,10 +120,11 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
   }
   if (tx.status === 'SUCCESSFUL' && tx.flutterwaveId !== chargeId) {
     const agreement = await moneyRecord(client, 'Agreement', tx.agreementId);
-    await moneyUpdate(client, 'Agreement', { id: agreement.id, payoutHold: true, payoutHoldReason: 'DUPLICATE_COLLECTION' }, statusIs(agreement.status));
     const id = `DUPLICATE-COLLECTION-${chargeId}`;
     const review = await client.models.ExceptionCase.get({ id });
     if (review.errors?.length) throw new Error('Duplicate collection review could not be checked');
+    // The hold goes on with the case, once. A later re-check never puts back a hold staff have lifted.
+    if (!review.data) await moneyUpdate(client, 'Agreement', { id: agreement.id, payoutHold: true, payoutHoldReason: 'DUPLICATE_COLLECTION' }, statusIs(agreement.status));
     if (!review.data) {
       const filed = await client.models.ExceptionCase.create({ id, kind: 'OTHER', severity: 'HIGH', status: 'OPEN',
         agreementId: agreement.id, userId: agreement.senderId,
@@ -141,7 +142,11 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
   let a = await moneyRecord(client, 'Agreement', tx.agreementId);
   const other = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { agreementId: { eq: a.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
   if (other.some(t => t.id !== tx.id && t.flutterwaveId !== chargeId)) {
-    await moneyUpdate(client, 'Agreement', { id: a.id, payoutHold: true, payoutHoldReason: 'DUPLICATE_COLLECTION' }, statusIs(a.status));
+    // The caller opens the late-payment case after this. Once it exists the hold was placed and handled: a re-check
+    // must not put it back after staff refunded the extra payment and lifted it.
+    const handled = await client.models.ExceptionCase.get({ id: `LATE-PAYMENT-${tx.id}` });
+    if (handled.errors?.length) throw new Error('Late payment review could not be checked');
+    if (!handled.data) await moneyUpdate(client, 'Agreement', { id: a.id, payoutHold: true, payoutHoldReason: 'DUPLICATE_COLLECTION' }, statusIs(a.status));
     return { agreement: a, late: true };
   }
   const active = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'DISPUTED', 'RELEASED'];

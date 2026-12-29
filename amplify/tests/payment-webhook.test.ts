@@ -137,3 +137,25 @@ test('a superseded checkout payment never funds the edited deal, even on webhook
   assert.equal(db.rows('ExceptionCase').length, 1);
   assert.equal(db.rows('ExceptionCase')[0].id, 'SUPERSEDED-COLLECTION-chg_1');
 });
+
+test('a duplicate-payment hold staff lifted stays lifted when the payment is checked again', async () => {
+  await send('charge.completed', charge);
+  const second = { ...charge, id: 'chg_2', reference: 'abcd1234-second' };
+  db.seed('Transaction', { id: 'tx2', agreementId: id, reference: second.reference, amount: 1000, status: 'PENDING', flutterwaveId: 'chg_2' });
+  installFlutterwave({ charges: { chg_2: second } });
+  await send('charge.completed', second);
+  assert.equal(db.table('Agreement').get(id)!.payoutHold, true);
+  // Staff refunded the extra payment and lifted the hold. The provider sends the event again.
+  db.seed('Agreement', { ...db.table('Agreement').get(id), payoutHold: false, payoutHoldReason: null });
+  await send('charge.completed', second);
+  assert.equal(db.table('Agreement').get(id)!.payoutHold, false);
+  // A charge repeating the first payment's reference is held once, the same way.
+  const repeat = { ...charge, id: 'chg_3' };
+  installFlutterwave({ charges: { chg_3: repeat } });
+  const { settleFunding } = await import('../functions/shared/payment-settlement');
+  await settleFunding(client, 'tx', 'chg_3');
+  assert.equal(db.table('Agreement').get(id)!.payoutHoldReason, 'DUPLICATE_COLLECTION');
+  db.seed('Agreement', { ...db.table('Agreement').get(id), payoutHold: false, payoutHoldReason: null });
+  await settleFunding(client, 'tx', 'chg_3');
+  assert.equal(db.table('Agreement').get(id)!.payoutHold, false);
+});
