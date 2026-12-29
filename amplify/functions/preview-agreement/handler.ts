@@ -113,7 +113,9 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   let bank: { bankName?: string | null; accountName?: string | null; last4?: string | null } = {};
   if (item.recipientAccountNumber && item.recipientBankCode) {
     const { data: p } = await client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode });
-    if (p) bank = { bankName: p.bankName, accountName: p.accountName, last4: p.accountNumber.slice(-4) };
+    // Anyone signed in can open a buyer's offer that was forwarded, so someone not yet on the deal sees only the bank
+    // and the last four digits: enough to decide, not the name on the seller's account.
+    if (p) bank = { bankName: p.bankName, accountName: isParticipant ? p.accountName : null, last4: p.accountNumber.slice(-4) };
   }
   let milestones: any[] | undefined;
   if (item.disbursementType === 'MILESTONES') {

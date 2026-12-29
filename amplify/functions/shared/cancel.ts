@@ -20,6 +20,8 @@ import { updateAgreementIf } from './conditional-update';
 import { sendPendingAgreementReminder } from './agreement-reminder';
 import { acceptSoonDue, remindSellerToAccept } from './deal-nudges';
 import { holdRelease } from './dispute-holds';
+import { assertNotBlocked } from './blocks';
+import { refuseWhileLocked } from './takeover-lock';
 import { nameMatchScore, NAME_MATCH_AUTO } from './name-match';
 import { proposalView } from './price-proposal';
 import { applyTrustChange, CANCEL_AFTER_ACCEPT_HEADING, CANCEL_AFTER_ACCEPT_PENALTY } from './trust';
@@ -433,6 +435,10 @@ export async function namedPayout(client: any, sub: string, p: any) {
 export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   const code = String(p.shortCode ?? '');
   if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) fail('LINK_UNAVAILABLE');
+  // Accepting names a payout account for the buyer's money, so a locked account can't do it. growth-action has no
+  // room left for the lock switch in its settings: there a stored lock counts, and a lock is only ever stored while
+  // the switch is on. A function that carries the switch follows it.
+  await refuseWhileLocked(sub, undefined, { ...process.env, TAKEOVER_LOCK_ENABLED: process.env.TAKEOVER_LOCK_ENABLED ?? 'true' });
   const found = await client.models.Agreement.listAgreementByShortCode({ shortCode: code }, {
     selectionSet: ['id', 'shortCode', 'amount', 'currency', 'description', 'disbursementType', 'status',
       'initiatorId', 'initiatorRole', 'senderId', 'recipientId', 'participants',
@@ -464,6 +470,8 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   let accepted = a;
   let overLimit: Awaited<ReturnType<typeof checkSellerLimit>> = null;
   if (!resume) {
+    // Report and block: no new deal with someone either side has blocked, also when the link was forwarded.
+    await assertNotBlocked(client, buyerOf(a), sub);
     // Over the daily limit, the seller may accept anyway (Edge-Limit-Mid): their payout then waits for the part over.
     overLimit = await checkSellerLimit(client, sub, a, p.acceptOverLimit === true);
     // Pay to a bank account: the money can only go to the account the buyer named, so the seller's choice never replaces it.
