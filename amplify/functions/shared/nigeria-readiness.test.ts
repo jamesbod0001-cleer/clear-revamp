@@ -39,7 +39,9 @@ function paymentFixture(){
     if(c.constructor.name==='UpdateCommand'){rows.set(k,{...rows.get(k),state:'READY',link:i.ExpressionAttributeValues[':link']});return {};}
     throw Error('unexpected');
   }};
-  const client={models:{Transaction:{transactionsByAgreement:async()=>({data:[...txs.values()]}),create:async(t:any)=>{txs.set(t.id,t);return {data:t}},get:async({id}:any)=>({data:txs.get(id)})}}};
+  const client={models:{Transaction:{transactionsByAgreement:async()=>({data:[...txs.values()]}),create:async(t:any)=>{txs.set(t.id,t);return {data:t}},get:async({id}:any)=>({data:txs.get(id)})}},
+    // moneyUpdate: a conditional update on the status the attempt had.
+    graphql:async({variables:{input,condition}}:any)=>{const t=txs.get(input.id);if(!t||t.status!==condition.status.eq)return {data:{updateTransaction:null}};txs.set(input.id,{...t,...input});return {data:{updateTransaction:{id:input.id}}};}};
   const request={agreementId:'deal',amount:5000,currency:'NGN',redirectUrl:'https://testing.cleerpayments.com/pay',customer:{email:'buyer@example.com',name:'Buyer'}};
   return {store,client,request,rows,txs};
 }
@@ -85,6 +87,50 @@ test('delivery followup is scoped and never sends for closed or mismatched deals
 test('existing unresolved payment before upgrade prevents a new hosted page',async()=>{
   const f=paymentFixture();f.txs.set('legacy',{id:'legacy',agreementId:'deal',status:'PENDING'});
   let calls=0;
-  await assert.rejects(lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',create:async()=>{calls++;return 'https://checkout.flutterwave.com/pay';}}),/PAYMENT_CONFIRMATION_PENDING/);
+  await assert.rejects(lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',create:async()=>{calls++;return 'https://checkout.flutterwave.com/pay';}}),/OTHER_PAYMENT_STARTED/);
   assert.equal(calls,0);
+});
+
+const HOUR=3_600_000,T0=Date.parse('2026-12-29T10:00:00Z');
+const page=(n:number)=>async()=>`https://checkout.flutterwave.com/v3/hosted/pay/${n}`;
+test('a declined card can be tried again: the failed attempt is superseded and a new page made',async()=>{
+  const f=paymentFixture();
+  const first=await lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0,create:page(1)});
+  f.txs.set('HOSTED-COL-'+first.reference,{...f.txs.get('HOSTED-COL-'+first.reference),status:'FAILED'});
+  const second=await lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0+60_000,create:page(2)});
+  assert.notEqual(second.reference,first.reference);
+  assert.equal(second.link,'https://checkout.flutterwave.com/v3/hosted/pay/2');
+  const old=f.txs.get('HOSTED-COL-'+first.reference);
+  assert.equal(old.status,'CANCELLED');assert.equal(old.lastUpdatedBy,'SYSTEM:SUPERSEDED_CHECKOUT','a late success is refunded, never counted');
+  const again=await lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0+120_000,create:page(3)});
+  assert.equal(again.link,second.link,'the new page is reused while it is good');
+});
+test('a card page more than 6 hours old is replaced; a younger one is kept',async()=>{
+  const f=paymentFixture();
+  const first=await lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0,create:page(1)});
+  await assert.rejects(lockedHostedCheckout(f.client,'buyer',{...f.request,amount:6000},100,{store:f.store,table:'t',now:T0+HOUR,create:page(2)}),/PAYMENT_CONFIRMATION_PENDING/,'a changed amount waits while the first page can still pay');
+  const later=await lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0+7*HOUR,create:page(2)});
+  assert.notEqual(later.reference,first.reference);
+  assert.equal(f.txs.get('HOSTED-COL-'+first.reference).lastUpdatedBy,'SYSTEM:SUPERSEDED_CHECKOUT');
+});
+test('a bank transfer holds card back for 6 hours, then is superseded',async()=>{
+  const f=paymentFixture();
+  f.txs.set('COL-x',{id:'COL-x',agreementId:'deal',status:'PENDING',createdAt:new Date(T0).toISOString(),paymentMethodType:'BANK_TRANSFER'});
+  await assert.rejects(lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0+HOUR,create:page(1)}),/OTHER_PAYMENT_STARTED/);
+  const card=await lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0+7*HOUR,create:page(1)});
+  assert.equal(card.link,'https://checkout.flutterwave.com/v3/hosted/pay/1');
+  assert.equal(f.txs.get('COL-x').lastUpdatedBy,'SYSTEM:SUPERSEDED_CHECKOUT');
+});
+test('a paid deal gets no card page, and a claim still running is never doubled',async()=>{
+  const f=paymentFixture();
+  f.txs.set('COL-paid',{id:'COL-paid',agreementId:'deal',status:'SUCCESSFUL'});
+  await assert.rejects(lockedHostedCheckout(f.client,'buyer',f.request,100,{store:f.store,table:'t',now:T0,create:page(1)}),/ALREADY_PAID/);
+  const g=paymentFixture();let calls=0;
+  // The first request claimed attempt 0 and stopped before writing its payment record.
+  await assert.rejects(lockedHostedCheckout(g.client,'buyer',g.request,100,{store:g.store,table:'t',now:T0,create:async()=>{throw Error('timeout');}}));
+  g.txs.clear();
+  await assert.rejects(lockedHostedCheckout(g.client,'buyer',g.request,100,{store:g.store,table:'t',now:T0+30_000,create:async()=>{calls++;return 'https://checkout.flutterwave.com/x';}}),/PAYMENT_CONFIRMATION_PENDING/);
+  assert.equal(calls,0,'no second page while the first request may still be running');
+  const later=await lockedHostedCheckout(g.client,'buyer',g.request,100,{store:g.store,table:'t',now:T0+5*60_000,create:async()=>{calls++;return 'https://checkout.flutterwave.com/x';}});
+  assert.equal(calls,1);assert.ok(later.link);
 });
