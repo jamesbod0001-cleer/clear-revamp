@@ -32,6 +32,8 @@ class _Kyc implements KycRepository {
   @override
   Future<ResultDart<Map<String, dynamic>, DataFailure>> accountAction(String action, [Map<String, dynamic> payload = const {}]) async {
     calls.add((action, payload));
+    // The server's answer to a password that isn't the account's (account-action `close`).
+    if (action == 'close') return const Failure(DataFailure.unknown(code: 'WRONG_PASSWORD', message: 'That password isn’t right. Check it and try again.'));
     return const Success({'ok': true});
   }
 
@@ -109,5 +111,31 @@ void main() {
     expect(kyc.calls.single.$1, 'contactSupport');
     expect(kyc.calls.single.$2, {'reason': 'OTHER'});
     expect(find.text('Support chat'), findsOneWidget);
+  });
+
+  testWidgets('Close account sends the password, and a wrong one is said plainly', (tester) async {
+    final kyc = _Kyc();
+    await pumpScreen(
+      tester,
+      Scaffold(body: Consumer(builder: (context, ref, _) => TextButton(onPressed: () => showCloseAccountSheet(context, ref), child: const Text('open')))),
+      size: const Size(390, 1000),
+      overrides: [kycRepositoryProvider.overrideWithValue(kyc)],
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.tap(find.text(tr.feesAreTooHigh));
+    await settle(tester);
+    await tester.tap(find.text(tr.closeMyAccountAnyway));
+    await settle(tester);
+    await tester.tap(find.text(tr.closeAccountConfirmAction));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('close-account-password-field')), 'not-it');
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('close-account-password-confirm')));
+    await settle(tester);
+    expect(kyc.calls.single.$1, 'close');
+    expect(kyc.calls.single.$2, {'reason': 'FEES', 'password': 'not-it'});
+    expect(find.text(tr.closeAccountWrongPassword), findsOneWidget);
+    expect(find.byKey(const Key('close-account-password')), findsOneWidget);
   });
 }

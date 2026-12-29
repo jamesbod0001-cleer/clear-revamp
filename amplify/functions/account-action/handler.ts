@@ -11,7 +11,7 @@ import { caller, fail } from '../shared/auth.utils';
 import { resumeAccount } from '../shared/account-resume';
 import { recoverAccount } from '../shared/number-recovery';
 import { recordPasswordReset } from '../shared/password-reset-guard';
-import { confirmIdentity, requireReleaseAuthentication } from '../shared/release-auth';
+import { PASSWORD_NOT_ACCEPTED, confirmIdentity, requireReleaseAuthentication } from '../shared/release-auth';
 import { recordPasswordChange, securitySettings, setAbroadCodes } from '../shared/account-preferences';
 import { requestNameRefresh } from '../shared/name-refresh';
 import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, refuseWhileLocked, secureAccount, signInAlert } from '../shared/takeover-lock';
@@ -33,7 +33,7 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   claimOffer  {reason}                 → retired (it waived a fee); older apps are told it has ended
  *   pause       {reason}                 → accountStatus PAUSED (no marketing; log in to resume)
  *   resume      {}                       → ACTIVE
- *   close       {reason}                 → blocked while any agreement is open; CLOSED + signed out + disabled
+ *   close       {reason, password}       → needs the password; blocked while any agreement is open; CLOSED + signed out + disabled
  *   recoverAccount {}                    → moves the caller's older, ID-matched account onto this number (number-recovery.ts)
  *   securityLock {}                      → whether the account is locked, and by which phone (takeover-lock.ts)
  *   reportChat  {agreementId, reason}     → reports the other person in a deal chat to Cleer (chat-report.ts)
@@ -46,6 +46,7 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   nameRefresh {}                       → "I've updated my NIN · refresh my name": a case for staff (name-refresh.ts)
  *   approvePhoneChange {password, phone} → after the password, Cleer may text a code to this new number for 15 minutes
  *                                          (contact-change.ts); the old number is told
+ *   signOutEverywhere {}                 → every sign-in on the account ends, the caller's too; the app then signs in again
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -109,6 +110,14 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       return JSON.stringify({ ok: true, threadId: thread!.id, alreadyRequested: already });
     }
     case 'close': {
+      // Only support can reopen a closed account, so closing needs the account's password, like the other changes a
+      // borrowed or stolen phone must not make. The sign-in service counts wrong tries and stops them after a few.
+      try {
+        await confirmIdentity(sub, p, cognito);
+      } catch (e: any) {
+        if (String(e?.message ?? '').endsWith(PASSWORD_NOT_ACCEPTED)) fail('WRONG_PASSWORD', 'That password isn’t right. Check it and try again.');
+        throw e;
+      }
       const [sent, received, closing] = await Promise.all([
         listAll<any>((nextToken) => client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000, nextToken })),
         listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
@@ -199,6 +208,16 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       if (me?.phoneNumber && me.phoneNumber !== p.phone) await sendCodeSms(me.phoneNumber, `Cleer: ${body}`).catch(() => undefined);
       if (me?.email && me.isEmailVerified) await sendNoticeEmail(me.email, 'A new phone number was requested', body).catch(() => undefined);
       return JSON.stringify({ ok: true, ...approved });
+    }
+    case 'signOutEverywhere': {
+      // "Sign out of all other devices". Forgetting devices one by one missed any sign-in with no device of its own
+      // (a browser, or a phone that never kept its device), and those stayed signed in. The sign-in service can only
+      // end every sign-in at once, so the caller's ends too and the app has them sign in again.
+      const found = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
+      const username = found.Users?.[0]?.Username;
+      if (!username) fail('SIGN_OUT_FAILED', 'We couldn’t sign out your devices. Try again.');
+      await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: process.env.USER_POOL_ID!, Username: username }));
+      return JSON.stringify({ ok: true });
     }
     case 'passwordChanged':
       return JSON.stringify(await recordPasswordChange(sub));

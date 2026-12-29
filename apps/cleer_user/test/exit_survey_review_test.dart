@@ -18,7 +18,7 @@ void main() {
                 context,
                 ExitSurveySheet(
                   onPause: () async {},
-                  onCloseAnyway: (_) async {},
+                  onCloseAnyway: (_, _, _) async => null,
                   onContactSupport: (_) => loggedOnly++,
                   onRequestReview: () async {
                     filed++;
@@ -57,7 +57,7 @@ void main() {
         body: Builder(
           builder: (context) => Center(
             child: TextButton(
-              onPressed: () => ExitSurveySheet.show(context, ExitSurveySheet(onPause: () async => paused++, onCloseAnyway: (_) async {})),
+              onPressed: () => ExitSurveySheet.show(context, ExitSurveySheet(onPause: () async => paused++, onCloseAnyway: (_, _, _) async => null)),
               child: const Text('close account'),
             ),
           ),

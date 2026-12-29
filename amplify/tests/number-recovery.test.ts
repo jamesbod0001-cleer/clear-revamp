@@ -51,7 +51,7 @@ class SignIn {
       }
       case 'AdminGetUserCommand': {
         const u = this.users.find(x => x.username === input.Username) ?? this.holder(input.Username) ?? this.error('UserNotFoundException');
-        return { Username: u.username, UserAttributes: this.attributes(u), Enabled: u.enabled, UserCreateDate: u.created, UserLastModifiedDate: u.created };
+        return { Username: u.username, UserAttributes: this.attributes(u), Enabled: u.enabled, UserCreateDate: u.created, UserLastModifiedDate: u.modified ?? u.created };
       }
       case 'AdminListDevicesCommand': return { Devices: named().devices };
       case 'ListUsersCommand': {
@@ -63,7 +63,8 @@ class SignIn {
         const phone = next.phone_number ?? u.phone, verified = next.phone_number_verified === undefined ? u.verified : next.phone_number_verified === 'true';
         const other = this.holder(phone);
         if (verified && other && other !== u) this.error('AliasExistsException');
-        u.phone = phone; u.verified = verified;
+        // Like the real service, a change to an account counts as using it (number-guard.ts accountInUse).
+        u.phone = phone; u.verified = verified; u.modified = new Date();
         return {};
       }
       case 'AdminSetUserPasswordCommand': {
@@ -463,4 +464,56 @@ test('a recovery tells the account’s previous number and email, outside the ac
   assert.equal(told[0].phone, OLD);
   assert.equal(told[0].email, 'ngozi@example.com');
   assert.match(told[0].text, /If this wasn't you, contact Cleer Support now/);
+});
+
+/** The same records, with one model call failing the way a dropped connection does, while `when` says so. */
+function flaky(client: any, model: string, method: string, when: (input: any) => boolean) {
+  return { ...client, models: new Proxy({}, { get: (_t, name: string) => {
+    const real = client.models[name];
+    if (name !== model) return real;
+    return new Proxy(real, { get: (target, key: string) => key !== method ? target[key]
+      : async (input: any, ...rest: any[]) => { if (when(input)) throw new Error('Network error'); return target[key](input, ...rest); } });
+  } }) };
+}
+
+test('a recovery that stops after the sign-in moved is finished by asking again, not left half-moved', async () => {
+  const w = await ngoziOnHerNewNumber();
+  // The sign-in moves, then saving her new number on the older account's record fails.
+  const broken = flaky(w.client, 'User', 'update', input => input.id === 'ngozi');
+  await assert.rejects(recoverAccount(broken, 'ngozi-new', { cognito: w.signIn, password: NEW_PASSWORD }, ON), /RECOVERY_INCOMPLETE\|.*Try again/);
+  assert.equal(await numberHolder(w.signIn, NEW), 'ngozi', 'the sign-in has moved');
+  assert.equal(w.db.table('User').get('ngozi-new')!.accountStatus, 'ACTIVE', 'the empty account stays open so she can try again');
+  assert.equal(w.db.rows('Activity').filter(a => a.heading === 'Account recovered').length, 0);
+
+  // Asking again finishes it.
+  assert.deepEqual(await w.recover(), { ok: true, phone: NEW, maskedPhone: '+234 81• ••• 7788', passwordSet: true });
+  const ngozi = w.db.table('User').get('ngozi')!;
+  assert.deepEqual([ngozi.phoneNumber, ngozi.isPhoneVerified], [NEW, true]);
+  assert.equal(w.db.table('User').get('ngozi-new')!.accountStatus, 'CLOSED');
+  assert.equal(w.db.table('IdentityClaim').get(contactClaimId('PHONE', NEW)!)!.userId, 'ngozi');
+  assert.equal(w.db.table('IdentityClaim').has(contactClaimId('PHONE', OLD)!), false);
+  assert.equal(w.signIn.user('ngozi').password, NEW_PASSWORD);
+  assert.equal(w.signIn.user('ngozi-new').enabled, false);
+  assert.deepEqual(w.recovered, ['ngozi']);
+  assert.equal(w.db.rows('Activity').filter(a => a.heading === 'Account recovered').length, 1);
+  // And once done it can't be done again.
+  await assert.rejects(w.recover(), /RECOVERY_NEEDS_SUPPORT/);
+});
+
+test('finishing an earlier recovery needs the trace that recovery left: a number the owner already holds is not taken', async () => {
+  const w = await ngoziOnHerNewNumber();
+  // Ngozi's older account signs in with NEW, but this account never had the number and gave it up.
+  w.signIn.user('ngozi-new').phone = '+2348000000001';
+  w.signIn.user('ngozi').phone = NEW;
+  await assert.rejects(w.recover(), /RECOVERY_PROOF_REQUIRED/);
+  assert.equal(w.db.table('User').get('ngozi-new')!.accountStatus, 'ACTIVE');
+});
+
+test('once the records are moved, a notice that fails to save does not fail the recovery', async () => {
+  const w = await ngoziOnHerNewNumber();
+  const broken = flaky(w.client, 'ExceptionCase', 'create', () => true);
+  const out = await recoverAccount(broken, 'ngozi-new', { cognito: w.signIn, password: NEW_PASSWORD }, ON);
+  assert.equal(out.ok, true);
+  assert.equal(w.db.table('User').get('ngozi-new')!.accountStatus, 'CLOSED');
+  assert.equal(w.db.table('User').get('ngozi')!.phoneNumber, NEW);
 });
