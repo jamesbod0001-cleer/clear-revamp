@@ -443,3 +443,24 @@ test('if only the password step fails after the move, the account is still recov
   assert.equal(await numberHolder(w.signIn, NEW), 'ngozi');
   assert.equal(w.db.table('User').get('ngozi')!.phoneNumber, NEW);
 });
+
+test('an account still in use is never moved by ID recovery', async () => {
+  const { signIn, recover, db } = await ngoziOnHerNewNumber();
+  // Someone signed in to Ngozi's account on a phone this week.
+  signIn.user('ngozi').devices = [{ DeviceKey: 'd1', DeviceLastAuthenticatedDate: new Date(Date.now() - 2 * 86_400_000) }];
+  await assert.rejects(recover(), /RECOVERY_NEEDS_SUPPORT\|That account was used recently/);
+  assert.equal(await numberHolder(signIn, OLD), 'ngozi', 'nothing moved');
+  assert.equal(await numberHolder(signIn, NEW), 'ngozi-new');
+  assert.equal(db.table('User').get('ngozi-new')!.accountStatus === 'CLOSED', false);
+});
+
+test('a recovery tells the account’s previous number and email, outside the account', async () => {
+  const w = await ngoziOnHerNewNumber();
+  w.db.seed('User', { ...w.db.table('User').get('ngozi')!, email: 'ngozi@example.com', isEmailVerified: true });
+  const told: any[] = [];
+  await recoverAccount(w.client, 'ngozi-new', { cognito: w.signIn, password: NEW_PASSWORD, tell: async (phone, email, text) => { told.push({ phone, email, text }); } }, ON);
+  assert.equal(told.length, 1);
+  assert.equal(told[0].phone, OLD);
+  assert.equal(told[0].email, 'ngozi@example.com');
+  assert.match(told[0].text, /If this wasn't you, contact Cleer Support now/);
+});
