@@ -619,6 +619,9 @@ aiBudget.grantReadWriteData(backend.clientWrite.resources.lambda);
 // Perk limits (same-person deals toward levels, monthly cashback allowance) are counted in the shared rate table.
 aiBudget.grantReadWriteData(backend.logAgreementStatus.resources.lambda);
 (backend.logAgreementStatus.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Paid CAC business lookups: a daily allowance per person and a short cache per BN/RC number, both in this table.
+aiBudget.grantReadWriteData(backend.verifyBusiness.resources.lambda);
+(backend.verifyBusiness.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
 // Upload slots for trusted-person links are counted in the shared rate table.
 aiBudget.grantReadWriteData(backend.trustedLink.resources.lambda);
 (backend.trustedLink.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);

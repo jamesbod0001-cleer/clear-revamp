@@ -36,3 +36,37 @@ test('a business that is not active is refused at lookup, before any role or doc
   status = 'INACTIVE';
   await assert.rejects(lookup(), (e: Error) => e.message === 'INACTIVE|This business is not active on the CAC register.');
 });
+
+test('CAC lookups are paid calls, so each person gets a daily allowance', async () => {
+  status = 'ACTIVE';
+  (globalThis as any).__rateCounts = new Map();
+  try {
+    for (let i = 0; i < 20; i++) await lookup();
+    assert.equal(calls.length, 20);
+    await assert.rejects(lookup(), (e: Error) => e.message.startsWith('TOO_MANY|'));
+    assert.equal(calls.length, 20, 'no provider call once the allowance is used');
+    // Another person still has their own allowance.
+    db.seed('User', { id: 'other', kycTier: 'NIN', legalFirstName: 'Ada', legalLastName: 'Obi' });
+    await handler({ identity: { sub: 'other' }, fieldName: 'lookupBusiness', arguments: { type: 'BN', number: '1234567' } });
+    assert.equal(calls.length, 21);
+  } finally { delete (globalThis as any).__rateCounts; }
+});
+
+test('submitting a business has its own daily allowance before the paid CAC call', async () => {
+  status = 'ACTIVE';
+  db.seed('User', { id: 'seller', kycTier: 'NIN', legalFirstName: 'Tunde', legalLastName: 'Bakare', identityId: 'idn' });
+  (globalThis as any).__rateCounts = new Map([['cacSubmit#seller', 10]]);
+  try {
+    await assert.rejects(handler({ identity: { sub: 'seller' }, fieldName: 'submitBusinessVerification',
+      arguments: { type: 'BN', number: '1234567', role: 'proprietor', businessName: 'TUNDE GADGETS', documentKeys: ['kyb/idn/cert.pdf'] } }),
+    (e: Error) => e.message.startsWith('TOO_MANY|'));
+    assert.deepEqual(calls, []);
+  } finally { delete (globalThis as any).__rateCounts; }
+});
+
+test('the deployed function is given the rate table, or every business check would fail as unavailable', async () => {
+  const { readFileSync } = await import('node:fs');
+  const backend = readFileSync(new URL('../backend.ts', import.meta.url), 'utf8');
+  assert.match(backend, /aiBudget\.grantReadWriteData\(backend\.verifyBusiness\.resources\.lambda\)/);
+  assert.match(backend, /\(backend\.verifyBusiness\.resources\.lambda as LambdaFn\)\.addEnvironment\('AI_BUDGET_TABLE', aiBudget\.tableName\)/);
+});
