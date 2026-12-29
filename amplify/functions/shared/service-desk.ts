@@ -1,6 +1,7 @@
 // A service seller's day: bookings and made-to-order collections in a window, and money made, sent and still held.
 // Read by the app's Today, Bookings and My money screens (growth-action serviceDay / serviceMoney).
 import { listAll } from './list-all';
+import { paidPayoutsIn } from './paid-payouts';
 import { itemAmountOf, RULES } from './rules';
 
 const LAGOS = 3_600_000;
@@ -110,9 +111,8 @@ export function moneySummary(paid: MoneyPayout[], held: any[], nowMs: number) {
 
 export async function serviceMoney(client: any, sellerId: string, nowMs = Date.now()) {
   const week = new Date(lagosWeekStart(nowMs)).toISOString();
-  const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: {
-    participants: { contains: sellerId }, status: { eq: 'SUCCESSFUL' }, currency: { eq: 'NGN' }, createdAt: { ge: new Date(Date.parse(week) - 7 * DAY).toISOString() },
-  }, nextToken }));
+  // Settled this week (or, with no settledAt, created this week): the loop below counts the same rows.
+  const payouts = await paidPayoutsIn(client, sellerId, { ge: week }, { currency: { eq: 'NGN' } });
   const deals = new Map<string, any>();
   const paid: MoneyPayout[] = [];
   let last: { amount: number; at: string; bankName: string | null; last4: string | null } | null = null;

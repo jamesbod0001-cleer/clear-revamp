@@ -35,7 +35,7 @@ export async function bindCollectionResponse(client: any, intentId: string, prov
   if (row.status === 'PENDING') await moneyUpdate(client, 'Transaction', { id: row.id, flutterwaveId: providerId, ...(providerId.startsWith('van_') ? { virtualAccountId: providerId } : {}) }, { status: { eq: 'PENDING' } });
 }
 export async function ownTransactionByReference(client: any, reference: string, agreementId: string, sub: string) {
-  const rows = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { reference: { eq: reference } }, nextToken }));
+  const rows = await listAll<any>(nextToken => client.models.Transaction.transactionsByReference({ reference: reference }, { nextToken }));
   if (!rows.length) return null;
   if (rows.length !== 1 || rows[0].agreementId !== agreementId || rows[0].owner !== sub) throw new Error('Payment reference is already bound');
   return rows[0];

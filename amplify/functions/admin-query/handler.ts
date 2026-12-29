@@ -146,18 +146,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       const users = new Map<string, any>();
       const user = async (id?: string | null) => { if (!id) return null; if (!users.has(id)) users.set(id, (await client.models.User.get({ id })).data); return maskUser(users.get(id), reveal); };
       const rows = [];
-      // One pass over the payments for every deal in review, not one pass per deal.
+      // Each deal in review's own successful payments, by index, not every successful payment on Cleer.
       const paidBy = new Map<string, any>();
-      if (review.length) {
-        const wanted = new Set(review.map(a => a.id));
-        let nextToken: string | null | undefined;
-        do {
-          const page: any = await client.models.Transaction.list({ filter: { status: { eq: 'SUCCESSFUL' } }, limit: 1000, nextToken });
-          if (page.errors) fail('LOAD_FAILED', 'The payments for these cancellations could not be read. Try again.');
-          for (const t of page.data ?? []) if (wanted.has(t.agreementId) && !paidBy.has(t.agreementId)) paidBy.set(t.agreementId, t);
-          nextToken = page.nextToken;
-        } while (nextToken);
-      }
+      await Promise.all(review.map(async a => {
+        const paid = await listAll<any>(nextToken => client.models.Transaction.transactionsByAgreement({ agreementId: a.id }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }))
+          .catch(() => fail('LOAD_FAILED', 'The payments for these cancellations could not be read. Try again.'));
+        if (paid[0]) paidBy.set(a.id, paid[0]);
+      }));
       for (const a of review) {
         const paid = paidBy.get(a.id);
         const { data: msgs } = await client.models.AgreementMessage.messagesByAgreement({ agreementId: a.id }, { limit: 20 });
@@ -408,7 +403,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
       }
       const refunds = a.status === 'RELEASED' && can(role, 'refund.issue', overrides)
-        ? await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken })) : [];
+        ? await listAll<any>(nextToken => client.models.Refund.refundsByAgreement({ agreementId: a.id }, { nextToken })) : [];
       const retryableRefunds = refunds.filter(row => row.status === 'FAILED' && row.flutterwaveRefundId &&
         String(row.id).startsWith(`REF-${a.id}-SPLIT`) &&
         !refunds.some(retry => retry.id === `${row.id}-RETRY`))

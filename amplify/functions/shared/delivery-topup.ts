@@ -39,7 +39,7 @@ export async function declineTopUp(client: any, parent: any, buyerId: string) {
   if (parent.senderId !== buyerId) fail('FORBIDDEN');
   const old = await currentTopUp(client, parent);
   if (!old || old.status !== 'AWAITING_FUNDING') fail('NO_TOPUP', 'There is no extra delivery cost waiting for you.');
-  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: old!.id } }, nextToken }));
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: old!.id }, { nextToken }));
   if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('TOPUP_BEING_PAID', 'A payment for it has started, so it can’t be declined now.');
   await finalizeCancel(client, old, 'UNPAID', buyerId);
 }
@@ -51,7 +51,7 @@ export async function requestTopUp(client: any, parent: any, sellerId: string, a
   const old = await currentTopUp(client, parent);
   if (old && PAID.includes(old.status)) fail('TOPUP_ALREADY_PAID', 'The buyer already paid an extra amount. Book with an option it covers, or pay the rest yourself when you book.');
   if (old && old.status === 'AWAITING_FUNDING') {
-    const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: old.id } }, nextToken }));
+    const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: old.id }, { nextToken }));
     if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('TOPUP_BEING_PAID', 'The buyer is paying the earlier request. Wait for it to finish.');
     await finalizeCancel(client, old, 'UNPAID', sellerId);
   }

@@ -5,7 +5,7 @@ import { approximateNearbyLocation, listingMatch, searchNearbyStorefronts as raw
 // Every seller in these searches has a payout bank unless a test says otherwise (noBank lists owners without one).
 const noBank = new Set<string>();
 const withBank = (client: any) => ({ models: {
-  PayoutDestination: { list: async ({ filter }: any) => ({ data: noBank.has(filter.userId.eq) ? [] : [{ userId: filter.userId.eq, accountNumber: '0123456789', bankCode: '058', createdAt: '2026-01-01T00:00:00.000Z' }] }) },
+  PayoutDestination: { payoutDestinationsByUser: async ({ userId }: any) => ({ data: noBank.has(userId) ? [] : [{ userId, accountNumber: '0123456789', bankCode: '058', createdAt: '2026-01-01T00:00:00.000Z' }] }) },
   MainPayout: { get: async () => ({ data: null }) },
   ...client.models } });
 const searchNearbyStorefronts: typeof rawSearch = (client: any, ...rest: any[]) => (rawSearch as any)(withBank(client), ...rest);

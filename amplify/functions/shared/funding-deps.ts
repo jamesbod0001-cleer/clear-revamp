@@ -6,10 +6,10 @@ import { fetchV3Charge, isV3Id } from './flutterwave-v3';
 /** Wires the funding check to the data client and Flutterwave. Provider errors propagate, so callers fail closed. */
 export function createFundingDeps(client: any, accessToken: string, businessEnv: string): FundingDeps {
     return {
-        listSuccessfulTransactions: (agreementId) => listAll((nextToken) => client.models.Transaction.list({
-            filter: { agreementId: { eq: agreementId }, status: { eq: 'SUCCESSFUL' } },
-            nextToken,
-        })),
+        listSuccessfulTransactions: (agreementId) => listAll((nextToken) => client.models.Transaction.transactionsByAgreement(
+            { agreementId },
+            { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken },
+        )),
         listTransactionsByChargeId: (chargeId) => listAll((nextToken) => client.models.Transaction.transactionsByFlutterwaveId(
             { flutterwaveId: chargeId },
             { nextToken },
@@ -29,5 +29,5 @@ export function createFundingDeps(client: any, accessToken: string, businessEnv:
 }
 
 export function listPayouts(client: any, agreementId: string): Promise<any[]> {
-    return listAll((nextToken) => client.models.Payout.list({ filter: { agreementId: { eq: agreementId } }, nextToken }));
+    return listAll((nextToken) => client.models.Payout.payoutsByAgreement({ agreementId: agreementId }, { nextToken }));
 }

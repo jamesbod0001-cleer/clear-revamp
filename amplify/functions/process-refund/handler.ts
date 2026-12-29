@@ -114,7 +114,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const ceiling = staged ? Math.max(0, capacity - b.feeKept - b.deliveryKept) : capacity;
       if (ceiling <= 0) { await refundBlocked(n, 'SELLER_ALREADY_PAID', { oldStatus: o?.status }); continue; }
 
-      const existing = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: n.id } }, nextToken }));
+      const existing = await listAll<any>((nextToken) => client.models.Refund.refundsByAgreement({ agreementId: n.id }, { nextToken }));
       const already = existing.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((s, r) => s + r.amount, 0);
       const amount = Math.round((Math.min(b.refund, ceiling) - already) * 100) / 100;
       if (amount <= 0) { logger.info(`Refund already covered for ${n.id}`); continue; }

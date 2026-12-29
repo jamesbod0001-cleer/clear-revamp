@@ -26,7 +26,7 @@ export async function recordDeliveryCharge(client: any, p: { agreement: any; shi
     const sellerId = p.agreement.recipientId;
     if (!sellerId) fail('INVALID_CHARGE', 'This deal has no seller.');
     // No debts: a seller's charge is settled from this deal's own payout. Once that has gone there is nothing to take it from.
-    const paid = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: p.agreement.id } }, nextToken }));
+    const paid = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: p.agreement.id }, { nextToken }));
     if (['RELEASED', 'CANCELLED', 'REJECTED'].includes(p.agreement.status) || paid.some(x => !x.milestoneId && ['PENDING', 'SUCCESSFUL'].includes(x.status))) {
       fail('DEAL_SETTLED', 'This deal’s money has already gone out, so the charge can’t be taken from it. Ask the seller to pay the courier’s bill directly.');
     }

@@ -30,9 +30,8 @@ export async function sendPendingAgreementReminder(
     const seller = await client.models.User.get({ id: sub }, { selectionSet: ['paymentLinkReminders', 'accountStatus'] });
     if (seller.errors?.length || seller.data?.paymentLinkReminders !== true ||
         seller.data?.accountStatus === 'FROZEN' || seller.data?.accountStatus === 'CLOSED') return { ok: false };
-    const charges = await listAll<any>(nextToken => client.models.Transaction.list({ filter: {
-      agreementId: { eq: a.id }, or: [{ status: { eq: 'PENDING' } }, { status: { eq: 'SUCCESSFUL' } }],
-    }, nextToken }));
+    const charges = await listAll<any>(nextToken => client.models.Transaction.transactionsByAgreement({ agreementId: a.id }, {
+      filter: { or: [{ status: { eq: 'PENDING' } }, { status: { eq: 'SUCCESSFUL' } }] }, nextToken }));
     if (charges.length) return { ok: false };
   }
   if (a.lastReminderAt && Date.now() - Date.parse(a.lastReminderAt) < 12 * 3_600_000) {

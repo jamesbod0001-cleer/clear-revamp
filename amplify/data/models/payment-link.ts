@@ -82,7 +82,8 @@ export const ReferralWithdrawal = a.model({
   failureReason: a.string(),
   participants: a.string().array(),
   createdAt: a.datetime(),
-}).secondaryIndexes((index) => [index("reference").queryField("referralWithdrawalByReference")])
+}).secondaryIndexes((index) => [index("reference").queryField("referralWithdrawalByReference"),
+  index("userId").sortKeys(["createdAt"]).queryField("referralWithdrawalsByUser")])
   .authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
 
 export const WalletWaitlist = a.model({

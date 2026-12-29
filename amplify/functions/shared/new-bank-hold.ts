@@ -105,7 +105,7 @@ export async function isFirstBank(client: any, sub: string | null | undefined, d
 /** True when the person has no other saved account. What staff are shown; payouts use isFirstBank. */
 export async function onlyBank(client: any, sub: string | null | undefined, destination: { accountNumber?: string | null; bankCode?: string | null } | null | undefined): Promise<boolean> {
   if (!sub || !destination) return false;
-  const banks = await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: sub } }, nextToken }));
+  const banks = await listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: sub }, { nextToken }));
   return !banks.some(b => !sameAccount(b, destination));
 }
 

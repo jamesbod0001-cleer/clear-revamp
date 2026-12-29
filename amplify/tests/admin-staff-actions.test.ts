@@ -504,3 +504,35 @@ test('a new surname on a bank check: staff accept the proof and the account beco
   await assert.rejects(act('bankCheck.decideName', 'FINANCE_OPS', { id: 'bc4', approve: true }));
   assert.equal(db.table('BankCheck').get('bc4')!.status, 'REVIEW');
 });
+
+test('staff can decide only the dispute a deal is held for, never a withdrawn or older one', async () => {
+  const base = { amount: 10_000, currency: 'NGN', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'] };
+  db.seed('Agreement', { id: 'moved-on', ...base, status: 'FUNDED', activeDisputeId: null });
+  db.seed('Dispute', { id: 'old', agreementId: 'moved-on', status: 'OPEN', raisedById: 'buyer', participants: ['buyer', 'seller'] });
+  await assert.rejects(act('dispute.decide', 'SUPER_ADMIN', { disputeId: 'old', decision: 'RELEASE_TO_SELLER' }), /NOT_OPEN/);
+  assert.equal(db.table('Agreement').get('moved-on')!.status, 'FUNDED', 'no payout was started');
+
+  db.seed('Dispute', { id: 'withdrawn', agreementId: 'moved-on', status: 'DISMISSED', raisedById: 'buyer', participants: ['buyer', 'seller'] });
+  await assert.rejects(act('dispute.decide', 'SUPER_ADMIN', { disputeId: 'withdrawn', decision: 'REFUND_BUYER' }), /ALREADY_DECIDED/);
+
+  db.seed('Agreement', { id: 'second', ...base, status: 'DISPUTED', activeDisputeId: 'newer' });
+  db.seed('Dispute', { id: 'first', agreementId: 'second', status: 'OPEN', raisedById: 'buyer', participants: ['buyer', 'seller'] });
+  await assert.rejects(act('dispute.decide', 'SUPER_ADMIN', { disputeId: 'first', decision: 'REFUND_BUYER' }), /NOT_OPEN/, 'an earlier case on a deal now held for another');
+
+  for (const id of ['buyer', 'seller']) db.seed('User', { id, firstName: id, lastName: 'Test', phoneNumber: '+2348030000000', trustScore: 50 });
+  db.seed('Agreement', { id: 'held', ...base, status: 'DISPUTED', activeDisputeId: 'live' });
+  db.seed('Dispute', { id: 'live', agreementId: 'held', status: 'OPEN', raisedById: 'buyer', participants: ['buyer', 'seller'] });
+  await act('dispute.decide', 'SUPER_ADMIN', { disputeId: 'live', decision: 'RELEASE_TO_SELLER' });
+  assert.equal(db.table('Agreement').get('held')!.status, 'PROCESSING_RELEASE');
+  assert.equal(db.table('Dispute').get('live')!.status, 'RESOLVED');
+});
+
+test('an insider-risk alert about a staff member is reviewed by someone else', async () => {
+  db.seed('ExceptionCase', { id: 'about-me', kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: 'staff', summary: 'Sensitive staff action outside shift' });
+  await assert.rejects(act('exception.update', 'SUPER_ADMIN', { id: 'about-me', status: 'RESOLVED', resolution: 'Fine' }), /OWN_CASE/);
+  await assert.rejects(act('exception.update', 'SUPER_ADMIN', { id: 'about-me', status: 'IN_PROGRESS', assigneeId: 'staff' }, 'boss'), /OWN_CASE/, 'nor handed to the person it is about');
+  assert.equal(db.table('ExceptionCase').get('about-me')!.status, 'OPEN');
+  await act('exception.update', 'SUPER_ADMIN', { id: 'about-me', status: 'RESOLVED', resolution: 'Checked with their manager' }, 'boss');
+  assert.equal(db.table('ExceptionCase').get('about-me')!.status, 'RESOLVED');
+  assert.equal(db.table('ExceptionCase').get('about-me')!.assigneeId, 'boss');
+});

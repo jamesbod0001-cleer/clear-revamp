@@ -135,6 +135,11 @@ export async function flagFundingIssues(client: any, a: any, charge: any, mustCo
     const names = [[buyer?.firstName, buyer?.lastName].filter(Boolean).join(' '), a.senderName];
     if (payerNameVerdict(payer, names) !== 'MISMATCH') return;
     if (over) return; // one problem at a time on the screen; staff see both cases
+    // Raised once per charge. A re-check (which the buyer can ask for at any time) must not put back a hold the buyer
+    // already cleared by saying who sent it, or one staff lifted: the case for this charge says it was raised.
+    const raised = await client.models.ExceptionCase.get({ id: `PAYER-NAME-${charge.id}` });
+    if (raised.errors?.length) throw new Error('Payer name review lookup failed');
+    if (raised.data) return;
     await setPaymentIssue(client, a, nameCheckIssue(amount, mustCover, currency, Date.now(), payer, String(charge.id)));
     if (a.payoutHold !== true) {
       await client.models.Agreement.update({ id: a.id, payoutHold: true, payoutHoldReason: 'PAYER_NAME_CHECK', lastUpdatedBy: 'SYSTEM:PAYMENT_ISSUE' });

@@ -55,19 +55,27 @@ export async function numberMoveRefusal(cognito: Cognito, poolId: string, phone:
   if (sameEmail(attribute(holder, 'email'), requester.email ?? undefined)) return 'OWN_ACCOUNT';
   if (holder.Enabled === false) return null;
 
+  return await accountInUse(cognito, poolId, holder, now) ? 'IN_USE' : null;
+}
+
+/**
+ * Whether a Cognito account (as AdminGetUser returns it) has been used within RULES.security.numberInUseWindowMs:
+ * created or changed, or a phone signed in to it. Start fresh and ID recovery both leave such an account alone.
+ */
+export async function accountInUse(cognito: Cognito, poolId: string, user: any, now: number = Date.now()): Promise<boolean> {
   const since = now - RULES.security.numberInUseWindowMs;
   const recent = (value: unknown) => time(value) >= since;
-  if (recent(holder.UserCreateDate) || recent(holder.UserLastModifiedDate)) return 'IN_USE';
+  if (recent(user.UserCreateDate) || recent(user.UserLastModifiedDate)) return true;
   let token: string | undefined, seen = 0;
   do {
-    const page = await cognito.send(new AdminListDevicesCommand({ UserPoolId: poolId, Username: holder.Username, Limit: 60, PaginationToken: token }));
+    const page = await cognito.send(new AdminListDevicesCommand({ UserPoolId: poolId, Username: user.Username, Limit: 60, PaginationToken: token }));
     for (const d of page.Devices ?? []) {
-      if (recent(d.DeviceLastAuthenticatedDate) || recent(d.DeviceLastModifiedDate) || recent(d.DeviceCreateDate)) return 'IN_USE';
+      if (recent(d.DeviceLastAuthenticatedDate) || recent(d.DeviceLastModifiedDate) || recent(d.DeviceCreateDate)) return true;
     }
     seen += page.Devices?.length ?? 0;
     token = page.PaginationToken;
   } while (token && seen < 300);
-  return null;
+  return false;
 }
 
 /** Throws "CODE: sentence" when the number may not move; the app reads the code (amplify_auth_exception_handler.dart). */

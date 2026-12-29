@@ -43,7 +43,7 @@ export const sellerOf = (a: any) => a.recipientId ?? (a.initiatorRole === 'RECIP
 const otherParty = (a: any, sub: string) => (buyerOf(a) === sub ? sellerOf(a) : buyerOf(a));
 
 export async function successfulCharge(client: any, agreementId: string) {
-  const data: any[] = await listAll((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreementId }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
+  const data: any[] = await listAll((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: agreementId }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }));
   return data.find((t: any) => (t.type ?? 'CHARGE') === 'CHARGE') ?? null;
 }
 
@@ -361,7 +361,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
     }
 
     case 'refundStatus': {
-      const refunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+      const refunds = await listAll<any>(nextToken => client.models.Refund.refundsByAgreement({ agreementId: a.id }, { nextToken }));
       refunds.sort((x: any, y: any) => String(x.createdAt ?? '').localeCompare(String(y.createdAt ?? '')));
       // A paid deal that ended with no refund row yet: the buyer is shown that the refund is being prepared, not nothing.
       // That is only said while it is true. If the refund could not start (a staff case is open) the buyer is told it is
