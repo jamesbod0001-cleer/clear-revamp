@@ -56,6 +56,20 @@ export const sameAccountName = (a: unknown, b: unknown) => {
   return !!clean(a) && clean(a) === clean(b);
 };
 
+/**
+ * Checked when a draft is published: the stages stored for it must be the whole deal, no more and no less, and only
+ * people on the deal may be on a stage. A draft left behind by a create that failed part-way can have some of them
+ * missing, so the stages are checked as stored, not as the app first sent them.
+ */
+export function stagesRefusal(a: Row, stages: Row[]): string | null {
+  if (a.disbursementType !== 'MILESTONES') return stages.length ? 'INVALID_MILESTONES' : null;
+  if (stages.length < 1 || stages.length > 20) return 'INVALID_MILESTONES';
+  if (Math.abs(stages.reduce((s, m) => s + Number(m.amount), 0) - Number(a.amount)) > 0.009) return 'MILESTONES_MUST_EQUAL_AMOUNT';
+  const onDeal: string[] = a.participants ?? [];
+  if (stages.some(m => m.agreementId !== a.id || !Number.isFinite(Number(m.amount)) || Number(m.amount) <= 0 || (m.participants ?? []).some((p: string) => !onDeal.includes(p)))) return 'INVALID_MILESTONES';
+  return null;
+}
+
 export function buildDraft(a: Row, rawMilestones: unknown, sub: string, nowMs: number):
   { refusal: string } | { draft: Row; milestones: Row[]; publishTo: string } {
   const role = a?.initiatorRole;
