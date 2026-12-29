@@ -17860,5 +17860,8 @@
   "devSignOutAllConfirm": "This signs out every phone and browser on your account, this phone too. You’ll sign in again here.",
   "devSignedOutEverywhere": "Every device is signed out. Sign in again to carry on.",
   "pfxPwUpdatedSignedOutAll": "Password updated. Every device is signed out. Sign in with your new password.",
-  "pfxPwSignOutOthersAllSub": "After the change. This phone too: you’ll sign in again"
+  "pfxPwSignOutOthersAllSub": "After the change. This phone too: you’ll sign in again",
+  "closeAccountPasswordTitle": "Enter your password",
+  "closeAccountPasswordBody": "Only Cleer Support can reopen a closed account, so we check it’s you first.",
+  "closeAccountWrongPassword": "That password isn’t right. Check it and try again."
 }

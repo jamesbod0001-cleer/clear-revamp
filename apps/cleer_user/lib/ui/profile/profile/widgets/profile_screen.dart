@@ -1524,7 +1524,19 @@ Future<void> showCloseAccountSheet(BuildContext context, WidgetRef ref) => Custo
   scrollable: true,
   child: ExitSurveySheet(
     onPause: () => _account(context, ref, 'pause', null, signOut: true),
-    onCloseAnyway: (reason) => _account(context, ref, 'close', reason, signOut: true),
+    // The server checks the password before anything changes (account-action `close`).
+    onCloseAnyway: (reason, password, code) async {
+      final r = await ref.read(kycRepositoryProvider).accountAction('close', {
+        if (reason != null) 'reason': _exitReasonCode(reason),
+        'password': password,
+        'totp': ?code,
+      });
+      return r.fold((_) => null, accountActionErrorText);
+    },
+    onClosed: () async {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(accountActionResultText('close'))));
+      await ref.read(logOutViewModelProvider.notifier).logOut();
+    },
     // Logged quietly: the person is on their way to the support chat, so there is nothing to show or wait for.
     onContactSupport: (reason) => unawaited(
       ref.read(kycRepositoryProvider).accountAction('contactSupport', {'reason': _exitReasonCode(reason)}).then<void>((_) {}, onError: (_) {}),
@@ -1558,6 +1570,7 @@ String accountActionErrorText(Object f) => switch (failureCode(f)) {
   'BALANCE_REMAINING' => tr.exitErrBalanceRemaining,
   'OPEN_AGREEMENTS' => tr.exitErrOpenDeals,
   'REQUEST_FAILED' => tr.exitErrRequestFailed,
+  'WRONG_PASSWORD' => tr.closeAccountWrongPassword,
   _ => failureText(f),
 };
 
@@ -1565,7 +1578,7 @@ String accountActionErrorText(Object f) => switch (failureCode(f)) {
 String _exitReasonCode(Object reason) =>
     reason.toString().split('.').last.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}').toUpperCase();
 
-/// v5 — exit survey actions (account-action function). Pause/close sign the user out afterwards.
+/// v5 — exit survey actions (account-action function). Pausing signs the user out afterwards.
 Future<void> _account(
   BuildContext context,
   WidgetRef ref,

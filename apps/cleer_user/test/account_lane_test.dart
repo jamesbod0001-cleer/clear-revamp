@@ -290,8 +290,9 @@ void main() {
     expect(find.text('onboarding'), findsOneWidget);
   });
 
-  testWidgets('closing an account asks first and says what happens', (tester) async {
-    final closed = <ExitReason?>[];
+  testWidgets('closing an account asks first, then needs the password; a wrong one says so and closes nothing', (tester) async {
+    final tries = <(ExitReason?, String, String?)>[];
+    var closedAfter = 0;
     await pumpScreen(
       tester,
       Builder(
@@ -301,7 +302,11 @@ void main() {
               context,
               ExitSurveySheet(
                 onPause: () async {},
-                onCloseAnyway: (reason) async => closed.add(reason),
+                onCloseAnyway: (reason, password, code) async {
+                  tries.add((reason, password, code));
+                  return password == 'Market-day-2026' ? null : tr.closeAccountWrongPassword;
+                },
+                onClosed: () async => closedAfter++,
               ),
             ),
             child: const Text('open'),
@@ -315,17 +320,36 @@ void main() {
     await tester.tap(find.text(tr.closeMyAccountAnyway));
     await settle(tester);
     expect(find.text(tr.closeAccountConfirmBody), findsOneWidget);
-    expect(closed, isEmpty);
     await tester.tap(find.text(tr.keepMyAccount));
     await settle(tester);
-    expect(closed, isEmpty);
+    expect(tries, isEmpty);
     expect(find.text(tr.closeMyAccountAnyway), findsOneWidget);
 
     await tester.tap(find.text(tr.closeMyAccountAnyway));
     await settle(tester);
     await tester.tap(find.text(tr.closeAccountConfirmAction));
     await settle(tester);
-    expect(closed, [null]);
+    // Nothing is sent until the password is typed.
+    expect(find.text(tr.closeAccountPasswordBody), findsOneWidget);
+    expect(tester.widget<TextButton>(find.byKey(const Key('close-account-password-confirm'))).onPressed, isNull);
+    expect(tries, isEmpty);
+
+    await tester.enterText(find.byKey(const Key('close-account-password-field')), 'not-it');
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('close-account-password-confirm')));
+    await settle(tester);
+    expect(find.text('That password isn’t right. Check it and try again.'), findsOneWidget);
+    expect(closedAfter, 0, reason: 'the account is still open and the box stays for another try');
+
+    await tester.enterText(find.byKey(const Key('close-account-password-field')), 'Market-day-2026');
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('close-account-password-confirm')));
+    await settle(tester);
+    expect(tries.map((t) => t.$2), ['not-it', 'Market-day-2026']);
+    expect(tries.last.$3, isNull, reason: 'no authenticator code was typed');
+    expect(closedAfter, 1);
+    expect(find.byKey(const Key('close-account-password')), findsNothing);
+    expect(find.text(tr.closeMyAccountAnyway), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

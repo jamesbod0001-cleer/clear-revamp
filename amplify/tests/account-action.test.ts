@@ -6,6 +6,7 @@ import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-
 // Close account → "I had a bad dispute experience" → "Request a review" files something staff actually see.
 
 const db = new FakeDb();
+const ADA_PASSWORD = 'Market-day-2026';
 (globalThis as any).__fakeClient = db.client();
 process.env.USER_POOL_ID = 'pool';
 // The sign-in service: Ada signs in as "ada-login". Every call is kept so a test can see what was asked of it.
@@ -15,6 +16,10 @@ let cognitoAnswer: (kind: string, input: any) => any = () => ({});
   const kind = command.constructor.name, input = command.input;
   cognitoCalls.push({ kind, input });
   if (kind === 'ListUsersCommand') return { Users: input.Filter === 'sub = "ada"' ? [{ Username: 'ada-login' }] : [] };
+  if (kind === 'InitiateAuthCommand') {
+    if (input.AuthParameters.PASSWORD === ADA_PASSWORD) return { AuthenticationResult: { AccessToken: 'token' } };
+    const e = new Error('Incorrect username or password.'); e.name = 'NotAuthorizedException'; throw e;
+  }
   return cognitoAnswer(kind, input);
 };
 const { handler } = await import('../functions/account-action/handler');
@@ -70,4 +75,18 @@ test('signing out other devices ends every sign-in on the account, even ones wit
   assert.equal(out.ok, true);
   assert.deepEqual(cognitoCalls.filter(c => c.kind === 'AdminUserGlobalSignOutCommand').map(c => c.input), [{ UserPoolId: 'pool', Username: 'ada-login' }]);
   await assert.rejects(act('signOutEverywhere', {}, 'nobody'), /SIGN_OUT_FAILED/);
+});
+
+test('closing the account needs the account’s password; a wrong one changes nothing and says so', async () => {
+  const closedOut = () => cognitoCalls.filter(c => ['AdminUserGlobalSignOutCommand', 'AdminDisableUserCommand'].includes(c.kind));
+  await assert.rejects(act('close', { reason: 'FEES' }), /REAUTH_REQUIRED/);
+  await assert.rejects(act('close', { reason: 'FEES', password: 'not-it-2026' }), /WRONG_PASSWORD\|That password isn’t right/);
+  assert.equal(db.table('User').get('ada')!.accountStatus, 'ACTIVE');
+  assert.deepEqual(closedOut(), []);
+  assert.equal(db.rows('ExitSurvey').length, 0);
+
+  const out = await act('close', { reason: 'FEES', password: ADA_PASSWORD });
+  assert.equal(out.ok, true);
+  assert.equal(db.table('User').get('ada')!.accountStatus, 'CLOSED');
+  assert.deepEqual(closedOut().map(c => c.kind), ['AdminUserGlobalSignOutCommand', 'AdminDisableUserCommand']);
 });
