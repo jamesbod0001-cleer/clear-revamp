@@ -6,8 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class DealApi extends AdminApi {
-  DealApi({required this.waiting});
+  DealApi({required this.waiting, this.holdReason});
   final bool waiting;
+  final String? holdReason;
   final actions = <Map<String, dynamic>>[];
   @override
   Future<ActionResult> action(String action, Map<String, dynamic> payload, {String? reason}) async {
@@ -20,7 +21,7 @@ class DealApi extends AdminApi {
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async => {
         'agreement': {
           'id': 'g1', 'shortCode': '28D4-M9JX-EJ9P', 'status': 'PROCESSING_RELEASE', 'amount': 3000, 'currency': 'NGN', 'description': 'spices',
-          'createdAt': '2026-12-13T00:55:14Z', 'updatedAt': '2026-12-13T01:31:32Z', 'payoutHold': false,
+          'createdAt': '2026-12-13T00:55:14Z', 'updatedAt': '2026-12-13T01:31:32Z', 'payoutHold': holdReason != null, 'payoutHoldReason': holdReason,
         },
         'buyer': {'id': 'b', 'name': 'Olabode A.'},
         'seller': {'id': 's', 'name': 'Oluwaseun O.'},
@@ -64,5 +65,10 @@ void main() {
     expect(find.text('End the new-bank wait'), findsNothing);
     await pump(tester, DealApi(waiting: true), {'customers.read'});
     expect(find.text('End the new-bank wait'), findsNothing);
+  });
+
+  testWidgets('a payout a safety rule stopped is shown as a safety hold with its reason, not a bank failure', (tester) async {
+    await pump(tester, DealApi(waiting: false, holdReason: 'SAFETY_HOLD:SELLER_FROZEN'), {'customers.read'});
+    expect(find.textContaining('a safety check stopped it before anything was sent, not the bank (seller frozen)'), findsOneWidget);
   });
 }

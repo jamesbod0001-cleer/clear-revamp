@@ -173,7 +173,9 @@ async function processTransfer(data: any) {
         return;
     }
 
-    if ((payout.flutterwaveId && payout.flutterwaveId !== data.id) ||
+    // A "requested_" id marks a transfer handed to the provider whose id we never got: the reference matched, so it is this one.
+    const knownId = payout.flutterwaveId && !String(payout.flutterwaveId).startsWith('requested_') ? payout.flutterwaveId : null;
+    if ((knownId && knownId !== data.id) ||
         !Number.isFinite(data.amount) || Math.abs(data.amount - payout.amount) > 0.005 ||
         String(data.destination_currency ?? data.currency ?? '').toUpperCase() !== payout.currency) throw new Error('TRANSFER_DETAILS_MISMATCH');
 

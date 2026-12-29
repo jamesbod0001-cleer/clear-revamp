@@ -189,6 +189,8 @@ export function installFlutterwave(overrides: Partial<FakeFlutterwave> = {}): Fa
       flw.refunds.push(JSON.parse(String(init?.body)));
       return json({ status: 'success', data: { id: 'rfd_1', status: 'succeeded' } });
     }
+    // A transfer looked up by the reference it was sent with.
+    if (/\/transfers\?/.test(path)) { const ref = new URL(path).searchParams.get('reference'); return json({ status: 'success', data: Object.values(flw.transferRecords).filter(t => t.reference === ref) }); }
     const transferId = /\/transfers\/([^/?]+)/.exec(path)?.[1];
     if (transferId) return flw.transferRecords[transferId] ? json({ data: flw.transferRecords[transferId] }) : json({}, 404);
     const refundId = /\/refunds\/([^/?]+)/.exec(path)?.[1];

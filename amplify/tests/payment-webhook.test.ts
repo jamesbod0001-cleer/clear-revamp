@@ -129,6 +129,13 @@ test('a failed transfer is recorded whatever the status casing', async () => {
   assert.equal(db.table('Payout').get('p')!.status, 'FAILED');
 });
 
+test('a transfer handed to the provider before its id was known settles from the webhook by its reference', async () => {
+  db.seed('Payout', { id: 'INSURE-a1', reference: 'INSURE-a1', agreementId: 'INSURANCE', amount: 1000, currency: 'NGN', status: 'PENDING', flutterwaveId: 'requested_INSURE-a1' });
+  installFlutterwave({ transferRecords: { trf_1: { id: 'trf_1', reference: 'INSURE-a1', amount: 1000, destination_currency: 'NGN', status: 'SUCCESSFUL' } } });
+  assert.equal((await send('transfer.disburse', { id: 'trf_1', reference: 'INSURE-a1' })).statusCode, 200);
+  assert.equal(db.table('Payout').get('INSURE-a1')!.status, 'SUCCESSFUL');
+});
+
 test('a superseded checkout payment never funds the edited deal, even on webhook replay', async () => {
   db.seed('Transaction', { ...db.table('Transaction').get('tx'), status: 'CANCELLED', lastUpdatedBy: 'SYSTEM:SUPERSEDED_CHECKOUT' });
   assert.equal((await send('charge.completed', charge)).statusCode, 200);

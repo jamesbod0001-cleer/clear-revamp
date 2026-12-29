@@ -688,6 +688,10 @@ new Rule(stack, 'RestockAlertsSchedule', { schedule: Schedule.rate(Duration.minu
 
 if(process.env.FAST_COLLECTION_RECONCILE_ENABLED==='true')new Rule(stack, 'ReconcilePendingCollections',{schedule:Schedule.rate(Duration.minutes(5))}).addTarget(new LambdaFunction(backend.reconcileLedger.resources.lambda,{event:RuleTargetInput.fromObject({mode:'pendingCollections'}),retryAttempts:0}));
 new Rule(stack, 'ReconcileLedgerDaily', { schedule: Schedule.expression('cron(0 5 * * ? *)') }).addTarget(new LambdaFunction(backend.reconcileLedger.resources.lambda));
+// A daily run that runs short of time hands the rest on to a fresh run of itself (reconcile-ledger/handler.ts). Granted on
+// the function's own resource policy: the generated function name can't be matched reliably by pattern, and a grant on
+// its own role would make the function depend on itself.
+{ const reconcileFn = backend.reconcileLedger.resources.lambda; reconcileFn.addPermission('SelfContinue', { principal: reconcileFn.role!, action: 'lambda:InvokeFunction' }); }
 
 // v6 F7 · monthly statement email — 07:00 Lagos (06:00 UTC) on the 1st of every month.
 const ms = backend.monthlyStatements.resources.lambda;
@@ -723,7 +727,7 @@ const PLAIN_TEXT_ALERTS = new Set(['DELIVERY_FOLLOWUP_BACKLOG', 'RECONCILE_PENDI
 for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
-  ['DELIVERY_FOLLOWUP_BACKLOG', backend.evaluateDeadlines], ['RECONCILE_PENDING_BACKLOG', backend.reconcileLedger], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.clientWrite], ['HOSTED_CHECKOUT_UNCONFIRMED_PUBLIC', backend.publicLookup], ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
+  ['DELIVERY_FOLLOWUP_BACKLOG', backend.evaluateDeadlines], ['RECONCILE_PENDING_BACKLOG', backend.reconcileLedger], ['HOSTED_CHECKOUT_UNCONFIRMED', backend.clientWrite], ['HOSTED_CHECKOUT_UNCONFIRMED_PUBLIC', backend.publicLookup], ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger], ['RECONCILE_INCOMPLETE', backend.reconcileLedger],
   ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
   ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['IDENTITY_POSSIBLE_DUPLICATE', backend.verifyIdentity], ['IDENTITY_PERSON_CLAIM_RACE', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],

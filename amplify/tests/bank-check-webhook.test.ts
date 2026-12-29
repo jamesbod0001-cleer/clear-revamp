@@ -226,3 +226,50 @@ test('a wrong amount is sent back less the charge, the check stays open, and the
   assert.equal(status.receivedAmount, 500);
   assert.equal(status.returned, 490);
 });
+
+test('every return is recorded as a payout and followed: one the bank later fails opens a staff case and tells the person', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.includes('/token') ? Response.json({ access_token: 'test' }) : Response.json({ status: 'success', data: { id: 'trf_bc' } }));
+  assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+  const row = db.table('Payout').get('CLRV-REF-credit-1')!;
+  assert.equal(row.agreementId, 'BANK_CHECK'); assert.equal(row.reference, 'CLRV-REF-credit-1');
+  assert.equal(row.amount, 40); assert.equal(row.status, 'PENDING'); assert.equal(row.flutterwaveId, 'trf_bc');
+  assert.equal(row.payeeId, 'ada'); assert.deepEqual(row.participants, [], 'not a sale: kept out of statements and books');
+  // The provider later says the transfer failed (as process-payouts' refresh or the transfer webhook would learn it).
+  t.mock.restoreAll();
+  const { installFlutterwave } = await import('../test-support/fake-backend');
+  installFlutterwave({ transferRecords: { trf_bc: { id: 'trf_bc', reference: 'CLRV-REF-credit-1', amount: 40, destination_currency: 'NGN', status: 'FAILED' } } });
+  const { refreshOutflow } = await import('../functions/shared/outflow-refresh');
+  await refreshOutflow(db.client(), 'Payout', 'CLRV-REF-credit-1', 'token', 'sandbox');
+  await refreshOutflow(db.client(), 'Payout', 'CLRV-REF-credit-1', 'token', 'sandbox');
+  assert.equal(db.table('Payout').get('CLRV-REF-credit-1')!.status, 'FAILED');
+  assert.deepEqual(db.rows('ExceptionCase').map(c => c.id), ['PAYOUT-FAILED-CLRV-REF-credit-1']);
+  assert.equal(db.rows('ExceptionCase')[0].userId, 'ada');
+  assert.equal(db.rows('Activity').filter(a => a.heading === 'Money back delayed').length, 1);
+});
+
+test('a return with an unclear answer is not sent again when the credit comes again, and the check then finishes', async (t) => {
+  let first = true; const sent: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/token')) return Response.json({ access_token: 'test' });
+    sent.push(JSON.parse(String(init?.body)).reference);
+    if (first) { first = false; return new Response('', { status: 503 }); }
+    return Response.json({ status: 'success', data: { id: 'trf_again' } });
+  });
+  assert.deepEqual(await call(50), { statusCode: 502, body: 'refund unavailable' });
+  assert.equal(db.rows('BankCheck')[0].status, 'PENDING');
+  assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+  assert.deepEqual(sent, ['CLRV-REF-credit-1'], 'sent once');
+  assert.equal(db.rows('BankCheck')[0].status, 'MATCHED');
+  assert.equal(db.table('Payout').get('CLRV-REF-credit-1')!.status, 'PENDING', 'left for the provider lookup to settle');
+});
+
+test('a credit we cannot match is returned on the record too', async (t) => {
+  refundsOk(t);
+  const res = await handler({ headers: { 'verif-hash': env.BANK_CHECK_WEBHOOK_SECRET }, isBase64Encoded: false,
+    body: JSON.stringify({ id: 'stray', amount: 2000, narration: 'school fees', sender_account_name: 'Someone', sender_account_number: '1111111111', sender_bank_code: '044', sender_bank_name: 'Access' }) } as any, {} as any, () => {});
+  assert.deepEqual(res, { statusCode: 200, body: 'refund submitted' });
+  const row = db.table('Payout').get('CLRV-REF-stray')!;
+  assert.equal(row.agreementId, 'BANK_CHECK'); assert.equal(row.amount, 1990); assert.equal(row.recipientAccountNumber, '1111111111');
+  assert.equal(row.payeeId, undefined);
+});

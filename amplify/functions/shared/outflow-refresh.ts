@@ -1,5 +1,6 @@
 import { fetchV3Refund, V3_PREFIX } from './flutterwave-v3';
-import { getBaseUrl } from './flutterwave.client';
+import { getBaseUrl, listTransfersByReference } from './flutterwave.client';
+import { isInsurancePayout } from './insurance-payout';
 import { moneyRecord, moneyUpdate, settleMoneyFailure, settlePayout } from './payment-settlement';
 
 export async function fetchOutflow(kind: 'Payout' | 'Refund', id: string, token: string, businessEnv: string) {
@@ -27,7 +28,7 @@ export async function verifiedRefundStatus(row: any, token: string, businessEnv:
 /** Only provider-queried facts settle local records. Pending or unknown results keep capacity reserved. */
 export async function refreshOutflow(client: any, kind: 'Payout' | 'Refund', rowId: string, token: string, businessEnv: string) {
   const row = await moneyRecord(client, kind, rowId);
-  const providerId = kind === 'Payout' ? row.flutterwaveId : row.flutterwaveRefundId;
+  const providerId = kind === 'Payout' ? await transferIdOf(client, row, token, businessEnv) : row.flutterwaveRefundId;
   if (!providerId) return;
   let status: string;
   if (kind === 'Refund') {
@@ -41,4 +42,26 @@ export async function refreshOutflow(client: any, kind: 'Payout' | 'Refund', row
     if (kind === 'Payout') await settlePayout(client, row.id, 'SYSTEM:PROVIDER_REFRESH');
     else if (row.status !== 'SUCCESSFUL') await moneyUpdate(client, 'Refund', { id: row.id, status: 'SUCCESSFUL', lastUpdatedBy: 'SYSTEM:PROVIDER_REFRESH' }, { status: { eq: row.status } });
   } else if (status === 'failed') await settleMoneyFailure(client, kind, row.id, 'FAILED', 'Provider-verified failure', 'SYSTEM:PROVIDER_REFRESH');
+}
+
+/** Marks a transfer handed to the provider whose id is not known yet. */
+export const REQUESTED_PREFIX = 'requested_';
+
+/**
+ * The provider's id for a payout. A pending payout can be at the provider with no id on record: the answer was lost,
+ * or saving the id failed after the provider took it. It is found by the reference it was sent with and its id saved,
+ * so it settles like any other. Nothing here ever sends a transfer. An insurance payout not yet handed to the bank
+ * has nothing to find.
+ */
+async function transferIdOf(client: any, row: any, token: string, businessEnv: string): Promise<string | null> {
+  const id = typeof row.flutterwaveId === 'string' ? row.flutterwaveId : '';
+  if (id && !id.startsWith(REQUESTED_PREFIX)) return id;
+  if (row.status !== 'PENDING' || !row.reference || (!id && isInsurancePayout(row))) return null;
+  const found = (await listTransfersByReference(row.reference, token, businessEnv)).filter((t: any) => t?.reference === row.reference && t?.id != null);
+  if (found.length > 1) throw new Error('Ambiguous transfer reference');
+  if (!found.length) return null; // not at the provider (yet): left pending, and a stuck payout gets a staff case
+  const providerId = String(found[0].id);
+  await moneyUpdate(client, 'Payout', { id: row.id, flutterwaveId: providerId }, { status: { eq: 'PENDING' },
+    or: [{ flutterwaveId: { attributeExists: false } }, { flutterwaveId: { attributeType: '_null' } }, { flutterwaveId: { beginsWith: REQUESTED_PREFIX } }] });
+  return providerId;
 }

@@ -15,7 +15,7 @@ import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { moneyUpdate, settleMoneyFailure, settlePayout } from '../shared/payment-settlement';
 import { reserveOutflow } from '../shared/outflow-reservations';
 import { feeShares } from '../shared/level-perks';
-import { itemAmountOf, deliveryFeeOf, deliverySpentOf, payoutSendCost, refundSendCost, refundSendCostOfSent } from '../shared/rules';
+import { itemAmountOf, deliveryFeeOf, deliverySpentOf, payoutSendCost, refundSendCost, refundSendCostOfSent, RULES } from '../shared/rules';
 import { advanceTopUps } from '../shared/delivery-topup';
 import { buyerChargesOf } from '../shared/delivery-charges';
 import { Amplify } from 'aws-amplify';
@@ -35,7 +35,7 @@ import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
 import { insurancePayoutsToSend } from '../shared/insurance-payout';
-import { refreshOutflow, verifiedRefundStatus } from '../shared/outflow-refresh';
+import { refreshOutflow, REQUESTED_PREFIX, verifiedRefundStatus } from '../shared/outflow-refresh';
 import { stuckItems } from '../shared/ledger';
 import { doorItemShare, doorRefundReason } from '../shared/door-outcome';
 
@@ -68,11 +68,12 @@ export const splitOf = (statusReason?: string | null) => {
   return m ? Math.min(90, Math.max(10, parseInt(m[1], 10))) : null;
 };
 
-async function hold(agreementId: string, reason: string, summary: string, userId?: string | null, sellerText?: string) {
+async function hold(agreementId: string, reason: string, summary: string, userId?: string | null, sellerText?: string, sellerTitle?: string, staffAction?: string) {
   await client.models.Agreement.update({ id: agreementId, payoutHold: true, payoutHoldReason: reason, lastUpdatedBy: 'PAYOUT_SWEEPER' });
   await client.models.ExceptionCase.create({ kind: reason === 'NAME_MISMATCH' ? 'NAME_MISMATCH' : 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId, userId, summary,
-    suggestedAction: reason === 'NAME_MISMATCH' ? 'Compare the bank’s name with the seller’s verified name on the transaction. Same person: use “Accept this bank name”. Different person: ask the seller for an account in their own name, then “Change payout account”.' : 'Check the bank/account, then press “Retry payout” on the transaction', createdAt: new Date().toISOString() });
-  if (userId) await createActivityRecord(client, userId, 'PAYMENT', 'Your payout didn’t reach your bank',
+    suggestedAction: staffAction ?? (reason === 'NAME_MISMATCH' ? 'Compare the bank’s name with the seller’s verified name on the transaction. Same person: use “Accept this bank name”. Different person: ask the seller for an account in their own name, then “Change payout account”.' : 'Check the bank/account, then press “Retry payout” on the transaction'), createdAt: new Date().toISOString() });
+  // A name mismatch is a safety hold: nothing was sent, so it is not called a bank failure.
+  if (userId) await createActivityRecord(client, userId, 'PAYMENT', sellerTitle ?? (reason === 'NAME_MISMATCH' ? 'Your payout is on hold' : 'Your payout didn’t reach your bank'),
     sellerText ?? (reason === 'NAME_MISMATCH' ? 'Your payout account name doesn’t match your verified name. Open the deal and tap “Use another account” to choose an account in your own name (add one in Profile → Payout account first if needed).' : 'We couldn’t complete your payout. Our team is on it — your money is safe.'), agreementId);
 }
 
@@ -171,9 +172,27 @@ async function payoutHoldEndsMs(user: any, destination: any): Promise<number> {
   try { return await holdForNewBank(client, user.id, fromBank, user); } catch (error) { logger.error('New bank hold not saved', { userId: user.id, error }); return fromBank; }
 }
 
+/** Held reason for a payout a safety rule stopped before anything went to the bank: SAFETY_HOLD:<the rule's code>. */
+const SAFETY_HOLD_PREFIX = 'SAFETY_HOLD:';
+
+/** What the seller is told about a safety hold, by the rule that stopped the payout. */
+function safetyHoldText(reason: string) {
+  if (reason === 'SELLER_FROZEN') return 'Your Cleer account is on hold, so we paused this payout. Contact Cleer support to sort it out. Your money is safe.';
+  if (reason === 'SELLER_CLOSED') return 'Your Cleer account is closed, so we can’t send this payout. Contact Cleer support. Your money is safe.';
+  return 'We paused this payout for a safety check on the deal’s payment. Our team is checking it. Your money is safe.';
+}
+
+/**
+ * A safety rule stopped the payout before anything was sent: a frozen or closed account, a payment that doesn't
+ * cover it, a split that isn't ready. It is stored, shown to staff and told to the seller as a safety hold with its
+ * real reason, never as a bank failure, so nobody chases the bank and the seller's own "try again" doesn't lift it.
+ */
 async function blockPayout(agreement: any, reason: string, milestoneId?: string) {
   logger.error('PAYOUT_BLOCKED', { reason, agreementId: agreement.id, milestoneId });
-  await hold(agreement.id, 'PAYOUT_FAILED', `Payout blocked: ${reason}`, agreement.recipientId);
+  await hold(agreement.id, `${SAFETY_HOLD_PREFIX}${reason}`, `Safety hold, not a bank failure: ${reason}. Nothing was sent to the bank.`, agreement.recipientId,
+    safetyHoldText(reason), 'Your payout is on hold',
+    reason.startsWith('SELLER_') ? 'The seller’s account is frozen or closed. Sort that out first; only then press “Retry payout”.'
+      : 'Nothing was sent to the bank. Find out why the safety check stopped it (the reason above) and fix that before pressing “Retry payout”.');
 }
 
 async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', entityId: string, agreement: any, amount: number, participants: string[], destination: any, flwBaseUrl: string, flwToken: string, businessEnv: string, verifiedChargeAmount: number, payeeId?: string, feeBase?: number, sellerFeeOverride?: number) {
@@ -182,7 +201,10 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
     const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
     const holdEnds = await payoutHoldEndsMs(seller, destination);
     if (holdEnds > Date.now()) {
-      await tellSellerOnce(agreement, entityId, 'newbank', 'Payout waiting: new bank account',
+      // A bank wait is a day at most. A longer one is the account lock (shared/takeover-lock.ts): say that, not "new bank".
+      if (holdEnds - Date.now() > RULES.payouts.changedBankHoldMs) await tellSellerOnce(agreement, entityId, 'locked', 'Payout paused: account locked',
+        'We locked your account to keep it safe, so payouts are paused. Open Cleer to confirm it was you, and your payout will be sent. Your money is safe.');
+      else await tellSellerOnce(agreement, entityId, 'newbank', 'Payout waiting: new bank account',
         `Your first payout to a new bank account waits a short time as a safety check. It will be sent after ${new Date(holdEnds).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short', hour: 'numeric', minute: '2-digit' })}. You don't need to do anything.`);
       return false;
     }
@@ -285,8 +307,10 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
     return false;
   }
   if (typeof body?.data?.id !== 'string') { await flagUnknownPayout(agreement, reference, payeeId ?? agreement.recipientId, { httpStatus: res.status }); return false; }
-  const linked = await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data.id });
-  if (linked.errors?.length) throw new Error('Provider transfer ID could not be saved');
+  // The provider has the transfer either way. A failed save must not stop the seller being told: the sweep
+  // (refreshSentOutflows) finds the transfer by its reference, and the pending row stops it being sent again.
+  const linked = await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data.id }).catch((error: unknown) => ({ errors: [error] }));
+  if (linked.errors?.length) logger.error('PAYOUT_ID_NOT_SAVED', { reference, flutterwaveId: body.data.id, errors: linked.errors });
   // A rider has no app: their fee's payout is texted to them, with where it went. This run claimed the payout, so it is said once.
   if (agreement.serviceKind === 'RIDER_DELIVERY') await textRiderPaid(agreement, amount, destination);
   // The seller sees what was sent and what the bank charge was. A fixed id, so a repeat run says it once.
@@ -304,17 +328,27 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
 }
 
 /**
- * Sends approved courier insurance payouts. The row id is the bank's idempotency key, so a try whose answer was lost is
- * safe to repeat next run; only a definite refusal marks it failed. A frozen or closed seller is held for staff.
+ * Sends approved courier insurance payouts. Each is marked as handed to the bank (flutterwaveId "requested_<ref>")
+ * before the call, under a condition that it was not marked already, so no later run sends it again. The row id is
+ * also the bank's idempotency key. An unclear answer is never retried here: the transfer is looked up by its
+ * reference (refreshSentOutflows) until the provider says how it ended. Only a definite refusal marks it failed. A
+ * frozen or closed seller is held for staff.
  */
 async function sendInsurancePayouts(flwBaseUrl: string, flwToken: string, businessEnv: string) {
   for (const p of await insurancePayoutsToSend(client)) {
+    let marked = false;
     try {
       const { data: seller } = await client.models.User.get({ id: p.payeeId });
       if (!seller || seller.accountStatus === 'FROZEN' || seller.accountStatus === 'CLOSED') {
         logger.warn('Insurance payout held: seller not active', { id: p.id });
         continue;
       }
+      const requested = `${REQUESTED_PREFIX}${p.reference}`;
+      try {
+        await moneyUpdate(client, 'Payout', { id: p.id, flutterwaveId: requested }, { status: { eq: 'PENDING' },
+          or: [{ flutterwaveId: { attributeExists: false } }, { flutterwaveId: { attributeType: '_null' } }] });
+      } catch { continue; } // another run marked it first, or the mark wasn't saved: either way it is not sent from here
+      marked = true;
       const headers: Record<string, string> = { Authorization: `Bearer ${flwToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': p.reference };
       if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
       const res = await fetch(`${flwBaseUrl}/direct-transfers`, {
@@ -329,15 +363,20 @@ async function sendInsurancePayouts(flwBaseUrl: string, flwToken: string, busine
       const body: any = await res.json().catch(() => null);
       if (!res.ok || body?.status === 'failed') {
         if (isDefiniteFailure(res.status, body)) await settleMoneyFailure(client, 'Payout', p.id, 'FAILED', `[${body?.error?.code ?? res.status}] ${body?.error?.message ?? 'Insurance payout refused'}`, 'SYSTEM:PAYOUT_SWEEPER');
+        else logger.error('PAYOUT_AMBIGUOUS', { reference: p.reference, httpStatus: res.status });
         continue;
       }
-      if (typeof body?.data?.id === 'string') await client.models.Payout.update({ id: p.id, flutterwaveId: body.data.id });
+      if (typeof body?.data?.id === 'string') {
+        await moneyUpdate(client, 'Payout', { id: p.id, flutterwaveId: body.data.id }, { flutterwaveId: { eq: requested } })
+          .catch((error: unknown) => logger.error('PAYOUT_ID_NOT_SAVED', { reference: p.reference, flutterwaveId: body.data.id, error }));
+      }
       await createActivityRecord(client, p.payeeId, 'PAYMENT', 'Insurance payout sent',
         `${plainMoney(p.amount, p.currency)} sent to your bank account: the courier’s insurance for your lost parcel. ${plainMoney(Number(p.fee ?? 0), p.currency)} bank transfer charge taken.`,
         undefined, formatCurrency(p.amount, p.currency), undefined, `insurance-sent-${p.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)).catch(() => {});
     } catch (error) {
-      // No answer: tried again next run with the same idempotency key.
-      logger.error('Insurance payout try failed', { id: p.id, error });
+      // Once marked, no answer means it may have gone: it is looked up by its reference, never sent again.
+      // Before the mark, nothing was sent and the next run tries again.
+      logger.error(marked ? 'PAYOUT_AMBIGUOUS' : 'Insurance payout try failed', { reference: p.reference, id: p.id, error });
     }
   }
 }
@@ -510,7 +549,9 @@ async function refreshSentOutflows(nowMs: number, ensureToken: () => Promise<str
     const byStatus = kind === 'Payout' ? 'payoutsByStatus' : 'refundsByStatus';
     const pending = await listAll<any>(nextToken => (client.models as any)[kind][byStatus]({ status: 'PENDING' }, { nextToken }));
     for (const row of stuckItems(pending, nowMs, REFRESH_AFTER_MS)) {
-      if (!(kind === 'Payout' ? row.flutterwaveId : row.flutterwaveRefundId)) continue; // never reached the provider: staff case, not a lookup
+      // A refund with no provider id never reached the provider: staff case, not a lookup. A payout with none may have
+      // (its id was not saved), so it is looked up by its reference (shared/outflow-refresh.ts).
+      if (kind === 'Refund' && !row.flutterwaveRefundId) continue;
       try { await refreshOutflow(client, kind, row.id, await ensureToken(), businessEnv); }
       catch (error) { logger.error('OUTFLOW_REFRESH_FAILED', { kind, id: row.id, agreementId: row.agreementId, error }); }
     }
