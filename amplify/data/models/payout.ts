@@ -1,21 +1,25 @@
 import { a } from "@aws-amplify/backend";
 
 export const Payout = a.model({
-    agreementId: a.id().required(),
+    // Required fields repeat the read rules: Amplify needs this once any field (recipientAccountNumber) has its own rule.
+    agreementId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.ownerDefinedIn('payeeId').identityClaim('sub').to(['read'])]),
     milestoneId: a.id(), // Optional: Null if it's a one-time agreement
 
     payeeId: a.id(), // Set on each share of a collaborator payout.
 
-    recipientAccountNumber: a.string().required(),
-    recipientBankCode: a.string().required(),
+    // Both the buyer and the seller can read a payout, but only the person a share is paid to (payeeId) can read the
+    // full account number; payout functions and staff tools read it through IAM. Optional because a field that some
+    // readers cannot see must be nullable. Server functions always set it.
+    recipientAccountNumber: a.string().authorization(allow => [allow.ownerDefinedIn('payeeId').identityClaim('sub').to(['read'])]),
+    recipientBankCode: a.string(), // optional only because recipientAccountNumber is (relationship keys must match); servers always set it
 
     // The Unique Reference generated for Flutterwave Outflow
-    reference: a.string().required(), // e.g. PAY_UUID_TIMESTAMP
+    reference: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.ownerDefinedIn('payeeId').identityClaim('sub').to(['read'])]), // e.g. PAY_UUID_TIMESTAMP
     flutterwaveId: a.string(),        // The 'trf_...' ID (updated asynchronously)
 
     // Financial Matrix
-    amount: a.float().required(),
-    currency: a.string().required().default('NGN'),
+    amount: a.float().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.ownerDefinedIn('payeeId').identityClaim('sub').to(['read'])]),
+    currency: a.string().required().default('NGN').authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.ownerDefinedIn('payeeId').identityClaim('sub').to(['read'])]),
     fee: a.float(), // Track what Flutterwave charges you for the payout execution
 
     // Lifecycle Status

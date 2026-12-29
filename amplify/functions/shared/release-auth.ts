@@ -1,6 +1,9 @@
 import { CognitoIdentityProviderClient, InitiateAuthCommand, ListUsersCommand, RespondToAuthChallengeCommand } from '@aws-sdk/client-cognito-identity-provider';
 import { fail } from './auth.utils';
 
+/** The sentence for a password (or authenticator code) the sign-in service refused, so a caller can tell it apart. */
+export const PASSWORD_NOT_ACCEPTED = 'Your password or verification code wasn’t accepted.';
+
 /** Verify the caller's current password with Cognito; never return or log credentials/tokens. */
 export async function requireReleaseAuthentication(sub: string, password: unknown, totp: unknown, cognito = new CognitoIdentityProviderClient({}), requireTotp = false) {
   if (typeof password !== 'string' || !password || password.length > 256) fail('REAUTH_REQUIRED', 'Confirm your password to release funds.');
@@ -21,7 +24,7 @@ export async function requireReleaseAuthentication(sub: string, password: unknow
     // accepted" has people retyping a correct password until they are locked out.
     const kind = `${error?.name ?? ''} ${error?.message ?? ''}`;
     if (/attempts exceeded|TooManyRequests|LimitExceeded/i.test(kind)) fail('REAUTH_FAILED', 'Too many tries. Wait a few minutes, then try again.');
-    if (/NotAuthorized|CodeMismatch|ExpiredCode|UserNotFound/i.test(kind)) fail('REAUTH_FAILED', 'Your password or verification code wasn’t accepted.');
+    if (/NotAuthorized|CodeMismatch|ExpiredCode|UserNotFound/i.test(kind)) fail('REAUTH_FAILED', PASSWORD_NOT_ACCEPTED);
     console.error('REAUTH_CHECK_FAILED', { name: error?.name });
     fail('REAUTH_FAILED', 'We couldn’t check your password just now. Nothing has changed. Try again in a few minutes.');
   }

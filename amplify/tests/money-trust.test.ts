@@ -12,8 +12,13 @@ const { cancelAction } = await import('../functions/shared/cancel');
 const { updateVolume } = await import('../functions/shared/volume-reservations');
 const { lagosDay, dayRowId } = await import('../functions/shared/limits');
 
+const { hashPin } = await import('../functions/shared/pin');
+
+// Moving a deal's payout to another account needs the seller's PIN, as a release does.
+const SELLER_PIN = '135790';
+const NEEDS_PIN = ['useAnotherPayoutAccount', 'removePayoutAccount'];
 const write = async (action: string, input: any, sub = 'seller') =>
-  JSON.parse(await clientWrite({ identity: { sub }, arguments: { action, input: JSON.stringify(input) } } as any) as string);
+  JSON.parse(await clientWrite({ identity: { sub }, arguments: { action, input: JSON.stringify(NEEDS_PIN.includes(action) ? { pin: SELLER_PIN, ...input } : input) } } as any) as string);
 
 beforeEach(() => {
   db.tables.clear();
@@ -21,6 +26,7 @@ beforeEach(() => {
   db.seed('User', { id: 'seller', firstName: 'Ada', lastName: 'Okafor', kycTier: 'NIN', accountStatus: 'ACTIVE', lifetimeVolume: 0, reservedVolume: 0 });
   db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '044', userId: 'seller', accountName: 'Ada Okafor' });
   db.seed('PayoutDestination', { accountNumber: '0987654321', bankCode: '058', userId: 'seller', accountName: 'Grace Bello' });
+  db.seed('UserPin', { id: 'seller', hash: hashPin(SELLER_PIN), attempts: 0 });
 });
 
 const deal = (extra: any = {}) => db.seed('Agreement', {

@@ -10,11 +10,21 @@ import { cleanTin } from '../shared/tin';
 import { businessNamesMatch, identityNamesMatch } from '../shared/name-match';
 import { getIdentityProvider, type IdentityProvider, type CacResult } from '../shared/providers/identity-provider';
 import { identityProviderFailure } from '../shared/identity-verification-flow';
+import { withinRateLimit } from '../shared/rate-limit';
+import { cachedCac, saveCac } from '../shared/cac-cache';
 
 const logger = new Logger({ serviceName: 'verify-business' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
+
+// Every CAC check is a paid provider call, so each person gets a daily allowance (counted in the shared rate table).
+// Lookups reuse a recent answer for the same number for free; only real provider calls use the allowance.
+const CAC_LOOKUPS_PER_DAY = 20;
+const CAC_SUBMITS_PER_DAY = 10;
+async function allowCacCall(name: string, sub: string, limit: number) {
+  if (!(await withinRateLimit(name, sub, limit, 86_400))) fail('TOO_MANY', 'Too many business checks today. Try again tomorrow.');
+}
 
 async function checkProvider<T>(operation: (provider: IdentityProvider) => Promise<T>) {
   try { return await operation(await getIdentityProvider()); }
@@ -33,6 +43,7 @@ export const handler = async (event: any) => {
     const accountNumber = String(event.arguments.accountNumber ?? '');
     const bankCode = String(event.arguments.bankCode ?? '');
     if (!/^\d{10}$/.test(accountNumber) || !/^\d{3,6}$/.test(bankCode)) fail('INVALID_BANK_ACCOUNT');
+    await allowCacCall('dojahSandboxBank', sub, CAC_LOOKUPS_PER_DAY);
     const name = await checkProvider(async provider => {
       if (!provider.resolveAccountName) fail('NOT_AVAILABLE');
       return provider.resolveAccountName(accountNumber, bankCode);
@@ -46,7 +57,12 @@ export const handler = async (event: any) => {
   const number = String(event.arguments.number).trim();
   if (!['BN', 'RC'].includes(type) || !/^\d{4,8}$/.test(number)) fail('INVALID_NUMBER', 'Enter a valid BN or RC number.');
   if (event.fieldName === 'lookupBusiness') {
-    const cac = await checkProvider(provider => provider.lookupCac(type, number));
+    let cac = await cachedCac(type, number);
+    if (!cac) {
+      await allowCacCall('cacLookup', sub, CAC_LOOKUPS_PER_DAY);
+      cac = await checkProvider(provider => provider.lookupCac(type, number));
+      await saveCac(type, number, cac);
+    }
     if (cac.found && cac.status?.trim().toUpperCase() !== 'ACTIVE') fail('INACTIVE', 'This business is not active on the CAC register.');
     return { found: cac.found, registeredName: cac.name, registryStatus: cac.status, type, number };
   }
@@ -63,6 +79,8 @@ export const handler = async (event: any) => {
   const existing = await listAll<any>(nextToken => client.models.BusinessVerification.businessVerificationsByUser({ userId: sub }, { nextToken }));
   if (existing.some(b => b.status === 'SUBMITTED' || b.status === 'UNDER_REVIEW')) fail('ALREADY_SUBMITTED', 'You already have a business under review.');
 
+  // Submitting needs the directors list, which is never cached, so it is a fresh paid call each time.
+  await allowCacCall('cacSubmit', sub, CAC_SUBMITS_PER_DAY);
   const cac: CacResult = await checkProvider(provider => provider.lookupCac(type, number, role === 'director' || role === 'proprietor'));
   if (!cac.found) fail('NOT_FOUND', 'No CAC record for that number.');
   if (cac.status?.trim().toUpperCase() !== 'ACTIVE') fail('INACTIVE', 'This business is not active on the CAC register.');

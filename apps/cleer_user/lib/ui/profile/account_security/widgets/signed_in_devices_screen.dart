@@ -16,7 +16,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// A browser or a computer rather than a phone, going by the name the sign-in service holds for the device.
 bool looksLikeBrowser(String? name) => RegExp(r'chrome|safari|firefox|edge|opera|windows|mac|linux|browser', caseSensitive: false).hasMatch(name ?? '');
 
-/// Sec-Devices: the devices signed in to this account. Each other device can be signed out, or all of them at once.
+/// Sec-Devices: the devices signed in to this account. Each other device can be signed out, or every sign-in at once
+/// (this phone's too, which then signs in again).
 /// Signing a device out stops its sign-in being renewed; that device signs itself out the next time Cleer is opened
 /// on it, or within minutes if it is open (domain/services/session_guard.dart); the page says so. No
 /// place is shown: the app does not know one.
@@ -29,7 +30,6 @@ class SignedInDevicesScreen extends HookConsumerWidget {
     final busy = useState(false);
     // Devices signed out on this visit stay on the page, marked, so it is plain what was done.
     final signedOut = useState<List<AuthDevice>>(const []);
-    final allOthersOut = useState(false);
     final now = DateTime.now();
 
     Future<void> act(Future<void> Function() action) async {
@@ -160,19 +160,12 @@ class SignedInDevicesScreen extends HookConsumerWidget {
                   height: 48,
                   child: TextButton(
                     key: const Key('devices-sign-out-others'),
-                    onPressed: others.isEmpty || busy.value
-                        ? null
-                        : () => guestGuard(context, ref, () => act(() async {
-                              final service = ref.read(deviceManagementServiceProvider);
-                              for (final d in others) {
-                                await service.forget(d);
-                                signedOut.value = [...signedOut.value, d];
-                              }
-                              allOthersOut.value = true;
-                            })),
+                    // Never greyed out for an empty list: a browser, or a phone that never kept its device, is signed
+                    // in without being listed here, and this is the only way to reach it.
+                    onPressed: busy.value ? null : () => guestGuard(context, ref, () => signOutEverywhere(context, ref, act)),
                     child: Text(
-                      allOthersOut.value && others.isEmpty ? tr.devSignedOutOthers : tr.devSignOutOthers,
-                      style: context.typo.labelLarge.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: others.isEmpty ? AppColors.grey600 : AppColors.error),
+                      tr.devSignOutOthers,
+                      style: context.typo.labelLarge.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.error),
                     ),
                   ),
                 ),
@@ -183,4 +176,31 @@ class SignedInDevicesScreen extends HookConsumerWidget {
       ),
     );
   }
+}
+
+/// The sign-in service can end every sign-in only all at once (DeviceManagementService.signOutEverywhere), so this
+/// phone is signed out too. The person is asked first, and told they sign in again.
+Future<void> signOutEverywhere(BuildContext context, WidgetRef ref, Future<void> Function(Future<void> Function()) act) async {
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(tr.devSignOutOthers),
+      content: Text(tr.devSignOutAllConfirm),
+      actions: [
+        TextButton(key: const Key('devices-sign-out-cancel'), onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)),
+        TextButton(
+          key: const Key('devices-sign-out-confirm'),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          onPressed: () => Navigator.pop(d, true),
+          child: Text(tr.signOutEverywhere),
+        ),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  await act(() async {
+    await ref.read(deviceManagementServiceProvider).signOutEverywhere();
+    messenger?.showSnackBar(SnackBar(content: Text(tr.devSignedOutEverywhere)));
+  });
 }

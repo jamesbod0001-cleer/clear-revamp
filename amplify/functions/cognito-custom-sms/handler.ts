@@ -57,7 +57,8 @@ export const handler: Handler = async (event) => {
   if (voice && !voiceOtpReady(phone)) throw new Error('VOICE_OTP_NOT_READY');
   // Every text path gets the same destination check, whichever provider sends it.
   if (!whatsapp) requireSmsDestination(phone);
-  await requireOtpAllowance(phone);
+  // Reset codes are counted apart from sign-in and verification codes (shared/otp-send-limits.ts).
+  await requireOtpAllowance(phone, process.env, undefined, event.triggerSource);
   if (aws && !whatsapp && phone.startsWith('+1')) {
     const evidence = smsConsentEvidence(phone, event.userPoolId, event.request.clientMetadata);
     logger.info('SMS request consent declaration', { ...evidence, trigger: event.triggerSource });

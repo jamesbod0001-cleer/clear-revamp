@@ -2,6 +2,7 @@ import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 
 class DeviceInventory {
@@ -41,8 +42,11 @@ DeviceFacts deviceFacts(AuthDevice device) {
 }
 
 class DeviceManagementService {
-  DeviceManagementService({this.accountAction});
+  DeviceManagementService({this.accountAction, this.signOutHere});
   final AccountActionCall? accountAction;
+
+  /// Signs this phone out the way the app's own "Log out" does. Null in tests.
+  final Future<void> Function()? signOutHere;
 
   Future<DeviceInventory> load() async {
     final devices = await Amplify.Auth.fetchDevices();
@@ -113,29 +117,49 @@ class DeviceManagementService {
     await Amplify.Auth.signOut();
   }
 
-  /// Signs every other device out (as Signed-in devices → "Sign out all other devices"); this one stays signed in.
-  /// Returns how many were signed out.
-  Future<int> signOutOthers() async {
-    final inventory = await load();
-    // Without knowing which device is this one, none is signed out: it could be this one.
-    if (inventory.currentId == null) return 0;
-    var n = 0;
-    for (final d in inventory.devices) {
-      if (d.id == inventory.currentId) continue;
-      await forget(d);
-      n++;
-    }
-    return n;
-  }
-
+  /// "Sign out of all other devices", from Signed-in devices or after a password change. Forgetting the listed devices
+  /// one by one missed any sign-in that has no device of its own (a browser, or a phone that never kept its device), so
+  /// those stayed signed in. The sign-in service can only end every sign-in at once, so this phone is signed out too and
+  /// the person signs in again here. The other listed devices are forgotten first so the list is clean afterwards; that
+  /// is only tidying, and a failure there doesn't stop the sign-out.
   Future<void> signOutEverywhere() async {
-    final result = await Amplify.Auth.signOut(options: const SignOutOptions(globalSignOut: true));
-    if (result is! CognitoCompleteSignOut) throw StateError('Could not confirm sign-out on every device. Try again.');
+    try {
+      final inventory = await load();
+      // Never this phone: forgetting it would make it a new phone to the account on the next sign-in.
+      if (inventory.currentId != null) {
+        for (final d in inventory.devices) {
+          if (d.id == inventory.currentId) continue;
+          try {
+            await forget(d);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    final call = accountAction;
+    if (call == null) {
+      final result = await Amplify.Auth.signOut(options: const SignOutOptions(globalSignOut: true));
+      if (result is! CognitoCompleteSignOut) throw StateError('Could not confirm sign-out on every device. Try again.');
+      return;
+    }
+    await call('signOutEverywhere', const {});
+    // This phone's sign-in has just ended with the rest: sign out here the usual way, so the app shows the sign-in page.
+    final here = signOutHere;
+    if (here != null) {
+      await here();
+    } else {
+      await Amplify.Auth.signOut();
+    }
   }
 }
 
 final deviceManagementServiceProvider = Provider(
-  (ref) => DeviceManagementService(accountAction: (action, payload) async => (await ref.read(kycRepositoryProvider).accountAction(action, payload)).getOrThrow()),
+  (ref) => DeviceManagementService(
+    accountAction: (action, payload) async => (await ref.read(kycRepositoryProvider).accountAction(action, payload)).getOrThrow(),
+    signOutHere: () async {
+      final result = await ref.read(authUseCaseProvider.notifier).signOut();
+      if (result.isError()) await Amplify.Auth.signOut();
+    },
+  ),
 );
 final deviceInventoryProvider = FutureProvider.autoDispose<DeviceInventory>((ref) async {
   if (ref.watch(guestModeProvider)) return const DeviceInventory([], null);

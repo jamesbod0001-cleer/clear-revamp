@@ -1,6 +1,5 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
-import 'package:cleer/domain/use_cases/payout_destination/payout_destination_use_case.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -18,12 +17,24 @@ final payoutAccountCheckProvider = Provider<Future<Map<String, dynamic>> Functio
   (ref) => (accountNumber, bankCode) => sendClientWriteForResult(Amplify.API, 'checkPayoutAccount', {'accountNumber': accountNumber, 'bankCode': bankCode}),
 );
 
+/// Saves a payout account through the server, which checks the bank's own name against the caller's verified name. An
+/// account someone else saved first comes to the caller when the bank says it is theirs and not the other person's.
+/// Returns the saved account.
+final payoutAccountAddProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account)>(
+  (ref) => (account) => sendClientWriteForResult(Amplify.API, 'addPayoutAccount', {
+    'accountNumber': account.accountNumber, 'bankCode': account.bankCode, 'bankName': account.bankName,
+  }),
+);
+
 /// Removes a saved payout account through the server, which refuses while a deal not yet paid out still pays to it.
-/// With [moveTo], those deals are first moved to that account. Returns `{removed, openDeals, amount}`.
-final payoutAccountRemoveProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account, PayoutDestination? moveTo)>(
-  (ref) => (account, moveTo) => sendClientWriteForResult(Amplify.API, 'removePayoutAccount', {
+/// With [moveTo], those deals are first moved to that account, which needs the PIN or password ([secret]) as a
+/// release does. Returns `{removed, openDeals, amount}`.
+final payoutAccountRemoveProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account, PayoutDestination? moveTo, String? secret)>(
+  (ref) => (account, moveTo, secret) => sendClientWriteForResult(Amplify.API, 'removePayoutAccount', {
     'accountNumber': account.accountNumber, 'bankCode': account.bankCode,
     if (moveTo != null) ...{'moveToAccountNumber': moveTo.accountNumber, 'moveToBankCode': moveTo.bankCode},
+    // The server checks the PIN when one is set, otherwise the password: the one box carries either.
+    if (secret != null) ...{'pin': secret, 'password': secret},
   }),
 );
 
@@ -57,8 +68,9 @@ class PayoutAccountInUse implements Exception {
   final double amount;
 }
 
-/// What "Remove account" sends: the account, and optionally where to move its open deals first.
-typedef RemovePayoutAccountParams = ({PayoutDestination account, PayoutDestination? moveTo});
+/// What "Remove account" sends: the account, and optionally where to move its open deals first, with the PIN or
+/// password that moving them needs.
+typedef RemovePayoutAccountParams = ({PayoutDestination account, PayoutDestination? moveTo, String? secret});
 
 @riverpod
 class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
@@ -201,29 +213,36 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
     final user = ref.read(userProfileProvider).value;
     if (user == null) throw DataFailure.notFound();
     _log.info("Creating payout destination");
-    final result = await ref
-        .read(payoutDestinationUseCaseProvider.notifier)
-        .createPayoutDestination(payoutDestination.copyWith(user: user));
-
-    return result.fold(
-      (payoutDestination) {
-        _log.info("Payout destination created: $payoutDestination");
-        // Saved on the server; show it now rather than wait for the live update.
-        ref.read(userPayoutDestinationsProvider.notifier).addLocal(payoutDestination);
-        return payoutDestination;
-      },
-      (failure) {
-        _log.error("Error creating payout destination: $failure");
-        throw failure;
-      },
+    final Map<String, dynamic> saved;
+    try {
+      saved = await ref.read(payoutAccountAddProvider)(payoutDestination);
+    } catch (e) {
+      _log.error("Error creating payout destination: $e");
+      // The server's own sentence (for one, an account already on another Cleer account) is what the sheet shows.
+      String? code, message;
+      try { code = (e as dynamic).code as String?; message = (e as dynamic).message as String?; } catch (_) {}
+      throw DataFailure.unknown(code: code, message: message ?? '$e');
+    }
+    final created = PayoutDestination(
+      accountNumber: '${saved['accountNumber'] ?? payoutDestination.accountNumber}',
+      bankCode: '${saved['bankCode'] ?? payoutDestination.bankCode}',
+      bankName: '${saved['bankName'] ?? payoutDestination.bankName}',
+      accountName: '${saved['accountName'] ?? payoutDestination.accountName}',
+      createdAt: DateTime.tryParse('${saved['createdAt']}'),
+      user: user,
     );
+    _log.info("Payout destination created: $created");
+    // Saved on the server; show it now rather than wait for the live update (an account taken back from someone
+    // else is an update, which the live list does not hear about).
+    ref.read(userPayoutDestinationsProvider.notifier).addLocal(created);
+    return created;
   }
 
   Future<PayoutDestination?> _deletePayoutDestination(
     RemovePayoutAccountParams params,
   ) async {
     _log.info("Removing payout destination");
-    final out = await ref.read(payoutAccountRemoveProvider)(params.account, params.moveTo);
+    final out = await ref.read(payoutAccountRemoveProvider)(params.account, params.moveTo, params.secret);
     if (out['removed'] != true) {
       throw PayoutAccountInUse((out['openDeals'] as num?)?.toInt() ?? 0, (out['amount'] as num?)?.toDouble() ?? 0);
     }

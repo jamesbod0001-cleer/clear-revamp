@@ -190,7 +190,8 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   }
   const agreementId = agreement.id;
   // Large payouts wait for an ops check (spec money safety). Skipped this run; retried next sweep once the case is resolved.
-  if (await payoutReviewGate(client, { entityType, entityId, agreementId, amount, userId: agreement.recipientId }) === 'WAIT') {
+  // The approval is for this account only: a payout moved to another account is checked again.
+  if (await payoutReviewGate(client, { entityType, entityId, agreementId, amount, userId: agreement.recipientId, account: destination }) === 'WAIT') {
     await tellSellerOnce(agreement, entityId, 'review', 'Payout being checked',
       'Large payouts get a quick safety check by the Cleer team before they are sent. Your money is safe. We will tell you as soon as it is on its way. You don\'t need to do anything.');
     return false;

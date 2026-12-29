@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AdminForgetDeviceCommand, AdminSetUserPasswordCommand, AdminUserGlobalSignOutCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { AdminForgetDeviceCommand, AdminSetUserPasswordCommand, AdminUserGlobalSignOutCommand, CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { fail } from './auth.utils';
@@ -36,8 +36,10 @@ import { devicesOf, labelOf, usernameOf, type Device } from './device-labels';
  *
  * The lock is one row beside the other security records (ACCOUNT_SECURITY_TABLE). It does not expire by itself.
  *
- * What this does not do: the bank itself is saved by the app straight to the database, so the question is one the
- * app asks before saving. An altered app could skip it; that bank then only meets the 24-hour wait, as today.
+ * The app asks first (bankChangeGuard) so it can show the lock or the ID check, but the answer is not the app's to
+ * act on: the server asks the same question again where a payout bank is actually added (enforceBankChange, in
+ * client-write addPayoutAccount), and refuses while the account is locked wherever a deal's payout account is moved.
+ * An app that skips the question meets the same refusal and, from a new phone, the same lock.
  */
 type Source = Record<string, string | undefined>;
 type Sender = { send: (command: any) => Promise<any> };
@@ -67,7 +69,11 @@ async function alertOwner(client: any, sub: string, user: any, lock: SecurityLoc
 /** The activity's target: the app opens the account lock screen from it. */
 export const LOCK_ALERT_TARGET = 'account-lock';
 
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+/** The account security table and the sign-in service. Tests put their own here. */
+export const lockServices: { store: Sender; cognito: () => Sender } = {
+  store: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+  cognito: () => new CognitoIdentityProviderClient({}),
+};
 const key = (sub: string) => ({ id: `LOCK#${sub}` });
 /** The ID check asked of a phone that can't be identified: tries today, and until when a pass allows a bank change. */
 const idCheckKey = (sub: string) => ({ id: `IDCHECK#${sub}` });
@@ -90,7 +96,7 @@ export function callerDeviceKey(event: any): string | null {
 }
 
 /** The lock on this account, or null. Always null while the feature is off. */
-export async function readLock(sub: string, store: Sender = db, source: Source = process.env): Promise<SecurityLock | null> {
+export async function readLock(sub: string, store: Sender = lockServices.store, source: Source = process.env): Promise<SecurityLock | null> {
   const table = source.ACCOUNT_SECURITY_TABLE;
   if (!takeoverLockEnabled(source) || !table || !sub) return null;
   const { Item } = await store.send(new GetCommand({ TableName: table, Key: key(sub), ConsistentRead: true }));
@@ -130,10 +136,10 @@ export function deviceStanding(devices: Device[], deviceKey: string | null, nowM
  * account with no older device is allowed: the 24-hour wait on a new bank still applies to it. A known device that is
  * new to the account is locked. A device that can't be identified, on an account that has an older one, is asked for
  * the account's ID and a selfie first (`needsIdCheck`); a pass in the last RULES.security.bankIdCheckPassMs allows
- * this one change.
+ * this one change. `consume: false` only asks: the pass is left for the change itself to use up (enforceBankChange).
  */
-export async function guardBankChange(client: any, sub: string, deviceKey: string | null, deps: Deps) {
-  const source = deps.source ?? process.env, store = deps.store ?? db, now = deps.now ?? Date.now();
+export async function guardBankChange(client: any, sub: string, deviceKey: string | null, deps: Deps & { consume?: boolean }) {
+  const source = deps.source ?? process.env, store = deps.store ?? lockServices.store, now = deps.now ?? Date.now();
   if (!takeoverLockEnabled(source) || !source.ACCOUNT_SECURITY_TABLE) return { allowed: true };
   const existing = await readLock(sub, store, source);
   if (existing) return { allowed: false, ...lockView(existing, deviceKey) };
@@ -144,6 +150,7 @@ export async function guardBankChange(client: any, sub: string, deviceKey: strin
   if (!standing.known) {
     const { Item } = await store.send(new GetCommand({ TableName: source.ACCOUNT_SECURITY_TABLE, Key: idCheckKey(sub), ConsistentRead: true }));
     const passedUntil = Number((Item as IdCheck | undefined)?.passedUntil);
+    if (passedUntil > now && deps.consume === false) return { allowed: true };
     if (passedUntil > now) {
       // One change per pass: the pass is used up here, and only once even if two requests race.
       try {
@@ -158,6 +165,18 @@ export async function guardBankChange(client: any, sub: string, deviceKey: strin
   }
   const name = standing.name ?? await labelOf(sub, deviceKey, { store, source });
   return { allowed: false, ...lockView(await placeLock(client, sub, deviceKey ?? UNIDENTIFIED_DEVICE, name, { ...deps, store, source, now }), deviceKey) };
+}
+
+/**
+ * The bank-change question asked by the server where a payout bank is added, so the answer holds whatever the app
+ * does: refused while locked, a new phone locks the account, and a phone that can't be identified needs the ID check
+ * (whose pass this uses up). Nothing is asked while the lock is switched off.
+ */
+export async function enforceBankChange(client: any, sub: string, deviceKey: string | null, deps: Partial<Deps> = {}) {
+  const answer: any = await guardBankChange(client, sub, deviceKey, { ...deps, cognito: deps.cognito ?? lockServices.cognito(), consume: true });
+  if (answer.allowed) return;
+  if (answer.needsIdCheck) fail('ID_CHECK_REQUIRED', 'Confirm it’s you with your ID and a selfie first, then try again.');
+  fail('ACCOUNT_LOCKED', 'Your account is locked for safety. Open Cleer and unlock it first.');
 }
 
 /** Locks the account against a bank change tried from `deviceKey`, holds payouts and tells the owner. The lock already
@@ -226,11 +245,11 @@ export async function signInAlert(client: any, sub: string, deviceKey: string | 
 /** What the app asks on opening: is this account locked, and is this the phone that set it off. */
 export async function lockStatus(sub: string, deviceKey: string | null, deps: Pick<Deps, 'store' | 'source'> = {}) {
   const source = deps.source ?? process.env;
-  return { enabled: takeoverLockEnabled(source), ...lockView(await readLock(sub, deps.store ?? db, source), deviceKey) };
+  return { enabled: takeoverLockEnabled(source), ...lockView(await readLock(sub, deps.store ?? lockServices.store, source), deviceKey) };
 }
 
 /** Refuses with a plain sentence while the account is locked. Used where money would move. */
-export async function refuseWhileLocked(sub: string, store: Sender = db, source: Source = process.env) {
+export async function refuseWhileLocked(sub: string, store: Sender = lockServices.store, source: Source = process.env) {
   if (await readLock(sub, store, source)) fail('ACCOUNT_LOCKED', 'Your account is locked for safety. Open Cleer and unlock it first.');
 }
 
@@ -253,7 +272,7 @@ async function requireEstablishedDevice(sub: string, deviceKey: string | null, l
 /** "It was me", on an established device: the password lifts the lock. */
 export async function confirmItWasMe(client: any, sub: string, deviceKey: string | null, input: { password?: unknown; totp?: unknown },
   deps: Deps & { checkPassword: (sub: string, input: { password?: unknown; totp?: unknown }) => Promise<unknown> }) {
-  const source = deps.source ?? process.env, store = deps.store ?? db;
+  const source = deps.source ?? process.env, store = deps.store ?? lockServices.store;
   const lock = await readLock(sub, store, source);
   if (!lock) return { ok: true, locked: false };
   await requireEstablishedDevice(sub, deviceKey, lock, deps);
@@ -270,7 +289,7 @@ const WEAK_PASSWORD = 'Choose a password of at least 8 characters with a capital
  */
 export async function secureAccount(client: any, sub: string, deviceKey: string | null, input: { password?: unknown; totp?: unknown; newPassword?: unknown },
   deps: Deps & { checkPassword: (sub: string, input: { password?: unknown; totp?: unknown }) => Promise<unknown> }) {
-  const source = deps.source ?? process.env, store = deps.store ?? db;
+  const source = deps.source ?? process.env, store = deps.store ?? lockServices.store;
   const lock = await readLock(sub, store, source);
   if (!lock) fail('NOT_LOCKED', 'Your account isn’t locked.');
   const next = input.newPassword;
@@ -307,7 +326,7 @@ type FaceInput = { nin: string; selfieKey: string; idType?: string | null };
 type FaceDeps = { pepper: string; previousPepper?: string; readSelfie: (key: string) => Promise<Buffer>; provider: () => Promise<IdentityProvider> | IdentityProvider; store?: Sender; source?: Source; now?: number };
 
 export async function proveByFace(client: any, sub: string, input: FaceInput, deps: FaceDeps) {
-  const source = deps.source ?? process.env, store = deps.store ?? db, now = deps.now ?? Date.now();
+  const source = deps.source ?? process.env, store = deps.store ?? lockServices.store, now = deps.now ?? Date.now();
   const lock = await readLock(sub, store, source);
   if (!lock) return { status: 'VERIFIED', reason: 'NOT_LOCKED', attemptsLeft: 0 };
   const result = await faceCheck(client, sub, input, deps, now, lock,
@@ -323,7 +342,7 @@ export async function proveByFace(client: any, sub: string, input: FaceInput, de
  * the day's tries without a pass locks the account, as a bank change from a new phone does, and tells the owner.
  */
 export async function proveForBankChange(client: any, sub: string, input: FaceInput, deps: FaceDeps & { alert?: Deps['alert'] }) {
-  const source = deps.source ?? process.env, store = deps.store ?? db, now = deps.now ?? Date.now();
+  const source = deps.source ?? process.env, store = deps.store ?? lockServices.store, now = deps.now ?? Date.now();
   if (!takeoverLockEnabled(source) || !source.ACCOUNT_SECURITY_TABLE) return { status: 'VERIFIED', reason: 'NOT_NEEDED', attemptsLeft: 0 };
   if (await readLock(sub, store, source)) fail('ACCOUNT_LOCKED', 'Your account is locked for safety. Open Cleer and unlock it first.');
   const { Item } = await store.send(new GetCommand({ TableName: source.ACCOUNT_SECURITY_TABLE, Key: idCheckKey(sub), ConsistentRead: true }));

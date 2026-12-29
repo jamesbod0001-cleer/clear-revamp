@@ -15,3 +15,8 @@ test('Cleer\'s code sender is attached on every deployment, so no code that prov
   assert.match(auth, /^\s*senders: \{ sms: \{ handler: cognitoCustomSms \} \},$/m);
   assert.doesNotMatch(auth, /\? \{ senders:/);
 });
+
+test('the code sender tells the allowance which code it is, so reset codes are counted apart (shared/otp-send-limits.ts)', () => {
+  const src = readFileSync(new URL('../functions/cognito-custom-sms/handler.ts', import.meta.url), 'utf8');
+  assert.match(src, /requireOtpAllowance\(phone, process\.env, undefined, event\.triggerSource\)/);
+});

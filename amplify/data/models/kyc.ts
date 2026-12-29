@@ -11,35 +11,45 @@ export const IdentityClaim = a.model({
   createdAt: a.datetime(),
 }).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
+/**
+ * The customer can read their own checks, but not how Cleer judged them: match scores, hashes, provider references,
+ * stored photos, the account flagged as a likely duplicate, and who reviewed it. Those fields are for staff only
+ * (SUPER_ADMIN, as with the other identity tables); functions and the admin tools read everything through IAM.
+ * Fields with their own rule must be optional, and required fields repeat every rule (Amplify needs both).
+ */
+type Allow = Parameters<Parameters<ReturnType<typeof a.string>['authorization']>[0]>[0];
+const staffOnly = (allow: Allow) => [allow.groups(['SUPER_ADMIN']).to(['read'])];
+const ownerOrStaff = (allow: Allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), ...staffOnly(allow)];
+
 export const IdentityVerification = a.model({
-  userId: a.id().required(),
+  userId: a.id().required().authorization(ownerOrStaff),
   idType: a.enum(['NIN', 'BVN']),
   ninLast4: a.string(),
-  ninHash: a.string(),          // HMAC-SHA256(nin, NIN_PEPPER) — dedupe across accounts, never the raw NIN
-  canonicalHash: a.string(),
+  ninHash: a.string().authorization(staffOnly),          // HMAC-SHA256(nin, NIN_PEPPER) — dedupe across accounts, never the raw NIN
+  canonicalHash: a.string().authorization(staffOnly),
   adultVerified: a.boolean(),
   legalFirstName: a.string(),
   legalLastName: a.string(),
-  provider: a.string(),
-  providerRef: a.string(),
+  provider: a.string().authorization(staffOnly),
+  providerRef: a.string().authorization(staffOnly),
   status: a.enum(['PENDING', 'VERIFIED', 'FAILED', 'MANUAL_REVIEW']),
-  nameMatchScore: a.float(),
-  livenessScore: a.float(),
-  livenessPassed: a.boolean(),
-  faceMatchScore: a.float(),
-  selfieKey: a.string(),
+  nameMatchScore: a.float().authorization(staffOnly),
+  livenessScore: a.float().authorization(staffOnly),
+  livenessPassed: a.boolean().authorization(staffOnly),
+  faceMatchScore: a.float().authorization(staffOnly),
+  selfieKey: a.string().authorization(staffOnly),
   failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | POSSIBLE_DUPLICATE | FACE_CHECK_UNAVAILABLE
   /** HMAC of the register's name and date of birth: the same person behind a NIN on one account and a BVN on another. */
-  personHash: a.string(),
-  personVariantHash: a.string(),
+  personHash: a.string().authorization(staffOnly),
+  personVariantHash: a.string().authorization(staffOnly),
   /** For a POSSIBLE_DUPLICATE review: the account already verified with the same name and date of birth. Staff only. */
-  possibleDuplicateOf: a.id(),
+  possibleDuplicateOf: a.id().authorization(staffOnly),
   /** A NIN "not found" that a plain register lookup confirmed, so the same number is not paid for again that day. */
-  registerChecked: a.boolean(),
+  registerChecked: a.boolean().authorization(staffOnly),
   /** The register's own photo (vault, kyc/), saved when the automatic selfie comparison failed, for a reviewer. */
-  registerPhotoKey: a.string(),
-  reviewedById: a.id(),
-  reviewNote: a.string(),
+  registerPhotoKey: a.string().authorization(staffOnly),
+  reviewedById: a.id().authorization(staffOnly),
+  reviewNote: a.string().authorization(staffOnly),
   participants: a.string().array(),
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
@@ -51,9 +61,9 @@ export const IdentityVerification = a.model({
 ]).disableOperations(['subscriptions']);
 
 export const BusinessVerification = a.model({
-  userId: a.id().required(),
+  userId: a.id().required().authorization(ownerOrStaff),
   type: a.enum(['BN', 'RC']),
-  number: a.string().required(),
+  number: a.string().required().authorization(ownerOrStaff),
   registeredName: a.string(),
   registryStatus: a.string(),
   role: a.string(),             // proprietor | partner | director | shareholder
@@ -61,7 +71,7 @@ export const BusinessVerification = a.model({
   /** Tax ID (TIN), optional: given by the business on the form, not checked with FIRS. */
   tin: a.string(),
   status: a.enum(['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED']),
-  reviewedById: a.id(),
+  reviewedById: a.id().authorization(staffOnly),
   reviewNote: a.string(),
   participants: a.string().array(),
   createdAt: a.datetime(),

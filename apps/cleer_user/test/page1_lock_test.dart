@@ -186,10 +186,22 @@ void main() {
       expect(lock.deviceName, 'Tecno Spark');
     });
 
-    test('when the server cannot be asked, adding a bank is not blocked by the question', () async {
+    test('when the server cannot be asked, the bank is not added on a guess', () async {
       final server = _Server(const {})..down = true;
       final c = _container(server, switchedOn: true);
-      expect(await c.read(securityLockActionsProvider).guardBankChange(), isNull);
+      await expectLater(c.read(securityLockActionsProvider).guardBankChange(), throwsA(isA<DataFailure>()));
+      expect(server.asked, ['bankChangeGuard']);
+    });
+
+    test('when the switch itself can’t be read, the server is still asked', () async {
+      final server = _Server({'bankChangeGuard': {'allowed': false, 'locked': true, 'thisDevice': true}});
+      final c = ProviderContainer(overrides: [
+        guestModeProvider.overrideWith(() => _Guest(false)),
+        paymentConfigurationProvider.overrideWith((ref) async => throw StateError('offline')),
+        kycRepositoryProvider.overrideWithValue(server),
+      ]);
+      addTearDown(c.dispose);
+      expect((await c.read(securityLockActionsProvider).guardBankChange())?.locked, isTrue);
       expect(server.asked, ['bankChangeGuard']);
     });
 
