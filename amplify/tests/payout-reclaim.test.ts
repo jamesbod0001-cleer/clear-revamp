@@ -8,7 +8,16 @@ import { FakeDb, installFlutterwave } from '../test-support/fake-backend';
 
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
-(CognitoIdentityProviderClient.prototype as any).send = async () => ({ Users: [] });
+// The sign-in service knows only Bola's password, which closing an account now asks for.
+const BOLA_PASSWORD = 'Bola-closes-2026';
+(CognitoIdentityProviderClient.prototype as any).send = async (command: any) => {
+  if (command.constructor.name === 'InitiateAuthCommand') {
+    if (command.input.AuthParameters.PASSWORD === BOLA_PASSWORD) return { AuthenticationResult: { AccessToken: 'token' } };
+    const e = new Error('Incorrect username or password.'); e.name = 'NotAuthorizedException'; throw e;
+  }
+  if (command.constructor.name === 'ListUsersCommand' && command.input.Filter === 'sub = "bola"') return { Users: [{ Username: 'bola-login' }] };
+  return { Users: [] };
+};
 const { handler: clientWrite } = await import('../functions/client-write/handler');
 const { handler: accountAction } = await import('../functions/account-action/handler');
 
@@ -16,7 +25,7 @@ const ADA_ACCOUNT = { accountNumber: '0123456789', bankCode: '044' };
 const write = async (action: string, input: any, sub = 'ada') =>
   JSON.parse(await clientWrite({ identity: { sub }, arguments: { action, input: JSON.stringify(input) } } as any) as string);
 const add = (sub = 'ada', account = ADA_ACCOUNT) => write('addPayoutAccount', { ...account, bankName: 'Access Bank' }, sub);
-const held = () => db.table('PayoutDestination').get(ADA_ACCOUNT.accountNumber + ADA_ACCOUNT.bankCode);
+const held = () => db.table('PayoutDestination').get(ADA_ACCOUNT.accountNumber + ADA_ACCOUNT.bankCode)!;
 
 beforeEach(() => {
   db.tables.clear();
@@ -91,7 +100,7 @@ test('a free account is saved for the caller in the bank’s name, and saving it
 
 test('closing an account releases its bank accounts, so their owner can add them elsewhere', async () => {
   db.seed('MainPayout', { id: 'bola', userId: 'bola', ...ADA_ACCOUNT });
-  const closed = JSON.parse(await accountAction({ identity: { sub: 'bola' }, arguments: { action: 'close', payload: {} } } as any, {} as any, () => undefined) as string);
+  const closed = JSON.parse(await accountAction({ identity: { sub: 'bola' }, arguments: { action: 'close', payload: { password: BOLA_PASSWORD } } } as any, {} as any, () => undefined) as string);
   assert.equal(closed.ok, true);
   assert.equal(db.table('User').get('bola')!.accountStatus, 'CLOSED');
   assert.equal(held(), undefined);
