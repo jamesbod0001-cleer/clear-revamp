@@ -144,7 +144,7 @@ export async function payWithSavedCard(client: any, sub: string, deviceKey: stri
   // The deal's card-attempt slots, shared with the hosted page: no second card payment while one could still take money.
   const agreementId = p.agreement.id as string;
   const open = () => useNew('PAYMENT_CONFIRMATION_PENDING', 'A card payment for this deal is already open. Check your deal before you pay again.');
-  const refused = (error: unknown): never => {
+  const slotRefused = (error: unknown): never => {
     const [code, message] = String((error as Error)?.message ?? '').split('|');
     if (code === 'ALREADY_PAID' || code === 'OTHER_PAYMENT_STARTED') useNew(code, message);
     return open();
@@ -154,7 +154,7 @@ export async function payWithSavedCard(client: any, sub: string, deviceKey: stri
     slot = await nextCardSlot(client, agreementId, { store: lockStore, table: lockTable, now });
     // No card payment alongside a bank transfer or USSD payment that could still pay (the same rule as the hosted page).
     await clearOtherMethods(client, agreementId, now);
-  } catch (error) { return refused(error); }
+  } catch (error) { return slotRefused(error); }
   if (!slot.free) return open();
   const key = hostedLockKey(agreementId, slot.attempt);
   const reference = (deps.newReference ?? (() => randomBytes(16).toString('hex')))();
