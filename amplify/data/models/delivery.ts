@@ -158,6 +158,23 @@ export const CourierQuote = a.customType({
 });
 
 /**
+ * Pay on delivery by QR (functions/shared/door-pay.ts): the buyer of an unpaid deal chose to pay at the door. Keyed by
+ * the deal id, kept off Agreement. Written only by delivery-action; read by delivery-action and public-lookup (the
+ * rider's page). The rider link's token is never stored, only its SHA-256. Nobody reads the row directly: the buyer
+ * and seller get what they need through deliveryAction doorPayStatus.
+ */
+export const DoorPay = a.model({
+  id: a.id().required(),              // the agreement id
+  status: a.enum(['ON', 'OFF']),
+  buyerId: a.id(),
+  sellerId: a.id(),
+  chosenAt: a.datetime(),
+  riderTokenHash: a.string(),
+  riderLinkAt: a.datetime(),
+  riderLinkExpiresAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
+/**
  * A notice the team posts for every customer while something outside Cleer is slow (bank transfers, payouts, SMS
  * codes, couriers). Shown in the app until it ends; it always ends by itself (functions/shared/service-notice.ts).
  * Only staff actions write it; customers read it through the app's own call, never directly.

@@ -17875,5 +17875,58 @@
   "savedCardsOverLimit": "For more than {limit}, pay with a new card.",
   "@savedCardsOverLimit": {"placeholders": {"limit": {"type": "String"}}},
   "savedCardsNote": "Cleer never sees your card number. Removing a card deletes it from Cleer.",
-  "savedCardsLoadFailed": "We couldn’t load your saved cards. Try again."
+  "savedCardsLoadFailed": "We couldn’t load your saved cards. Try again.",
+  "doorPayTitle": "Take payment at the door",
+  "doorPayCardBuyerTitle": "Pay at the door",
+  "doorPayCardBuyerBody": "Pay when it reaches you. The seller or their rider shows a Cleer code. You scan it and pay into Cleer's hold, the same as paying now. The seller is paid only after you confirm.",
+  "doorPayCardBuyerButton": "I'll pay at the door",
+  "doorPayCardBuyerChosen": "You'll pay at the door. When it arrives, scan the seller's Cleer code and pay. Your money goes into Cleer's hold, not to the seller.",
+  "doorPayCardBuyerUndo": "Pay before delivery instead",
+  "doorPayCardSellerTitle": "The buyer will pay at the door",
+  "doorPayCardSellerBody": "Show your Cleer code at the door. Hand it over only when your screen says paid.",
+  "doorPayScanHint": "Ask the buyer to scan this with their phone camera or the Cleer app, then pay.",
+  "doorPayWaiting": "Waiting for the buyer to pay…",
+  "doorPayPaid": "Paid and confirmed by the bank. You can hand it over.",
+  "doorPayPaidNext": "The money is held by Cleer. Give the buyer the item and carry on as usual: they check it, then the money comes to you.",
+  "doorPayWarning": "Don't hand over until this screen says paid. Ignore screenshots or transfer alerts.",
+  "doorPayClosed": "This deal is closed. Don't hand anything over.",
+  "doorPaySendToRider": "Send to rider",
+  "doorPayRiderShare": "Cleer pay code for {item}. Show this page to the buyer at the door. Hand it over only when the page says paid: {url}",
+  "@doorPayRiderShare": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "doorPayRiderLinkUntil": "The rider's link works until {time}. Sending a new one stops the old one.",
+  "@doorPayRiderLinkUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorPayOpenDeal": "Back to the deal",
+  "doorPayAmountFor": "{amount} for {item}",
+  "@doorPayAmountFor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "doorRiderTitle": "Cleer pay code",
+  "doorRiderExpired": "This link has expired. Ask the seller for a new one.",
+  "doorRiderNotFound": "This link isn't working. Ask the seller for a new one.",
+  "doorRiderClosed": "This deal is closed. Don't hand anything over. Call the seller.",
+  "doorRiderPaidTitle": "Paid",
+  "alreadyPaidTitle": "Already paid",
+  "alreadyPaidBody": "This deal is paid and the money is held by Cleer. Don't pay again."
 }

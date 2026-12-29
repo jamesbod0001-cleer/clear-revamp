@@ -11,7 +11,12 @@ void main() {
   test('a WhatsApp link opens pay or release only for the buyer at the right stage', () {
     expect(linkStep(deal(AgreementStatus.awaitingFunding), 'buyer', 'pay', null), 'pay');
     expect(linkStep(deal(AgreementStatus.awaitingFunding), 'seller', 'pay', null), isNull);
-    expect(linkStep(deal(AgreementStatus.inProgress), 'buyer', 'pay', null), isNull);
+    // Pay on delivery by QR: a pay link on a paid deal says "Already paid" instead of opening a payment.
+    expect(linkStep(deal(AgreementStatus.inProgress), 'buyer', 'pay', null), 'alreadyPaid');
+    expect(linkStep(deal(AgreementStatus.funded), 'buyer', 'pay', null), 'alreadyPaid');
+    expect(linkStep(deal(AgreementStatus.released), 'buyer', 'pay', null), 'alreadyPaid');
+    expect(linkStep(deal(AgreementStatus.inProgress), 'seller', 'pay', null), isNull);
+    expect(linkStep(deal(AgreementStatus.cancelled), 'buyer', 'pay', null), isNull);
     expect(linkStep(deal(AgreementStatus.readyForRelease), 'buyer', 'release', null), 'release');
     expect(linkStep(deal(AgreementStatus.readyForRelease), 'seller', 'release', null), isNull);
     expect(linkStep(deal(AgreementStatus.inProgress), 'buyer', 'release', null), isNull);

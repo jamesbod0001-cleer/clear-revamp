@@ -208,7 +208,9 @@ export const PRE_DEAL_ACTIONS = new Set(['prequote', 'selectQuote', 'setPickup',
 export const DISPUTE_ACTIONS = ['bookReturn'] as const;
 /** Deal chat's call button: buyer and seller only, with its own checks (shared/deal-call.ts). */
 export const CALL_ACTIONS = ['callCheck', 'callOther'] as const;
-export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS, ...CALL_ACTIONS]);
+/** Pay on delivery by QR (shared/door-pay.ts): before payment, buyer and seller only; door-pay.ts checks the rest. */
+export const DOOR_PAY_ACTIONS = ['doorPayStatus', 'doorPayChoose', 'doorPayRiderLink'] as const;
+export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS, ...CALL_ACTIONS, ...DOOR_PAY_ACTIONS]);
 
 const ROLE_SENTENCE: Record<Role, string> = { SELLER: 'Only the seller can do this.', BUYER: 'Only the buyer can do this.', STAFF: 'Only the shop owner can do this.' };
 const PAYABLE = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'];
