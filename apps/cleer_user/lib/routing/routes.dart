@@ -748,10 +748,12 @@ class DeliveryRoute extends GoRouteData with $DeliveryRoute {
 
 class DisputeRoute extends GoRouteData with $DisputeRoute {
   final String id;
-  const DisputeRoute({required this.id});
+  /// A reason to start the report with (?reason=identity_mismatch from the IMEI/VIN check). The person can change it.
+  final String? reason;
+  const DisputeRoute({required this.id, this.reason});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      DeferredScreen(load: dispute_page.loadLibrary, builder: () => dispute_page.DisputeScreen(agreementId: id));
+      DeferredScreen(load: dispute_page.loadLibrary, builder: () => dispute_page.DisputeScreen(agreementId: id, initialReason: reason));
 }
 
 class AgreementChatRoute extends GoRouteData with $AgreementChatRoute {

@@ -325,6 +325,9 @@ class AmplifyAgreementRepositoryImpl
           deliveryArea: extra['deliveryArea'] as String?,
           deliveryAddressGiven: extra['deliveryAddressGiven'] == true,
           goodsDestination: extra['goodsDestination'] as String?,
+          itemIdKind: extra['itemIdKind'] as String?,
+          itemIdValue: extra['itemIdValue'] as String?,
+          itemIdValue2: extra['itemIdValue2'] as String?,
         );
       },
       operationName: 'GetAgreementPreviewData',

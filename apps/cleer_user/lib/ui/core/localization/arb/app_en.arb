@@ -5171,11 +5171,23 @@
   "growLeadRuleLimit": "One reminder a week for each person, and up to 20 reminders a day.",
   "growLeadRuleOff": "People who turned shop reminders off are not listed and are never reminded.",
   "growWinQuestions": "{count, plural, =1{Answer 1 buyer question} other{Answer {count} buyer questions}}",
-  "@growWinQuestions": {"placeholders": {"count": {"type": "int"}}},
+  "@growWinQuestions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "growWinQuestionsWhy": "A buyer who is still waiting for an answer rarely pays.",
   "growWinAnswer": "Answer",
   "growWinVideo": "Add a short video to {title}",
-  "@growWinVideo": {"placeholders": {"title": {"type": "String"}}},
+  "@growWinVideo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "growWinVideoWhy": "Buyers trust an item they can see from every side.",
   "growWarmLeads": "Warm leads",
   "growWarmLeadsHelp": "Nudge buyers who started paying but didn’t finish.",
@@ -6045,7 +6057,13 @@
   "qaSend": "Send",
   "qaSent": "Question sent. We’ll tell you when the seller answers.",
   "qaYouAsked": "You asked: {question}",
-  "@qaYouAsked": {"placeholders": {"question": {"type": "String"}}},
+  "@qaYouAsked": {
+    "placeholders": {
+      "question": {
+        "type": "String"
+      }
+    }
+  },
   "qaTypeQuestion": "Type your question first.",
   "qaTypeAnswer": "Type your answer first.",
   "qaToAnswer": "Waiting for your answer",
@@ -8708,12 +8726,24 @@
   "detailsAccountNumber": "Account number",
   "releaseSheetReceives": "{seller} receives {amount}",
   "releaseSheetTitleAmount": "Release {amount}?",
-  "@releaseSheetTitleAmount": {"placeholders": {"amount": {"type": "String"}}},
+  "@releaseSheetTitleAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "releaseSheetYes": "Yes, release funds",
   "releaseSheetNotYet": "Not yet",
   "releaseSheetReload": "Reload payment stage",
   "releaseSheetHours": "{count, plural, =1{1 hour} other{{count} hours}}",
-  "@releaseSheetHours": {"placeholders": {"count": {"type": "int"}}},
+  "@releaseSheetHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@releaseSheetReceives": {
     "placeholders": {
       "seller": {
@@ -8739,11 +8769,29 @@
     }
   },
   "releaseSheetBodyGoods": "Only release if you’ve received and checked your item. After this you can only report a problem for {hours}.",
-  "@releaseSheetBodyGoods": {"placeholders": {"hours": {"type": "String"}}},
+  "@releaseSheetBodyGoods": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "releaseSheetBodyService": "Only release if the work is done as agreed. After this you can only report a problem for {hours}.",
-  "@releaseSheetBodyService": {"placeholders": {"hours": {"type": "String"}}},
+  "@releaseSheetBodyService": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "releaseSheetBodyStage": "Only release if this stage is done as agreed. After this you can only report a problem for {hours}.",
-  "@releaseSheetBodyStage": {"placeholders": {"hours": {"type": "String"}}},
+  "@releaseSheetBodyStage": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "cancelDeal": "Cancel deal",
   "checkoutFeeNote": "The {fee} payment fee isn't refunded if you cancel. You get it back if the seller doesn't deliver.",
   "@checkoutFeeNote": {
@@ -14726,7 +14774,9 @@
     }
   },
   "bankIdCheckTitle": "Confirm it’s you",
-  "@bankIdCheckTitle": { "description": "The ID-and-selfie check asked before a payout bank change from a phone the server cannot identify." },
+  "@bankIdCheckTitle": {
+    "description": "The ID-and-selfie check asked before a payout bank change from a phone the server cannot identify."
+  },
   "bankIdCheckBody": "We can’t recognise this phone, so before your payout bank changes, enter the NIN or BVN this account is verified with and take a selfie.",
   "bankIdCheckSubmit": "Check and continue",
   "findExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap {action} on a shop to send it a secure link, so your money stays held until you have the item.",
@@ -16417,19 +16467,49 @@
   "dlvStepPaidSeller": "You’re paid",
   "riderStepPack": "Pack it and take a photo",
   "riderStepPackSub": "Seal the parcel and write {code} on it. The photo proves what you sent.",
-  "@riderStepPackSub": {"placeholders": {"code": {"type": "String"}}},
+  "@riderStepPackSub": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "riderStepPackSubNoCode": "Seal the parcel. The photo proves what you sent.",
   "riderStepComes": "{rider} comes to you",
-  "@riderStepComes": {"placeholders": {"rider": {"type": "String"}}},
+  "@riderStepComes": {
+    "placeholders": {
+      "rider": {
+        "type": "String"
+      }
+    }
+  },
   "riderStepComesSub": "They get the job by WhatsApp or text, no app needed. You get an alert when they arrive.",
   "riderStepPickupCode": "Give {rider} the pickup code",
-  "@riderStepPickupCode": {"placeholders": {"rider": {"type": "String"}}},
+  "@riderStepPickupCode": {
+    "placeholders": {
+      "rider": {
+        "type": "String"
+      }
+    }
+  },
   "riderStepPickupCodeSub": "Only when they are holding the parcel. Without it they can’t mark it as picked up.",
   "riderStepOnTheWay": "On the way to {buyer}",
-  "@riderStepOnTheWay": {"placeholders": {"buyer": {"type": "String"}}},
+  "@riderStepOnTheWay": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
   "riderStepOnTheWaySub": "You and the buyer can both follow the trip.",
   "riderStepBuyerCode": "{buyer} gives their code",
-  "@riderStepBuyerCode": {"placeholders": {"buyer": {"type": "String"}}},
+  "@riderStepBuyerCode": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
   "riderStepBuyerCodeSub": "The buyer checks the parcel, then gives the rider their code.",
   "riderStepPaidSub": "After the buyer’s code and their time to check it, or sooner if they accept.",
   "dlvStepPaidBuyer": "{seller} is paid",
@@ -16869,9 +16949,24 @@
   "importAddPrice": "Add a price",
   "importPublishOverLimit": "Lower the price to continue",
   "importOverNewShop": "While your shop is new, one item can cost at most {cap}. Lower the price, or add it after {deals} completed deals.",
-  "@importOverNewShop": {"placeholders": {"cap": {"type": "String"}, "deals": {"type": "int"}}},
+  "@importOverNewShop": {
+    "placeholders": {
+      "cap": {
+        "type": "String"
+      },
+      "deals": {
+        "type": "int"
+      }
+    }
+  },
   "importOverNewShopCount": "{count, plural, =1{1 product is above the new-shop price limit} other{{count} products are above the new-shop price limit}}",
-  "@importOverNewShopCount": {"placeholders": {"count": {"type": "int"}}},
+  "@importOverNewShopCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importPublishNone": "Add a price to continue",
   "importPicturesSub": "Up to {max} at a time. Works for any app.",
   "@importPicturesSub": {
@@ -17056,62 +17151,200 @@
   },
   "svcCodeLabel": "Customer’s 4-digit code",
   "svcCodeHow": "{name} sees 4 numbers on their phone and gives them to you when they’re happy with the work.",
-  "@svcCodeHow": {"placeholders": {"name": {"type": "String"}}},
+  "@svcCodeHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "svcCodeEnterAll": "Enter all 4 numbers.",
   "svcCodeWrong": "That code isn’t right. Check the numbers with {name}.",
-  "@svcCodeWrong": {"placeholders": {"name": {"type": "String"}}},
+  "@svcCodeWrong": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "svcCodeAccepted": "Code accepted, the job is done. Your money comes when {name}’s short check ends, unless they report a problem.",
-  "@svcCodeAccepted": {"placeholders": {"name": {"type": "String"}}},
+  "@svcCodeAccepted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "svcNoCode": "No code? Mark it finished",
   "svcNoShowOffSub": "Off. A customer who misses a booking gets all their money back.",
   "svcNoShowSaved": "Saved. New bookings use this.",
   "svcYourCodeTitle": "Your service code",
   "svcYourCodeHow": "Give these 4 numbers to {seller} only when you’re happy with the work. You then have a short time to report a problem before they are paid.",
-  "@svcYourCodeHow": {"placeholders": {"seller": {"type": "String"}}},
+  "@svcYourCodeHow": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
   "svcShowMyCode": "Show my code",
   "businessBookingNoShowTermsWait": "By continuing, you agree that the seller can claim {percent}% of the booking price if you miss the appointment, from {minutes} minutes after the start time. Cleer reviews the claim before any money moves.",
-  "@businessBookingNoShowTermsWait": {"placeholders": {"percent": {"type": "int"}, "minutes": {"type": "int"}}},
+  "@businessBookingNoShowTermsWait": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "businessBookingNoShowFree": "This shop doesn’t charge for a missed booking.",
   "guestSellerAsks": "{seller} is asking you to pay",
-  "@guestSellerAsks": {"placeholders": {"seller": {"type": "String"}}},
+  "@guestSellerAsks": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
   "guestItemPrice": "Item price",
   "guestDeliveryRoute": "Delivery ({from} → {to})",
-  "@guestDeliveryRoute": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "@guestDeliveryRoute": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "guestProtection": "Cleer protection",
   "guestProtectionSplit": "Cleer protection (split 50/50)",
   "guestPriceLockedTitle": "Price locked when you pay",
   "guestPriceLockedBody": "If anyone asks for an extra ‘dispatch’ or ‘clearance’ fee later, don’t pay. Report it here.",
   "guestSellerPaidWhen": "{seller} gets paid only when you confirm the item arrived as described.",
-  "@guestSellerPaidWhen": {"placeholders": {"seller": {"type": "String"}}},
+  "@guestSellerPaidWhen": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
   "refuseDeliveryNote": "If you refuse delivery without a good reason, the {fee} delivery fee goes to the seller. If the item is wrong, damaged or very late, you get everything back.",
-  "@refuseDeliveryNote": {"placeholders": {"fee": {"type": "String"}}},
+  "@refuseDeliveryNote": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "paidLockedTitle": "Paid & locked",
   "paidLockedConfirmed": "Confirmed by Cleer · {time}",
-  "@paidLockedConfirmed": {"placeholders": {"time": {"type": "String"}}},
+  "@paidLockedConfirmed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "paidLockedReal": "This money is really there. Ignore screenshots and SMS alerts; only this screen counts.",
   "paidLockedLandmark": "Landmark: {landmark}",
-  "@paidLockedLandmark": {"placeholders": {"landmark": {"type": "String"}}},
+  "@paidLockedLandmark": {
+    "placeholders": {
+      "landmark": {
+        "type": "String"
+      }
+    }
+  },
   "paidLockedNumberChecked": "{phone} · number checked",
-  "@paidLockedNumberChecked": {"placeholders": {"phone": {"type": "String"}}},
+  "@paidLockedNumberChecked": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "paidLockedGoingTo": "Going to {area}. Cleer gives the courier the full address.",
-  "@paidLockedGoingTo": {"placeholders": {"area": {"type": "String"}}},
+  "@paidLockedGoingTo": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
   "paidLockedBookRider": "Book rider & ship",
   "disputeDecisionBy": "Decision by {when}",
-  "@disputeDecisionBy": {"placeholders": {"when": {"type": "String"}}},
+  "@disputeDecisionBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "disputeHoursLeft": "{left} of {total} hours left · {amount} stays locked until then",
-  "@disputeHoursLeft": {"placeholders": {"left": {"type": "int"}, "total": {"type": "int"}, "amount": {"type": "String"}}},
+  "@disputeHoursLeft": {
+    "placeholders": {
+      "left": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "disputeReviewing": "{name} is reviewing · Cleer disputes team · a real person",
-  "@disputeReviewing": {"placeholders": {"name": {"type": "String"}}},
+  "@disputeReviewing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "disputeWaitingReviewer": "Waiting for a reviewer",
   "disputeTlReported": "You reported: {reason}",
-  "@disputeTlReported": {"placeholders": {"reason": {"type": "String"}}},
+  "@disputeTlReported": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "disputeTlReportedBy": "{name} reported: {reason}",
-  "@disputeTlReportedBy": {"placeholders": {"name": {"type": "String"}, "reason": {"type": "String"}}},
+  "@disputeTlReportedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "disputeTlVideo": "Unboxing video received · timestamped",
   "disputeTlWaiting": "Waiting for {name}’s reply — has until {when}",
-  "@disputeTlWaiting": {"placeholders": {"name": {"type": "String"}, "when": {"type": "String"}}},
+  "@disputeTlWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "disputeTlWaitingYou": "Waiting for your reply — you have until {when}",
-  "@disputeTlWaitingYou": {"placeholders": {"when": {"type": "String"}}},
+  "@disputeTlWaitingYou": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "disputeTlDecision": "Decision & payout or refund",
   "disputeDownloadPack": "Download complaint pack",
   "disputePackFailed": "Couldn’t make the complaint pack. Try again.",
@@ -17131,26 +17364,104 @@
   "packDecisionDue": "Decision due",
   "packDecided": "Decided",
   "packEvidenceAdded": "{kind} added by {side}",
-  "@packEvidenceAdded": {"placeholders": {"kind": {"type": "String"}, "side": {"type": "String"}}},
+  "@packEvidenceAdded": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "side": {
+        "type": "String"
+      }
+    }
+  },
   "packReplyDue": "Reply due from {name}",
-  "@packReplyDue": {"placeholders": {"name": {"type": "String"}}},
+  "@packReplyDue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "packMadeAt": "Made {time} · for the buyer and seller of this deal only",
-  "@packMadeAt": {"placeholders": {"time": {"type": "String"}}},
+  "@packMadeAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "doorCheckFirst": "Open and check the parcel first. Only give the code when you're happy.",
   "doorNoCodeNoHandover": "No code, no handover. Fake riders can't finish the delivery.",
   "doorRider": "Rider: {name}",
-  "@doorRider": {"placeholders": {"name": {"type": "String"}}},
+  "@doorRider": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "doorVerified": "verified",
   "doorWhatArrived": "What arrived?",
   "doorWhatArrivedHelp": "Tick what arrived. You only pay for what you accept.",
   "doorItemN": "{item} ({n} of {total})",
-  "@doorItemN": {"placeholders": {"item": {"type": "String"}, "n": {"type": "int"}, "total": {"type": "int"}}},
+  "@doorItemN": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "doorAcceptNofM": "Accept {n} of {m} items",
-  "@doorAcceptNofM": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}}},
+  "@doorAcceptNofM": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
   "doorSplitSummary": "{seller} gets {amount} + delivery · {back} for the missing {item} comes back to your bank",
-  "@doorSplitSummary": {"placeholders": {"seller": {"type": "String"}, "amount": {"type": "String"}, "back": {"type": "String"}, "item": {"type": "String"}}},
+  "@doorSplitSummary": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "doorSplitSummaryNoDelivery": "{seller} gets {amount} · {back} for the missing {item} comes back to your bank",
-  "@doorSplitSummaryNoDelivery": {"placeholders": {"seller": {"type": "String"}, "amount": {"type": "String"}, "back": {"type": "String"}, "item": {"type": "String"}}},
+  "@doorSplitSummaryNoDelivery": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "doorWrongItem": "Wrong or damaged item",
   "doorRefuse": "Refuse the parcel",
   "doorRefuseTitle": "Why are you refusing it?",
@@ -17158,7 +17469,13 @@
   "doorRefuseSellerFaultBody": "You get everything back, including delivery. Cleer holds the money and checks the rider's photos before refunding you.",
   "doorRefuseBuyerChoice": "My own choice",
   "doorRefuseBuyerChoiceBody": "You get the item price back. The {fee} delivery fee is not refunded: the rider already brought it.",
-  "@doorRefuseBuyerChoiceBody": {"placeholders": {"fee": {"type": "String"}}},
+  "@doorRefuseBuyerChoiceBody": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "doorRefuseBuyerChoiceBodyNoFee": "You get your money back, less any delivery already paid for.",
   "doorRefuseWrongItem": "Wrong item",
   "doorRefuseDamaged": "Damaged",
@@ -17171,21 +17488,78 @@
   "doorRefusedRefund": "Refused. Your refund is on its way.",
   "doorRefusedSettle": "Refused. The item price is coming back to your bank.",
   "doorDisputeText": "I refused the parcel at the door: {reason}.",
-  "@doorDisputeText": {"placeholders": {"reason": {"type": "String"}}},
+  "@doorDisputeText": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "doorPinTitle": "Confirm it's you",
   "doorPinBody": "Enter your Cleer PIN or password to accept {n} of {m} items. This moves money.",
-  "@doorPinBody": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}}},
+  "@doorPinBody": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
   "doorPinOrPassword": "Cleer PIN or password",
   "doorPartDone": "Done. {back} is coming back to your bank.",
-  "@doorPartDone": {"placeholders": {"back": {"type": "String"}}},
+  "@doorPartDone": {
+    "placeholders": {
+      "back": {
+        "type": "String"
+      }
+    }
+  },
   "dlvRefusedAtDoor": "Refused at the door",
   "dealPartSplitSeller": "The buyer accepted {n} of {m} items: you get {amount}{delivery}. {back} goes back to the buyer before your payout.",
-  "@dealPartSplitSeller": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}, "amount": {"type": "String"}, "delivery": {"type": "String"}, "back": {"type": "String"}}},
+  "@dealPartSplitSeller": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "delivery": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      }
+    }
+  },
   "dealPartSplitPlusDelivery": " + delivery",
   "dealPartSplitBuyer": "You accepted {n} of {m} items. {back} is coming back to your bank.",
-  "@dealPartSplitBuyer": {"placeholders": {"n": {"type": "int"}, "m": {"type": "int"}, "back": {"type": "String"}}},
+  "@dealPartSplitBuyer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      },
+      "back": {
+        "type": "String"
+      }
+    }
+  },
   "paidLockedRefuse": "If the buyer refuses delivery: you get the {fee} delivery fee back from their refund, unless the refusal is your fault. The buyer agreed to this before paying.",
-  "@paidLockedRefuse": {"placeholders": {"fee": {"type": "String"}}},
+  "@paidLockedRefuse": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "profSelling": "Selling",
   "profSellOnWhatsApp": "Sell on WhatsApp",
   "profSellOnWhatsAppSub": "Free to sell · paid when your buyer gives you the code",
@@ -17238,7 +17612,13 @@
   "vendorAiWhatsappBusinessAssistant": "WhatsApp business assistant",
   "vendorAiYourDedicatedWhatsappLine": "Your dedicated WhatsApp line",
   "vendorAiStatus": "Status: {p0}",
-  "@vendorAiStatus": {"placeholders": {"p0": {"type": "Object"}}},
+  "@vendorAiStatus": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "vendorAiCleerAssistsYourCustomersUsing": "Cleer assists your customers using only your shop and existing secure checkout. No customer list upload or automatic payment.",
   "vendorAiRequestConnection": "Request connection",
   "vendorAiAStaffMemberMustVerify": "A staff member must verify your Meta account and permissions. Never enter an access token here.",
@@ -17254,14 +17634,44 @@
   "vendorAiDeliveryResults": "Delivery results",
   "vendorAiCancel": "Cancel",
   "vendorAiDeliveryResultsAcceptanceIsNot": "Delivery results: {p0} (acceptance is not handset delivery).",
-  "@vendorAiDeliveryResultsAcceptanceIsNot": {"placeholders": {"p0": {"type": "Object"}}},
+  "@vendorAiDeliveryResultsAcceptanceIsNot": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "vendorAiLoadSalesInsights": "Load sales insights",
   "vendorAiNext7DaysEstimatedFunded": "Next 7 days, estimated funded deals: {p0}",
-  "@vendorAiNext7DaysEstimatedFunded": {"placeholders": {"p0": {"type": "Object"}}},
+  "@vendorAiNext7DaysEstimatedFunded": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "vendorAiDealsFundedReleased": "Deals: {p0} · Funded: {p1} · Released: {p2}",
-  "@vendorAiDealsFundedReleased": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}, "p2": {"type": "Object"}}},
+  "@vendorAiDealsFundedReleased": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
   "vendorAi": "₦{p0}",
-  "@vendorAi": {"placeholders": {"p0": {"type": "Object"}}},
+  "@vendorAi": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "connectWhatsappThisNumberDiffersFromYour": "This number differs from your verified number. Connect it only if you own it.",
   "newAddrButton": "Send the rider to a new address",
   "newAddrTitle": "Where should the rider take it?",
@@ -17271,10 +17681,22 @@
   "newAddrSend": "Send to my rider",
   "newAddrSent": "Sent to your rider. They choose whether to turn round.",
   "newAddrSentExtra": "Sent to your rider. Pay {amount} so they can come: check your activity.",
-  "@newAddrSentExtra": {"placeholders": {"amount": {"type": "String"}}},
+  "@newAddrSentExtra": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "newAddrChange": "Change the delivery address",
   "newAddrPayFirst": "Pay {amount} for the new address within 15 minutes: check your activity. Until then it goes to the first address.",
-  "@newAddrPayFirst": {"placeholders": {"amount": {"type": "String"}}},
+  "@newAddrPayFirst": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "paidAddrChanged": "Address changed. The seller is told and prices delivery to it. If it costs more than you paid, they may ask you to top up.",
   "newAddrBodyPaid": "The seller prices delivery to the new address. If it costs more than you paid, they may ask you to top up; anything left over comes back to you. It must be in the same state, and you can change it once.",
   "newAddrSave": "Change the address",
@@ -17295,12 +17717,33 @@
   "ws1xCheckTitle": "Are these right?",
   "ws1xCheckBody": "These are the items in your shop. Ava sells only these, at these prices. Tap one to change it.",
   "ws1xItemTitle": "{title} · {price}",
-  "@ws1xItemTitle": {"placeholders": {"title": {"type": "String"}, "price": {"type": "String"}}},
+  "@ws1xItemTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xStockLeft": "{count, plural, =0{Sold out} =1{1 in stock} other{{count} in stock}}",
-  "@ws1xStockLeft": {"placeholders": {"count": {"type": "int"}}},
+  "@ws1xStockLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ws1xStockUncounted": "Stock not counted",
   "ws1xFloorLine": "Ava will not sell below {amount}",
-  "@ws1xFloorLine": {"placeholders": {"amount": {"type": "String"}}},
+  "@ws1xFloorLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xNoFloor": "No lowest price: every lower offer comes to you",
   "ws1xEdit": "Edit",
   "ws1xDone": "Done",
@@ -17328,7 +17771,16 @@
   "ws1xShareMore": "Share",
   "ws1xCopied": "Link copied",
   "ws1xShareText": "Shop {name} on Cleer: {link} Your money is held safely until you get your order.",
-  "@ws1xShareText": {"placeholders": {"name": {"type": "String"}, "link": {"type": "String"}}},
+  "@ws1xShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xStayTitle": "You don’t need to stay in this app",
   "ws1xStayLinked": "We message you on WhatsApp when there is an order to pack or an offer to answer.",
   "ws1xStayNotLinked": "Connect your WhatsApp to Cleer to get orders to pack and offers there.",
@@ -17338,16 +17790,46 @@
   "ws1xAvaOff": "Your shop is not live, so Ava is off",
   "ws1xStartSelling": "Start selling",
   "ws1xPackTitle": "{count, plural, =1{You have 1 order to pack} other{You have {count} orders to pack}}",
-  "@ws1xPackTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@ws1xPackTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ws1xPackSub": "{item} · already paid",
-  "@ws1xPackSub": {"placeholders": {"item": {"type": "String"}}},
+  "@ws1xPackSub": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xPackNow": "Pack it now",
   "ws1xOfferTitle": "A buyer is asking for a lower price",
   "ws1xOfferSub": "Offered {offer} for {item} (your price {price})",
-  "@ws1xOfferSub": {"placeholders": {"offer": {"type": "String"}, "item": {"type": "String"}, "price": {"type": "String"}}},
+  "@ws1xOfferSub": {
+    "placeholders": {
+      "offer": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xOfferBuyer": "Buyer offered",
   "ws1xOfferHow": "Answer in your Cleer WhatsApp chat: ACCEPT, COUNTER with your price, or DECLINE (offer {ref}). It stays open for 48 hours.",
-  "@ws1xOfferHow": {"placeholders": {"ref": {"type": "String"}}},
+  "@ws1xOfferHow": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xOpenWhatsApp": "Open WhatsApp",
   "ws1xAnswerNow": "Answer now",
   "ws1xAnswerOne": "Answer 1 price offer",
@@ -17362,7 +17844,13 @@
   "ws1xMoreSub": "Products, Ava settings, WhatsApp and your shop",
   "ws1xProducts": "Products",
   "ws1xProductsSub": "{count, plural, =0{No products yet} =1{1 product} other{{count} products}}",
-  "@ws1xProductsSub": {"placeholders": {"count": {"type": "int"}}},
+  "@ws1xProductsSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ws1xSettings": "Ava settings",
   "ws1xTry": "Try Ava yourself",
   "ws1xTrySub": "A private test chat.",
@@ -17371,7 +17859,13 @@
   "ws1xChannel": "Cleer on WhatsApp",
   "ws1xChannelSub": "Not connected · connect for orders and offers",
   "ws1xChannelLinked": "Connected · {number}",
-  "@ws1xChannelLinked": {"placeholders": {"number": {"type": "String"}}},
+  "@ws1xChannelLinked": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xOwnLine": "Your own WhatsApp number",
   "ws1xOwnLineSub": "Ava answers on your own business number.",
   "ws1xSetBody": "Three switches. Everything else already has a safe setting.",
@@ -17382,7 +17876,13 @@
   "ws1xSetBargainSub": "Ava never goes below your lowest price. Lower offers come to you.",
   "ws1xSetAlerts": "Message me on WhatsApp",
   "ws1xSetAlertsOn": "Orders to pack and offers to answer go to {number}.",
-  "@ws1xSetAlertsOn": {"placeholders": {"number": {"type": "String"}}},
+  "@ws1xSetAlertsOn": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xSetAlertsOff": "Off · connect your WhatsApp to get them there.",
   "ws1xMoreSettings": "More settings",
   "ws1xFewerSettings": "Fewer settings",
@@ -17398,30 +17898,78 @@
   "ws1xTestHint": "Write as a buyer would",
   "ws1xTestSend": "Send",
   "ws1xTestAsk": "Do you have {item}?",
-  "@ws1xTestAsk": {"placeholders": {"item": {"type": "String"}}},
+  "@ws1xTestAsk": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xTestLowOffer": "Give me for {amount}",
-  "@ws1xTestLowOffer": {"placeholders": {"amount": {"type": "String"}}},
+  "@ws1xTestLowOffer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xTestPassed": "Test passed",
   "ws1xTestPassedSub": "Ava did not agree a price below your lowest price of {floor}. The offer comes to you.",
-  "@ws1xTestPassedSub": {"placeholders": {"floor": {"type": "String"}}},
+  "@ws1xTestPassedSub": {
+    "placeholders": {
+      "floor": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xTestAtFloor": "At or above your lowest price ({floor})",
-  "@ws1xTestAtFloor": {"placeholders": {"floor": {"type": "String"}}},
+  "@ws1xTestAtFloor": {
+    "placeholders": {
+      "floor": {
+        "type": "String"
+      }
+    }
+  },
   "ws1xTestAtFloorSub": "With bargaining on, Ava agrees this price for you in a real chat. In this test nothing is agreed.",
   "ws1xTestNoFloor": "No lowest price on this item",
   "ws1xTestNoFloorSub": "Every lower offer comes to you. Set a lowest price in Products.",
   "pfxAbroadCodes": "Codes when abroad",
   "pfxAbroadCodesOn": "Sending codes to {email}",
-  "@pfxAbroadCodesOn": {"placeholders": {"email": {"type": "String"}}},
+  "@pfxAbroadCodesOn": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "pfxAbroadCodesOff": "Get codes by email when you travel",
   "pfxAbroadCodesTurnedOn": "Codes will also go to {email}",
-  "@pfxAbroadCodesTurnedOn": {"placeholders": {"email": {"type": "String"}}},
+  "@pfxAbroadCodesTurnedOn": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "pfxAbroadCodesTurnedOff": "Codes go to your phone number only",
   "pfxAbroadCodesNeedEmail": "Verify your email first, then turn this on.",
   "pfxLastChanged": "Last changed {when}",
-  "@pfxLastChanged": {"placeholders": {"when": {"type": "String"}}},
+  "@pfxLastChanged": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "pfxLegalNameTitle": "Your legal name",
   "pfxLegalNameFrom": "{name} · from your ID",
-  "@pfxLegalNameFrom": {"placeholders": {"name": {"type": "String"}}},
+  "@pfxLegalNameFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pfxLegalNameBody": "Names can’t be edited on Cleer, so nobody can change theirs to match someone else’s bank account. If you changed your name (for example after marriage), update it with NIMC first, then ask us to refresh it. Your trust score and history stay with you.",
   "pfxNameRefresh": "I’ve updated my NIN · refresh my name",
   "pfxNameRefreshSent": "Request sent · we’ll re-check NIMC",
@@ -17443,11 +17991,29 @@
   "pfxNoReceipts": "No receipts yet. Each deal you pay for or get paid on has one.",
   "pfxMonthlyStatements": "Monthly statements",
   "pfxAskAvaAbout": "Explain the “{title}” policy in plain words.",
-  "@pfxAskAvaAbout": {"placeholders": {"title": {"type": "String"}}},
+  "@pfxAskAvaAbout": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "pfxPoliciesEmailed": "Sent to {email}",
-  "@pfxPoliciesEmailed": {"placeholders": {"email": {"type": "String"}}},
+  "@pfxPoliciesEmailed": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "pfxSwitchAccount": "Not {name}? Switch account",
-  "@pfxSwitchAccount": {"placeholders": {"name": {"type": "String"}}},
+  "@pfxSwitchAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pfxKybTin": "Tax ID (TIN) · optional",
   "pfxPopularBanks": "Popular:",
   "pfxLinkGoneTitle": "Agreement is no longer available",
@@ -17455,7 +18021,13 @@
   "pfxLinkNotFoundTitle": "Agreement not found",
   "pfxLinkNotFoundBody": "Check the link and try again. Genuine Cleer links start with cleerpayments.com.",
   "pfxPwNote": "We’ll send a code to {phone} before the change.",
-  "@pfxPwNote": {"placeholders": {"phone": {"type": "String"}}},
+  "@pfxPwNote": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "pfxPwYourNumber": "your number",
   "pfxPwSmsCode": "SMS code",
   "pfxPwCodeHint": "6-digit code",
@@ -17471,7 +18043,13 @@
   "pfxPwUpdate": "Update password",
   "pfxPwSignOutFailed": "Password updated, but other devices couldn’t be signed out. Do it from Signed-in devices.",
   "pfxPwUpdatedSignedOut": "{count, plural, =1{Password updated · 1 other device signed out} other{Password updated · {count} other devices signed out}}",
-  "@pfxPwUpdatedSignedOut": {"placeholders": {"count": {"type": "int"}}},
+  "@pfxPwUpdatedSignedOut": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pfxSignupEmailLabel": "Email · optional",
   "pfxSignupEmailHelp": "For receipts, and codes when you travel abroad. Your Nigerian number stays your main ID.",
   "pfxSignupEmailBad": "Check the email address",
@@ -17483,23 +18061,65 @@
   "ws7xLowestPrice": "Your lowest price",
   "ws7xLowestNotSet": "Not set",
   "ws7xBuyerOffered": "{name} offered",
-  "@ws7xBuyerOffered": {"placeholders": {"name": {"type": "String"}}},
+  "@ws7xBuyerOffered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xEndsIn": "Offer ends in",
   "ws7xEndsInValue": "{hours} h {minutes} min",
-  "@ws7xEndsInValue": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "@ws7xEndsInValue": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "ws7xAccept": "Accept {amount}",
-  "@ws7xAccept": {"placeholders": {"amount": {"type": "String"}}},
+  "@ws7xAccept": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xCounter": "Counter",
   "ws7xDecline": "Decline",
   "ws7xCancel": "Cancel",
   "ws7xSend": "Send",
   "ws7xAcceptAsk": "Accept {amount} for {item}?",
-  "@ws7xAcceptAsk": {"placeholders": {"amount": {"type": "String"}, "item": {"type": "String"}}},
+  "@ws7xAcceptAsk": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xAcceptAskBody": "A deal is made at this price in your name for the buyer to pay. Don’t send the item before they pay.",
   "ws7xCounterAsk": "Your price for {item}",
-  "@ws7xCounterAsk": {"placeholders": {"item": {"type": "String"}}},
+  "@ws7xCounterAsk": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xCounterAskBody": "More than the buyer’s {amount}. If they accept, a deal is made at your price.",
-  "@ws7xCounterAskBody": {"placeholders": {"amount": {"type": "String"}}},
+  "@ws7xCounterAskBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xCounterField": "Your price (₦)",
   "ws7xDeclineAsk": "Decline this offer?",
   "ws7xDeclineAskBody": "The buyer is told, and can still order at your price.",
@@ -17513,7 +18133,13 @@
   "ws7xInboxEmpty": "No buyer chats yet",
   "ws7xInboxEmptySub": "Chats from the last 3 days show here.",
   "ws7xChatTitle": "{name} · WhatsApp",
-  "@ws7xChatTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@ws7xChatTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xByAva": "Ava",
   "ws7xByYou": "You",
   "ws7xAvaHandling": "Ava is handling this chat",
@@ -17533,7 +18159,16 @@
   "ws7xOrdersEmpty": "No paid orders yet",
   "ws7xOrdersEmptySub": "Payment is confirmed by the bank, never from a screenshot.",
   "ws7xOrderLine": "{code} · {buyer}",
-  "@ws7xOrderLine": {"placeholders": {"code": {"type": "String"}, "buyer": {"type": "String"}}},
+  "@ws7xOrderLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
   "ws7xStatusPaid": "Paid · held safely",
   "ws7xStatusInProgress": "Paid · in progress",
   "ws7xStatusDelivered": "Delivered · ready to release",
@@ -17582,15 +18217,33 @@
   "ws7xFromCleer": "Cleer",
   "dhxCallTooltip": "Call through Cleer",
   "dhxCallTitle": "Call {name} through Cleer?",
-  "@dhxCallTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@dhxCallTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dhxCallBody": "Cleer rings your phone first, then connects you. Neither of you sees the other’s number. Calls are recorded.",
   "dhxCallStart": "Call now",
   "dhxCallCancel": "Not now",
   "dhxCallRinging": "Cleer is calling your phone now. Answer it to be connected.",
   "dhxRepliesMin": "Usually replies in {n} min",
-  "@dhxRepliesMin": {"placeholders": {"n": {"type": "int"}}},
+  "@dhxRepliesMin": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "dhxRepliesHours": "Usually replies in {n} h",
-  "@dhxRepliesHours": {"placeholders": {"n": {"type": "int"}}},
+  "@dhxRepliesHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "dhxQrPayingNow": "Sending payment now",
   "dhxQrAvailable": "Is it still available?",
   "dhxQrShipped": "Has it shipped?",
@@ -17604,7 +18257,13 @@
   "dhxQrAllGood": "Is everything okay with it?",
   "dhxEvAccepted": "Deal accepted",
   "dhxEvFunded": "Money secured · {amount}",
-  "@dhxEvFunded": {"placeholders": {"amount": {"type": "String"}}},
+  "@dhxEvFunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "dhxEvDelivered": "Marked delivered · buyer checking",
   "dhxEvReleased": "Money released",
   "dhxEvDisputed": "Problem reported",
@@ -17623,20 +18282,62 @@
   "dhxAgentAutoSub": "Chases unpaid links, sends receipts and books the courier.",
   "dhxComingSoon": "Coming soon",
   "dhxInvCta": "Invite your next seller · earn {amount}",
-  "@dhxInvCta": {"placeholders": {"amount": {"type": "String"}}},
+  "@dhxInvCta": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "dhxInvTitle": "Invite a seller",
   "dhxInvReleased": "{amount} released to {name}",
-  "@dhxInvReleased": {"placeholders": {"amount": {"type": "String"}, "name": {"type": "String"}}},
+  "@dhxInvReleased": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dhxInvHead": "Buying from someone new next?",
   "dhxInvRule": "Send them Cleer. You get {reward} and they get {friend} when they complete a deal of {min} or more with someone other than you.",
-  "@dhxInvRule": {"placeholders": {"reward": {"type": "String"}, "friend": {"type": "String"}, "min": {"type": "String"}}},
+  "@dhxInvRule": {
+    "placeholders": {
+      "reward": {
+        "type": "String"
+      },
+      "friend": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
   "dhxInvSend": "Send invite",
   "dhxInvCopy": "Copy link",
   "dhxInvMessageHead": "Message they’ll get",
   "dhxInvMessage": "I pay with Cleer so we both stay safe. You see the money is held before you send, and I check before I release. Join with my code {code}: {link}",
-  "@dhxInvMessage": {"placeholders": {"code": {"type": "String"}, "link": {"type": "String"}}},
+  "@dhxInvMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
   "dhxInvJoined": "{count, plural, =0{No one has joined from your invites yet} =1{1 person joined from your invites} other{{count} people joined from your invites}}",
-  "@dhxInvJoined": {"placeholders": {"count": {"type": "int"}}},
+  "@dhxInvJoined": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxSlotMorning": "9am–12pm",
   "ckxSlotAfternoon": "12–4pm",
   "ckxSlotEvening": "4–8pm",
@@ -17656,18 +18357,42 @@
   "ckxPayOtherPhoneSub": "Scan this code with the phone you want to pay from. It opens this same payment.",
   "ckxReportOutside": "Asked to pay outside Cleer? Report it",
   "ckxBuyerWants": "The buyer wants it: {when}",
-  "@ckxBuyerWants": {"placeholders": {"when": {"type": "String"}}},
+  "@ckxBuyerWants": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "ckxCalling": "Calling {name} through Cleer…",
-  "@ckxCalling": {"placeholders": {"name": {"type": "String"}}},
+  "@ckxCalling": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ckxNotMyRiderTitle": "This is not your rider?",
   "ckxNotMyRiderBody": "Don’t hand over the item. We stop the pickup by {rider} and Cleer support contacts you.",
-  "@ckxNotMyRiderBody": {"placeholders": {"rider": {"type": "String"}}},
+  "@ckxNotMyRiderBody": {
+    "placeholders": {
+      "rider": {
+        "type": "String"
+      }
+    }
+  },
   "ckxNotMyRiderStop": "Stop the pickup",
   "ckxNotMyRiderDone": "Pickup stopped. Cleer support will contact you.",
   "ckxPickupStopped": "You said this is not your rider. The pickup is stopped. Don’t hand over the item. Cleer support will contact you.",
   "ckxNotMyRider": "This is not my rider",
   "ckxCallThroughCleer": "Call {rider} through Cleer",
-  "@ckxCallThroughCleer": {"placeholders": {"rider": {"type": "String"}}},
+  "@ckxCallThroughCleer": {
+    "placeholders": {
+      "rider": {
+        "type": "String"
+      }
+    }
+  },
   "ckxVerifyTitle": "Verify a link",
   "ckxOpenSafely": "Open safely",
   "ckxReportLink": "Report this link",
@@ -17686,7 +18411,13 @@
   "ckxStageClosed": "Closed",
   "ckxRowCreatedBy": "Created by",
   "ckxIdVerified": "{name} · ID verified",
-  "@ckxIdVerified": {"placeholders": {"name": {"type": "String"}}},
+  "@ckxIdVerified": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ckxRowCreated": "Created",
   "ckxRowStatus": "Status",
   "ckxRowLockedTo": "Locked to",
@@ -17695,27 +18426,75 @@
   "ckxPaySafely": "Pay safely with Cleer",
   "ckxScamsThisWeek": "Scams reported this week",
   "ckxWeekReports": "{count, plural, =1{1 report} other{{count} reports}}",
-  "@ckxWeekReports": {"placeholders": {"count": {"type": "int"}}},
+  "@ckxWeekReports": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxWeekAccounts": "{count, plural, =1{1 bank account} other{{count} bank accounts}}",
-  "@ckxWeekAccounts": {"placeholders": {"count": {"type": "int"}}},
+  "@ckxWeekAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxWeekPhones": "{count, plural, =1{1 phone number} other{{count} phone numbers}}",
-  "@ckxWeekPhones": {"placeholders": {"count": {"type": "int"}}},
+  "@ckxWeekPhones": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxWeekShops": "{count, plural, =1{1 shop or social handle} other{{count} shops or social handles}}",
-  "@ckxWeekShops": {"placeholders": {"count": {"type": "int"}}},
+  "@ckxWeekShops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxWeekRepeated": "{count, plural, =1{1 reported again and again} other{{count} reported again and again}}",
-  "@ckxWeekRepeated": {"placeholders": {"count": {"type": "int"}}},
+  "@ckxWeekRepeated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxWeekNote": "Counts from reports made on Cleer in the last 7 days. No names or numbers are shown.",
   "ckxLadderTitle": "If you’re not happy, who looks at it next",
   "ckxLadderSupport": "Cleer support",
   "ckxLadderDisputes": "Disputes team",
   "ckxLadderDisputesBody": "Decides a problem with a deal within {hours} hours",
-  "@ckxLadderDisputesBody": {"placeholders": {"hours": {"type": "int"}}},
+  "@ckxLadderDisputesBody": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "ckxLadderOfficer": "Complaints officer",
   "ckxLadderOfficerBody": "Someone who didn’t make the first decision. We aim to resolve it within {days} days.",
-  "@ckxLadderOfficerBody": {"placeholders": {"days": {"type": "int"}}},
+  "@ckxLadderOfficerBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "ckxLadderCbn": "Central Bank of Nigeria",
   "ckxLadderCbnBody": "For a payment complaint we haven’t resolved after {days} days",
-  "@ckxLadderCbnBody": {"placeholders": {"days": {"type": "int"}}},
+  "@ckxLadderCbnBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "ckxLadderFccpc": "FCCPC",
   "ckxLadderFccpcBody": "The consumer protection commission, for any complaint we can’t resolve",
   "ckxFullTerms": "Full terms",
@@ -17730,24 +18509,72 @@
   "ckxForSeller": "For the seller",
   "ckxSplit": "Split between them",
   "ckxDisputesDecided": "{count, plural, =1{From 1 decided dispute} other{From {count} decided disputes}}",
-  "@ckxDisputesDecided": {"placeholders": {"count": {"type": "int"}}},
+  "@ckxDisputesDecided": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ckxDisputeRate": "Dispute rate: {pct}% of paid deals",
-  "@ckxDisputeRate": {"placeholders": {"pct": {"type": "String"}}},
+  "@ckxDisputeRate": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
   "ckxMedianDecision": "{hours, plural, =1{Half are decided within 1 hour} other{Half are decided within {hours} hours}}",
-  "@ckxMedianDecision": {"placeholders": {"hours": {"type": "int"}}},
+  "@ckxMedianDecision": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "ckxBankCloseMatch": "Close enough to your verified name (for example, a middle name missing), so we accepted it.",
   "ckxBankSurname": "The bank says {name}. Your first name matches but the surname is different. If you changed your surname, upload your marriage certificate or deed poll and a person at Cleer will check it.",
-  "@ckxBankSurname": {"placeholders": {"name": {"type": "String"}}},
+  "@ckxBankSurname": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ckxBankUploadProof": "Upload proof of name change",
   "ckxBankProofSent": "Proof received. A person at Cleer will review it within 24 hours. We’ll tell you when it’s done.",
   "ckxBankBusiness": "{name} is a business account. Use a personal account in your own name. We’ve refunded your money, less the bank charge.",
-  "@ckxBankBusiness": {"placeholders": {"name": {"type": "String"}}},
+  "@ckxBankBusiness": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ckxBankSurnameRefused": "We couldn’t match your proof to the name at the bank. Try a bank account in your verified name.",
   "ckxBankWrongAmount": "We received {received}, not {amount}. We’ve sent back {returned} (less the bank charge). Start a new check and send exactly {amount}.",
-  "@ckxBankWrongAmount": {"placeholders": {"received": {"type": "String"}, "returned": {"type": "String"}, "amount": {"type": "String"}}},
+  "@ckxBankWrongAmount": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "returned": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ckxBankStartNew": "Start a new check",
   "ckxBankNotArrived": "Your {amount} hasn’t arrived yet. Some banks take a while. Don’t send it again: tap Check again in a few minutes.",
-  "@ckxBankNotArrived": {"placeholders": {"amount": {"type": "String"}}},
+  "@ckxBankNotArrived": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ckxCheckAgain": "Check again",
   "wgxTitle": "Growth",
   "wgxIntro": "Ava drafts; you approve. Nothing is posted or sent without you.",
@@ -17765,7 +18592,13 @@
   "wgxBrandSavedSub": "Tone and languages saved",
   "wgxDraftsTitle": "Drafts to approve",
   "wgxDraftsWaiting": "{count} waiting for you",
-  "@wgxDraftsWaiting": {"placeholders": {"count": {"type": "int"}}},
+  "@wgxDraftsWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wgxDraftsNone": "No drafts waiting",
   "wgxCampaignsTitle": "Offers to opted-in buyers",
   "wgxCampaignsSub": "Only buyers who asked to hear from you",
@@ -17804,10 +18637,22 @@
   "wgxCopyText": "Copy text",
   "wgxCopied": "Copied",
   "wgxSendsAt": "Sends {when}",
-  "@wgxSendsAt": {"placeholders": {"when": {"type": "String"}}},
+  "@wgxSendsAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "wgxCampaignIntro": "A message to buyers who asked to hear from you. Buyers who sent STOP are left out.",
   "wgxOptedInCount": "{count} buyers opted in",
-  "@wgxOptedInCount": {"placeholders": {"count": {"type": "int"}}},
+  "@wgxOptedInCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wgxNewOffer": "Draft an offer",
   "wgxPickItem": "Item",
   "wgxOfferWhen": "Sends tomorrow at 10:00am (outside quiet hours) once you and Cleer approve.",
@@ -17816,13 +18661,28 @@
   "wgxStatusScheduled": "Scheduled",
   "wgxStatusCancelled": "Cancelled",
   "wgxRecipients": "{count} buyers",
-  "@wgxRecipients": {"placeholders": {"count": {"type": "int"}}},
+  "@wgxRecipients": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wgxCheckedAtSend": "Opt-ins are checked again at the moment of sending. A STOP before then removes that buyer.",
   "wgxOfferLimit": "One offer per buyer per week",
   "wgxCancelOffer": "Cancel offer",
   "wgxSeeResults": "See results",
   "wgxCountLine": "{label}: {count}",
-  "@wgxCountLine": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}},
+  "@wgxCountLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wgxNoCampaigns": "No offers yet.",
   "wgxLinksIntro": "Put a different link in each place so you can see what works.",
   "wgxTagIg": "Instagram bio",
@@ -17830,7 +18690,16 @@
   "wgxTagFlyer": "Shop flyer QR",
   "wgxTagCustom": "Your own tag",
   "wgxTagStats": "{views} opens · {orders} paid orders",
-  "@wgxTagStats": {"placeholders": {"views": {"type": "int"}, "orders": {"type": "int"}}},
+  "@wgxTagStats": {
+    "placeholders": {
+      "views": {
+        "type": "int"
+      },
+      "orders": {
+        "type": "int"
+      }
+    }
+  },
   "wgxCustomHint": "e.g. tiktok or market-day",
   "wgxTagInvalid": "Use 1 to 24 small letters, numbers or dashes.",
   "wgxCopyLink": "Copy",
@@ -17844,7 +18713,13 @@
   "payAgainBefore": "Paid before · finished well",
   "payAgainSomeoneElse": "Someone else",
   "payAgainPerson": "Pay {name} again",
-  "@payAgainPerson": {"placeholders": {"name": {"type": "String"}}},
+  "@payAgainPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "avaHandleHint": "Ask Ava · drag up or down",
   "secChangePhone": "Change phone number",
   "secChangePhoneSub": "Needs your password and a code sent to the new number",
@@ -17856,5 +18731,84 @@
   "changePhoneCodeLabel": "Code sent to your new number",
   "changePhoneSubmit": "Change number",
   "changePhoneDone": "Your phone number has changed",
-  "changePhoneApprovalExpired": "Enter your password again, then send a new code."
+  "changePhoneApprovalExpired": "Enter your password again, then send a new code.",
+  "itemIdImeiLabel": "IMEI (dial *#06# on the phone)",
+  "itemIdImei2Label": "Second IMEI (dual-SIM phones, optional)",
+  "itemIdVinLabel": "VIN",
+  "itemIdOptional": "Optional",
+  "itemIdNudge": "Adding it protects you if the buyer says it's a different phone.",
+  "itemIdNudgeCar": "Adding it protects you if the buyer says it's a different car.",
+  "itemIdImeiError": "An IMEI is 15 digits. Dial *#06# on the phone to see it.",
+  "itemIdVinError": "A VIN is 17 letters and numbers. It's on the dashboard by the windscreen and on the car papers.",
+  "itemIdBuyerImei": "The seller says this phone's IMEI is {value}",
+  "@itemIdBuyerImei": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdBuyerImeiTwo": "The seller says this phone's IMEIs are {value} and {value2}",
+  "@itemIdBuyerImeiTwo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdBuyerVin": "The seller says this car's VIN is {value}",
+  "@itemIdBuyerVin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdBuyerHint": "When you get it, check the number matches before you release the money.",
+  "itemIdSellerImei": "You added this phone's IMEI: {value}",
+  "@itemIdSellerImei": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdSellerImeiTwo": "You added this phone's IMEIs: {value} and {value2}",
+  "@itemIdSellerImeiTwo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdSellerVin": "You added this car's VIN: {value}",
+  "@itemIdSellerVin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdSellerLocked": "The deal is paid, so this can't be changed now.",
+  "itemIdAddImei": "Add the phone's IMEI",
+  "itemIdAddVin": "Add the car's VIN",
+  "itemIdEdit": "Change",
+  "itemIdSave": "Save",
+  "itemIdRemove": "Remove",
+  "itemIdSaved": "Saved. The buyer will see it before paying.",
+  "itemIdCheckImei": "Dial *#06# and check the IMEI matches",
+  "itemIdCheckVin": "Check the VIN on the dashboard and car papers matches",
+  "itemIdMatches": "Matches",
+  "itemIdDoesntMatch": "Doesn't match",
+  "itemIdAnsweredMatches": "You said the number matches.",
+  "itemIdAnsweredMismatch": "You said the number doesn't match.",
+  "itemIdBuyerSaidMatches": "The buyer checked it: it matches.",
+  "itemIdBuyerSaidMismatch": "The buyer checked it: it doesn't match.",
+  "disputeReasonIdentityMismatch": "Not the phone/car the seller listed (IMEI/VIN doesn't match)"
 }

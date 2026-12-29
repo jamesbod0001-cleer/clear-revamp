@@ -6,6 +6,7 @@ import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity.dart';
 
 part 'create_agreement_state.freezed.dart';
 
@@ -75,6 +76,10 @@ abstract class CreateAgreementFormData with _$CreateAgreementFormData {
     Map<String, dynamic>? dropoff,
     /// The most the buyer will pay for delivery (optional). The seller can't choose a dearer courier.
     double? maxDeliveryFee,
+    /// A seller's deal for a phone or car: the IMEI (and a dual-SIM phone's second one) or VIN, optional. Saved on the
+    /// deal right after it is made (item_identity.dart); the buyer sees it before paying.
+    @Default('') String itemIdentity,
+    @Default('') String itemIdentity2,
   }) = _CreateAgreementFormData;
 
   factory CreateAgreementFormData.empty(AgreementType type) =>
@@ -150,4 +155,17 @@ abstract class MilestoneDraft with _$MilestoneDraft {
     @Default(0.0) double amount,
     DateTime? releaseDate,
   }) = _MilestoneDraft;
+}
+
+/// The IMEI or VIN box for this form: a seller's deal for a phone, tablet or car. Null: no box.
+ItemIdentityKind? formItemIdentityKind(CreateAgreementFormData form) => form.initiatorRole == InitiatorRole.recipient
+    ? itemIdentityKindFor(category: form.category, description: form.description)
+    : null;
+
+/// The box is optional, but a number typed wrong holds the form until it is fixed or cleared.
+bool formItemIdentityOk(CreateAgreementFormData form) {
+  final kind = formItemIdentityKind(form);
+  if (kind == null) return true;
+  return itemIdentityError(kind, form.itemIdentity) == null &&
+      (kind != ItemIdentityKind.imei || itemIdentityError(kind, form.itemIdentity2) == null);
 }

@@ -56,6 +56,7 @@ import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
 import { refuseWhileLocked } from '../shared/takeover-lock';
 import { submitDealRating } from '../shared/deal-rating';
+import { readItemIdentity, setItemIdentity, answerItemIdentity } from '../shared/item-identity';
 import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
@@ -252,6 +253,14 @@ export const handler = async (event: any): Promise<string> => {
     case 'submitRating':
       // A rating sent from WhatsApp ("RATE 5"): the app's own rule (shared/deal-rating.ts).
       return JSON.stringify(await submitDealRating(client, sub, input, new Date().toISOString()));
+    // A phone's IMEI or a car's VIN on the deal (shared/item-identity.ts): read by either side, set by the seller
+    // before payment, checked by the buyer after.
+    case 'itemIdentity':
+      return JSON.stringify(await readItemIdentity(client, sub, input));
+    case 'setItemIdentity':
+      return JSON.stringify(await setItemIdentity(client, sub, input, new Date().toISOString()));
+    case 'answerItemIdentity':
+      return JSON.stringify(await answerItemIdentity(client, sub, input, new Date().toISOString()));
     case 'confirmWithPin':
       // The Cleer PIN (or, for an account with no PIN yet, its password) checked on its own, with the PIN's own lock.
       // Asked before a second bank account is added from WhatsApp (shared/wa-bot/bank-page.ts).
