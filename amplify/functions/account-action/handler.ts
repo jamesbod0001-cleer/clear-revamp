@@ -173,7 +173,8 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     case 'rememberThisDevice':
       return JSON.stringify(await rememberCallerDevice(sub, callerDeviceKey(event), { cognito }));
     case 'bankChangeGuard':
-      return JSON.stringify(await guardBankChange(client, sub, callerDeviceKey(event), { cognito }));
+      // Only asks: an ID-check pass is used up by the change itself (client-write addPayoutAccount), which asks again.
+      return JSON.stringify(await guardBankChange(client, sub, callerDeviceKey(event), { cognito, consume: false }));
     case 'lockItWasMe':
       return JSON.stringify(await confirmItWasMe(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
     case 'lockSecure':

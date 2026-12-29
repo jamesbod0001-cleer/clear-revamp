@@ -152,8 +152,9 @@ test('forged authors and locked user fields are refused', async () => {
     assert.equal(checkStatic('createAgreementMessage', { input: { senderId: 'you' } }, 'me'), 'SENDER_MUST_BE_CALLER');
     assert.equal(checkStatic('createRating', { input: { raterId: 'you' } }, 'me'), 'RATER_MUST_BE_CALLER');
     assert.equal(checkStatic('createUser', { input: { id: 'you' } }, 'me'), 'USER_ID_MUST_BE_CALLER');
-    assert.equal(checkStatic('createPayoutDestination', { input: { userId: 'you' } }, 'me'), 'OWNER_MUST_BE_CALLER');
-    assert.equal(checkStatic('createPayoutDestination', { input: {} }, 'me'), null);
+    // Bank accounts are saved only through clientWrite addPayoutAccount, which checks the name and the account lock.
+    assert.equal(checkStatic('createPayoutDestination', { input: { userId: 'you' } }, 'me'), 'USE_ADD_PAYOUT_ACTION');
+    assert.equal(checkStatic('createPayoutDestination', { input: { userId: 'me' } }, 'me'), 'USE_ADD_PAYOUT_ACTION');
     assert.match(checkStatic('deleteUser', { input: {} }, 'me') ?? '', /DENIED/);
     assert.equal(checkUserUpdate({ identityId: 'x' }, { identityId: 'y' }), 'LOCKED_FIELD_identityId');
     assert.equal(checkUserUpdate({ identityId: 'x' }, { identityId: null }), null);

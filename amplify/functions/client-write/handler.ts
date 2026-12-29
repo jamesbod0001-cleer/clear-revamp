@@ -54,7 +54,7 @@ import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
-import { refuseWhileLocked } from '../shared/takeover-lock';
+import { callerDeviceKey, enforceBankChange, refuseWhileLocked } from '../shared/takeover-lock';
 import { submitDealRating } from '../shared/deal-rating';
 import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
@@ -505,6 +505,9 @@ export const handler = async (event: any): Promise<string> => {
       const found = await client.models.PayoutDestination.get({ accountNumber, bankCode });
       if (found.errors?.length) fail('TRY_AGAIN', 'We couldn’t add this account just now. Try again.');
       if (found.data?.userId === sub) return view(found.data);
+      // Edge-ID-Takeover: the app asks this first to show the lock or the ID check, and the server asks it again here,
+      // so a new bank is never added from a new phone or while the account is locked, whatever the app does.
+      await enforceBankChange(client, sub, callerDeviceKey(event));
       if (!await withinRateLimit('payout-name-check', sub, 20, 86_400)) fail('RATE_LIMITED', 'Too many account checks today. Try again tomorrow.');
       const resolved = await token().then(t => resolveAccountName(accountNumber, bankCode, t, env.AMPLIFY_DATA_BUSINESS_ENV!))
         .catch(() => fail('ACCOUNT_LOOKUP_FAILED', 'We couldn’t confirm the name on this account. Check the account number and bank, then try again.'));
@@ -531,6 +534,8 @@ export const handler = async (event: any): Promise<string> => {
     case 'useAnotherPayoutAccount': {
       const { data: a } = await client.models.Agreement.get({ id: String(input.agreementId ?? '') });
       if (!a || !isSeller(a, sub)) fail('NOT_FOUND');
+      // Where money is paid can't change while the account is locked after a suspected takeover.
+      await refuseWhileLocked(sub);
       const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
       const holdLifted = await moveDealPayout(a, d, sub);
       return JSON.stringify({ ok: true, holdLifted });
@@ -560,6 +565,7 @@ export const handler = async (event: any): Promise<string> => {
       let open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
       if (open.count > 0 && input.moveToAccountNumber != null) {
         if (String(input.moveToAccountNumber) === accountNumber && String(input.moveToBankCode ?? '') === bankCode) fail('INVALID_REQUEST', 'Choose a different account to move these deals to.');
+        await refuseWhileLocked(sub);
         const to = await ownPayoutAccount(sub, input.moveToAccountNumber, input.moveToBankCode);
         // A deal whose payout is already on its way can't move: it stays counted below and the account is kept.
         for (const deal of open.deals) await moveDealPayout(deal, to, sub).catch(() => false);

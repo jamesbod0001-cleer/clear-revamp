@@ -537,7 +537,8 @@ backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ action
   delivery.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
 }
 // AdminGetUser: who a phone number signs in to now, for a number that has changed hands (number-recovery.ts).
-backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
+// AdminListDevices: whether a new payout bank comes from a phone new to the account (takeover-lock.ts enforceBankChange).
+backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminListDevices'], resources: [pool.userPoolArn] }));
 (backend.verifyIdentity.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 backend.verifyIdentity.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);

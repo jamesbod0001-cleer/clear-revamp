@@ -413,15 +413,24 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                                 // Edge-ID-Takeover: a bank change from a phone that is new to the account is
                                 // refused by the server, which locks the account and says why. From a phone it can't
                                 // identify, it asks for the account's ID and a selfie first.
+                                // When the question can't be answered, nothing is added: the person is told to try again.
                                 final actions = ref.read(securityLockActionsProvider);
-                                var lock = await actions.guardBankChange();
-                                if (lock != null && lock.needsIdCheck) {
-                                  if (!context.mounted) return;
-                                  await proveForBankChange(context, ref);
-                                  // Asked again either way: a pass lets this change through, and a last failed try
-                                  // has locked the account, which is shown below. Backing out changes nothing.
+                                SecurityLock? lock;
+                                try {
                                   lock = await actions.guardBankChange();
-                                  if (lock != null && lock.needsIdCheck) return;
+                                  if (lock != null && lock.needsIdCheck) {
+                                    if (!context.mounted) return;
+                                    await proveForBankChange(context, ref);
+                                    // Asked again either way: a pass lets this change through, and a last failed try
+                                    // has locked the account, which is shown below. Backing out changes nothing.
+                                    lock = await actions.guardBankChange();
+                                    if (lock != null && lock.needsIdCheck) return;
+                                  }
+                                } catch (_) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.bankChangeCheckFailed)));
+                                  }
+                                  return;
                                 }
                                 if (lock != null) {
                                   if (context.mounted) await showLockIfLocked(context, ref, known: lock);

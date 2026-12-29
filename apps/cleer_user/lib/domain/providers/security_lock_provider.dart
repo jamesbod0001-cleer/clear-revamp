@@ -57,16 +57,20 @@ class SecurityLockActions {
   Future<Map<String, dynamic>> _act(String action, Map<String, dynamic> payload) async =>
       (await _ref.read(kycRepositoryProvider).accountAction(action, payload)).getOrThrow();
 
-  /// Asked before a payout bank is added. The lock to show when the change is refused, or null to carry on. Never
-  /// in the way while the feature is off, or when the server can't be asked: a new bank still waits 24 hours.
+  /// Asked before a payout bank is added. The lock to show when the change is refused, or null to carry on. Not
+  /// asked while the server has the feature switched off. When the answer can't be had (the switch can't be read, or
+  /// the server can't be asked), this throws: the bank is not added on a guess. The server asks again when the bank
+  /// is saved, so this only lets the app show the lock or the ID check first.
   Future<SecurityLock?> guardBankChange() async {
-    if (!await _ref.read(takeoverLockEnabledProvider.future)) return null;
-    final Map<String, dynamic> r;
+    if (_ref.read(guestModeProvider)) return null;
+    bool? switchedOn;
     try {
-      r = await _act('bankChangeGuard', const {});
+      switchedOn = (await _ref.read(paymentConfigurationProvider.future))['takeoverLockEnabled'] == true;
     } catch (_) {
-      return null;
+      switchedOn = null; // unknown: ask the server, which answers "allowed" while the feature is off
     }
+    if (switchedOn == false) return null;
+    final r = await _act('bankChangeGuard', const {});
     return r['allowed'] == false ? SecurityLock.fromJson(r) : null;
   }
 

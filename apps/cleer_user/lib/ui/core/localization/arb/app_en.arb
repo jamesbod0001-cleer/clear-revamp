@@ -17856,5 +17856,6 @@
   "changePhoneCodeLabel": "Code sent to your new number",
   "changePhoneSubmit": "Change number",
   "changePhoneDone": "Your phone number has changed",
-  "changePhoneApprovalExpired": "Enter your password again, then send a new code."
+  "changePhoneApprovalExpired": "Enter your password again, then send a new code.",
+  "bankChangeCheckFailed": "We couldn’t check your account just now, so the bank account wasn’t added. Try again."
 }
