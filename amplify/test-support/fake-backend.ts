@@ -147,10 +147,12 @@ export class FakeDb {
       // Generated conditional mutations.
       graphql: async ({ query, variables }: Row) => {
         const name = /update(\w+)\(/.exec(query)![1];
-        const row = db.table(name).get(variables.input.id);
+        // Composite-key models (PayoutDestination) are found by their natural key, as in model().
+        const id = variables.input.id ?? (variables.input.accountNumber ? variables.input.accountNumber + variables.input.bankCode : undefined);
+        const row = db.table(name).get(id);
         const met = !!row && matches(row, variables.condition);
         if (!row || !met) return { errors: [{ errorType: 'ConditionalCheckFailedException' }] };
-        db.table(name).set(variables.input.id, { ...row, ...variables.input });
+        db.table(name).set(id, { ...row, ...variables.input });
         return { data: { [`update${name}`]: { ...row, ...variables.input } } };
       },
     };

@@ -132,6 +132,7 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
         } },
       });
       if (closed.errors?.length || !(closed.data as any)?.updateUser?.id) fail('CLOSE_FAILED', 'We couldn’t close your account. Try again.');
+      await releasePayoutAccounts(sub);
       await survey('CLOSED');
       const r = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
       const username = r.Users?.[0]?.Username;
@@ -205,3 +206,25 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     default: fail('UNKNOWN_ACTION');
   }
 };
+
+/**
+ * A closed account gives up its saved bank accounts, so each one's owner can add it to another Cleer account. The
+ * account has no open deals by now, so no deal still pays into them. One with a payout still on its way is kept so
+ * that payout can land. Done after the close itself, so a close that fails keeps them. Any bank account left behind
+ * can still be taken back by its owner once nothing is on its way to it (shared/payout-reclaim.ts treats a closed
+ * holder as holding nothing).
+ */
+async function releasePayoutAccounts(sub: string) {
+  try {
+    const banks = (await listAll<any>(nextToken => client.models.PayoutDestination.payoutDestinationsByUser({ userId: sub }, { nextToken }))).filter(b => b.userId === sub);
+    if (!banks.length) return;
+    const pending = await listAll<any>(nextToken => client.models.Payout.payoutsByStatus({ status: 'PENDING' }, { nextToken }));
+    for (const b of banks) {
+      if (pending.some(p => p.recipientAccountNumber === b.accountNumber && p.recipientBankCode === b.bankCode)) continue;
+      await client.models.PayoutDestination.delete({ accountNumber: b.accountNumber, bankCode: b.bankCode });
+    }
+    await client.models.MainPayout.delete({ id: sub }).catch(() => undefined);
+  } catch (e) {
+    console.warn('CLOSE_RELEASE_BANKS_FAILED', String((e as Error)?.message ?? e).slice(0, 120));
+  }
+}
