@@ -30,3 +30,19 @@ test('the threshold is configurable and bad values fall back to ₦500,000; a di
   assert.equal(await payoutReviewGate(client, p(600_000), 1_000_000), 'PROCEED');
   assert.equal(await payoutReviewGate(client, p(Number.NaN)), 'PROCEED');
 });
+test('an approval is for the account it was given for: a payout moved to another account is checked again', async () => {
+  const toA = { ...p(900_000), account: { accountNumber: '0123456789', bankCode: '044', bankName: 'Access Bank' } };
+  const toB = { ...p(900_000), account: { accountNumber: '2222222222', bankCode: '057', bankName: 'Zenith Bank' } };
+  assert.equal(await payoutReviewGate(client, toA), 'WAIT');
+  const [first] = db.rows('ExceptionCase');
+  assert.match(first.summary, /to Access Bank ••6789/);
+  assert.ok(!JSON.stringify(first).includes('0123456789'), 'the full account number is not on the case');
+  first.status = 'RESOLVED';
+  assert.equal(await payoutReviewGate(client, toA), 'PROCEED');
+  // The seller moves the payout after ops approved it: the new account waits for its own check.
+  assert.equal(await payoutReviewGate(client, toB), 'WAIT');
+  assert.equal(db.rows('ExceptionCase').length, 2);
+  assert.match(db.rows('ExceptionCase')[1].summary, /to Zenith Bank ••2222/);
+  // Moved back, the account ops approved is still approved.
+  assert.equal(await payoutReviewGate(client, toA), 'PROCEED');
+});

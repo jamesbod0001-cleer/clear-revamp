@@ -225,7 +225,7 @@ void main() {
         overrides: [
           ..._phone(askAgain: askAgain, fingerprint: finger),
           userPayoutDestinationsProvider.overrideWith(_Banks.new),
-          payoutAccountRemoveProvider.overrideWithValue((account, moveTo) async {
+          payoutAccountRemoveProvider.overrideWithValue((account, moveTo, secret) async {
             removed.add(account);
             return {'removed': true};
           }),

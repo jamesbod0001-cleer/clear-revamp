@@ -134,11 +134,9 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
     if (field === 'createDispute') return 'SERVER_FIELDS_ONLY';
     if (field === 'createRating') return input.raterId === callerId ? 'SERVER_FIELDS_ONLY' : 'RATER_MUST_BE_CALLER';
     if (field === 'createAgreementMessage') return input.senderId === callerId ? null : 'SENDER_MUST_BE_CALLER';
-    if (field === 'createPayoutDestination') {
-        // The bank's own answer and a staff acceptance of it decide who gets paid: never taken from the app.
-        if (['bankResolvedName', 'nameAcceptedName', 'nameAcceptedBy', 'nameAcceptedAt'].some((f) => input[f] != null)) return 'SERVER_FIELDS_ONLY';
-        return (input.userId ?? callerId) === callerId ? null : 'OWNER_MUST_BE_CALLER';
-    }
+    // The app saves a bank account through clientWrite addPayoutAccount, which checks the bank's name and the account
+    // lock (takeover-lock.ts). A direct save skipped both, so it is closed to the app. Server functions skip this guard.
+    if (field === 'createPayoutDestination') return 'USE_ADD_PAYOUT_ACTION';
     return `CLIENT_WRITE_DENIED_${field}`;
 }
 

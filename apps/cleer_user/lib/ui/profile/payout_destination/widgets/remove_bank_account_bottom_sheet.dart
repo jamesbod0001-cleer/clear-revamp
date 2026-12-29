@@ -1,4 +1,5 @@
 import 'package:cleer/ui/common/money_move_gate.dart';
+import 'package:cleer/ui/common/payout_move_secret.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
@@ -93,7 +94,11 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
       }
       error.value = null;
       if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
-      deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: to));
+      // Moving the deals sends their money to another account: the server wants the PIN or password for that.
+      if (!context.mounted) return;
+      final secret = await askPayoutMoveSecret(context);
+      if (secret == null) return;
+      deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: to, secret: secret));
     }
 
     final blocked = inUse.value;
@@ -134,7 +139,7 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
                 // Removing a payout bank changes where money goes: a shared phone asks again first.
                 onPressed: () async {
                   if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
-                  deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: null));
+                  deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: null, secret: null));
                 },
                 child: Text(l10n.removeAccount),
               )

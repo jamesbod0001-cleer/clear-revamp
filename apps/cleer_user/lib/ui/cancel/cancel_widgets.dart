@@ -2,6 +2,7 @@ import 'package:cleer/ui/preview/guest_gate.dart' show blockedInPreview;
 import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/linked_bank_accounts_bottom_sheet.dart';
+import 'package:cleer/ui/common/payout_move_secret.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
 import 'package:amplify_flutter/amplify_flutter.dart' show Amplify;
@@ -91,7 +92,10 @@ class AgreementCancelSection extends ConsumerWidget {
           primary: (tr.useAnotherAccount, () async {
             final d = await LinkedBankAccountsBottomSheet.show(context);
             if (d == null || !context.mounted) return;
-            await _run(context, () => sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': id, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode}), tr.payoutAccountChanged);
+            // The server wants the PIN (or password) to send this deal's money to another account.
+            final secret = await askPayoutMoveSecret(context);
+            if (secret == null || !context.mounted) return;
+            await _run(context, () => sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': id, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode, 'pin': secret, 'password': secret}), tr.payoutAccountChanged);
             ref.invalidate(agreementDetailsProvider(id));
             dealTouched(id);
           })),

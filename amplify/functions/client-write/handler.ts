@@ -54,10 +54,11 @@ import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
-import { refuseWhileLocked } from '../shared/takeover-lock';
+import { callerDeviceKey, enforceBankChange, refuseWhileLocked } from '../shared/takeover-lock';
 import { submitDealRating } from '../shared/deal-rating';
 import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
+import { reclaimPayoutAccount } from '../shared/payout-reclaim';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
 /** Proof files that need the slow table lookup, per account per hour. A deal rarely has more than a dozen. */
@@ -494,11 +495,49 @@ export const handler = async (event: any): Promise<string> => {
       // The bank's name is returned only when it is the caller's own: a stranger's name is never shown.
       return JSON.stringify({ ok: v.ok, bankName: v.ok ? bankName : null, expected: v.expected });
     }
+    // Saving a payout account. The bank's own name is looked up again here and must be the caller's verified name. An
+    // account another Cleer account already holds can pass to the caller when the bank says it is theirs and not the
+    // holder's (shared/payout-reclaim.ts), so nobody can block the real owner by saving their number first.
+    case 'addPayoutAccount': {
+      const accountNumber = String(input.accountNumber ?? ''), bankCode = String(input.bankCode ?? '');
+      if (!/^\d{10}$/.test(accountNumber) || !/^[A-Za-z0-9]{2,10}$/.test(bankCode)) fail('INVALID_REQUEST', 'Enter a 10-digit account number and choose the bank.');
+      const view = (d: any) => JSON.stringify({ accountNumber: d.accountNumber, bankCode: d.bankCode, bankName: d.bankName, accountName: d.accountName, currency: d.currency ?? 'NGN', createdAt: d.createdAt ?? null });
+      const found = await client.models.PayoutDestination.get({ accountNumber, bankCode });
+      if (found.errors?.length) fail('TRY_AGAIN', 'We couldn’t add this account just now. Try again.');
+      if (found.data?.userId === sub) return view(found.data);
+      // Edge-ID-Takeover: the app asks this first to show the lock or the ID check, and the server asks it again here,
+      // so a new bank is never added from a new phone or while the account is locked, whatever the app does.
+      await enforceBankChange(client, sub, callerDeviceKey(event));
+      if (!await withinRateLimit('payout-name-check', sub, 20, 86_400)) fail('RATE_LIMITED', 'Too many account checks today. Try again tomorrow.');
+      const resolved = await token().then(t => resolveAccountName(accountNumber, bankCode, t, env.AMPLIFY_DATA_BUSINESS_ENV!))
+        .catch(() => fail('ACCOUNT_LOOKUP_FAILED', 'We couldn’t confirm the name on this account. Check the account number and bank, then try again.'));
+      const { data: me } = await client.models.User.get({ id: sub });
+      // The sandbox bank answers one fixed name for every account: there, the caller's own verified name stands in.
+      const name = bankNameToCheck(resolved, payoutNameVerdict(me, '').expected).trim().slice(0, 120);
+      const v = payoutNameVerdict(me, name);
+      if (!v.ok) fail('PAYOUT_NAME_MISMATCH', `This bank account isn’t in your verified name (${v.expected}). Add an account in your own name.`);
+      const bankLabel = typeof input.bankName === 'string' && input.bankName.trim() ? input.bankName.trim().slice(0, 100) : bankCode;
+      const row = { accountNumber, bankCode, currency: 'NGN', userId: sub, bankName: bankLabel, accountName: name };
+      let held = found.data;
+      if (!held) {
+        const made = await client.models.PayoutDestination.create(row);
+        if (!made.errors?.length && made.data) return view(made.data);
+        // Saved by someone else a moment ago: read who has it now.
+        held = (await client.models.PayoutDestination.get({ accountNumber, bankCode })).data;
+        if (!held) fail('TRY_AGAIN', 'We couldn’t add this account just now. Try again.');
+        if (held.userId === sub) return view(held);
+      }
+      return view(await reclaimPayoutAccount(client, me, held, row, name));
+    }
     // The seller moves this deal's payout to another of their own saved accounts, up to the moment it is sent. An
     // account that passes the name rule also lifts a name-mismatch hold, so the seller needn't wait for staff.
     case 'useAnotherPayoutAccount': {
       const { data: a } = await client.models.Agreement.get({ id: String(input.agreementId ?? '') });
       if (!a || !isSeller(a, sub)) fail('NOT_FOUND');
+      // Where money is paid can't change while the account is locked after a suspected takeover, and needs the same
+      // PIN (or password) as a release: a stolen sign-in could otherwise send a deal's money to another saved account.
+      await refuseWhileLocked(sub);
+      await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
       const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
       const holdLifted = await moveDealPayout(a, d, sub);
       return JSON.stringify({ ok: true, holdLifted });
@@ -528,6 +567,9 @@ export const handler = async (event: any): Promise<string> => {
       let open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
       if (open.count > 0 && input.moveToAccountNumber != null) {
         if (String(input.moveToAccountNumber) === accountNumber && String(input.moveToBankCode ?? '') === bankCode) fail('INVALID_REQUEST', 'Choose a different account to move these deals to.');
+        // Moving these deals' money to another account: the same lock and PIN as useAnotherPayoutAccount.
+        await refuseWhileLocked(sub);
+        await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
         const to = await ownPayoutAccount(sub, input.moveToAccountNumber, input.moveToBankCode);
         // A deal whose payout is already on its way can't move: it stays counted below and the account is kept.
         for (const deal of open.deals) await moveDealPayout(deal, to, sub).catch(() => false);
