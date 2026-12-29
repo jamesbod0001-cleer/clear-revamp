@@ -526,3 +526,13 @@ test('staff can decide only the dispute a deal is held for, never a withdrawn or
   assert.equal(db.table('Agreement').get('held')!.status, 'PROCESSING_RELEASE');
   assert.equal(db.table('Dispute').get('live')!.status, 'RESOLVED');
 });
+
+test('an insider-risk alert about a staff member is reviewed by someone else', async () => {
+  db.seed('ExceptionCase', { id: 'about-me', kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: 'staff', summary: 'Sensitive staff action outside shift' });
+  await assert.rejects(act('exception.update', 'SUPER_ADMIN', { id: 'about-me', status: 'RESOLVED', resolution: 'Fine' }), /OWN_CASE/);
+  await assert.rejects(act('exception.update', 'SUPER_ADMIN', { id: 'about-me', status: 'IN_PROGRESS', assigneeId: 'staff' }, 'boss'), /OWN_CASE/, 'nor handed to the person it is about');
+  assert.equal(db.table('ExceptionCase').get('about-me')!.status, 'OPEN');
+  await act('exception.update', 'SUPER_ADMIN', { id: 'about-me', status: 'RESOLVED', resolution: 'Checked with their manager' }, 'boss');
+  assert.equal(db.table('ExceptionCase').get('about-me')!.status, 'RESOLVED');
+  assert.equal(db.table('ExceptionCase').get('about-me')!.assigneeId, 'boss');
+});

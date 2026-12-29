@@ -1112,7 +1112,12 @@ const ACTIONS: Record<string, Def> = {
       before: { kycTier: 'BUSINESS', businessName: u.businessName ?? null, approved: approved.length }, after: { kycTier } };
   } },
   'exception.update': { perm: 'risk.manage', run: async (c) => {
-    await client.models.ExceptionCase.update({ id: c.p.id, status: c.p.status, assigneeId: c.p.assigneeId ?? c.sub, resolution: c.p.resolution });
+    const ex = await get(client.models.ExceptionCase, c.p.id);
+    // A case about a staff member (an insider-risk alert, or one on their own customer account) is reviewed by
+    // someone else: they can't close it, change it, or take it on themselves.
+    const assigneeId = c.p.assigneeId ?? c.sub;
+    if (ex.userId && (ex.userId === c.sub || assigneeId === ex.userId)) fail('OWN_CASE', 'This case is about you or the person it would go to. Ask another team member to review it.');
+    await client.models.ExceptionCase.update({ id: c.p.id, status: c.p.status, assigneeId, resolution: c.p.resolution });
     return { message: 'Case updated', target: ['ExceptionCase', c.p.id] };
   } },
 
