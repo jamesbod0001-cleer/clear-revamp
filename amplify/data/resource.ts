@@ -8,6 +8,7 @@ import { flutterwaveWebhook } from '../functions/flutterwave-webhook/resource';
 import { User } from "./models/user";
 import { Agreement, ServiceKind } from "./models/agreement";
 import { PayoutDestination, MainPayout } from "./models/payout-destination";
+import { SavedCard } from "./models/saved-card";
 import { Transaction } from "./models/transaction";
 import { Milestone } from "./models/milestone";
 import { StatusHistory } from "./models/status-history";
@@ -81,7 +82,7 @@ import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
   LiveChange, AvaRequest, RiskAssessment, RiskLabel, RiskLabelReview,
-  User, Agreement, ServiceKind, PayoutDestination, MainPayout, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
+  User, Agreement, ServiceKind, PayoutDestination, MainPayout, SavedCard, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,

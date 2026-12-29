@@ -8,6 +8,7 @@ import { moneyRecord, settleFunding, settleMoneyFailure } from './payment-settle
 import { chargePayerName, nameCheckIssue, overpaidIssue, parsePaymentIssue, payerNameVerdict, underpaidIssue, type PaymentIssue } from './payment-issue';
 import { plainMoney } from './currency.utils';
 import { tellSellerNameCheck } from './deal-nudges';
+import { saveCardAfterVerifiedCharge } from './saved-card-vault';
 
 /** Polling and reconciliation have the same authority as a webhook: provider-verified facts only. */
 export async function refreshCollection(client: any, txId: string, token: string, businessEnv: string) {
@@ -47,6 +48,8 @@ export async function refreshCollection(client: any, txId: string, token: string
     if (settled.late) await flagFundingReview(client, settled.agreement, tx);
     else if (!settled.closed) await flagFundingIssues(client, settled.agreement, charge,
       expectedCollection({ ...a, status: 'AWAITING_FUNDING' }, charge, tx));
+    // Saved only now the payment is verified and settled, and only if the buyer asked (shared/saved-cards.ts). Never throws.
+    if (!settled.closed) await saveCardAfterVerifiedCharge(client, tx.id, charge.id);
     return;
   }
   // An empty virtual account or an underpayment is not an authorization to erase a later deposit.

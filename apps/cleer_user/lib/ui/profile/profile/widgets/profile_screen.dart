@@ -1,4 +1,5 @@
 import 'package:cleer/ui/security/blocked/blocked_people.dart';
+import 'package:cleer/ui/profile/saved_cards/saved_cards_screen.dart';
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart' show WhatsAppScreen;
 import 'package:cleer/ui/whatsapp/sell/sell_on_whatsapp.dart' show SellOnWhatsAppScreen;
 import 'package:cleer/ui/profile/language_settings_screen.dart';
@@ -312,6 +313,19 @@ class ProfileScreen extends ConsumerWidget {
               context,
               ref,
               () => ChangePasswordRoute().push(context),
+            ),
+          ),
+          // Saved cards: the cards the buyer kept to pay faster, and removing one.
+          _Item(
+            PhosphorIconsDuotone.creditCard,
+            tr.savedCardsTitle,
+            tr.savedCardsProfileSub,
+            AppColors.brandTint,
+            c.secondary,
+            () => guestGuard(
+              context,
+              ref,
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SavedCardsScreen())),
             ),
           ),
           _Item(

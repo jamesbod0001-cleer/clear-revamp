@@ -16,12 +16,14 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer/domain/providers/saved_cards/saved_cards_provider.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/payment_problems/pay_help_screens.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
 
-class ChoosePaymentMethodStep extends ConsumerWidget {
+class ChoosePaymentMethodStep extends HookConsumerWidget {
   const ChoosePaymentMethodStep({super.key, required this.agreementId});
   final String agreementId;
 
@@ -39,14 +41,49 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
         state.value?.agreement.currency == 'NGN';
     final agreement = state.value?.agreement;
     final cardExtra = agreement == null ? 0.0 : foreignCardExtra(agreement.amount);
+    // Saved cards (amplify/functions/shared/saved-cards.ts): listed above a new card when the server allows them now.
+    final saveCard = useState(false);
+    final savedOffer = hostedCardEnabled ? ref.watch(savedCardsProvider).value : null;
+    final buyerTotal = agreement?.breakdown.buyerTotal ?? 0;
+    final savedCards = agreement?.currency == 'NGN' ? savedOffer?.offeredFor(buyerTotal) ?? const <SavedCard>[] : const <SavedCard>[];
+    final savedNote = viewModel.savedCardNotice ??
+        (savedOffer == null || !savedOffer.enabled || savedOffer.cards.isEmpty || savedCards.isNotEmpty
+            ? null
+            : !savedOffer.usable
+                ? tr.savedCardsHeld
+                : buyerTotal > savedOffer.maxChargeNaira
+                    ? tr.savedCardsOverLimit(naira(savedOffer.maxChargeNaira))
+                    : null);
     final methods = [
+      for (final card in savedCards)
+        _PaymentMethod(
+          key: ValueKey('saved-card-${card.id}'),
+          icon: PhosphorIcon(PhosphorIconsDuotone.creditCard, color: AppColors.brandDeep),
+          label: card.label,
+          description: tr.savedCardExpires(card.expiry),
+          onTap: () => viewModel.payWithSavedCard(card),
+        ),
       if (hostedCardEnabled) _PaymentMethod(
+        key: const ValueKey('new-card'),
         icon: PhosphorIcon(
           PhosphorIconsDuotone.creditCard,
           color: AppColors.brandDeep,
         ),
-        label: l10n.payWithCard,
-        onTap: () => viewModel.payWithCard(),
+        label: savedCards.isEmpty ? l10n.payWithCard : tr.useNewCard,
+        onTap: () => viewModel.payWithCard(saveCard: saveCard.value),
+        // Off unless the buyer ticks it. The card is kept only after Flutterwave has verified the payment.
+        below: savedOffer?.enabled == true
+            ? CheckboxListTile(
+                key: const ValueKey('save-card-checkbox'),
+                value: saveCard.value,
+                onChanged: (v) => saveCard.value = v ?? false,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(tr.saveCardForNextTime, style: context.typo.bodyMedium),
+                subtitle: Text(tr.saveCardForNextTimeSub, style: context.typo.bodySmall),
+              )
+            : null,
       ),
       // A card from outside Nigeria costs more to take; the buyer chooses it and pays the difference, shown here.
       if (hostedCardEnabled && internationalCard) _PaymentMethod(
@@ -121,10 +158,18 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
                     Padding(padding: const EdgeInsets.only(top: 8), child: RefuseDeliveryNote(fee: state.value!.agreement.breakdown.delivery)),
                 ])),
               Gap(Dimens.spacing.sp24),
+              if (savedNote != null)
+                Padding(
+                  padding: EdgeInsets.only(bottom: Dimens.spacing.sp12),
+                  child: Text(savedNote, key: const ValueKey('saved-card-note'), style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
+                ),
               ...methods.map(
                 (method) => Padding(
                   padding: EdgeInsets.only(bottom: Dimens.spacing.sp12),
-                  child: _PaymentMethodTile(method: method),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _PaymentMethodTile(method: method),
+                    ?method.below,
+                  ]),
                 ),
               ),
               // For a buyer used to paying on delivery (Edge-Del-See-First).
@@ -167,16 +212,20 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
 }
 
 class _PaymentMethod {
+  final Key? key;
   final Widget icon;
   final String label;
   final VoidCallback onTap;
   final String? description;
+  final Widget? below;
 
   const _PaymentMethod({
+    this.key,
     required this.icon,
     required this.label,
     required this.onTap,
     this.description,
+    this.below,
   });
 }
 
@@ -188,6 +237,7 @@ class _PaymentMethodTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
+      key: method.key,
       clipBehavior: .antiAlias,
       color: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: .circular(Dimens.radius.r12), side: const BorderSide(color: AppColors.border)),

@@ -222,13 +222,15 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
 
   /// [expectedTotal] is the total the buyer reviewed: the server refuses if the deal's price changed meanwhile.
   /// [foreignCard] adds the higher fee for a card issued outside Nigeria, which the buyer pays.
-  Future<ResultDart<Charge, DataFailure>> startHostedCheckout(Agreement agreement, {double? expectedTotal, bool foreignCard = false}) async {
+  /// [saveCard]: the buyer ticked "Save this card for next time". The server saves it only once the payment is verified.
+  Future<ResultDart<Charge, DataFailure>> startHostedCheckout(Agreement agreement, {double? expectedTotal, bool foreignCard = false, bool saveCard = false}) async {
     try {
       final checkout = await sendClientWriteForResult(Amplify.API, 'startHostedCheckout', {
         'agreementId': agreement.id,
         'redirectUrl': _getPaymentRedirectUrl(),
         'expectedTotal': ?expectedTotal,
         if (foreignCard) 'foreignCard': true,
+        if (saveCard) 'saveCard': true,
       });
       return Success(Charge(
         id: checkout['id'] as String,
