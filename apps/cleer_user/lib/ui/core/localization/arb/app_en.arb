@@ -17857,5 +17857,9 @@
   "changePhoneSubmit": "Change number",
   "changePhoneDone": "Your phone number has changed",
   "changePhoneApprovalExpired": "Enter your password again, then send a new code.",
-  "bankChangeCheckFailed": "We couldn’t check your account just now, so the bank account wasn’t added. Try again."
+  "bankChangeCheckFailed": "We couldn’t check your account just now, so the bank account wasn’t added. Try again.",
+  "payoutMovePinTitle": "Confirm it’s you",
+  "payoutMovePinBody": "Enter your Cleer PIN to send this payout to another account. No PIN yet? Enter your password.",
+  "payoutMovePinLabel": "Cleer PIN or password",
+  "payoutMovePinConfirm": "Move payout"
 }

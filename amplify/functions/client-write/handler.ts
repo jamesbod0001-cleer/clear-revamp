@@ -534,8 +534,10 @@ export const handler = async (event: any): Promise<string> => {
     case 'useAnotherPayoutAccount': {
       const { data: a } = await client.models.Agreement.get({ id: String(input.agreementId ?? '') });
       if (!a || !isSeller(a, sub)) fail('NOT_FOUND');
-      // Where money is paid can't change while the account is locked after a suspected takeover.
+      // Where money is paid can't change while the account is locked after a suspected takeover, and needs the same
+      // PIN (or password) as a release: a stolen sign-in could otherwise send a deal's money to another saved account.
       await refuseWhileLocked(sub);
+      await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
       const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
       const holdLifted = await moveDealPayout(a, d, sub);
       return JSON.stringify({ ok: true, holdLifted });
@@ -565,7 +567,9 @@ export const handler = async (event: any): Promise<string> => {
       let open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
       if (open.count > 0 && input.moveToAccountNumber != null) {
         if (String(input.moveToAccountNumber) === accountNumber && String(input.moveToBankCode ?? '') === bankCode) fail('INVALID_REQUEST', 'Choose a different account to move these deals to.');
+        // Moving these deals' money to another account: the same lock and PIN as useAnotherPayoutAccount.
         await refuseWhileLocked(sub);
+        await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
         const to = await ownPayoutAccount(sub, input.moveToAccountNumber, input.moveToBankCode);
         // A deal whose payout is already on its way can't move: it stays counted below and the account is kept.
         for (const deal of open.deals) await moveDealPayout(deal, to, sub).catch(() => false);

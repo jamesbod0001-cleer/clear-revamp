@@ -27,11 +27,14 @@ final payoutAccountAddProvider = Provider<Future<Map<String, dynamic>> Function(
 );
 
 /// Removes a saved payout account through the server, which refuses while a deal not yet paid out still pays to it.
-/// With [moveTo], those deals are first moved to that account. Returns `{removed, openDeals, amount}`.
-final payoutAccountRemoveProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account, PayoutDestination? moveTo)>(
-  (ref) => (account, moveTo) => sendClientWriteForResult(Amplify.API, 'removePayoutAccount', {
+/// With [moveTo], those deals are first moved to that account, which needs the PIN or password ([secret]) as a
+/// release does. Returns `{removed, openDeals, amount}`.
+final payoutAccountRemoveProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account, PayoutDestination? moveTo, String? secret)>(
+  (ref) => (account, moveTo, secret) => sendClientWriteForResult(Amplify.API, 'removePayoutAccount', {
     'accountNumber': account.accountNumber, 'bankCode': account.bankCode,
     if (moveTo != null) ...{'moveToAccountNumber': moveTo.accountNumber, 'moveToBankCode': moveTo.bankCode},
+    // The server checks the PIN when one is set, otherwise the password: the one box carries either.
+    if (secret != null) ...{'pin': secret, 'password': secret},
   }),
 );
 
@@ -65,8 +68,9 @@ class PayoutAccountInUse implements Exception {
   final double amount;
 }
 
-/// What "Remove account" sends: the account, and optionally where to move its open deals first.
-typedef RemovePayoutAccountParams = ({PayoutDestination account, PayoutDestination? moveTo});
+/// What "Remove account" sends: the account, and optionally where to move its open deals first, with the PIN or
+/// password that moving them needs.
+typedef RemovePayoutAccountParams = ({PayoutDestination account, PayoutDestination? moveTo, String? secret});
 
 @riverpod
 class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
@@ -238,7 +242,7 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
     RemovePayoutAccountParams params,
   ) async {
     _log.info("Removing payout destination");
-    final out = await ref.read(payoutAccountRemoveProvider)(params.account, params.moveTo);
+    final out = await ref.read(payoutAccountRemoveProvider)(params.account, params.moveTo, params.secret);
     if (out['removed'] != true) {
       throw PayoutAccountInUse((out['openDeals'] as num?)?.toInt() ?? 0, (out['amount'] as num?)?.toDouble() ?? 0);
     }

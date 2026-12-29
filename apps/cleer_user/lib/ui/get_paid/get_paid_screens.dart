@@ -10,6 +10,7 @@ import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/common/payout_move_secret.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer_api/cleer_api.dart' show sendClientWriteForResult;
@@ -203,8 +204,11 @@ class PayoutFailedScreen extends HookConsumerWidget {
     Future<void> another() async {
       final d = await LinkedBankAccountsBottomSheet.show(context);
       if (d == null || !context.mounted || guest) return;
+      // The server wants the PIN (or password) to send this deal's money to another account.
+      final secret = await askPayoutMoveSecret(context);
+      if (secret == null || !context.mounted) return;
       await run(() async {
-        await sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': agreementId, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode});
+        await sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': agreementId, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode, 'pin': secret, 'password': secret});
         ref.invalidate(payoutFailureProvider(agreementId));
         ref.invalidate(agreementDetailsProvider(agreementId));
         dealTouched(agreementId);
