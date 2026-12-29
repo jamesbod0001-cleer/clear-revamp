@@ -95,6 +95,7 @@ class _Payments extends FlutterwaveUseCase {
     Agreement agreement, {
     double? expectedTotal,
     bool foreignCard = false,
+    bool saveCard = false,
   }) async =>
       const Failure(DataFailure.unknown(message: 'Temporarily unavailable'));
 }

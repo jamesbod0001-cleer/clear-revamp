@@ -104,6 +104,8 @@ GoRouter router(Ref ref) {
       bool isDeepLink(String p) =>
           p.startsWith('/a/') ||
           p.startsWith('/pod/') ||
+          // A rider's pay-at-the-door page: riders have no Cleer account.
+          p.startsWith('/door/') ||
           p.startsWith('/p/') ||
           p.startsWith('/s/') ||
           p.startsWith('/r/') ||

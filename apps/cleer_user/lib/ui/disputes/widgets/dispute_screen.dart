@@ -9,6 +9,8 @@ import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer/ui/disputes/widgets/dispute_confirm.dart';
 import 'package:cleer/ui/disputes/widgets/dispute_complaint_pack.dart';
 import 'package:cleer/ui/disputes/widgets/dispute_progress.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity_widgets.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -26,16 +28,18 @@ Map<String, String> get disputeReasons => {
   'work_not_done': tr.workNotCompleted,
   'seller_unresponsive': tr.otherSideNotResponding,
   'booking_no_show': tr.businessBookingNoShowReason,
+  identityMismatchReason: tr.disputeReasonIdentityMismatch,
   'buyer_unresponsive': tr.buyerWonTConfirm,
   'other': tr.somethingElse,
 };
 
 /// The reasons this person can pick, by deal type and side. A buyer of a service never sees "item not received"; a
 /// seller is never offered a buyer's complaint. The server takes any of these; a missed booking it checks itself.
-List<String> disputeReasonOptions({required bool isBuyer, required bool isService}) => isBuyer
+/// "Not the phone/car the seller listed" is offered to the buyer only when the seller recorded an IMEI or VIN.
+List<String> disputeReasonOptions({required bool isBuyer, required bool isService, bool hasItemIdentity = false}) => isBuyer
     ? isService
         ? const ['work_not_done', 'not_as_described', 'seller_unresponsive', 'other']
-        : const ['item_not_received', 'not_as_described', 'damaged', 'seller_unresponsive', 'other']
+        : ['item_not_received', 'not_as_described', 'damaged', if (hasItemIdentity) identityMismatchReason, 'seller_unresponsive', 'other']
     : isService
         ? const ['buyer_unresponsive', 'booking_no_show', 'other']
         : const ['buyer_unresponsive', 'other'];
@@ -45,8 +49,10 @@ String disputeReasonLabel(String reason) => disputeReasons[reason] ?? (reason ==
 
 /// Route: DisputeRoute (/agreements/details/:id/dispute). Open → respond (48h) → evidence + messages → Cleer decides.
 class DisputeScreen extends HookConsumerWidget {
-  const DisputeScreen({super.key, required this.agreementId});
+  const DisputeScreen({super.key, required this.agreementId, this.initialReason});
   final String agreementId;
+  /// The reason the form starts with (the IMEI/VIN check's "Doesn't match"); null starts with none chosen.
+  final String? initialReason;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,7 +85,9 @@ class DisputeScreen extends HookConsumerWidget {
           if (d == null || !d.isOpen && d.status != 'RESOLVED') {
             // Which reasons fit depends on the deal and the side, so wait for both rather than guess.
             if (agreement == null || me == null) return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
-            return _OpenForm(isService: agreement.category.isService, isBuyer: (agreement.senderId ?? agreement.sender?.id) == me.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
+            final hasIdentity = ref.watch(itemIdentityProvider(agreementId)).value?.identity != null;
+            return _OpenForm(isService: agreement.category.isService, isBuyer: (agreement.senderId ?? agreement.sender?.id) == me.id, hasItemIdentity: hasIdentity || initialReason == identityMismatchReason,
+                initialReason: initialReason, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
           }
           final iAmRespondent = d.respondentId == me?.id;
           final awaitingMe = iAmRespondent && d.stage == 'AWAITING_RESPONSE';
@@ -108,6 +116,8 @@ class DisputeScreen extends HookConsumerWidget {
               ],
               _StatusCard(d: d, awaitingMe: awaitingMe),
               const Gap(12),
+              // The IMEI or VIN the seller recorded and the buyer's check of it (nothing when none was added).
+              if (agreement != null) ItemIdentityCard(agreement: agreement, userId: me?.id, showCheck: false, gapBelow: 12),
               if (d.isOpen && d.decisionBy != null) ...[
                 DisputeDecisionCard(dispute: d, lockedAmount: agreement?.amount ?? 0, reviewerName: v.reviewerName),
                 const Gap(12),
@@ -282,17 +292,20 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _OpenForm extends HookWidget {
-  const _OpenForm({required this.isBuyer, required this.isService, required this.onSubmit});
+  const _OpenForm({required this.isBuyer, required this.isService, required this.onSubmit, this.hasItemIdentity = false, this.initialReason});
   final bool isBuyer;
   final bool isService;
+  final bool hasItemIdentity;
+  final String? initialReason;
   final Future<void> Function(String reason, String text) onSubmit;
   @override
   Widget build(BuildContext context) {
-    final reason = useState<String?>(null);
+    final keys = disputeReasonOptions(isBuyer: isBuyer, isService: isService, hasItemIdentity: hasItemIdentity);
+    final reason = useState<String?>(keys.contains(initialReason) ? initialReason : null);
     final text = useTextEditingController();
     final busy = useState(false);
     useListenable(text);
-    final options = [for (final k in disputeReasonOptions(isBuyer: isBuyer, isService: isService)) MapEntry(k, disputeReasons[k]!)];
+    final options = [for (final k in keys) MapEntry(k, disputeReasons[k]!)];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(tr.whatWentWrong, style: context.typo.headlineSmall),
       const Gap(6),

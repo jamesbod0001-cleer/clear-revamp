@@ -36,6 +36,7 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_screen.dart';
+import 'package:cleer/ui/delivery/widgets/door_pay.dart' show DoorPayScreen, DoorRiderPage;
 import 'package:cleer/ui/disputes/widgets/dispute_screen.dart'
     deferred as dispute_page;
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_timeline_screen.dart';
@@ -404,6 +405,16 @@ class PayCodeRoute extends GoRouteData with $PayCodeRoute {
       PayCodeEntryScreen(initialCode: code);
 }
 
+/// The rider's pay-at-the-door page: public, no sign-in. The token opens only that deal (shared/door-pay.ts).
+@TypedGoRoute<DoorRiderRoute>(path: '/door/:shortCode/:token')
+class DoorRiderRoute extends GoRouteData with $DoorRiderRoute {
+  final String shortCode;
+  final String token;
+  const DoorRiderRoute({required this.shortCode, required this.token});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => DoorRiderPage(shortCode: shortCode, token: token);
+}
+
 @TypedGoRoute<RiderEscrowConfirmationRoute>(path: '/pod/:shortCode')
 class RiderEscrowConfirmationRoute extends GoRouteData
     with $RiderEscrowConfirmationRoute {
@@ -544,6 +555,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
               routes: [
                 TypedGoRoute<ReportIssueRoute>(path: 'report_issue'),
                 TypedGoRoute<DeliveryRoute>(path: 'delivery'),
+                TypedGoRoute<DoorPayRoute>(path: 'door_pay'),
                 TypedGoRoute<DisputeRoute>(path: 'dispute'),
                 TypedGoRoute<AgreementChatRoute>(path: 'chat'),
                 TypedGoRoute<TrustedPersonRoute>(path: 'trusted'), // v6 F6
@@ -746,12 +758,22 @@ class DeliveryRoute extends GoRouteData with $DeliveryRoute {
       DeliveryScreen(agreementId: id);
 }
 
+/// The seller's "Take payment at the door" screen (pay on delivery by QR).
+class DoorPayRoute extends GoRouteData with $DoorPayRoute {
+  final String id;
+  const DoorPayRoute({required this.id});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => DoorPayScreen(agreementId: id);
+}
+
 class DisputeRoute extends GoRouteData with $DisputeRoute {
   final String id;
-  const DisputeRoute({required this.id});
+  /// A reason to start the report with (?reason=identity_mismatch from the IMEI/VIN check). The person can change it.
+  final String? reason;
+  const DisputeRoute({required this.id, this.reason});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      DeferredScreen(load: dispute_page.loadLibrary, builder: () => dispute_page.DisputeScreen(agreementId: id));
+      DeferredScreen(load: dispute_page.loadLibrary, builder: () => dispute_page.DisputeScreen(agreementId: id, initialReason: reason));
 }
 
 class AgreementChatRoute extends GoRouteData with $AgreementChatRoute {

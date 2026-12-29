@@ -7,6 +7,7 @@ import { payoutSendCost } from '../shared/rules';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
 import { listAll } from '../shared/list-all';
+import { saveCardAfterVerifiedCharge } from '../shared/saved-card-vault';
 import { settleFunding, settleMoneyFailure, settlePayout, moneyRecord, moneyUpdate } from '../shared/payment-settlement';
 const client = generateClient<Schema>();
 export async function getAgreement(id: string) { return moneyRecord(client, 'Agreement', id); }
@@ -26,6 +27,8 @@ export async function updatePaymentSuccess(transactionId: string, _agreementId: 
 export const flagFundingIssues = (fundedAgreement: any, unpaidAgreement: any, charge: any, tx: any) =>
   flagIssues(client, fundedAgreement, charge,
     expectedCollection({ ...unpaidAgreement, status: 'AWAITING_FUNDING' }, charge, tx));
+/** Keeps the card if the buyer asked, after the payment was verified and settled (shared/saved-cards.ts). Never throws. */
+export const saveCardIfAsked = (transactionId: string, chargeId: string) => saveCardAfterVerifiedCharge(client, transactionId, chargeId);
 export const flagRejectedCharge = (agreement: any, charge: any, reason: string) => flagRejectedFunding(client, agreement, charge, reason);
 /** The payment and deal a chargeback event is about, or null when it cannot be tied to one (never a guess). */
 export async function findChargebackDeal(data: any, isV3Event: boolean) {

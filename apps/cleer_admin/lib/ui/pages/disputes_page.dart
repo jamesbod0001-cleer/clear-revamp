@@ -15,11 +15,25 @@ const _gap = SizedBox(height: 12);
 const _stages = {'IN_REVIEW': 'Ready to decide', 'DECIDED': 'Decided'};
 String _stageName(Object? code) => _stages['$code'] ?? statusWords(code);
 PillTone _stageTone(Object? code) => switch ('$code') { 'IN_REVIEW' => PillTone.info, 'DECIDED' => PillTone.good, _ => toneFor('$code') };
-const _reasons = {'booking_no_show': 'Booking no-show'};
+const _reasons = {'booking_no_show': 'Booking no-show', 'identity_mismatch': 'Not the phone/car the seller listed (IMEI/VIN doesn\'t match)'};
 /// Reasons typed by a customer are shown as written; codes are turned into words.
 String _reasonName(Object? reason) {
   final r = '${reason ?? ''}';
   return _reasons[r] ?? (RegExp(r'^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$|^[A-Z0-9]+$').hasMatch(r) ? codeWords(r) : r.isEmpty ? 'Dispute' : r);
+}
+/// The seller's recorded IMEI or VIN and the buyer's check of it, as fact rows. Nothing when no number was added.
+List<(String, Widget)> itemIdentityFacts(Map<String, dynamic> identity) {
+  final vin = identity['kind'] == 'VIN';
+  final number = [identity['value'], identity['value2']].where((v) => v != null && '$v'.isNotEmpty).join(' / ');
+  final check = identity['buyerCheck'];
+  return [
+    (vin ? 'VIN (seller)' : 'IMEI (seller)', SelectableText('$number · added ${when(identity['enteredAt'] as String?)}', style: const TextStyle(fontSize: 13.5, color: kitInk))),
+    ('Buyer\'s check', check == 'MISMATCH'
+        ? const Align(alignment: Alignment.centerLeft, child: Pill('Doesn\'t match', tone: PillTone.bad))
+        : check == 'MATCHES'
+            ? const Align(alignment: Alignment.centerLeft, child: Pill('Matches', tone: PillTone.good))
+            : KitFacts.text('Not checked yet')),
+  ];
 }
 const _decisions = {'RELEASE_TO_SELLER': 'Money released to the seller', 'REFUND_BUYER': 'Buyer refunded', 'SPLIT': 'Money split between buyer and seller'};
 const _sides = {'BUYER': 'Buyer', 'SELLER': 'Seller', 'ADMIN': 'Cleer staff', 'SYSTEM': 'Cleer (automatic)'};
@@ -143,6 +157,7 @@ class DisputeDetailPage extends ConsumerWidget {
         final otherSide = raisedBy == tr.buyer ? 'seller' : raisedBy == tr.seller ? 'buyer' : 'other side';
         final overdue = open && _overdue(dp);
         final evidence = List<Map>.from(d['evidence']);
+        final identity = d['itemIdentity'] is Map ? Map<String, dynamic>.from(d['itemIdentity']) : null;
         final messages = List<Map>.from(d['messages']);
 
         final header = Container(
@@ -187,6 +202,8 @@ class DisputeDetailPage extends ConsumerWidget {
               ('Reason', KitFacts.text(_reasonName(dp['reason']))),
               ('In their words', SelectableText('${dp['description']}', style: const TextStyle(fontSize: 13.5, color: kitInk, height: 1.4))),
               ('Money held', KitFacts.text(naira(a['amount']))),
+              // The IMEI or VIN the seller recorded before payment, and what the buyer said at handover. No lookup was made.
+              if (identity != null) ...itemIdentityFacts(identity),
               ('Opened', KitFacts.text(when(dp['createdAt']))),
               ('Reply due by', Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 KitFacts.text(when(dp['respondBy'])),

@@ -120,7 +120,10 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     const { data: ms } = await client.models.Milestone.list({ filter: { agreementId: { eq: item.id } }, limit: 100 });
     milestones = ms.map((m: any) => ({ id: m.id, name: m.name, amount: m.amount, order: m.order, status: m.status, expectedReleaseDate: m.expectedReleaseDate }));
   }
+  // The seller's recorded IMEI or VIN: the invited buyer sees it before paying. Best effort; none shows nothing.
+  const identity = (await client.models.ItemIdentity.get({ id: item.id }).catch(() => ({ data: null })))?.data;
   return {
+    itemIdKind: identity?.kind ?? null, itemIdValue: identity?.value ?? null, itemIdValue2: identity?.value2 ?? null,
     shortCode: item.shortCode, amount: item.amount, currency: item.currency, category: item.category,
     feeBearer: item.feeBearer ?? 'SENDER', feeWaived: waiverStands(item), deliveryFee: (item as any).deliveryFee ?? null,
     deliveryChoice: (item as any).deliveryChoice ?? null,

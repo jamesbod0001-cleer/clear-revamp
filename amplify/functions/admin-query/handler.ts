@@ -34,6 +34,7 @@ import { supportQueue } from '../shared/support-priority';
 import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
 import { newBankWaitFor, onlyBank } from '../shared/new-bank-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
+import { itemIdentityForStaff } from '../shared/item-identity';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
 import { payCodeQueue } from '../shared/pay-code-review';
@@ -423,7 +424,9 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       const { data: msgs } = await client.models.DisputeMessage.messagesByDispute({ disputeId: d.id });
       const { data: a } = await client.models.Agreement.get({ id: d.agreementId });
       const { data: events } = a?.activeShipmentId ? await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }) : { data: [] as any[] };
-      return { dispute: d, agreement: a, evidence: ev, messages: msgs, deliveryEvents: events, chain: verifyChain(events) };
+      // The IMEI or VIN the seller recorded, and the buyer's check of it at handover (null when none was added).
+      const itemIdentity = await itemIdentityForStaff(client, d.agreementId);
+      return { dispute: d, agreement: a, evidence: ev, messages: msgs, deliveryEvents: events, chain: verifyChain(events), itemIdentity };
     },
     async avaOperations() {
       return avaStaffReview(client, sub, 'OPERATIONS', p.question, undefined, { money: can(role, 'payout.retry', overrides) || can(role, 'refund.issue', overrides),

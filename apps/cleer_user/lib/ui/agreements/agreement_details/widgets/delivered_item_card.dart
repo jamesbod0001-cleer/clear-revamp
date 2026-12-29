@@ -19,6 +19,8 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/inspection_checks.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity_widgets.dart';
 
 /// v6 · Delivered-item card with buyer urgency (design: "Delivered · inspect").
 /// Green > ½ window, amber ½→⅙, red < ⅙. Shows deadline (Lagos + device time when different),
@@ -47,6 +49,7 @@ class DeliveredItemCard extends HookConsumerWidget {
     }, const []);
     final checks = useState<Set<int>>({});
     final releasing = ref.watch(releaseFundsViewModelProvider(agreement.id!)).isLoading;
+    final identity = ref.watch(itemIdentityProvider(agreement.id!)).value;
 
     final serverState = ref.watch(cancelOptionsProvider(agreement.id!)).value;
     final paused = serverState?.autoReleaseBlocked ?? false;
@@ -202,6 +205,11 @@ class DeliveredItemCard extends HookConsumerWidget {
               ),
             ),
         ]), padding: EdgeInsets.zero),
+        // The seller recorded an IMEI or VIN: the buyer checks it against the phone (*#06#) or the car.
+        if (identity?.identity case final recorded? when identity!.canAnswer) ...[
+          const SizedBox(height: 12),
+          _white(ItemIdentityCheck(agreementId: agreement.id!, identity: recorded)),
+        ],
         if (phase != UrgencyPhase.closed && !paused) ...[
           const SizedBox(height: 12),
           _white(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
