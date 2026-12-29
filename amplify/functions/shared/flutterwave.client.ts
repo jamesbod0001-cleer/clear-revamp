@@ -124,6 +124,17 @@ export async function listChargesByReference(reference: string, accessToken: str
   return body.data;
 }
 
+/**
+ * Transfers sent with this reference. Recovers a transfer whose id was never saved (its answer was lost, or the save
+ * failed), so it is followed up and never sent again. The caller still checks each result's own reference.
+ */
+export async function listTransfersByReference(reference: string, accessToken: string, businessEnv: string) {
+  const r = await fetch(`${getBaseUrl(businessEnv)}/transfers?reference=${encodeURIComponent(reference)}`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  const body: any = await r.json().catch(() => null);
+  if (!r.ok || !Array.isArray(body?.data)) throw new Error('Transfer reference lookup failed');
+  return body.data;
+}
+
 /** Token for code paths that don't hold typed env (secrets are loaded into process.env at cold start). */
 export function tokenFromProcessEnv(): Promise<string> {
     const businessEnv = process.env.AMPLIFY_DATA_BUSINESS_ENV!;

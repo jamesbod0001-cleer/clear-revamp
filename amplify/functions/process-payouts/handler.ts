@@ -285,8 +285,10 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
     return false;
   }
   if (typeof body?.data?.id !== 'string') { await flagUnknownPayout(agreement, reference, payeeId ?? agreement.recipientId, { httpStatus: res.status }); return false; }
-  const linked = await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data.id });
-  if (linked.errors?.length) throw new Error('Provider transfer ID could not be saved');
+  // The provider has the transfer either way. A failed save must not stop the seller being told: the sweep
+  // (refreshSentOutflows) finds the transfer by its reference, and the pending row stops it being sent again.
+  const linked = await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data.id }).catch((error: unknown) => ({ errors: [error] }));
+  if (linked.errors?.length) logger.error('PAYOUT_ID_NOT_SAVED', { reference, flutterwaveId: body.data.id, errors: linked.errors });
   // A rider has no app: their fee's payout is texted to them, with where it went. This run claimed the payout, so it is said once.
   if (agreement.serviceKind === 'RIDER_DELIVERY') await textRiderPaid(agreement, amount, destination);
   // The seller sees what was sent and what the bank charge was. A fixed id, so a repeat run says it once.
@@ -510,7 +512,9 @@ async function refreshSentOutflows(nowMs: number, ensureToken: () => Promise<str
     const byStatus = kind === 'Payout' ? 'payoutsByStatus' : 'refundsByStatus';
     const pending = await listAll<any>(nextToken => (client.models as any)[kind][byStatus]({ status: 'PENDING' }, { nextToken }));
     for (const row of stuckItems(pending, nowMs, REFRESH_AFTER_MS)) {
-      if (!(kind === 'Payout' ? row.flutterwaveId : row.flutterwaveRefundId)) continue; // never reached the provider: staff case, not a lookup
+      // A refund with no provider id never reached the provider: staff case, not a lookup. A payout with none may have
+      // (its id was not saved), so it is looked up by its reference (shared/outflow-refresh.ts).
+      if (kind === 'Refund' && !row.flutterwaveRefundId) continue;
       try { await refreshOutflow(client, kind, row.id, await ensureToken(), businessEnv); }
       catch (error) { logger.error('OUTFLOW_REFRESH_FAILED', { kind, id: row.id, agreementId: row.agreementId, error }); }
     }

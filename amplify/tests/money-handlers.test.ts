@@ -389,6 +389,40 @@ test('a transfer with no clear answer opens one staff case at once and tells the
   assert.equal(db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout being confirmed').length, 1);
 });
 
+test('a sent transfer whose id could not be saved is found by its reference and settled, never sent again', async () => {
+  seed();
+  const flw = installFlutterwave({ charges: { chg_1: realCharge }, transferResponse: () => new Response(JSON.stringify({ status: 'success', data: { id: 'trf_9' } }), { status: 200 }) });
+  // The provider takes the transfer, then saving its id fails.
+  const shared = (globalThis as any).__fakeClient, models = shared.models;
+  shared.models = new Proxy({}, { get: (_t, name: string) => name !== 'Payout' ? models[name]
+    : new Proxy(models[name], { get: (t: any, prop: string) => prop !== 'update' ? t[prop]
+      : async (input: any) => input.flutterwaveId ? { data: null, errors: [{ errorType: 'Throttled' }] } : t.update(input) }) });
+  try { await payouts({}); } finally { shared.models = models; }
+  assert.equal(flw.transfers.length, 1);
+  const sent = db.rows('Payout')[0];
+  assert.equal(sent.status, 'PENDING'); assert.equal(sent.flutterwaveId, undefined);
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent').length, 1, 'the seller is still told it was sent');
+  // Later sweeps: the provider has it under the payout's reference.
+  db.seed('Payout', { ...sent, createdAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+  flw.transferRecords.trf_9 = { id: 'trf_9', reference: sent.reference, amount: sent.amount, destination_currency: 'NGN', status: 'SUCCESSFUL' };
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1, 'never sent a second time');
+  assert.equal(db.rows('Payout')[0].flutterwaveId, 'trf_9');
+  assert.equal(db.rows('Payout')[0].status, 'SUCCESSFUL');
+  assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.status, 'RELEASED');
+});
+
+test('a payout the provider has no record of stays pending and is not sent again', async () => {
+  seed();
+  const flw = installFlutterwave({ charges: { chg_1: realCharge }, transferResponse: () => new Response('oops', { status: 502 }) });
+  await payouts({});
+  db.seed('Payout', { ...db.rows('Payout')[0], createdAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(db.rows('Payout')[0].status, 'PENDING');
+});
+
 function seedPaidMilestone(agreement: Record<string, unknown>) {
   const a = seed({ disbursementType: 'MILESTONES', ...agreement });
   db.seed('Milestone', { id: 'm1', agreementId: AGREEMENT_ID, amount: 500, status: 'RELEASED', order: 0 });
