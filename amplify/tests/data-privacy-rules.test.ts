@@ -37,3 +37,20 @@ test('shop staff records are readable only by the owner and the staff member', (
   const block = src.slice(src.indexOf('export const StoreStaff'));
   assert.doesNotMatch(block, /allow\.(authenticated|guest|publicApiKey)\(/);
 });
+
+// Reads the declared rules off the model itself (each rule keeps its settings under a symbol), so a rule that is
+// loosened, dropped or moved is caught without a deploy.
+const rulesOf = (rules: any[] = []) => rules.map(r => {
+  const key = Object.getOwnPropertySymbols(r).find(s => s.description === 'data');
+  return key ? r[key] : r;
+});
+const fieldRules = (model: any, field: string) => rulesOf(model.data.fields[field]?.data?.authorization);
+
+test('on a payout, only the person it is paid to can read the full account number; the buyer cannot', async () => {
+  const { Payout } = await import('../data/models/payout');
+  const rules = fieldRules(Payout, 'recipientAccountNumber');
+  assert.deepEqual(rules.map(r => [r.strategy, r.groupOrOwnerField, r.operations]), [['owner', 'payeeId', ['read']]]);
+  // The model itself is still readable by both sides of the deal, so the field rule is what keeps the buyer out.
+  assert.ok(rulesOf((Payout as any).data.authorization).some(r => r.groupOrOwnerField === 'participants'));
+  assert.equal((Payout as any).data.fields.recipientAccountNumber.data.required, false, 'a field some readers cannot see must be nullable');
+});
