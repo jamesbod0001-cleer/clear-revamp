@@ -47,6 +47,9 @@ String? qrScanTarget(String raw, {required Iterable<String> hosts}) {
     }),
     ['pod', final code] => '/pod/$code',
     ['a', final code] => '/a/$code',
+    // Pay on delivery by QR: the deal's own pay link, shown by the seller or their rider at the door.
+    ['agreements', 'details', final id] when q['action'] == 'pay' => _loc('/agreements/details/$id', {'action': 'pay'}),
+    ['door', final code, final token] => '/door/$code/$token',
     ['pay'] => _payLocation(q['code']),
     _ => null,
   };

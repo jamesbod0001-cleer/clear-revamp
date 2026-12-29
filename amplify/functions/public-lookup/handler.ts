@@ -24,6 +24,7 @@ import { confirmFreshStart } from '../shared/number-recovery';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { paymentCapabilities } from '../shared/payment-capabilities';
 import { riderPodLinkStatus } from '../shared/rider-pod';
+import { doorRiderView } from '../shared/door-pay';
 import { usersWithReferralCode } from '../shared/referral-code';
 import { referrerView } from '../shared/referral-landing';
 import { contactHolder } from '../shared/contact-claims';
@@ -223,6 +224,10 @@ export const handler = async (event: any): Promise<string | undefined> => {
     case 'guestNotMe':
       if (!(await withinRateLimit('guestNotMeIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 20, 3600))) fail('TOO_MANY', 'Too many tries. Try again in an hour.');
       return JSON.stringify(await guestNotMe(client, p.shortCode, p.key, process.env.HANDOVER_CODE_KEY ?? ''));
+    // Pay on delivery by QR: the rider's page (shared/door-pay.ts). The page asks again every few seconds while waiting.
+    case 'doorPayView':
+      if (!(await withinRateLimit('doorPayViewIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 900, 3600))) fail('TOO_MANY', 'Too many checks. Try again in a little while.');
+      return JSON.stringify(await doorRiderView(client, p.shortCode, p.token, process.env.PUBLIC_WEB_BASE ?? ''));
     case 'guestIdCheck': return JSON.stringify(await confirmGuestId(p.session, p.bvn, { client, provider: await getIdentityProvider(), pepper: process.env.NIN_PEPPER ?? '' }));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
     case 'listingQuestions': return JSON.stringify(await publicQuestions(client, p.listingId));
@@ -348,6 +353,12 @@ export const handler = async (event: any): Promise<string | undefined> => {
         if (!owners.length) return JSON.stringify({ status: 'NOT_FOUND' });
         const open = owners.some((u: any) => !['FROZEN', 'CLOSED'].includes(u.accountStatus ?? ''));
         return JSON.stringify({ status: open ? 'GENUINE' : 'REVOKED' });
+      }
+      // A rider's pay-at-the-door page: /door/<shortCode>/<token>. Only its state is told.
+      const door = /^\/door\/([A-Za-z0-9-]{4,24})\/([A-Za-z0-9_-]{32})$/.exec(url.pathname);
+      if (door) {
+        const v = await doorRiderView(client, door[1], door[2], process.env.PUBLIC_WEB_BASE ?? '');
+        return JSON.stringify({ status: v.state === 'WAITING' || v.state === 'PAID' ? 'GENUINE' : v.state === 'EXPIRED' ? 'EXPIRED' : v.state === 'CLOSED' ? 'REVOKED' : 'NOT_FOUND' });
       }
       const m = /^\/(a|p|s|pod)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/i.exec(url.pathname);
       if (!m || !['a', 'p', 's', 'pod'].includes(m[1]) || (m[1] === 'p') !== !!m[3]) return notCleer();

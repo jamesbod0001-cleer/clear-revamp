@@ -46,7 +46,7 @@ import { GrowthBrand, ShareTagDay, ShareTagOrder } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup } from "./models/kyc";
-import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice } from "./models/delivery";
+import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice, DoorPay } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, ListingFloor } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
 import { UserBlock } from "./models/block";
@@ -86,7 +86,7 @@ const schema = a.schema({
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
   IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, IdentityPreview, BusinessLookup,
-  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice,
+  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay, ServiceNotice, DoorPay,
   Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, ListingFloor, BusinessExpense,
   AgreementMessage,
   GrowthBrand, ShareTagDay, ShareTagOrder,

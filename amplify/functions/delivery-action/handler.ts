@@ -19,6 +19,7 @@ import { holdRelease } from '../shared/dispute-holds';
 import { finishAcceptanceAfterDeliveryChoice, finalizeCancel } from '../shared/cancel';
 import { isSellerFault, isBuyerChoice, lateEnough, refusedStatusReason, doorView, REFUSAL_LABELS, type RefusalReason } from '../shared/door-outcome';
 import { RULES } from '../shared/rules';
+import { chooseDoorPay, doorPayStatus, issueDoorRiderLink } from '../shared/door-pay';
 import { issueRiderLink as issueSharedRiderLink } from '../shared/rider-link';
 import { heldForRider, paidFromHeld } from '../shared/held-rider-fee';
 import { needsRiderBank, BANK_OPEN, createRiderFee, riderPayee, riderFeeFunded, bookFundedRiderShipment, endRiderFee } from '../shared/rider-payments';
@@ -131,6 +132,19 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
   const role: Role = actor !== sub ? 'STAFF' : isSeller(agreement, sub) ? 'SELLER' : 'BUYER';
   // Deal chat's call button: the buyer and seller only, never shop staff (shared/deal-call.ts).
   if (action === 'callCheck') return JSON.stringify(role === 'STAFF' ? { available: false } : dealCallCheck(agreement, sub));
+  // Pay on delivery by QR (shared/door-pay.ts): the buyer and the seller only. Before payment, so no shipment is needed.
+  if (action === 'doorPayStatus' || action === 'doorPayChoose' || action === 'doorPayRiderLink') {
+    if (role === 'STAFF') fail('FORBIDDEN', 'Only the buyer and the seller can do this.');
+    if (action === 'doorPayStatus') return JSON.stringify(await doorPayStatus(client, agreement, sub));
+    if (action === 'doorPayChoose') {
+      const out = await chooseDoorPay(client, agreement, sub, p.on !== false, (userId, heading, text) => tell(userId, heading, text, agreement));
+      logger.info('door pay choice', { agreementId, on: out.chosen });
+      return JSON.stringify(out);
+    }
+    const link = await issueDoorRiderLink(client, agreement, sub);
+    logger.info('door pay rider link made', { agreementId });
+    return JSON.stringify(link);
+  }
   if (action === 'callOther') {
     if (role === 'STAFF') fail('FORBIDDEN', 'Only the buyer and the seller can call on this deal.');
     return JSON.stringify(await startDealCall(client, agreement, sub, env.HANDOVER_CODE_KEY));
