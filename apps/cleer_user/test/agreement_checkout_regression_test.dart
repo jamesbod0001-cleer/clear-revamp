@@ -2,6 +2,7 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer_core/models/payment_method/payment_method.dart';
+import 'package:cleer_core/models/transaction/transaction_enums.dart';
 import 'package:cleer/domain/use_cases/transaction/transaction_use_case.dart';
 import 'package:cleer_core/models/virtual_account/virtual_account.dart';
 import 'package:fpdart/fpdart.dart' show Option, Some;
@@ -138,6 +139,7 @@ class _PendingBank extends _Payments {
 
 class _Transactions extends TransactionUseCase {
   int writes = 0;
+  Transaction? last;
   @override
   void build() {}
   @override
@@ -158,6 +160,7 @@ class _Transactions extends TransactionUseCase {
     Transaction transaction,
   ) async {
     writes++;
+    last = transaction;
     return Success(transaction);
   }
 }
@@ -297,6 +300,34 @@ void main() {
       );
     },
   );
+  testWidgets(
+    'back from the card page, the app asks the server to check the payment instead of only waiting for the webhook',
+    (tester) async {
+      final tx = _Transactions();
+      final p = paymentOrchestratorViewModelProvider(deal.id!);
+      final c = ProviderContainer(
+        overrides: [
+          p.overrideWith(_HostedCheckout.new),
+          agreementUseCaseProvider.overrideWith(() => _FundedWhenChecked(tx)),
+          transactionUseCaseProvider.overrideWith(() => tx),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(p, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(p.future);
+      final checking = c.read(p.notifier).verifyTransaction();
+      for (var i = 0; i < 21; i++) {
+        await tester.pump(const Duration(seconds: 3));
+      }
+      await checking;
+      // One ask to the server (which verifies with Flutterwave) was enough; the app never claims the payment itself.
+      expect(tx.writes, 1);
+      expect(tx.last!.status, isNot(TransactionStatus.successful));
+      expect(c.read(p).hasError, isFalse);
+      expect(c.read(p).value!.agreement.status, AgreementStatus.inProgress);
+    },
+  );
   test(
     'package photo submission retains selected state during upload and finishes loading',
     () async {
@@ -421,6 +452,32 @@ void main() {
       );
     },
   );
+}
+
+/// Back from Flutterwave's card page with a hosted payment still unconfirmed.
+class _HostedCheckout extends PaymentOrchestratorViewModel {
+  @override
+  FutureOr<PaymentOrchestratorState> build(String id) => PaymentOrchestratorState(
+        agreement: deal.copyWith(status: AgreementStatus.awaitingFunding),
+        ongoingCharge: Charge(
+          id: 'hosted_test-ref',
+          agreementId: deal.id!,
+          reference: 'test-ref',
+          amount: deal.amount,
+          currency: 'NGN',
+          status: ChargeStatus.pending,
+          action: const ChargeAction.none(),
+        ),
+      );
+}
+
+/// The webhook never comes: the deal is funded only once the server has been asked to check with Flutterwave.
+class _FundedWhenChecked extends _Agreement {
+  _FundedWhenChecked(this.tx);
+  final _Transactions tx;
+  @override
+  Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async =>
+      Success(deal.copyWith(status: tx.writes > 0 ? AgreementStatus.inProgress : AgreementStatus.awaitingFunding));
 }
 
 class _MissingTransactions extends _Transactions {

@@ -159,3 +159,30 @@ test('a duplicate-payment hold staff lifted stays lifted when the payment is che
   await settleFunding(client, 'tx', 'chg_3');
   assert.equal(db.table('Agreement').get(id)!.payoutHold, false);
 });
+
+test('a card payment whose webhook never came is settled by the payment check, from Flutterwave’s answer only', async () => {
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  const ref = 'a'.repeat(32), txId = `HOSTED-COL-${ref}`;
+  db.table('Transaction').delete('tx');
+  db.seed('Transaction', { id: txId, agreementId: id, reference: ref, amount: 1250, gatewayFee: 250, status: 'PENDING', flutterwaveId: `hosted_${ref}`, owner: 'buyer', paymentMethodType: 'CARD' });
+  const hosted: any = { id: 991, tx_ref: ref, amount: 1250, currency: 'NGN', status: 'pending', meta: { cleer_agreement_id: id } };
+  const previousKey = process.env.FLW_V3_SECRET_KEY, realFetch = globalThis.fetch;
+  process.env.FLW_V3_SECRET_KEY = 'fake-test-key';
+  globalThis.fetch = (async (url: string, init?: RequestInit) => String(url).includes('/v3/transactions/verify_by_reference')
+    ? new Response(JSON.stringify({ status: 'success', data: hosted }), { status: 200 }) : realFetch(url, init)) as typeof fetch;
+  try {
+    // The buyer is back from the card page and the app asks (clientWrite updateTransaction runs refreshCollection).
+    // Flutterwave has not confirmed it: whatever the app thinks, nothing is marked paid.
+    await refreshCollection(client, txId, 'token', 'sandbox');
+    assert.equal(db.table('Transaction').get(txId)!.status, 'PENDING');
+    assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
+    hosted.status = 'successful';
+    await refreshCollection(client, txId, 'token', 'sandbox');
+    assert.equal(db.table('Transaction').get(txId)!.status, 'SUCCESSFUL');
+    assert.equal(db.table('Transaction').get(txId)!.flutterwaveId, 'v3_991');
+    assert.equal(db.table('Agreement').get(id)!.status, 'IN_PROGRESS');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (previousKey === undefined) delete process.env.FLW_V3_SECRET_KEY; else process.env.FLW_V3_SECRET_KEY = previousKey;
+  }
+});
