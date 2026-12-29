@@ -120,6 +120,18 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
         suggestedAction: 'Verify and refund this charge separately. It must not fund the current agreement.',
       });
       if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) throw new Error('Superseded checkout review could not be saved');
+      // The payer is told once, with the case that is raised once per charge. Nothing refunds this charge by itself:
+      // staff return it from the case above.
+      const payer = tx.owner ?? agreement.senderId ?? agreement.initiatorId;
+      if (!filed.errors?.length && payer) {
+        try {
+          await createActivityRecord(client, payer, 'PAYMENT', 'Payment on an old payment page',
+            'Your payment came in on an old payment page for this deal, so it hasn’t paid for the deal. Cleer will send it back to you, or our support team will contact you.',
+            agreement.id, undefined, agreement.description);
+        } catch (error) {
+          console.error('SUPERSEDED_PAYMENT_NOT_TOLD', error);
+        }
+      }
     }
     return { agreement, late: false, closed: true };
   }

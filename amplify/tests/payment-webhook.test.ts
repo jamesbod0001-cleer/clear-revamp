@@ -139,6 +139,24 @@ test('a superseded checkout payment never funds the edited deal, even on webhook
   assert.equal(db.rows('ExceptionCase')[0].id, 'SUPERSEDED-COLLECTION-chg_1');
 });
 
+test('a payment on a replaced checkout tells the buyer once that it did not pay for the deal', async () => {
+  db.seed('Transaction', { ...db.table('Transaction').get('tx'), status: 'CANCELLED', lastUpdatedBy: 'SYSTEM:SUPERSEDED_CHECKOUT', owner: 'buyer' });
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  await send('charge.completed', charge);
+  await send('charge.completed', charge);
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer');
+  assert.equal(told.length, 1, 'once per charge, whichever path sees it');
+  assert.equal(told[0].type, 'PAYMENT');
+  assert.equal(told[0].entityId, id);
+  assert.match(told[0].supportingText, /old payment page/);
+  assert.match(told[0].supportingText, /hasn’t paid for the deal/);
+  // No refund starts by itself: staff return it from the case, as the message says.
+  assert.match(told[0].supportingText, /send it back to you, or our support team will contact you/);
+  assert.equal(db.rows('Refund').length, 0);
+  assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
+});
+
 test('a duplicate-payment hold staff lifted stays lifted when the payment is checked again', async () => {
   await send('charge.completed', charge);
   const second = { ...charge, id: 'chg_2', reference: 'abcd1234-second' };
