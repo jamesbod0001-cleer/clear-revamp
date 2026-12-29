@@ -454,6 +454,19 @@ test('an approved insurance payout whose answer carries no id is not sent again'
   assert.equal(flw.transfers.length, 1);
 });
 
+test('an insurance payout the bank refuses opens a staff case and tells the seller, since nothing retries it', async () => {
+  db.tables.clear();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('Payout', { id: 'INSURE-a3', reference: 'INSURE-a3', agreementId: 'INSURANCE', payeeId: 'seller', participants: ['seller'], amount: 5000, fee: 0, currency: 'NGN',
+    status: 'PENDING', recipientAccountNumber: '0123456789', recipientBankCode: '058', createdAt: new Date().toISOString() });
+  installFlutterwave({ transferResponse: () => new Response(JSON.stringify({ status: 'failed', message: 'bad account' }), { status: 400 }) });
+  await payouts({});
+  await payouts({});
+  assert.equal(db.rows('Payout')[0].status, 'FAILED');
+  assert.deepEqual(db.rows('ExceptionCase').map(c => [c.id, c.agreementId]), [['PAYOUT-FAILED-INSURE-a3', 'a3']]);
+  assert.equal(db.rows('Activity').filter(a => a.userId === 'seller' && a.heading === 'Insurance payout delayed').length, 1);
+});
+
 function seedPaidMilestone(agreement: Record<string, unknown>) {
   const a = seed({ disbursementType: 'MILESTONES', ...agreement });
   db.seed('Milestone', { id: 'm1', agreementId: AGREEMENT_ID, amount: 500, status: 'RELEASED', order: 0 });

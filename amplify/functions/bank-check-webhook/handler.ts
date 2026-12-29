@@ -13,6 +13,9 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { getBaseUrl, tokenFromProcessEnv } from '../shared/flutterwave.client';
 import { RULES, payoutSendCost } from '../shared/rules';
 import { plainMoney } from '../shared/currency.utils';
+import { BANK_CHECK_LEDGER } from '../shared/side-ledger';
+import { isDefiniteFailure } from '../shared/payout-outcome';
+import { moneyUpdate, settleMoneyFailure } from '../shared/payment-settlement';
 
 const logger = new Logger({ serviceName: 'bank-check-webhook' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -37,8 +40,8 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   }
   const ref = (c.narration.match(/CLR-[A-Z0-9]{4}/i)?.[0] ?? '').toUpperCase();
   const refundReference = `CLRV-REF-${c.id}`.slice(0, 50);
-  const refundOnly = async (reason: string) => {
-    const refundRef = await refund(c, reason, refundReference);
+  const refundOnly = async (reason: string, userId?: string) => {
+    const refundRef = await refund(c, reason, refundReference, userId);
     return refundRef
       ? { statusCode: 200, body: 'refund submitted' }
       : { statusCode: 502, body: 'refund unavailable' };
@@ -52,11 +55,11 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   const bc = data[0];
   if (bc?.refundRef === refundReference) return { statusCode: 200, body: 'already processed' };
   if (!bc || bc.status !== 'PENDING') return refundOnly('UNKNOWN_REFERENCE');
-  if (Date.parse(bc.expiresAt) <= Date.now()) return refundOnly('EXPIRED_REFERENCE');
+  if (Date.parse(bc.expiresAt) <= Date.now()) return refundOnly('EXPIRED_REFERENCE', bc.userId);
   if (c.amount !== RULES.diaspora.bankCheckAmount) {
     // Any other amount goes back (less the bank charge, as every return from here) and the person is told what came
     // in, so they can send the right amount on a new check. The check itself stays open.
-    const refundRef = await refund(c, 'WRONG_AMOUNT', refundReference);
+    const refundRef = await refund(c, 'WRONG_AMOUNT', refundReference, bc.userId);
     if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
     await client.models.BankCheck.update({ id: bc.id, outcome: 'WRONG_AMOUNT', receivedAmount: c.amount, refundRef } as any);
     await createActivityRecord(client, bc.userId, 'PAYMENT', 'Wrong amount for your bank check',
@@ -65,7 +68,7 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   }
 
   const { data: user } = await client.models.User.get({ id: bc.userId });
-  if (!user?.nameLocked) return refundOnly('ID_NOT_VERIFIED');
+  if (!user?.nameLocked) return refundOnly('ID_NOT_VERIFIED', bc.userId);
   const legal = `${user.legalFirstName ?? ''} ${user.legalLastName ?? ''}`.trim();
   const score = nameMatchScore(legal, c.senderName);
   const last4 = c.senderAccount.slice(-4);
@@ -73,7 +76,7 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   // their name: personal sign-up needs a personal account.
   const outcome = bankNameOutcome(user.legalFirstName ?? '', user.legalLastName ?? '', c.senderName, score >= RULES.payouts.nameMatchMin);
   const accepted = outcome === 'MATCHED' || outcome === 'CLOSE_MATCH';
-  const refundRef = await refund(c, accepted ? 'BANK_CHECK_OK' : outcome === 'BUSINESS' ? 'BUSINESS_ACCOUNT' : 'NAME_MISMATCH', refundReference);
+  const refundRef = await refund(c, accepted ? 'BANK_CHECK_OK' : outcome === 'BUSINESS' ? 'BUSINESS_ACCOUNT' : 'NAME_MISMATCH', refundReference, user.id);
   if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
 
   if (outcome === 'BUSINESS') {
@@ -163,28 +166,58 @@ function verify(sig: string, raw: string) {
   return same(sig, mac);
 }
 
-/** Sends the money back to the sender's account. Idempotent on the inbound credit id. */
-async function refund(c: ReturnType<typeof parseCredit>, reason: string, reference: string): Promise<string | null> {
+/**
+ * Sends the money back to the sender's account. Idempotent on the inbound credit id.
+ * The return is recorded as a Payout row under the BANK_CHECK ledger (shared/side-ledger.ts) before it is sent, with the
+ * reference as its id: a repeat of this credit finds the row and never sends again, and the transfer's outcome is
+ * followed like any payout's (the transfer webhook, and process-payouts asking the provider). A return that fails gets
+ * a staff case and the person is told. Returns null, leaving the check pending, when the return could not be recorded
+ * or the provider did not clearly take it; a repeat of the credit then finishes the check without sending again.
+ */
+async function refund(c: ReturnType<typeof parseCredit>, reason: string, reference: string, userId?: string): Promise<string | null> {
   if (!c.senderAccount || !c.senderBankCode || !(c.amount > 0)) return null;
-  const { sent } = returnOf(c.amount);
+  const { sent, cost } = returnOf(c.amount);
   // The bank charge uses up the whole credit: nothing is left to send, and the credit is done.
   if (!(sent > 0)) { logger.info('BANK_CHECK_NOTHING_TO_RETURN', { id: c.id, reason }); return reference; }
+  const narration = `Cleer bank check refund (${reason})`;
+  const created = await client.models.Payout.create({
+    id: reference, reference, agreementId: BANK_CHECK_LEDGER, amount: sent, fee: cost, currency: 'NGN', status: 'PENDING',
+    // Only staff and the person it is for read it; it is not a sale, so it stays out of statements and books.
+    participants: [], ...(userId ? { payeeId: userId } : {}),
+    recipientAccountNumber: c.senderAccount, recipientBankCode: c.senderBankCode, narration, lastUpdatedBy: 'SYSTEM:BANK_CHECK',
+  } as any).catch((error: unknown) => ({ data: null, errors: [error] }));
+  if (created.errors?.length || !created.data) {
+    const { data: earlier } = await client.models.Payout.get({ id: reference });
+    if (earlier) return reference; // this credit's return was recorded by an earlier delivery: never sent twice
+    logger.error('BANK_CHECK_REFUND_NOT_RECORDED', { id: c.id, reason });
+    return null;
+  }
   try {
     const res = await fetch(`${getBaseUrl(env.AMPLIFY_DATA_BUSINESS_ENV!)}/direct-transfers`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference },
-      body: JSON.stringify({ action: 'instant', type: 'bank', reference, narration: `Cleer bank check refund (${reason})`, payment_instruction: {
+      body: JSON.stringify({ action: 'instant', type: 'bank', reference, narration, payment_instruction: {
         source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: sent },
         recipient: { bank: { account_number: c.senderAccount, code: c.senderBankCode } },
       } }),
     });
-    if (!res.ok) {
-      logger.error('refund failed', { status: res.status, reason, id: c.id });
+    const body: any = await res.json().catch(() => null);
+    if (!res.ok || body?.status === 'failed') {
+      if (isDefiniteFailure(res.status, body)) {
+        logger.error('refund failed', { status: res.status, reason, id: c.id });
+        await settleMoneyFailure(client, 'Payout', reference, 'FAILED', `[${body?.error?.code ?? res.status}] ${body?.error?.message ?? body?.message ?? 'Bank check return refused'}`, 'SYSTEM:BANK_CHECK');
+      } else logger.error('PAYOUT_AMBIGUOUS', { reference, httpStatus: res.status }); // may have gone: looked up by its reference
       return null;
+    }
+    if (typeof body?.data?.id === 'string') {
+      await moneyUpdate(client, 'Payout', { id: reference, flutterwaveId: body.data.id }, { status: { eq: 'PENDING' },
+        or: [{ flutterwaveId: { attributeExists: false } }, { flutterwaveId: { attributeType: '_null' } }] })
+        .catch((error: unknown) => logger.error('PAYOUT_ID_NOT_SAVED', { reference, error }));
     }
     return reference;
   } catch (e: any) {
-    logger.error('refund error', { e: e.message });
+    // No answer: the row is recorded and pending, so it is looked up by its reference, never sent again.
+    logger.error('PAYOUT_AMBIGUOUS', { reference, e: e?.message });
     return null;
   }
 }

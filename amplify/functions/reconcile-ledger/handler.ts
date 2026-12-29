@@ -14,6 +14,7 @@ import { ledgerMismatch, stuckItems } from '../shared/ledger';
 import { refreshOutflow } from '../shared/outflow-refresh';
 import { refreshCollection } from '../shared/collection-refresh';
 import { listAll } from '../shared/list-all';
+import { SIDE_LEDGERS } from '../shared/side-ledger';
 
 const logger = new Logger({ serviceName: 'reconcile-ledger' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -128,7 +129,8 @@ async function reconcile(event?: Event, context?: { getRemainingTimeInMillis?: (
     result.stuck = stuck.length;
   }
 
-  const agreementIds = [...new Set([...payouts, ...refunds].map((r) => r.agreementId as string))].sort();
+  // Insurance payouts and bank-check returns have no deal behind them (shared/side-ledger.ts): not a deal's ledger to check.
+  const agreementIds = [...new Set([...payouts, ...refunds].map((r) => r.agreementId as string))].filter(id => !SIDE_LEDGERS.includes(id)).sort();
   if (!await each('ledger', agreementIds, id => id, async (id) => {
     try {
       const { data: agreement } = await client.models.Agreement.get({ id });

@@ -124,3 +124,11 @@ test('a run that cannot hand on says the work was left undone', async () => {
   } finally { Logger.prototype.error = error; }
   assert.ok(logged.some(l => l.includes('RECONCILE_INCOMPLETE')), 'the alarm message is logged');
 });
+
+test('insurance payouts and bank-check returns have no deal, so the deal ledger check leaves them alone', async () => {
+  db.tables.clear(); installFlutterwave();
+  db.seed('Payout', { id: 'CLRV-REF-c1', reference: 'CLRV-REF-c1', agreementId: 'BANK_CHECK', amount: 40, currency: 'NGN', status: 'SUCCESSFUL', createdAt: new Date().toISOString() });
+  db.seed('Payout', { id: 'INSURE-a1', reference: 'INSURE-a1', agreementId: 'INSURANCE', amount: 5000, currency: 'NGN', status: 'SUCCESSFUL', createdAt: new Date().toISOString() });
+  const result = await handler();
+  assert.equal(result.mismatches, 0);
+});

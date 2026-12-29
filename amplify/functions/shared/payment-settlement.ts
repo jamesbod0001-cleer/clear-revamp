@@ -6,6 +6,8 @@ import { deliverByFor } from './cancel';
 import { listAll } from './list-all';
 import { createActivityRecord } from './activity.utils';
 import { createHash, randomBytes } from 'node:crypto';
+import { isSideLedgerPayout } from './side-ledger';
+import { plainMoney } from './currency.utils';
 
 export async function moneyRecord(client: any, model: string, id: string) {
   const r = await client.models[model].get({ id });
@@ -225,6 +227,28 @@ export async function settleMoneyFailure(client: any, model: 'Transaction' | 'Pa
   if (row.status === 'SUCCESSFUL' || (model === 'Transaction' && row.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR)) return;
   await moneyUpdate(client, model, { id, status, lastUpdatedBy: changedBy, ...(failureReason ? { failureReason } : {}) }, statusIs(row.status));
   if (model === 'Refund' && status === 'FAILED' && row.status !== 'FAILED') await flagFailedRefund(client, row);
+  if (model === 'Payout' && status === 'FAILED' && row.status !== 'FAILED' && isSideLedgerPayout(row)) await flagFailedSidePayout(client, row);
+}
+
+/**
+ * A deal's failed payout is tried again by the payout sweep, and held for staff after three tries. A payout with no deal
+ * behind it (side-ledger.ts) is not tried again by anything, so staff get a case and the person is told, once.
+ */
+async function flagFailedSidePayout(client: any, payout: any) {
+  try {
+    const insurance = String(payout.id).startsWith('INSURE-');
+    const amount = plainMoney(Number(payout.amount ?? 0), payout.currency ?? 'NGN');
+    const made = await client.models.ExceptionCase.create({ id: `PAYOUT-FAILED-${payout.id}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN',
+      ...(insurance ? { agreementId: String(payout.id).slice('INSURE-'.length) } : {}), ...(payout.payeeId ? { userId: payout.payeeId } : {}),
+      summary: `${insurance ? 'Insurance payout' : 'Bank check return'} of ${amount} failed at the bank: ${payout.reference ?? payout.id}`,
+      suggestedAction: 'Nothing reached the account and nothing will retry it. Check the reason in Flutterwave, confirm the account with the person, then send it by hand.',
+      createdAt: new Date().toISOString() });
+    if (!made.errors?.length && payout.payeeId) await createActivityRecord(client, payout.payeeId, 'PAYMENT',
+      insurance ? 'Insurance payout delayed' : 'Money back delayed',
+      `The ${amount} we sent did not reach your bank. Our team is checking it and will contact you. Your money is safe.`);
+  } catch (error) {
+    console.error('PAYOUT_FAILED_NOT_FLAGGED', error);
+  }
 }
 
 /** A refund the provider gave up on leaves the buyer's money with Cleer. Staff get a case and the buyer is told, once. */
@@ -252,8 +276,8 @@ export async function settlePayout(client: any, payoutId: string, changedBy = ac
       id: p.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, settledAt: new Date().toISOString(),
     }, statusIs(p.status));
   }
-  // A courier insurance payout (shared/insurance-payout.ts) is filed under its own ledger: there is no deal to move on.
-  if (String(p.id).startsWith('INSURE-')) return;
+  // Courier insurance and bank-check returns are filed under their own ledgers (shared/side-ledger.ts): no deal to move on.
+  if (isSideLedgerPayout(p)) return;
   const a = await moneyRecord(client, 'Agreement', p.agreementId);
   // A provider success must not undo a dispute or cancellation that won the race.
   if (!['PROCESSING_RELEASE', 'IN_PROGRESS', 'FUNDED', 'READY_FOR_RELEASE', 'RELEASED'].includes(a.status)) {
