@@ -23,7 +23,7 @@ export async function sellerCashAction(client: any, me: any, sub: string, action
     // Edge-Payout-Failed: why the bank refused, when Cleer tries again, and whether the seller may ask now.
     case 'payoutFailure': {
       const a = await ownDeal(client, sub, p.agreementId);
-      const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+      const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: a.id }, { nextToken }));
       const f = payoutFailure(payouts.filter(x => x.agreementId === a.id), a, t);
       const { data: dest } = a.recipientAccountNumber && a.recipientBankCode
         ? await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode })
@@ -38,7 +38,7 @@ export async function sellerCashAction(client: any, me: any, sub: string, action
     // "Try this account again" once the automatic tries are used up: the sweeper gets a fresh set of tries.
     case 'retryPayout': {
       const a = await ownDeal(client, sub, p.agreementId);
-      const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+      const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: a.id }, { nextToken }));
       const own = payouts.filter(x => x.agreementId === a.id);
       const f = payoutFailure(own, a, t);
       const may = sellerMayRetry(f, a, t);

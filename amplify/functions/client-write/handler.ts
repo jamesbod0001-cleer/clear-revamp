@@ -589,7 +589,7 @@ async function ownPayoutAccount(sub: string, accountNumber: unknown, bankCode: u
  */
 async function moveDealPayout(a: any, d: any, sub: string): Promise<boolean> {
   if (['RELEASED', 'CANCELLED', 'REJECTED'].includes(a.status ?? '') || a.payoutLocked) fail('TOO_LATE', 'The payout account for this deal can’t be changed now.');
-  const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+  const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: a.id }, { nextToken }));
   // A milestone already paid doesn't stop later milestones being paid to another account.
   if (payouts.some(p => p.status === 'PENDING' || (p.status === 'SUCCESSFUL' && !p.milestoneId))) fail('TOO_LATE', 'The payout has already been sent.');
   // Also when the bank kept refusing the old account and the automatic tries are used up (shared/seller-cash.ts).

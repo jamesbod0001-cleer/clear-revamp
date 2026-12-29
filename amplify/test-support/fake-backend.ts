@@ -64,8 +64,9 @@ export class FakeDb {
       },
     } as Row, {
       // Secondary index queries: agreementsByStatus({status}), transactionsByFlutterwaveId({flutterwaveId}) and so on.
-      get: (target, prop: string) => target[prop] ?? (async (keys: Row) => ({
-        data: this.rows(name).filter((r) => Object.entries(keys).every(([k, v]) => typeof v === 'object' || r[k] === v)),
+      // The options' filter applies after the key, as AppSync applies it.
+      get: (target, prop: string) => target[prop] ?? (async (keys: Row, options: Row = {}) => ({
+        data: this.rows(name).filter((r) => Object.entries(keys).every(([k, v]) => typeof v === 'object' || r[k] === v) && matches(r, options?.filter)),
         nextToken: null,
       })),
     });

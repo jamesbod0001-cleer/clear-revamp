@@ -39,7 +39,9 @@ export const Transaction = a.model({
 }).secondaryIndexes((index) => [
     index("flutterwaveId").queryField("transactionsByFlutterwaveId"),
     index("status").sortKeys(["createdAt"]).queryField("transactionsByStatusAndDate"),
-    index("agreementId").queryField("transactionsByAgreement")
+    index("agreementId").queryField("transactionsByAgreement"),
+    // The payment webhook finds a payment by its reference without reading the whole table (15-second limit).
+    index("reference").queryField("transactionsByReference")
 ]).authorization(allow => [
     allow.owner().identityClaim('sub').to(['read']),
 ]);

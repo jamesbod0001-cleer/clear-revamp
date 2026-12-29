@@ -34,7 +34,12 @@ export const Payout = a.model({
     agreement: a.belongsTo('Agreement', 'agreementId'),
     milestone: a.belongsTo('Milestone', 'milestoneId'),
     payoutDestination: a.belongsTo('PayoutDestination', ['recipientAccountNumber', 'recipientBankCode']),
-}).authorization(allow => [
+}).secondaryIndexes((index) => [
+    // The payout run and the transfer webhook read a deal's payouts, or one by reference, without a table scan.
+    index("agreementId").queryField("payoutsByAgreement"),
+    index("reference").queryField("payoutsByReference"),
+    index("status").queryField("payoutsByStatus"),
+]).authorization(allow => [
     // Allow both the sender and recipient to track the history of the payout
     allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]);

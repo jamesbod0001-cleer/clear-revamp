@@ -140,7 +140,7 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) },
     { ...statusIs(tx.status), flutterwaveId: tx.flutterwaveId == null ? { attributeExists: false } : { eq: tx.flutterwaveId } });
   let a = await moneyRecord(client, 'Agreement', tx.agreementId);
-  const other = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { agreementId: { eq: a.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
+  const other = await listAll<any>(nextToken => client.models.Transaction.transactionsByAgreement({ agreementId: a.id }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }));
   if (other.some(t => t.id !== tx.id && t.flutterwaveId !== chargeId)) {
     // The caller opens the late-payment case after this. Once it exists the hold was placed and handled: a re-check
     // must not put it back after staff refunded the extra payment and lifted it.
@@ -176,9 +176,8 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
       return { agreement: a, late: false, closed: true };
     }
     if (wasSettled) {
-      const refunds = await listAll<any>(nextToken => client.models.Refund.list({
-        filter: { agreementId: { eq: a.id }, chargeId: { eq: chargeId } }, nextToken,
-      }));
+      const refunds = await listAll<any>(nextToken => client.models.Refund.refundsByCharge({ chargeId },
+        { filter: { agreementId: { eq: a.id } }, nextToken }));
       if (refunds.length) return { agreement: a, late: false, closed: true };
     }
     return { agreement: a, late: true };

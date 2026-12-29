@@ -80,8 +80,8 @@ async function reconcile(event?: {mode?:string}): Promise<DailyReconcileResult |
         ? await verifyAgreementFunding(source as any, deps)
         : null;
       const charged = backing?.ok ? (fromHeld ? Math.min(agreement.amount, backing.charge.amount as number) : backing.charge.amount as number) : null;
-      const allPayouts = await listAll<any>((nextToken) => client.models.Payout.list({ filter: { agreementId: { eq: id } }, nextToken }));
-      const allRefunds = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: id } }, nextToken }));
+      const allPayouts = await listAll<any>((nextToken) => client.models.Payout.payoutsByAgreement({ agreementId: id }, { nextToken }));
+      const allRefunds = await listAll<any>((nextToken) => client.models.Refund.refundsByAgreement({ agreementId: id }, { nextToken }));
       const problem = ledgerMismatch(charged, allPayouts, allRefunds);
       if (problem) {
         mismatches++;
@@ -95,8 +95,8 @@ async function reconcile(event?: {mode?:string}): Promise<DailyReconcileResult |
     }
   }
 
-  const pendingPayouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
-  const pendingRefunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
+  const pendingPayouts = await listAll<any>(nextToken => client.models.Payout.payoutsByStatus({ status: 'PENDING' }, { nextToken }));
+  const pendingRefunds = await listAll<any>(nextToken => client.models.Refund.refundsByStatus({ status: 'PENDING' }, { nextToken }));
   const stuck = [...stuckItems(pendingPayouts, now, STUCK_AFTER_MS), ...stuckItems(pendingRefunds, now, STUCK_AFTER_MS)];
   for (const item of stuck) {
     logger.error('RECONCILE_STUCK', { agreementId: item.agreementId, id: item.id });

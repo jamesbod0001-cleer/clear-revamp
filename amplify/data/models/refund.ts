@@ -30,6 +30,12 @@ export const Refund = a.model({
     // Relations
     agreement: a.belongsTo('Agreement', 'agreementId'),
     transaction: a.belongsTo('Transaction', 'transactionId'),
-}).authorization(allow => [
+}).secondaryIndexes((index) => [
+    // The payout run and the refund webhook read a deal's or a charge's refunds without a table scan.
+    index("agreementId").queryField("refundsByAgreement"),
+    index("chargeId").queryField("refundsByCharge"),
+    index("flutterwaveRefundId").queryField("refundsByFlutterwaveRefundId"),
+    index("status").queryField("refundsByStatus"),
+]).authorization(allow => [
     allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]);

@@ -32,7 +32,7 @@ export async function findChargebackTransaction(client: any, data: any, isV3Even
   const references = [data?.tx_ref, data?.reference, data?.charge?.reference, data?.transaction?.tx_ref, data?.transaction?.reference]
     .map(text).filter((v): v is string => !!v);
   for (const reference of references) {
-    const rows = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { reference: { eq: reference } }, nextToken }));
+    const rows = await listAll<any>(nextToken => client.models.Transaction.transactionsByReference({ reference: reference }, { nextToken }));
     if (rows.length === 1 && rows[0].agreementId) return rows[0];
   }
   return null;

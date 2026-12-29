@@ -408,7 +408,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
       }
       const refunds = a.status === 'RELEASED' && can(role, 'refund.issue', overrides)
-        ? await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken })) : [];
+        ? await listAll<any>(nextToken => client.models.Refund.refundsByAgreement({ agreementId: a.id }, { nextToken })) : [];
       const retryableRefunds = refunds.filter(row => row.status === 'FAILED' && row.flutterwaveRefundId &&
         String(row.id).startsWith(`REF-${a.id}-SPLIT`) &&
         !refunds.some(retry => retry.id === `${row.id}-RETRY`))

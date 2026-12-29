@@ -128,7 +128,7 @@ test('one bad record does not stop the rest of the five-minute run, and the run 
 test('an unaccepted deal whose payment cannot be read does not stop the cancellation sweep, and the step is reported', async () => {
   const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
   for (const id of ['bad', 'good']) db.seed('Agreement', { id, status: 'AWAITING_RECIPIENT', initiatorRole: 'SENDER', initiatorId: 'buyer', senderId: 'buyer', createdAt: old, acceptBy: old, amount: 1000, currency: 'NGN' });
-  const undo = patchModel('Transaction', 'list', real => async (args: any) => { if (args?.filter?.agreementId?.eq === 'bad') throw new Error('read failed'); return real(args); });
+  const undo = patchModel('Transaction', 'transactionsByAgreement', real => async (keys: any, opts: any) => { if (keys?.agreementId === 'bad') throw new Error('read failed'); return real(keys, opts); });
   try {
     const result: any = await handler({ mode: 'autoRelease' });
     assert.deepEqual(result.failed, ['cancellations']);

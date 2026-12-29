@@ -69,7 +69,7 @@ export async function requestSellerPayment(client: any, parent: any, sellerId: s
   const needKobo = moneyKobo(gapNgn) - paidKobo;
   if (needKobo <= 0) fail('SELLER_PAYMENT_ALREADY_PAID', 'What you already paid covers this courier. Book it.');
   for (const old of all.filter(p => p.status === 'AWAITING_FUNDING')) {
-    const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: old.id } }, nextToken }));
+    const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: old.id }, { nextToken }));
     if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('SELLER_PAYMENT_BEING_PAID', 'Your earlier payment is still going through. Wait for it to finish.');
     await finalizeCancel(client, old, 'UNPAID', sellerId);
   }

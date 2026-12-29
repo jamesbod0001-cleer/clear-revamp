@@ -1508,7 +1508,7 @@ async function selectQuote(sub: string, agreementId: string, p: any) {
   if (agreement.status !== 'AWAITING_FUNDING') fail('TOO_LATE', 'Delivery can only be chosen before you pay.');
   if (agreement.disbursementType !== 'ONE_TIME' || agreement.currency !== 'NGN') fail('COURIER_NOT_OFFERED', NOT_SET_UP);
   // Once a payment has started, the amount it was started for must not move under it.
-  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: agreement.id }, { nextToken }));
   if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('PAYMENT_STARTED', 'A payment has already started for this deal, so delivery cannot be changed.');
   const item = itemAmountOf(agreement as any);
   if (p.clear === true) {
@@ -1622,7 +1622,7 @@ async function dealForSellerChoice(sub: string, agreementId: string) {
 }
 
 async function paymentStarted(agreementId: string) {
-  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreementId } }, nextToken }));
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: agreementId }, { nextToken }));
   if (txs.some(t => t.status === 'SUCCESSFUL')) return true;
   const pending = txs.filter(t => t.status === 'PENDING');
   const cutoff = Date.now() - CHECKOUT_EDIT_LOCK_MS;
@@ -1857,7 +1857,7 @@ async function confirmParcel(sub: string, agreementId: string, p: any) {
     await client.models.Agreement.update({ id: agreement.id, deliveryParcelConfirmed: true, lastUpdatedBy: sub } as any);
     return { confirmed: true, changed: false, deliveryFee: agreement.deliveryFee };
   }
-  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: agreement.id }, { nextToken }));
   if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('PAYMENT_STARTED', 'The buyer has started paying, so the parcel cannot be changed now.');
   const item = itemAmountOf(agreement), couriers = await availableCouriers();
   const results = await Promise.allSettled(couriers.map(cp => cp.quote(pickup!, chosen.dropoff, parcel.weightKg, item, parcel.dims)));

@@ -276,7 +276,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       // and their own share when the payout was split or a fee was recovered. Until then it is the expected figure.
       let sellerTotal = itemAmountOf(ag as any) - shares.seller;
       if (!out && ['RELEASED', 'CANCELLED', 'REJECTED'].includes(ag.status)) {
-        const mine = (await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: ag.id } }, nextToken })))
+        const mine = (await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: ag.id }, { nextToken })))
           .filter((x: any) => x.agreementId === ag.id && (x.payeeId ?? ag.recipientId) === sub && x.status !== 'FAILED');
         const paid = mine.filter((x: any) => x.status === 'SUCCESSFUL').reduce((n: number, x: any) => n + (x.amount ?? 0), 0);
         if (ag.status !== 'RELEASED') sellerTotal = paid;
@@ -291,7 +291,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
         deliveryMethod: ag.deliveryMethod ?? null, milestones: ag.disbursementType === 'MILESTONES',
         // v7 — refund lines for cancelled agreements
         cancelReason: ag.cancelReason ?? null,
-        refunds: ['CANCELLED', 'REJECTED'].includes(ag.status) ? (await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: ag.id } }, nextToken }))).filter((r: any) => r.agreementId === ag.id).map((r: any) => ({ amount: r.amount, status: r.status, feeKept: r.feeKept ?? 0, feeRefunded: !!r.feeRefunded, createdAt: r.createdAt })) : [],
+        refunds: ['CANCELLED', 'REJECTED'].includes(ag.status) ? (await listAll<any>(nextToken => client.models.Refund.refundsByAgreement({ agreementId: ag.id }, { nextToken }))).filter((r: any) => r.agreementId === ag.id).map((r: any) => ({ amount: r.amount, status: r.status, feeKept: r.feeKept ?? 0, feeRefunded: !!r.feeRefunded, createdAt: r.createdAt })) : [],
       };
     }
     case 'statement': {

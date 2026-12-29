@@ -588,7 +588,7 @@ const ACTIONS: Record<string, Def> = {
     }
     if (bookingClaim) splitPercentToSeller = bookingNoShowAward(current, d.raisedById, decision);
     if (decision !== 'RELEASE_TO_SELLER' && current.collaboratorPayoutPlan && current.settlementRevision) {
-      const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: current.id } }, nextToken }));
+      const payouts = await listAll<any>(nextToken => client.models.Payout.payoutsByAgreement({ agreementId: current.id }, { nextToken }));
       if (payouts.some(p => p.payeeId && ['PENDING', 'SUCCESSFUL'].includes(p.status))) {
         fail('PAYOUT_REVIEW_REQUIRED', 'A split payout has started. Ask finance to reconcile the transfers before deciding the refund.');
       }
