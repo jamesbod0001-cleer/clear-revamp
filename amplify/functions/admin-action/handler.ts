@@ -573,7 +573,7 @@ const ACTIONS: Record<string, Def> = {
   } },
   'dispute.decide': { perm: 'dispute.decide', sensitive: true, run: async (c) => {
     const d = await get(client.models.Dispute, c.p.disputeId);
-    if (d.status === 'RESOLVED') fail('ALREADY_DECIDED');
+    if (d.status === 'RESOLVED' || d.status === 'DISMISSED') fail('ALREADY_DECIDED', 'This dispute is already closed.');
     const bookingClaim = d.reason === bookingNoShowReason;
     const { decision } = c.p;
     let splitPercentToSeller = decision === 'SPLIT' ? Math.min(90, Math.max(10, Math.round(Number(c.p.splitPercentToSeller ?? 50)))) : undefined;
@@ -581,6 +581,11 @@ const ACTIONS: Record<string, Def> = {
     const now = new Date().toISOString();
     const status = decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE';
     const current = await get(client.models.Agreement, d.agreementId);
+    // Only the dispute the deal is held for can be decided. A withdrawn or older one would pay out or refund a deal
+    // that has moved on (the same check the parties' own dispute actions make).
+    if (current.status !== 'DISPUTED' || (current.activeDisputeId && current.activeDisputeId !== d.id)) {
+      fail('NOT_OPEN', 'This dispute is no longer open on the deal. Refresh and check the deal.');
+    }
     if (bookingClaim) splitPercentToSeller = bookingNoShowAward(current, d.raisedById, decision);
     if (decision !== 'RELEASE_TO_SELLER' && current.collaboratorPayoutPlan && current.settlementRevision) {
       const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: current.id } }, nextToken }));
