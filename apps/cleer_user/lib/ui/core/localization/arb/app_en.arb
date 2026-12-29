@@ -17928,5 +17928,84 @@
   "doorRiderClosed": "This deal is closed. Don't hand anything over. Call the seller.",
   "doorRiderPaidTitle": "Paid",
   "alreadyPaidTitle": "Already paid",
-  "alreadyPaidBody": "This deal is paid and the money is held by Cleer. Don't pay again."
+  "alreadyPaidBody": "This deal is paid and the money is held by Cleer. Don't pay again.",
+  "itemIdImeiLabel": "IMEI (dial *#06# on the phone)",
+  "itemIdImei2Label": "Second IMEI (dual-SIM phones, optional)",
+  "itemIdVinLabel": "VIN",
+  "itemIdOptional": "Optional",
+  "itemIdNudge": "Adding it protects you if the buyer says it's a different phone.",
+  "itemIdNudgeCar": "Adding it protects you if the buyer says it's a different car.",
+  "itemIdImeiError": "An IMEI is 15 digits. Dial *#06# on the phone to see it.",
+  "itemIdVinError": "A VIN is 17 letters and numbers. It's on the dashboard by the windscreen and on the car papers.",
+  "itemIdBuyerImei": "The seller says this phone's IMEI is {value}",
+  "@itemIdBuyerImei": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdBuyerImeiTwo": "The seller says this phone's IMEIs are {value} and {value2}",
+  "@itemIdBuyerImeiTwo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdBuyerVin": "The seller says this car's VIN is {value}",
+  "@itemIdBuyerVin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdBuyerHint": "When you get it, check the number matches before you release the money.",
+  "itemIdSellerImei": "You added this phone's IMEI: {value}",
+  "@itemIdSellerImei": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdSellerImeiTwo": "You added this phone's IMEIs: {value} and {value2}",
+  "@itemIdSellerImeiTwo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdSellerVin": "You added this car's VIN: {value}",
+  "@itemIdSellerVin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "itemIdSellerLocked": "The deal is paid, so this can't be changed now.",
+  "itemIdAddImei": "Add the phone's IMEI",
+  "itemIdAddVin": "Add the car's VIN",
+  "itemIdEdit": "Change",
+  "itemIdSave": "Save",
+  "itemIdRemove": "Remove",
+  "itemIdSaved": "Saved. The buyer will see it before paying.",
+  "itemIdCheckImei": "Dial *#06# and check the IMEI matches",
+  "itemIdCheckVin": "Check the VIN on the dashboard and car papers matches",
+  "itemIdMatches": "Matches",
+  "itemIdDoesntMatch": "Doesn't match",
+  "itemIdAnsweredMatches": "You said the number matches.",
+  "itemIdAnsweredMismatch": "You said the number doesn't match.",
+  "itemIdBuyerSaidMatches": "The buyer checked it: it matches.",
+  "itemIdBuyerSaidMismatch": "The buyer checked it: it doesn't match.",
+  "disputeReasonIdentityMismatch": "Not the phone/car the seller listed (IMEI/VIN doesn't match)"
 }

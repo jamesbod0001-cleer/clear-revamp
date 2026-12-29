@@ -60,5 +60,9 @@ abstract class AgreementPreview with _$AgreementPreview {
     /// The buyer gave a delivery address, so the seller chooses delivery (a courier price, or by themselves) to accept.
     @Default(false) bool deliveryAddressGiven,
     String? goodsDestination,
+    /// The IMEI or VIN the seller recorded on the deal (IMEI | VIN), shown to the invited buyer before paying.
+    String? itemIdKind,
+    String? itemIdValue,
+    String? itemIdValue2,
   }) = _AgreementPreview;
 }

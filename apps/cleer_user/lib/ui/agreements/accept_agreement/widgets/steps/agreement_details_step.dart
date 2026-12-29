@@ -11,6 +11,8 @@ import 'package:cleer/ui/core/widgets/refuse_delivery_note.dart';
 import 'package:flutter/services.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
@@ -257,6 +259,11 @@ class AgreementDetailsStep extends HookConsumerWidget {
                       ],
                       _FullCard(preview: previewAgreement, pendingPayout: pendingPayout),
                       const Gap(12),
+                      // The seller recorded the phone's IMEI or the car's VIN: the buyer sees it before paying.
+                      if (previewIdentityLine(previewAgreement) case final line?) ...[
+                        KitNote(key: const ValueKey('preview-item-id'), icon: PhosphorIconsFill.shieldCheck, text: '$line. ${tr.itemIdBuyerHint}'),
+                        const Gap(12),
+                      ],
                       // The seller offers courier delivery: the buyer sees the price to their address before accepting.
                       // The seller sends it by courier (or abroad): the buyer adds their address after accepting, the seller
                       // picks the delivery price, and the buyer sees the total before paying.

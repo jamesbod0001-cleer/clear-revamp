@@ -79,6 +79,7 @@ import { reconcileLedger } from "../functions/reconcile-ledger/resource";
 import { bankCheckWebhook } from "../functions/bank-check-webhook/resource";
 import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, StatementEmail, FeeRecovery } from "./models/v6";
 import { monthlyStatements } from "../functions/monthly-statements/resource";
+import { ItemIdentity } from "./models/item-identity";
 
 const schema = a.schema({
   LiveChange, AvaRequest, RiskAssessment, RiskLabel, RiskLabelReview,
@@ -94,6 +95,7 @@ const schema = a.schema({
   StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult, OpsSwitch,
   UserBlock,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
+  ItemIdentity,
 
   trustedLinkAction: a.mutation()
     .arguments({ token: a.string().required(), action: a.string().required(), payload: a.json() })

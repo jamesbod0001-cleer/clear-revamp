@@ -41,6 +41,7 @@ import 'package:cleer/ui/agreements/agreement_details/widgets/dynamic_agreement_
 import 'package:cleer/ui/agreements/agreement_details/widgets/issue_status_timeline.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer/ui/agreements/item_identity/item_identity_widgets.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/agreement_details_view_model.dart';
@@ -641,6 +642,13 @@ class _V5AgreementActions extends ConsumerWidget {
               place: ChatTilePlace.top, onOpen: () => guarded(() => AgreementChatRoute(id: id).push(context))),
         // A made-to-order deal: the buyer sees the terms agreed before paying; the seller gets the order's own screen.
         if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
+        // A phone's IMEI or a car's VIN the seller recorded: the buyer sees it before paying and checks it at
+        // handover; the seller can add or change it until the deal is paid. Nothing shows when there is none.
+        // The buyer's check buttons sit in the inspection card instead when that card is on the page.
+        if (!ended && physical)
+          ItemIdentityCard(agreement: agreement, userId: userId, gapBelow: Dimens.spacing.sp12,
+              showCheck: !(isBuyer && agreement.status == AgreementStatus.readyForRelease &&
+                  agreement.physicalDeliveryContext?.status == PhysicalDeliveryContextStatus.inTransit)),
         // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
         if (!isBuyer && agreement.status == AgreementStatus.processingRelease) PayoutFailedBanner(agreementId: id),
         // "What arrived?": the buyer accepted only some items. Both sides see the split before the payout goes.
