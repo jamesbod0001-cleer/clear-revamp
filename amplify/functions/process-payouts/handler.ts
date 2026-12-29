@@ -668,8 +668,16 @@ export const handler = async (_event: any) => {
     for (const m of milestones) {
       try {
         if (!m.releaseEligibleAt || new Date(m.releaseEligibleAt) > now) continue;
-        const { data: a } = await m.agreement();
-        if (!a || a.payoutHold || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status)) continue;
+        // Read the stage and its deal again and check every hold the one-off payout checks: a dispute, a hold or a
+        // cancel placed in the pause after release must stop this payout, and the list above may be older than that.
+        const fresh = (await client.models.Milestone.get({ id: m.id })).data;
+        if (!fresh || fresh.status !== 'PROCESSING_RELEASE' || fresh.releaseEligibleAt !== m.releaseEligibleAt) continue;
+        const a: any = (await client.models.Agreement.get({ id: fresh.agreementId })).data;
+        if (!a || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status)) continue;
+        // A payout held for the seller's limit is let go once the part over fits within a day's limit; the next sweep pays it.
+        if (a.payoutHold) { if (a.payoutHoldReason === OVER_LIMIT_HOLD) await liftOverLimitHold(client, a); continue; }
+        if (a.autoReleaseBlocked) continue;
+        if (await overLimitPayoutWaits(client, a)) continue;
         if ((await listPayouts(client, a.id)).some(p => p.milestoneId === m.id && ['PENDING', 'SUCCESSFUL'].includes(p.status))) continue;
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
@@ -677,9 +685,9 @@ export const handler = async (_event: any) => {
         const bankName = bankNameToCheck(await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv), dest.accountName, businessEnv);
         const nm = await nameAllowed(a.recipientId, bankName, dest);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller`, a.recipientId); continue; }
-        const gate = await fundingGate(a, m.amount, token, businessEnv);
+        const gate = await fundingGate(a, fresh.amount, token, businessEnv);
         if ('blocked' in gate) { await blockPayout(a, gate.blocked, m.id); continue; }
-        await createAndExecutePayout('MILESTONE', m.id, a, m.amount, m.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number);
+        await createAndExecutePayout('MILESTONE', m.id, a, fresh.amount, fresh.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number);
       } catch (error) { logger.error(`Milestone ${m.id} failed`, { error }); }
     }
   } catch (error) {
