@@ -108,7 +108,8 @@ export const handler=async(event:any)=>{
     }
     return {handled:true};
   }
-  if(event.info?.fieldName==='vendorAiAction'){
+  // Amplify passes the operation as event.fieldName; info.fieldName is only on direct AppSync events.
+  if((event.fieldName??event.info?.fieldName)==='vendorAiAction'){
     const {sub}=caller(event),p=typeof event.arguments.payload==='string'?JSON.parse(event.arguments.payload):event.arguments.payload??{};
     // Owner is always from authenticated AppSync identity, never client payload.
     return JSON.stringify(await s.seller(sub,event.arguments.action,p));

@@ -30,6 +30,10 @@ test('AppSync vendor action ignores payload owner and requires identity; feature
     assert.deepEqual(JSON.parse(r as string),{binding:null,campaigns:[],partial:false});
     assert.equal(keys[0].pk,'VENDOR#seller-a');assert.equal(keys[1][':pk'],'VENDOR#seller-a');
     await assert.rejects(handler({info:{fieldName:'vendorAiAction'},arguments:{action:'status'}}),/UNAUTHENTICATED/);
+    // The shape Amplify actually sends: the operation as event.fieldName, no info block.
+    const amplify=await handler({fieldName:'vendorAiAction',identity:{sub:'seller-a'},arguments:{action:'status',payload:{}}});
+    assert.deepEqual(JSON.parse(amplify as string),{binding:null,campaigns:[],partial:false});
+    assert.equal((await handler(http({fieldName:'vendorAiAction',identity:{sub:'seller-b'},arguments:{action:'status'}})) as any).statusCode,200,'never from the public URL');
     process.env.VENDOR_AI_ENABLED='false';
     assert.equal((await handler(http({})) as any).statusCode,503);
     await assert.rejects(handler({mode:'vendor-ai-sweep'}),/VENDOR_AI_DISABLED/);
