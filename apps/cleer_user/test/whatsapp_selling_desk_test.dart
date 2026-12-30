@@ -117,6 +117,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(desk.of('takeOver').single['threadId'], thread);
     expect(find.text(tr.ws7xYouHandling), findsOneWidget);
+    // The seller is told the takeover lapses 2 hours after their last message (shared/wa-bot/shop-desk.ts TAKE_TTL_SEC).
+    expect(find.byKey(const Key('ws9-lapse-note')), findsOneWidget);
+    expect(find.textContaining('2 hours'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('ws9-reply')), 'Yes, in white.');
     await tester.pump();

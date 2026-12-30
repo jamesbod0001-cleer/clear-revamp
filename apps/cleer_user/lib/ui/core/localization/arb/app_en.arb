@@ -17528,6 +17528,7 @@
   "ws7xHandedBack": "Ava is answering again.",
   "ws7xReplyHint": "Type a message",
   "ws7xWindowNote": "You can reply for 24 hours after the buyer’s last message. Buyers pay only through Cleer: never share your bank details in chat.",
+  "ws7xTakeoverLapse": "Ava takes this chat back 2 hours after your last message. Send a message to keep it.",
   "ws7xWhoBuyer": "Buyer",
   "ws7xWhoAva": "Ava · automated assistant",
   "ws7xWhoYou": "You",
