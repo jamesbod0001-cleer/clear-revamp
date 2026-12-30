@@ -9,8 +9,6 @@ class _Api extends AdminApi {
   _Api(this.rows);
   final List<Map<String, dynamic>> rows;
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async =>
       view == 'serviceNotices' ? {'rows': rows, 'limits': {'defaultHours': 6, 'maxHours': 72, 'titleMax': 60, 'bodyMax': 240, 'shownAtOnce': 2}} : null;
 }

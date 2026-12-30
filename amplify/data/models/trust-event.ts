@@ -17,5 +17,4 @@ export const TrustEvent = a.model({
     index("userId").sortKeys(["createdAt"]).queryField("listTrustEventsByUser"),
 ]).authorization(allow => [
     allow.ownerDefinedIn('userId').to(['read']).identityClaim('sub'),
-    allow.groups(['SUPER_ADMIN']).to(['read']),
 ]);

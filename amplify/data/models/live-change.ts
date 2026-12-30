@@ -6,5 +6,4 @@ export const LiveChange = a.model({
   participants: a.string().array(), expiresAt: a.integer().required(), createdAt: a.datetime(),
 }).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);

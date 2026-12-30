@@ -5,8 +5,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 class _Api extends AdminApi {
   final reads = <String>[];
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     reads.add(view);
     return {'rows': const []};

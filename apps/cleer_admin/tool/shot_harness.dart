@@ -17,8 +17,6 @@ class _Api extends AdminApi {
   _Api(this.data);
   final dynamic Function(String view, Map<String, dynamic> params) data;
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     final d = data(view, params);
     if (d == null) throw StateError('No sample data for view "$view"');

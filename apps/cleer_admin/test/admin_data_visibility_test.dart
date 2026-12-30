@@ -10,8 +10,6 @@ class DataApi extends AdminApi {
   bool fail = false;
   final calls = <Map<String, dynamic>>[];
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(
     String view, [
     Map<String, dynamic> params = const {},

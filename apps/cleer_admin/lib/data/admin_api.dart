@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
-import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider, LiveRefreshController, LiveRefreshLifecycle, LiveChangesService;
+import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider, LiveRefreshController, LiveRefreshLifecycle;
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -25,7 +25,6 @@ class AdminApi {
     if (value is String) throw AdminError('INVALID_RESPONSE', 'The server returned an invalid response. Please retry.');
     return value;
   }
-  Stream<Map<String, dynamic>> watchChanges() => LiveChangesService(Amplify.API).watch();
 
   /// "View as role" (Super admin only): every read asks the server for this role's view, and nothing can be changed.
   /// The server checks it is a Super admin asking and never shows more than they may see themselves.
@@ -133,10 +132,13 @@ final sessionProvider = FutureProvider<StaffSession>((ref) async {
   return shown;
 });
 
+/// How often the console asks the server again for this person's role and permissions, so a role change, a granted or
+/// ended temporary access, or a new security policy shows without signing in again. The server checks every call anyway.
+const sessionRefresh = Duration(minutes: 1);
+
 final realSessionProvider = FutureProvider<StaffSession>((ref) async {
-  ref.listen(adminLiveChangesProvider, (_, next) {
-    if (['StaffMember', 'StaffAccessGrant', 'StaffSecurityPolicy'].contains(next.value?['kind'])) ref.invalidateSelf();
-  });
+  final again = Timer(sessionRefresh, ref.invalidateSelf);
+  ref.onDispose(again.cancel);
   final m = Map<String, dynamic>.from(await ref.watch(adminApiProvider).query('me'));
   final expiry = DateTime.tryParse(m['validUntil'] as String? ?? '');
   if (expiry != null && expiry.isAfter(DateTime.now())) {
@@ -159,12 +161,21 @@ String vk(String view, [Map<String, dynamic> params = const {}]) => '$view|${jso
 final _actionDone = StreamController<void>.broadcast();
 
 /// Call when a staff action has gone through. Every open view reads again at once, so the page shows the result
-/// without waiting for the server's push (some records send none) or the once-a-minute check.
+/// without waiting for the next timed check.
 void adminActionDone() {
   if (!_actionDone.isClosed) _actionDone.add(null);
 }
 
-final adminLiveChangesProvider = StreamProvider.autoDispose<Map<String, dynamic>>((ref) => ref.watch(adminApiProvider).watchChanges());
+/// How often an open page reads its view again. Staff read only through adminQuery (office network, authenticator app,
+/// audit), never straight from AppSync, so there is no live push: pages read again on this timer and at once after the
+/// staff member's own actions.
+Duration viewRefresh(String view) => switch (view) {
+  // The overview panels are worked out from whole tables and kept 5 minutes on the server.
+  'overviewInsights' => const Duration(minutes: 5),
+  // Conversations and queues people are waiting on.
+  'support' || 'supportThread' || 'whatsappSales' || 'whatsappExceptions' || 'whatsappException' || 'exceptions' => const Duration(seconds: 15),
+  _ => const Duration(seconds: 30),
+};
 final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, key) {
   final controller = StreamController<dynamic>();
   final i = key.indexOf('|');
@@ -176,17 +187,8 @@ final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, ke
       final data = await ref.read(adminApiProvider).query(view, params);
       if (!controller.isClosed) controller.add(data);
     } catch (e, st) { if (!controller.isClosed) controller.addError(e, st); }
-  }, interval: Duration(seconds: view == 'overviewInsights' ? 300 : 60), debounce: Duration(milliseconds: view == 'overview' ? 1000 : 150)); // live events refresh promptly; the timer only reconciles missed changes
-  LiveRefreshLifecycle? lifecycle;
-  if (automatic) {
-    lifecycle = LiveRefreshLifecycle(refresh);
-    ref.listen(adminLiveChangesProvider, (_, next) {
-      final kind = next.value?['kind'];
-      // The overview panels are worked out from whole tables and kept 5 minutes on the server: the timer is enough.
-      if (view == 'overviewInsights') return;
-      if (view != 'overview' || kind == null || const ['RECONNECTED', 'Agreement', 'Transaction', 'User', 'Dispute', 'IdentityVerification', 'ExceptionCase'].contains(kind)) refresh.notify();
-    });
-  }
+  }, interval: viewRefresh(view), debounce: const Duration(milliseconds: 150));
+  final lifecycle = automatic ? LiveRefreshLifecycle(refresh) : null;
   // Revealed data and one-off lookups are never read again on their own (each read is logged).
   final done = automatic ? _actionDone.stream.listen((_) => refresh.request()) : null;
   ref.onDispose(() { done?.cancel(); lifecycle?.dispose(); refresh.dispose(); controller.close(); });

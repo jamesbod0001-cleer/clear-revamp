@@ -1,4 +1,5 @@
 import { a } from "@aws-amplify/backend";
+import { serverOnly } from '../server-only';
 
 /**
  * A phone's IMEI or a car's VIN the seller recorded on a deal, keyed by the deal id. No lookup or blacklist check:
@@ -15,4 +16,4 @@ export const ItemIdentity = a.model({
   enteredAt: a.datetime().required(),
   buyerCheck: a.string(),         // MATCHES | MISMATCH
   buyerCheckedAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);

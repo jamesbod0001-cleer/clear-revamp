@@ -11,7 +11,6 @@ const financeOps = {'customers.read', 'refund.issue', 'payout.retry', 'data.expo
 
 class FakeAdminApi extends AdminApi {
   final actions = <(String, Map<String, dynamic>)>[];
-  @override Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
   @override Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     if (view == 'exceptions') {
       return params['status'] != 'OPEN' ? [] : [

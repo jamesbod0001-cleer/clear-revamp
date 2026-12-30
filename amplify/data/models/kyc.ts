@@ -1,4 +1,5 @@
 import { a } from "@aws-amplify/backend";
+import { serverOnly } from '../server-only';
 
 /**
  * Identity (NIN + selfie) and business (CAC) verification, plus account-limit bookkeeping.
@@ -9,47 +10,47 @@ export const IdentityClaim = a.model({
   id: a.id().required(),
   userId: a.id().required(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 /**
  * The customer can read their own checks, but not how Cleer judged them: match scores, hashes, provider references,
- * stored photos, the account flagged as a likely duplicate, and who reviewed it. Those fields are for staff only
- * (SUPER_ADMIN, as with the other identity tables); functions and the admin tools read everything through IAM.
+ * stored photos, the account flagged as a likely duplicate, and who reviewed it. Those fields are server-only: functions
+ * read them through IAM, and staff see them only through adminQuery's kycQueue, which checks the office network and
+ * the authenticator app and audits reveals. No staff group reads these rows straight from AppSync (server-only.ts).
  * Fields with their own rule must be optional, and required fields repeat every rule (Amplify needs both).
  */
 type Allow = Parameters<Parameters<ReturnType<typeof a.string>['authorization']>[0]>[0];
-const staffOnly = (allow: Allow) => [allow.groups(['SUPER_ADMIN']).to(['read'])];
-const ownerOrStaff = (allow: Allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), ...staffOnly(allow)];
+const ownerOrServer = (allow: Allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), ...serverOnly(allow)];
 
 export const IdentityVerification = a.model({
-  userId: a.id().required().authorization(ownerOrStaff),
+  userId: a.id().required().authorization(ownerOrServer),
   idType: a.enum(['NIN', 'BVN']),
   ninLast4: a.string(),
-  ninHash: a.string().authorization(staffOnly),          // HMAC-SHA256(nin, NIN_PEPPER) — dedupe across accounts, never the raw NIN
-  canonicalHash: a.string().authorization(staffOnly),
+  ninHash: a.string().authorization(serverOnly),          // HMAC-SHA256(nin, NIN_PEPPER) — dedupe across accounts, never the raw NIN
+  canonicalHash: a.string().authorization(serverOnly),
   adultVerified: a.boolean(),
   legalFirstName: a.string(),
   legalLastName: a.string(),
-  provider: a.string().authorization(staffOnly),
-  providerRef: a.string().authorization(staffOnly),
+  provider: a.string().authorization(serverOnly),
+  providerRef: a.string().authorization(serverOnly),
   status: a.enum(['PENDING', 'VERIFIED', 'FAILED', 'MANUAL_REVIEW']),
-  nameMatchScore: a.float().authorization(staffOnly),
-  livenessScore: a.float().authorization(staffOnly),
-  livenessPassed: a.boolean().authorization(staffOnly),
-  faceMatchScore: a.float().authorization(staffOnly),
-  selfieKey: a.string().authorization(staffOnly),
+  nameMatchScore: a.float().authorization(serverOnly),
+  livenessScore: a.float().authorization(serverOnly),
+  livenessPassed: a.boolean().authorization(serverOnly),
+  faceMatchScore: a.float().authorization(serverOnly),
+  selfieKey: a.string().authorization(serverOnly),
   failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | POSSIBLE_DUPLICATE | FACE_CHECK_UNAVAILABLE
   /** HMAC of the register's name and date of birth: the same person behind a NIN on one account and a BVN on another. */
-  personHash: a.string().authorization(staffOnly),
-  personVariantHash: a.string().authorization(staffOnly),
+  personHash: a.string().authorization(serverOnly),
+  personVariantHash: a.string().authorization(serverOnly),
   /** For a POSSIBLE_DUPLICATE review: the account already verified with the same name and date of birth. Staff only. */
-  possibleDuplicateOf: a.id().authorization(staffOnly),
+  possibleDuplicateOf: a.id().authorization(serverOnly),
   /** A NIN "not found" that a plain register lookup confirmed, so the same number is not paid for again that day. */
-  registerChecked: a.boolean().authorization(staffOnly),
+  registerChecked: a.boolean().authorization(serverOnly),
   /** The register's own photo (vault, kyc/), saved when the automatic selfie comparison failed, for a reviewer. */
-  registerPhotoKey: a.string().authorization(staffOnly),
-  reviewedById: a.id().authorization(staffOnly),
-  reviewNote: a.string().authorization(staffOnly),
+  registerPhotoKey: a.string().authorization(serverOnly),
+  reviewedById: a.id().authorization(serverOnly),
+  reviewNote: a.string().authorization(serverOnly),
   participants: a.string().array(),
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
@@ -61,9 +62,9 @@ export const IdentityVerification = a.model({
 ]).disableOperations(['subscriptions']);
 
 export const BusinessVerification = a.model({
-  userId: a.id().required().authorization(ownerOrStaff),
+  userId: a.id().required().authorization(ownerOrServer),
   type: a.enum(['BN', 'RC']),
-  number: a.string().required().authorization(ownerOrStaff),
+  number: a.string().required().authorization(ownerOrServer),
   registeredName: a.string(),
   registryStatus: a.string(),
   role: a.string(),             // proprietor | partner | director | shareholder
@@ -71,7 +72,7 @@ export const BusinessVerification = a.model({
   /** Tax ID (TIN), optional: given by the business on the form, not checked with FIRS. */
   tin: a.string(),
   status: a.enum(['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED']),
-  reviewedById: a.id().authorization(staffOnly),
+  reviewedById: a.id().authorization(serverOnly),
   reviewNote: a.string(),
   participants: a.string().array(),
   createdAt: a.datetime(),
@@ -90,7 +91,7 @@ export const VolumeLedger = a.model({
   agreementId: a.id().required(),
   amount: a.float().required(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const AccountLimit = a.customType({
   tier: a.string().required(),     // PHONE | NIN | BUSINESS
@@ -137,7 +138,7 @@ export const IdentityVerificationLease = a.model({
   id: a.id().required(),
   token: a.string().required(),
   expiresAt: a.datetime().required(),
-}).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).authorization(serverOnly).disableOperations(['subscriptions']);
 
 /** Verification lock after repeated failures. Only functions write it; staff unlock through admin-action. */
 export const IdentityLock = a.model({
@@ -145,4 +146,4 @@ export const IdentityLock = a.model({
   lockedAt: a.datetime(),
   unlockedAt: a.datetime(),
   unlockedBy: a.string(),
-}).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).authorization(serverOnly).disableOperations(['subscriptions']);

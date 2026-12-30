@@ -13,7 +13,6 @@ class FakeAdminApi extends AdminApi {
   FakeAdminApi(this.requests);
   final List<Map<String, dynamic>> requests;
   final actions = <(String, Map<String, dynamic>)>[];
-  @override Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
   @override Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     if (view == 'myAccess') return {'requestable': [], 'grants': [], 'requests': [], 'policy': {}, 'currentIp': null};
     if (view == 'myApprovals') return requests;
