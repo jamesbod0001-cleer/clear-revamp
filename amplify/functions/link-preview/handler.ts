@@ -4,12 +4,13 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/link-preview';
 import type { Schema } from '../../data/resource';
-import { publicFirstName } from '../shared/public-name';
-import { dealPreview, FALLBACK_PAGE, GENERAL_PREVIEW, linkCode, withPreview } from '../shared/link-preview';
+import { blankCardPath, FALLBACK_PAGE, serveLink, type CardBlank } from '../shared/link-preview';
+import { publicWebBase } from '../shared/public-web-base';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
+const site = publicWebBase();
 
 // The app's page, fetched from the site and kept for a few minutes, so a new web release shows within minutes.
 let page: { at: number; html: string } | null = null;
@@ -22,28 +23,31 @@ async function appPage(): Promise<string> {
   return page?.html ?? FALLBACK_PAGE;
 }
 
-/** GET /a/<code>: the app's page with this deal's preview. Never fails: a problem shows the general preview. */
-export const handler: LambdaFunctionURLHandler = async (event) => {
-  const html = await appPage();
-  let preview = GENERAL_PREVIEW;
-  const code = linkCode(event.rawPath ?? '');
-  if (code) {
-    try {
-      const { data } = await client.models.Agreement.listAgreementByShortCode({ shortCode: code });
-      const ag = data?.[0];
-      // A pay-code order is private to its buyer: no name in its preview.
-      if (ag && !(ag.paymentLinkId && ag.acceptBy)) {
-        const { data: creator } = await client.models.User.get({ id: ag.initiatorId! });
-        // A creator who has not been verified yet still carries the sign-up placeholder name: no name in the preview.
-        preview = dealPreview(ag, publicFirstName(creator));
-      }
-    } catch (e) {
-      console.warn('link preview lookup failed', String((e as Error)?.message ?? e).slice(0, 120));
-    }
-  }
-  return {
-    statusCode: 200,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
-    body: withPreview(html, preview),
-  };
-};
+// The blank cards, fetched from the site once per instance (their names carry the version, so a web release with new
+// cards ships them under new names). One that can't be had is tried again after a minute; until then, no picture.
+const blanks = new Map<CardBlank, Buffer>();
+const missed = new Map<CardBlank, number>();
+async function blank(b: CardBlank): Promise<Buffer | null> {
+  const have = blanks.get(b);
+  if (have) return have;
+  if (!site || Date.now() - (missed.get(b) ?? 0) < 60_000) return null;
+  try {
+    const r = await fetch(site + blankCardPath(b), { signal: AbortSignal.timeout(3000), redirect: 'error' });
+    const body = r.ok && (r.headers.get('content-type') ?? '').startsWith('image/png') ? Buffer.from(await r.arrayBuffer()) : null;
+    if (body && body.length <= 2_000_000) { blanks.set(b, body); return body; }
+  } catch { /* tried again later */ }
+  missed.set(b, Date.now());
+  return null;
+}
+
+async function lookup(code: string) {
+  const { data } = await client.models.Agreement.listAgreementByShortCode({ shortCode: code });
+  const ag = data?.[0];
+  if (!ag) return null;
+  if (ag.paymentLinkId && ag.acceptBy) return { ag, creator: null };   // a guest order: shown as nobody's, see serveLink
+  const { data: creator } = ag.initiatorId ? await client.models.User.get({ id: ag.initiatorId }) : { data: null };
+  return { ag, creator };
+}
+
+/** GET /a/<code> (the app's page with this deal's preview) and /a/<code>.png (its picture). Never fails. */
+export const handler: LambdaFunctionURLHandler = async (event) => serveLink(event.rawPath ?? '', { site, appPage, lookup, blank });

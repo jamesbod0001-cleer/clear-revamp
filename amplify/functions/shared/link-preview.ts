@@ -4,6 +4,15 @@
 // goes, never the amount, the item or anyone's full name. Anyone who sees the link sees it, so it shows no more than
 // the link check (public-lookup verifyLink) already does. A deal that is closed, revoked, expired or unknown gets
 // Cleer's general preview.
+//
+// The picture (shared/link-card.ts; design approved 30 Dec 2026) is a business card with the maker's first name and
+// last initial, the item, the amount and the link's code: what the deal's own page shows anyone signed out who opens
+// an open link (preview-agreement). A link that page would not show in full (locked to a number, expired, revoked,
+// accepted, closed, unknown, a rider's or a guest order's) gets Cleer's own card. The picture's address is the link's
+// own with .png: no name or amount in it.
+
+import { creatorPays, LINK_CARD_VERSION, linkCardCode, linkCardFor, renderLinkCard, type LinkCard, type LinkCardVariant } from './link-card';
+import { publicFirstName } from './public-name';
 
 export const GENERAL_PREVIEW = {
   title: 'Cleer · held safely until delivery',
@@ -31,12 +40,19 @@ export function dealPreview(agreement: any, creatorFirstName: unknown, now = Dat
   if (agreement.linkExpiresAt && Date.parse(agreement.linkExpiresAt) < now) return GENERAL_PREVIEW;
   const name = firstNameOnly(creatorFirstName);
   if (!name) return GENERAL_PREVIEW;
-  // The creator is the buyer (the sender) when they made it to pay; otherwise the seller asking to be paid.
-  const creatorPays = agreement.initiatorId && agreement.initiatorId === agreement.senderId;
-  return creatorPays
+  // The creator is the buyer (the sender) when they made it to pay; otherwise the seller asking to be paid. The card
+  // (shared/link-card.ts) decides the same way, so its words and these always agree.
+  return creatorPays(agreement)
     ? { title: `${name} wants to pay you through Cleer`, description: 'Held safely until delivery. Open the link to see the deal and accept.' }
     : { title: `${name} asked you to pay through Cleer`, description: 'Your money is held safely until you have what you paid for. Open the link to see the deal.' };
 }
+
+export type PreviewImage = { url: string; alt: string };
+export const LINK_CARD_SIZE = { width: 1200, height: 628 };
+export type CardBlank = LinkCardVariant | 'generic';
+/** Where a blank card (drawn by scripts/wa-cards/link_card.py) is on the site. */
+export const blankCardPath = (b: CardBlank) => `/link-card/${LINK_CARD_VERSION}-${b}.png`;
+const GENERIC_ALT = 'Cleer: pay or get paid safely, held safely until delivery';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -44,16 +60,25 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  * The app's own page with the preview put in: its description, og:title and og:description are replaced (or added),
  * and nothing else changes, so the app still opens at the same address.
  */
-export function withPreview(html: string, p: { title: string; description: string }): string {
+export function withPreview(html: string, p: { title: string; description: string }, image?: PreviewImage | null): string {
   const tags = [
     `<meta name="description" content="${esc(p.description)}">`,
     `<meta property="og:site_name" content="Cleer">`,
     `<meta property="og:title" content="${esc(p.title)}">`,
     `<meta property="og:description" content="${esc(p.description)}">`,
     `<meta property="og:type" content="website">`,
+    ...(image ? [
+      `<meta property="og:image" content="${esc(image.url)}">`,
+      `<meta property="og:image:type" content="image/png">`,
+      `<meta property="og:image:width" content="${LINK_CARD_SIZE.width}">`,
+      `<meta property="og:image:height" content="${LINK_CARD_SIZE.height}">`,
+      `<meta property="og:image:alt" content="${esc(image.alt)}">`,
+      `<meta name="twitter:card" content="summary_large_image">`,
+    ] : []),
   ].join('\n  ');
   const stripped = html
     .replace(/[ \t]*<meta\s+name="description"[^>]*>\s*/gi, '')
+    .replace(/[ \t]*<meta\s+name="twitter:[a-z_:]+"[^>]*>\s*/gi, '')
     .replace(/[ \t]*<meta\s+property="og:[a-z_:]+"[^>]*>\s*/gi, '');
   return /<head[^>]*>/i.test(stripped) ? stripped.replace(/<head[^>]*>/i, m => `${m}\n  ${tags}`) : stripped;
 }
@@ -76,3 +101,77 @@ export const FALLBACK_PAGE = `<!DOCTYPE html>
   <script src="/flutter_bootstrap.js" async></script>
 </body>
 </html>`;
+
+// ---- Serving ------------------------------------------------------------------------------------------------------
+
+export type LinkDeps = {
+  /** The site, as an https origin; '' gives no picture. */
+  site: string;
+  /** The app's index.html. */
+  appPage: () => Promise<string>;
+  /** The deal behind a code and its maker (a User), or null. May throw. */
+  lookup: (code: string) => Promise<{ ag: any; creator: any } | null>;
+  /** A blank card, or null when it can't be had. */
+  blank: (b: CardBlank) => Promise<Buffer | null>;
+};
+export type LinkResponse = { statusCode: number; headers: Record<string, string>; body: string; isBase64Encoded?: boolean };
+
+/** The words and the card for one code. Never throws: a problem gives the general preview and Cleer's own card. */
+async function find(code: string, deps: LinkDeps): Promise<{ preview: { title: string; description: string }; card: LinkCard | null }> {
+  try {
+    const found = await deps.lookup(code);
+    const ag = found?.ag;
+    // A pay-code order is private to its buyer: no name in its preview.
+    if (!ag || (ag.paymentLinkId && ag.acceptBy)) return { preview: GENERAL_PREVIEW, card: null };
+    // A creator who has not been verified yet still carries the sign-up placeholder name: no name in the preview.
+    return { preview: dealPreview(ag, publicFirstName(found.creator)), card: linkCardFor(ag, found.creator) };
+  } catch (e) {
+    console.warn('link preview lookup failed', String((e as Error)?.message ?? e).slice(0, 120));
+    return { preview: GENERAL_PREVIEW, card: null };
+  }
+}
+
+const quietly = (p: Promise<Buffer | null>) => p.catch(() => null);
+
+/**
+ * GET /a/<code>: the app's page with this deal's preview and picture. GET /a/<code>.png: that picture, drawn now
+ * (WhatsApp fetches it when the link is shared). Neither ever fails: a problem gives the general preview, and Cleer's
+ * own card (or, when even that can't be had, no picture).
+ */
+export async function serveLink(path: string, deps: LinkDeps): Promise<LinkResponse> {
+  if (/^\/a\/[^/]*\.png$/.test(path)) return serveCard(linkCardCode(path), deps);
+  const code = linkCode(path);
+  const generic = quietly(deps.blank('generic'));
+  const [html, found] = await Promise.all([deps.appPage(), code ? find(code, deps) : { preview: GENERAL_PREVIEW, card: null }]);
+  let image: PreviewImage | null = null;
+  if (/^https:\/\/[^/\s]+$/.test(deps.site)) {
+    // The deal's own card only when its blank is there to draw on; the version makes WhatsApp fetch a redrawn card.
+    if (found.card && await quietly(deps.blank(found.card.variant))) image = { url: `${deps.site}/a/${code}.png?v=${LINK_CARD_VERSION}`, alt: found.preview.title };
+    else if (await generic) image = { url: `${deps.site}${blankCardPath('generic')}`, alt: GENERIC_ALT };
+  }
+  return {
+    statusCode: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
+    body: withPreview(html, found.preview, image),
+  };
+}
+
+/** A deal changes (accepted, paid, cancelled), so its card is kept ten minutes at most. */
+const png = (body: Buffer): LinkResponse => ({
+  statusCode: 200,
+  isBase64Encoded: true,
+  headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' },
+  body: body.toString('base64'),
+});
+
+async function serveCard(code: string | null, deps: LinkDeps): Promise<LinkResponse> {
+  const { card } = code ? await find(code, deps) : { card: null };
+  if (card) {
+    const blank = await quietly(deps.blank(card.variant));
+    if (blank) {
+      try { return png(renderLinkCard(blank, card)); } catch (e) { console.warn('link card not drawn', String((e as Error)?.message ?? e).slice(0, 120)); }
+    }
+  }
+  const generic = await quietly(deps.blank('generic'));
+  return generic ? png(generic) : { statusCode: 404, headers: { 'Cache-Control': 'no-store' }, body: '' };
+}
