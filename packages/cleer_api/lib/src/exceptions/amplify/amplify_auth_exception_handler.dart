@@ -18,6 +18,9 @@ class AmplifyAuthExceptionHandler {
       return const AuthFailure.unknown(code: 'NUMBER_OWN_ACCOUNT');
     if (e.message.contains('NUMBER_IN_USE'))
       return const AuthFailure.unknown(code: 'NUMBER_IN_USE');
+    // The email already signs in to another account (cognito-pre-signup, number-guard.ts).
+    if (e.message.contains('EMAIL_ALREADY_REGISTERED'))
+      return const AuthFailure.unknown(code: 'EMAIL_ALREADY_REGISTERED');
     // The sign-in service answers "not authorized" for a disabled account and for too many wrong passwords as well
     // as for a wrong password. Telling those people "incorrect password" sends them to reset one that will not work.
     final said = e.message.toLowerCase();
