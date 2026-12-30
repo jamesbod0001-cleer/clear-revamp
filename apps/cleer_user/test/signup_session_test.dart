@@ -112,4 +112,50 @@ void main() {
       expect(storage.passwords, hasLength(1));
     },
   );
+  test(
+    'a saved sign-up whose account has gone starts a new one instead of trusting a fake "code sent"',
+    () async {
+      final auth = _Repo(), storage = _Storage();
+      await SignupSession(auth, storage).start(p);
+      final old = storage.usernames[p.phoneNumber];
+      final checked = <String>[];
+      await SignupSession(auth, storage, stillPending: (u) async {
+        checked.add(u);
+        return false;
+      }).start(p);
+      expect(checked, [old]);
+      expect(auth.resends, isEmpty);
+      expect(auth.signups, hasLength(2));
+      expect(storage.usernames[p.phoneNumber], isNot(old));
+    },
+  );
+  test(
+    'a saved sign-up still waiting for its code is resent, not replaced',
+    () async {
+      final auth = _Repo(), storage = _Storage();
+      await SignupSession(auth, storage).start(p);
+      final old = storage.usernames[p.phoneNumber];
+      await SignupSession(auth, storage, stillPending: (_) async => true).start(p);
+      expect(auth.resends, [old]);
+      expect(auth.signups, hasLength(1));
+      expect(storage.usernames[p.phoneNumber], old);
+    },
+  );
+  test(
+    'when the server cannot tell, the saved sign-up is kept and its code resent',
+    () async {
+      for (final check in <PendingSignupCheck>[
+        (_) async => null,
+        (_) async => throw Exception('offline'),
+      ]) {
+        final auth = _Repo(), storage = _Storage();
+        await SignupSession(auth, storage).start(p);
+        final old = storage.usernames[p.phoneNumber];
+        await SignupSession(auth, storage, stillPending: check).start(p);
+        expect(auth.resends, [old]);
+        expect(auth.signups, hasLength(1));
+        expect(storage.usernames[p.phoneNumber], old);
+      }
+    },
+  );
 }
