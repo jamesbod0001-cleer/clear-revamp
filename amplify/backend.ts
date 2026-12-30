@@ -698,7 +698,9 @@ const ms = backend.monthlyStatements.resources.lambda;
 new Rule(stack, 'MonthlyStatementsSchedule', { schedule: Schedule.expression('cron(0 6 1 * ? *)') })
   .addTarget(new LambdaFunction(ms, { event: RuleTargetInput.fromObject({ mode: 'run' }), retryAttempts: 2 }));
 ms.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: ['*'] }));
-ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:*monthly-statements*`] })); // self-continuation across pages
+// Self-continuation across pages (monthly-statements/handler.ts). Granted on the function's own resource policy, like
+// reconcile-ledger above: the generated name has no "monthly-statements" in it, so a name pattern never matched.
+ms.addPermission('SelfContinue', { principal: ms.role!, action: 'lambda:InvokeFunction' });
 // "Email me this statement" from the app
 (backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
 ms.grantInvoke(backend.growthAction.resources.lambda);
