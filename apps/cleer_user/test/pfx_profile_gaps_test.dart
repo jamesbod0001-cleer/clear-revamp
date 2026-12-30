@@ -10,6 +10,7 @@ import 'package:cleer/domain/providers/security_lock_provider.dart';
 import 'package:cleer/domain/providers/security_settings_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/providers/whatsapp/whatsapp_link_provider.dart' show whatsAppStatusProvider;
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
@@ -212,6 +213,9 @@ void main() {
       ..._profile(),
       securitySettingsActionsProvider.overrideWith((ref) => _PhoneActions(ref, log)),
       phoneChangeServiceProvider.overrideWithValue(_PhoneChange(log)),
+      // What the server moved with the phone (contact-change.ts followPhoneChange): WhatsApp and the shop's order number.
+      whatsAppStatusProvider.overrideWith((ref) async => {'linked': true, 'maskedNumber': '•••9999'}),
+      myStorefrontProvider.overrideWith((ref) async => const Storefront(id: 's1', ownerId: 'u1', handle: 'ada', name: 'Ada', status: 'LIVE', whatsapp: '+2348039999999')),
     ]);
     bool sendEnabled() => tester.widget<OutlinedButton>(find.byKey(const ValueKey('change-phone-send'))).onPressed != null;
     bool submitEnabled() => tester.widget<PrimaryButton>(find.byKey(const ValueKey('change-phone-submit'))).onPressed != null;
@@ -232,6 +236,11 @@ void main() {
     tester.widget<PrimaryButton>(find.byKey(const ValueKey('change-phone-submit'))).onPressed!();
     await settle(tester);
     expect(log.last, 'confirm 123456');
+    // Then a summary of what now uses the new number.
+    expect(find.byKey(const Key('phone-moved-signin')), findsOneWidget);
+    expect(find.text('Cleer on WhatsApp uses •••9999'), findsOneWidget);
+    expect(find.text('Your shop’s order number is •••9999'), findsOneWidget);
+    expect(find.byKey(const Key('phone-use-for-shop')), findsNothing);
   });
 
   testWidgets('Change phone number: a refused password sends no code, and the same number is caught', (tester) async {

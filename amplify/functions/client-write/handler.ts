@@ -13,7 +13,9 @@ import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
 import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
 import { numberMovedTo } from '../shared/number-recovery';
-import { alertContactChange, contactChanges } from '../shared/contact-change';
+import { alertContactChange, contactChanges, followPhoneChange } from '../shared/contact-change';
+import { WaStore } from '../shared/wa-bot/store';
+import { writeAudit } from '../shared/admin-audit';
 import { bindAbroadCodesEmail, setAbroadCodes } from '../shared/account-preferences';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
@@ -160,7 +162,11 @@ export const handler = async (event: any): Promise<string> => {
             // A changed phone or email: the owner's phones get the activity and payouts wait a day. The old number and old
             // email were told when the change was asked for (contact-change.ts). A changed email ends "Codes when abroad".
             const changes = contactChanges(previous, patch);
-            await alertContactChange(client, sub, previous, changes);
+            // One phone change is all the customer makes: Cleer on WhatsApp and the shop's order number come along.
+            const phone = changes.find(c => c.kind === 'PHONE');
+            const follow = phone?.to ? await followPhoneChange(client, sub, phone.from, phone.to,
+              { wa: process.env.AI_BUDGET_TABLE ? new WaStore() : null, audit: entry => writeAudit(client, entry as any) }) : null;
+            await alertContactChange(client, sub, previous, changes, { follow });
             if (changes.some(c => c.kind === 'EMAIL')) await setAbroadCodes(null, sub, false).catch(() => undefined);
           }
         }
