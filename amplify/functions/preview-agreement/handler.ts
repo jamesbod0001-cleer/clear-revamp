@@ -9,7 +9,7 @@ import { riderPodLinkStatus } from '../shared/rider-pod';
 import { callerIp } from '../shared/email-signup';
 import { withinRateLimit } from '../shared/rate-limit';
 import { waiverStands } from '../shared/level-perks';
-import { knownBankName } from '../shared/banks';
+import { knownBankName } from '../shared/bank-names';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
