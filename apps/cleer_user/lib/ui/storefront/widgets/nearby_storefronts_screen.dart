@@ -512,7 +512,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         (tr.findStepThenGoogle, 1)
       else ...[
         (needNear ? tr.findFoundOnCleerChecking(cleer.length) : tr.findFoundOnCleer(cleer.length), 1),
-        if (needNear) (tr.findFoundShops(near.length), 2),
+        // Google refused or could not be reached: say so, never "Found 0 shops".
+        if (needNear) (near.isEmpty && externalUnavailable.value ? tr.findShopsUnavailable : tr.findFoundShops(near.length), 2),
       ],
     ];
 
@@ -914,7 +915,18 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     ),
                     Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text(tr.googleMaps, style: TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w500))),
                   ],
-                  if (needNear && near.isEmpty && externalUnavailable.value) Text(tr.nearbyExternalUnavailable, style: _t(12, c: _grey)),
+                  if (needNear && near.isEmpty && externalUnavailable.value)
+                    Container(
+                      key: const ValueKey('find-external-unavailable'),
+                      margin: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(14)),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Padding(padding: EdgeInsets.only(top: 1), child: PhosphorIcon(PhosphorIconsFill.info, size: 18, color: AppColors.amberText)),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(tr.nearbyExternalUnavailable, style: _t(13, c: AppColors.warning, h: 1.45))),
+                      ]),
+                    ),
                   // Can't see the right one? Ask Cleer sellers (or providers) near the buyer for this exact item or job.
                   if (understood.value.isNotEmpty) ...[
                     const SizedBox(height: 14),

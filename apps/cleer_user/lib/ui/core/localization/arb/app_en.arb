@@ -4,7 +4,8 @@
   "nearbyFromGoogle": "From Google · prices not shown",
   "nearbyNotProtected": "Not protected",
   "nearbyExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap Pay via Cleer to send them a secure link on WhatsApp, so your money stays held safely until you have the item.",
-  "nearbyExternalUnavailable": "Search outside Cleer is unavailable right now.",
+  "nearbyExternalUnavailable": "Shops outside Cleer aren’t available right now. Try again later, or ask Cleer sellers near you below.",
+  "findShopsUnavailable": "Shops outside Cleer: not available right now",
   "nearbyMapUnavailable": "We couldn’t open Google Maps. Try again.",
   "nearbyCallUnavailable": "We couldn’t start a call. The number is copied: {phone}",
   "@nearbyCallUnavailable": {
