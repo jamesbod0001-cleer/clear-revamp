@@ -19,7 +19,7 @@ import { env } from '$amplify/env/admin-query';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { writeStaffAudit } from '../shared/admin-audit';
-import { can, roleOf, ROLE_PERMISSIONS, DUAL_APPROVAL } from '../shared/admin-permissions';
+import { can, roleOf, ROLE_PERMISSIONS, DUAL_APPROVAL, inviteRoles, staffGrants } from '../shared/admin-permissions';
 import { waQueue, isWhatsAppCase, decisionsFor, timeline, ownerOf, HIGH_TARGET_MS } from '../shared/wa-exceptions';
 import { opsSwitchRows } from '../shared/ops-switches';
 import { boostRows, dropRows, promoRows } from '../shared/store-oversight';
@@ -580,7 +580,12 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         .filter(a => !a.expiresAt || a.expiresAt > now);
       // Roles & permissions (read-only): the same table the server checks on every call.
       const roles = Object.fromEntries((Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]).map(r => [r, [...ROLE_PERMISSIONS[r]]]));
-      return { staff, approvals, roles, secondAdmin: [...DUAL_APPROVAL].sort() };
+      // What the reader may give: the console offers only these roles and permissions, by the rules admin-action
+      // applies (shared/admin-permissions.ts). Rights from temporary access never count; a preview offers the
+      // previewed role's (and can change nothing anyway).
+      const actor = { role, permanent: scope.preview ? overrides : security.permanent };
+      return { staff: staff.map(s => ({ ...s, grants: staffGrants(actor, s.role, s.id === sub) })), approvals, roles,
+        secondAdmin: [...DUAL_APPROVAL].sort(), inviteRoles: inviteRoles(actor) };
     },
     async myApprovals() {
       const { data } = await client.models.ApprovalRequest.approvalsByRequester({ requestedById: sub }, { sortDirection: 'DESC', limit: 50 });

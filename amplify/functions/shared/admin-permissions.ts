@@ -108,6 +108,24 @@ export function staffActionProblem(actor: Actor, targetRole: unknown): string | 
   return null;
 }
 
+/** The roles `actor` may invite someone as (roleGrantProblem with team.manage). */
+export const inviteRoles = (actor: Actor): Role[] => ROLES.filter(r => !roleGrantProblem(actor, 'team.manage', r));
+
+/**
+ * What `actor` may do to one staff member, for the console to offer (admin-action still checks every request):
+ * the roles they may move them to, whether they may change that person's permissions and which they may give, and
+ * whether they may suspend, deactivate or otherwise manage them. Nothing on their own card.
+ */
+export function staffGrants(actor: Actor, targetRole: unknown, self: boolean) {
+  if (self) return { roles: [] as Role[], permissions: false, give: [] as Permission[], manage: false };
+  return {
+    roles: ROLES.filter(r => r !== targetRole && !roleGrantProblem(actor, 'role.change', r, targetRole)),
+    permissions: !permissionOverrideProblem(actor, targetRole, null, null),
+    give: ROLE_PERMISSIONS.SUPER_ADMIN.filter(p => !permissionOverrideProblem(actor, targetRole, p, true)),
+    manage: !staffActionProblem(actor, targetRole),
+  };
+}
+
 /**
  * Why `actor` may not set a permission override on someone whose role is `targetRole`, or null when they may.
  * Below a real super admin: only on people below the actor, and a permission is given only by someone who holds it
