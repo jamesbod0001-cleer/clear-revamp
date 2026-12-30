@@ -18024,5 +18024,38 @@
   "itemIdAnsweredMismatch": "You said the number doesn't match.",
   "itemIdBuyerSaidMatches": "The buyer checked it: it matches.",
   "itemIdBuyerSaidMismatch": "The buyer checked it: it doesn't match.",
-  "disputeReasonIdentityMismatch": "Not the phone/car the seller listed (IMEI/VIN doesn't match)"
+  "disputeReasonIdentityMismatch": "Not the phone/car the seller listed (IMEI/VIN doesn't match)",
+  "phoneMovedSignIn": "You now sign in with {number}",
+  "@phoneMovedSignIn": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneMovedWhatsapp": "Cleer on WhatsApp uses {number}",
+  "@phoneMovedWhatsapp": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneMovedShop": "Your shop’s order number is {number}",
+  "@phoneMovedShop": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneUseForShop": "Use {number} for shop orders too",
+  "@phoneUseForShop": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneShopUpdated": "Shop order number updated"
 }

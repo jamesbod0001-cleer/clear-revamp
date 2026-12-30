@@ -79,21 +79,78 @@ export function contactChanges(before: { phoneNumber?: string | null; email?: st
   return out;
 }
 
+/** What followed a phone change (followPhoneChange): the WhatsApp number now connected, and whether the shop's moved. */
+export type PhoneFollow = { whatsapp: 'moved' | 'kept' | null; shop: boolean };
+
 /** The words the owner gets, by push, by text to the old number and by email to the old address. */
-export function contactChangeText(changes: ContactChange[]) {
+export function contactChangeText(changes: ContactChange[], follow?: PhoneFollow | null) {
   const what = changes.map(c => c.kind === 'PHONE'
     ? (c.to ? `phone number changed to ${maskPhone(c.to)}` : 'phone number was removed')
     : (c.to ? `email changed to ${maskEmail(c.to)}` : 'email was removed')).join(' and ');
+  const to = changes.find(c => c.kind === 'PHONE')?.to;
+  const moved = to && follow ? [follow.whatsapp === 'moved' ? 'Cleer on WhatsApp' : '', follow.shop ? 'your shop’s order number' : ''].filter(Boolean) : [];
+  const followed = moved.length ? ` ${moved.join(' and ').replace(/^./, s => s.toUpperCase())} now ${moved.length > 1 ? 'use' : 'uses'} ${maskPhone(to!)} too.` : '';
   return {
     heading: 'Your contact details changed',
-    body: `Your Cleer account's ${what}. Payouts wait 24 hours to keep your money safe. If this wasn't you, open Cleer and change your password now, or contact support. Cleer will never ask for your PIN or a code.`,
+    body: `Your Cleer account's ${what}.${followed} Payouts wait 24 hours to keep your money safe. If this wasn't you, open Cleer and change your password now, or contact support. Cleer will never ask for your PIN or a code.`,
   };
+}
+
+type FollowDeps = {
+  wa: {
+    linkedNumber(userId: string): Promise<string | null>;
+    linkNumber(number: string, userId: string, opts?: { phone?: string }): Promise<string>;
+    setLinkPhone(number: string, userId: string, phone: string): Promise<void>;
+  } | null;
+  audit?: (entry: Record<string, any>) => Promise<unknown>;
+};
+
+const sameNumber = (a: unknown, b: unknown) => {
+  const digits = (v: unknown) => typeof v === 'string' ? v.replace(/\D/g, '').replace(/^0(?=\d{10}$)/, '234') : '';
+  return !!digits(a) && digits(a) === digits(b);
+};
+
+/**
+ * A confirmed phone change carries the customer's other Cleer numbers with it, so one change is all they make.
+ * The new number was proven by the code texted to it after the password (approvePhoneChange), so nothing more is asked.
+ *  - WhatsApp: a connection on the old number moves to the new one; a connection on another number (a separate WhatsApp
+ *    line) stays, re-tied to the new phone. Without this, store.ts linkHolds ends either one at the change.
+ *    An account that never connected WhatsApp, or whose connection had already lapsed, gets none.
+ *  - Shop: the "WhatsApp number for orders" moves when it was the old number. One the owner set to something else stays.
+ * Each part is best effort: the phone change has already happened and stands whatever fails here.
+ */
+export async function followPhoneChange(client: any, sub: string, from: string, to: string, deps: FollowDeps): Promise<PhoneFollow> {
+  const out: PhoneFollow = { whatsapp: null, shop: false };
+  if (!E164.test(to ?? '') || sameNumber(from, to)) return out;
+  if (deps.wa) {
+    try {
+      const linked = await deps.wa.linkedNumber(sub);
+      if (linked && sameNumber(linked, from)) { await deps.wa.linkNumber(to, sub, { phone: to }); out.whatsapp = 'moved'; }
+      else if (linked) { await deps.wa.setLinkPhone(linked, sub, to); out.whatsapp = 'kept'; }
+    } catch (e: any) { console.warn('PHONE_FOLLOW_WHATSAPP_FAILED', String(e?.name ?? e).slice(0, 60)); }
+  }
+  try {
+    const { data: [shop] = [] } = await client.models.Storefront.storefrontByOwner({ ownerId: sub });
+    if (shop?.id && sameNumber(shop.whatsapp, from)) {
+      const r = await client.models.Storefront.update({ id: shop.id, whatsapp: to });
+      out.shop = !r?.errors?.length;
+      if (!out.shop) console.warn('PHONE_FOLLOW_SHOP_FAILED', r.errors?.[0]?.message?.slice(0, 60));
+    }
+  } catch (e: any) { console.warn('PHONE_FOLLOW_SHOP_FAILED', String(e?.name ?? e).slice(0, 60)); }
+  if (out.whatsapp || out.shop) {
+    await deps.audit?.({ actorId: sub, action: 'contact.phoneFollow', targetType: 'User', targetId: sub,
+      after: JSON.stringify({ to: maskPhone(to), whatsapp: out.whatsapp, shop: out.shop }), reason: 'phone change', createdAt: new Date().toISOString() })
+      .catch(() => undefined);
+  }
+  return out;
 }
 
 type AlertDeps = {
   sms?: (phone: string, text: string) => Promise<unknown>;
   email?: (to: string, subject: string, text: string) => Promise<unknown>;
   nowMs?: number;
+  /** What moved with a phone change, so the message says so. */
+  follow?: PhoneFollow | null;
 };
 
 /**
@@ -103,7 +160,7 @@ type AlertDeps = {
  */
 export async function alertContactChange(client: any, sub: string, before: { phoneNumber?: string | null; email?: string | null; firstPayoutHoldUntil?: string | null }, changes: ContactChange[], deps: AlertDeps = {}) {
   if (!changes.length) return;
-  const { heading, body } = contactChangeText(changes);
+  const { heading, body } = contactChangeText(changes, deps.follow);
   await createActivityRecord(client, sub, 'PAYMENT', heading, body, CONTACT_CHANGE_TARGET).catch(() => undefined);
   await holdForNewBank(client, sub, (deps.nowMs ?? Date.now()) + CONTACT_CHANGE_HOLD_MS, before).catch(e => console.warn('CONTACT_CHANGE_HOLD_FAILED', String(e?.message ?? e).slice(0, 60)));
   const oldPhone = before.phoneNumber && E164.test(before.phoneNumber) ? before.phoneNumber : null;
