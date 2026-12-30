@@ -9,7 +9,7 @@ import { FakeDb } from '../test-support/fake-backend';
 // audited before it runs, and refused if that can't be written; any other audit write that fails is logged as
 // ADMIN_AUDIT_WRITE_FAILED, which backend.ts turns into an alarm.
 const db = new FakeDb();
-const shared = db.client();
+const shared: any = db.client();
 (globalThis as any).__fakeClient = shared;
 (CognitoIdentityProviderClient.prototype as any).send = async (command: any) => {
   const name = command.constructor.name;
