@@ -18,9 +18,17 @@ beforeEach(() => {
 
 test('the invited seller is told which account the deal pays into, never the full number', async () => {
   deal();
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', currency: 'NGN', accountName: 'Ada Okafor', userId: 'seller' });
   const r: any = await namedPayout(db.client(), 'seller', { shortCode: code });
   assert.deepEqual(r, { locked: true, bankCode: '058', last4: '6789', accountName: 'ADA OKAFOR' });
   assert.ok(!JSON.stringify(r).includes('0123456789'));
+});
+
+test('anyone who has not saved the named account gets the bank and last four only, never the account holder’s name', async () => {
+  deal();
+  assert.deepEqual(await namedPayout(db.client(), 'other', { shortCode: code }), { locked: true, bankCode: '058', last4: '6789', accountName: null });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', currency: 'NGN', accountName: 'Ada Okafor', userId: 'seller' });
+  assert.equal((await namedPayout(db.client(), 'other', { shortCode: code }) as any).accountName, null);
 });
 
 test('a deal that is not pay-to-a-bank-account, is already accepted, or is the caller’s own says nothing', async () => {

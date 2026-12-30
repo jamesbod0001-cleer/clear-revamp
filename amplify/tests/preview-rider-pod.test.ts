@@ -56,9 +56,10 @@ test('public Rider QR preview rejects a non-Rider shipment', async () => {
     status: 'BOOKED',
   });
 
+  // Not a rider's link: a deal under way, so someone not on it learns only that it was accepted (30 Dec 2026).
   await assert.rejects(
     () => Promise.resolve(handler({ arguments: { shortCode: 'WXYZ-1234-5678' } } as any, {} as any, () => {})),
-    /This link is no longer available/,
+    /LINK_ALREADY_USED\|This deal has already been accepted\./,
   );
 });
 

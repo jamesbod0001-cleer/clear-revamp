@@ -428,7 +428,22 @@ export async function namedPayout(client: any, sub: string, p: any) {
   }
   const accountNumber = String(a.recipientAccountNumber ?? ''), bankCode = String(a.recipientBankCode ?? '');
   if (accountNumber.length < 4 || !bankCode) return { locked: false };
-  return { locked: true, bankCode, last4: accountNumber.slice(-4), accountName: a.expectedRecipientName ?? null };
+  // The name the buyer checked is the account holder's: only someone who has that account saved as their own payout
+  // bank is told it. Anyone else gets the bank and last four, enough to recognise their own account (30 Dec 2026).
+  const d = await client.models.PayoutDestination.get({ accountNumber, bankCode });
+  const owner = !d.errors?.length && d.data?.userId === sub;
+  return { locked: true, bankCode, last4: accountNumber.slice(-4), accountName: owner ? a.expectedRecipientName ?? null : null };
+}
+
+/**
+ * A pay-to-a-bank-account deal is for whoever owns the account the buyer named: saved on Cleer as a payout bank by
+ * [sub]. Anyone else is refused with DEAL_NOT_FOR_YOU (the link page says the same). One read.
+ */
+export async function assertOwnsNamedAccount(client: any, sub: string, a: any, message: string) {
+  const accountNumber = String(a.recipientAccountNumber ?? ''), bankCode = String(a.recipientBankCode ?? '');
+  const d = accountNumber && bankCode ? await client.models.PayoutDestination.get({ accountNumber, bankCode }) : { data: null };
+  if (d.errors?.length) fail('LOOKUP_FAILED');
+  if (!d.data || d.data.userId !== sub) fail('DEAL_NOT_FOR_YOU', message);
 }
 
 /** Possession of a share code permits reviewing an unpaid buyer invitation, not consuming it on open. */
@@ -560,6 +575,8 @@ export async function declineInvitation(client: any, sub: string, p: any) {
     const assigned = invitationAssignmentError(a, sub);
     if (assigned) fail(assigned, 'This request was sent to another Cleer account.');
   }
+  // A deal paying into a bank account the buyer named is only for that account's owner, so only they can turn it down.
+  if (buyerOffer && a.payoutLocked) await assertOwnsNamedAccount(client, sub, a, 'Only the owner of the account this deal pays into can decline it.');
   // A deal sent to a phone number can only be turned down by that number, so a forwarded link can't end it.
   if (a.linkLocked && a.invitedPhone && !(a.participants ?? []).includes(sub)) {
     const { data: me } = await client.models.User.get({ id: sub });

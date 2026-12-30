@@ -12,7 +12,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/join-agreement';
 import type { Schema } from '../../data/resource';
 import { checkSellerLimit, recordOverLimitAcceptance } from '../shared/over-limit-hold';
-import { PENDING_PAYOUT } from '../shared/cancel';
+import { assertOwnsNamedAccount, PENDING_PAYOUT } from '../shared/cancel';
 import { holdForNewBank } from '../shared/new-bank-hold';
 import { blockedEitherWay } from '../shared/blocks';
 import { listAll } from '../shared/list-all';
@@ -138,6 +138,8 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   if (item!.linkLocked && item!.invitedPhone && (!callerPhone || callerPhone !== item!.invitedPhone)) { await log('BLOCKED_WRONG_NUMBER'); err('LINK_LOCKED_TO_OTHER_NUMBER', 'This link was sent to a different phone number.'); }
   const assignmentError = invitationAssignmentError(item!, callerId!);
   if (assignmentError) err(assignmentError, 'This invitation is assigned to another Cleer account. Sign in with the assigned account or ask the sender for a corrected agreement.');
+  // Pay to a bank account: only the owner of the account the buyer named may go on the deal (and so see it in full).
+  if (isCallerRecipient && (item as any).payoutLocked) await assertOwnsNamedAccount(client, callerId!, item, 'This deal pays into a bank account that isn’t yours on Cleer.');
 
   // Account limit (daily, limits.ts), on the item price only (delivery passes through to the courier). A seller over
   // it may accept anyway (Edge-Limit-Mid): the part over is worked out here, and their payout waits for it.

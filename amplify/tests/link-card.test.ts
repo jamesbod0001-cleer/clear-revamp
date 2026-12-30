@@ -68,6 +68,7 @@ test('link card privacy: anything the deal’s page would not show a signed-out 
     ['no amount', { ...open, amount: 0 }, peace],
     ['too large', { ...open, amount: 1e13 }, peace],
     ['frozen maker', open, { ...peace, accountStatus: 'FROZEN' }],
+    ['pays into a bank account the buyer named', { ...open, payoutLocked: true }, peace],
   ] as const) assert.equal(linkCardFor(ag, who, NOW), null, why);
 });
 
@@ -195,6 +196,14 @@ test('link page: a link that shows nothing of its deal points at Cleer’s own c
     assert.equal(meta(r.body, 'og:image'), generic, why);
     assert.equal(meta(r.body, 'twitter:card'), 'summary_large_image', why);
   }
+  // A deal paying into a bank account the buyer named: nothing about the deal until the account's owner signs in, so
+  // neither the picture nor the words name the buyer, the amount or the item (owner decision, 30 Dec 2026).
+  const bank = await serveLink('/a/C2SF-2LCN-2BJ4', deps({ ...now, payoutLocked: true }));
+  assert.equal(meta(bank.body, 'og:image'), generic);
+  assert.equal(meta(bank.body, 'og:title'), 'Someone wants to pay you through Cleer');
+  assert.doesNotMatch(String(meta(bank.body, 'og:title')) + meta(bank.body, 'og:description') + meta(bank.body, 'og:image:alt'), /Peace|Okafor|5,?000|massage/);
+  const card = await serveLink('/a/C2SF-2LCN-2BJ4.png', deps({ ...now, payoutLocked: true }));
+  assert.ok(Buffer.from(card.body, 'base64').equals(blank('generic')));
   // A guest order and an unknown code say nothing of the deal in words either.
   assert.equal(meta((await serveLink('/a/C2SF-2LCN-2BJ4', deps({ ...now, paymentLinkId: 'p', acceptBy: '2027-01-01T00:00:00Z' }))).body, 'og:title'), GENERAL_PREVIEW.title);
 });

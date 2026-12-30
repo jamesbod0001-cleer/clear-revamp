@@ -10,6 +10,9 @@ import 'package:cleer/ui/agreements/accept_agreement/widgets/steps/agreement_det
 import 'package:cleer/ui/agreements/accept_agreement/widgets/steps/success_step.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -66,7 +69,19 @@ class AcceptAgreementScreen extends ConsumerWidget {
     }
 
     final blocked = state.hasError ? linkBlockReasonFrom(state.error!, shortCode: shortCode) : null;
-    if (blocked != null) return Scaffold(body: SafeArea(child: LinkLockedView(reason: blocked)));
+    if (blocked != null) {
+      final signedIn = ref.watch(authUseCaseProvider).value?.isAuthenticated ?? false;
+      return Scaffold(body: SafeArea(child: LinkLockedView(
+        reason: blocked,
+        shortCode: shortCode,
+        signedIn: signedIn,
+        // A payout bank was just added: open the link again, in full if it was the account the deal pays into.
+        onReload: () {
+          ref.invalidate(userPayoutDestinationsProvider);
+          ref.invalidate(acceptAgreementViewModelProvider(shortCode));
+        },
+      )));
+    }
 
     if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
