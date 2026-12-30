@@ -28,7 +28,7 @@ import { env } from '$amplify/env/admin-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { insuranceClaimProblem, queueInsurancePayout } from '../shared/insurance-payout';
-import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, type Permission, type Role } from '../shared/admin-permissions';
+import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, roleGrantProblem, permissionOverrideProblem, type Permission, type Role } from '../shared/admin-permissions';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { decidePayCode } from '../shared/pay-code-review';
@@ -76,7 +76,8 @@ const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALY
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null; policy?: any };
 // permFor: when the permission depends on the request (waCase.decide carries out another action, which decides it).
-type Def = { perm: Permission; permFor?: (p: any) => Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
+// check: refusals that must come before a second admin is asked (run repeats it when the approved request is carried out).
+type Def = { perm: Permission; permFor?: (p: any) => Permission; sensitive?: boolean; check?: (c: Ctx) => Promise<unknown>; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
 const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil', 'waCase.decide']);
 
 /**
@@ -141,6 +142,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   // Every action changes something (money, roles, account status, a reply sent...). It is written to the audit log
   // before anything is done, and refused if that fails, so no change can leave no trace.
   await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: `attempt:${action}`, reason, sensitive: !!def.sensitive, ip: ctx.ip, offShift: outsideShift, createdAt: new Date().toISOString() }, { required: true });
+  if (def.check) await def.check(ctx);
   if (def.sensitive) {
     if (outsideShift && policy.alertOffShift) await client.models.ExceptionCase.create({ kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: sub, summary: `Sensitive staff action outside shift: ${action}`, suggestedAction: 'Review the staff audit log and confirm this access was expected.', createdAt: new Date().toISOString() });
   }
@@ -212,6 +214,34 @@ async function notAboveActor(c: Ctx, staffId: unknown) {
   const target = await get(client.models.StaffMember, staffId as string);
   if (target.role === 'SUPER_ADMIN' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN', 'Only a super admin can change a super admin.');
   return target;
+}
+/**
+ * Why `actor` may not make (or approve) this team change, or null. Role changes and invites: roleGrantProblem;
+ * permission overrides: permissionOverrideProblem (shared/admin-permissions.ts). Other actions: null.
+ */
+async function teamChangeProblem(actor: { role: Role; permanent: any }, action: string, p: any): Promise<string | null> {
+  if (action === 'staff.invite') return roleGrantProblem(actor, 'team.manage', p?.role);
+  if (action !== 'staff.role.change' && action !== 'staff.permission.override') return null;
+  const { data: target } = await client.models.StaffMember.get({ id: String(p?.staffId ?? '') });
+  if (!target) return 'Choose a team member.';
+  return action === 'staff.role.change' ? roleGrantProblem(actor, 'role.change', p.role, target.role)
+    : permissionOverrideProblem(actor, target.role, p.permission, p.value);
+}
+/** The requester's side of a team change, before a second admin is asked and again when it is carried out. */
+async function checkTeamChange(c: Ctx, action: 'staff.invite' | 'staff.role.change' | 'staff.permission.override') {
+  if (action === 'staff.invite') {
+    if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
+  } else {
+    notSelf(c, c.p.staffId);
+    if (action === 'staff.role.change' && !ROLES.includes(c.p.role)) fail('INVALID_ROLE');
+    if (action === 'staff.permission.override') {
+      if (!OVERRIDABLE.includes(c.p.permission)) fail('INVALID', 'Choose a permission.');
+      if (c.p.value != null && typeof c.p.value !== 'boolean') fail('INVALID', 'Choose give, take away or follow the role.');
+    }
+  }
+  const problem = await teamChangeProblem({ role: c.role, permanent: c.permanent }, action, c.p);
+  if (problem) fail('FORBIDDEN', problem);
+  return action === 'staff.invite' ? null as any : get(client.models.StaffMember, c.p.staffId);
 }
 const validLimit = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000;
 
@@ -380,12 +410,19 @@ const ACTIONS: Record<string, Def> = {
     if (typeof c.p.approve !== 'boolean') fail('INVALID_DECISION');
     const ap = await get(client.models.ApprovalRequest, c.p.id);
     if (ap.requestedById === c.sub) fail('SELF_APPROVAL', 'A different admin must approve this.');
+    const asked = parseJson(ap.payload);
+    // Nobody decides a request about their own access, role or account: not even to turn it down.
+    if (typeof asked?.staffId === 'string' && asked.staffId === c.sub) fail('SELF_CHANGE', 'Another admin must decide a request about you.');
     if (ap.status !== 'PENDING' || !Number.isFinite(Date.parse(ap.expiresAt)) || Date.parse(ap.expiresAt) <= Date.now()) fail('NOT_PENDING', ap.status === 'PENDING' ? 'This request has expired. The person who asked must send it again.' : 'This request has already been decided.');
     if (c.p.approve) {
       if (ap.action === 'security.configure' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
       const requested = parseJson(ap.payload);
       const needed = ap.action === 'access.grant' ? requested.permission : (ACTIONS[ap.action]?.permFor?.(requested) ?? ACTIONS[ap.action]?.perm);
       if (!needed || !can(c.role, needed, c.permanent)) fail('FORBIDDEN', 'You cannot approve access or actions you do not permanently hold.');
+      // Approving a role or permission change takes the same standing as making it: two people with rights from an
+      // override can't together reach a role neither could give alone.
+      const teamProblem = await teamChangeProblem({ role: c.role, permanent: c.permanent }, ap.action, requested);
+      if (teamProblem) fail('FORBIDDEN', teamProblem);
       if (LIMITED_ACTIONS.has(ap.action) && c.role !== 'SUPER_ADMIN') {
         const amount = await limitedAmount(ap.action, requested);
         if (amount != null && amount > (c.staff.refundLimit ?? 0)) fail('FORBIDDEN', 'This amount is above your approval limit.');
@@ -1132,9 +1169,8 @@ const ACTIONS: Record<string, Def> = {
   } },
 
   // ----- team -----
-  'staff.invite': { perm: 'team.manage', sensitive: true, run: async (c) => {
-    if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
-    if (c.p.role === 'SUPER_ADMIN' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
+  'staff.invite': { perm: 'team.manage', sensitive: true, check: async c => checkTeamChange(c, 'staff.invite'), run: async (c) => {
+    await checkTeamChange(c, 'staff.invite');
     const email = String(c.p.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !c.p.name || !c.p.phone) fail('INVALID_INVITE', 'Name, work email and phone are required.');
     // Any country's mobile number in E.164 form; staff sign in with email + authenticator, so no SMS is needed.
@@ -1157,11 +1193,8 @@ const ACTIONS: Record<string, Def> = {
     await client.models.StaffMember.create({ id: sub!, email, name: c.p.name, role: c.p.role, status: 'ACTIVE', presence: 'OFFLINE', skills: c.p.skills ?? [], refundLimit: c.p.refundLimit ?? 0, shift: c.p.shift ?? '09:00–17:00', timeZone: validTimeZone(c.p.timeZone) ? c.p.timeZone : 'Africa/Lagos' });
     return { message: `Invite emailed to ${email} as ${c.p.role}`, target: ['StaffMember', sub!] };
   } },
-  'staff.role.change': { perm: 'role.change', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.staffId);
-    const s = await get(client.models.StaffMember, c.p.staffId);
-    if (s.id === c.sub) fail('SELF_CHANGE');
-    if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
+  'staff.role.change': { perm: 'role.change', sensitive: true, check: async c => checkTeamChange(c, 'staff.role.change'), run: async (c) => {
+    const s = await checkTeamChange(c, 'staff.role.change');
     const username = await uname(s.id);
     // The staff row changes first: if a later step fails, the row and the token disagree and every staff call is refused.
     const saved = await client.models.StaffMember.update({ id: s.id, role: c.p.role });
@@ -1186,12 +1219,9 @@ const ACTIONS: Record<string, Def> = {
     await client.models.StaffMember.update({ id: c.p.staffId, ...patch });
     return { message: 'Updated', target: ['StaffMember', c.p.staffId], after: patch };
   } },
-  'staff.permission.override': { perm: 'role.change', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.staffId);
-    const s = await get(client.models.StaffMember, c.p.staffId);
+  'staff.permission.override': { perm: 'role.change', sensitive: true, check: async c => checkTeamChange(c, 'staff.permission.override'), run: async (c) => {
+    const s = await checkTeamChange(c, 'staff.permission.override');
     const cur = typeof s.permissionOverrides === 'string' ? JSON.parse(s.permissionOverrides) : (s.permissionOverrides ?? {});
-    if (!OVERRIDABLE.includes(c.p.permission)) fail('INVALID', 'Choose a permission.');
-    if (c.p.value != null && typeof c.p.value !== 'boolean') fail('INVALID', 'Choose give, take away or follow the role.');
     // true gives it, false takes it away, null removes the override so the role decides again.
     const next = { ...cur, [c.p.permission]: c.p.value };
     if (c.p.value == null) delete next[c.p.permission];
