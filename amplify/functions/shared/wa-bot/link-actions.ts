@@ -48,7 +48,7 @@ export async function whatsAppLinkAction(client: any, me: any, sub: string, acti
       return { linked: true, maskedNumber: maskNumber(number!) };
     }
     case 'whatsAppStatus': {
-      const number = await store.linkedNumber(sub);
+      const number = await store.linkedNumber(sub, me ?? null);
       // The number the app's "Open WhatsApp" button starts a chat with. Left out where it isn't set, so the button hides.
       const chat = process.env.WHATSAPP_CHAT_NUMBER ?? '';
       const extra = /^[1-9]\d{9,14}$/.test(chat) ? { chatNumber: chat } : {};

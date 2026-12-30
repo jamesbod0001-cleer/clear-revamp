@@ -1,10 +1,12 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { RULES } from '../rules';
 
 /**
  * WhatsApp assistant records, kept in the small key-value table that link codes and rate limits already use.
- *   WALINK#NUM#<+number>  → which Cleer account a WhatsApp number acts for (no expiry)
+ *   WALINK#NUM#<+number>  → which Cleer account a WhatsApp number acts for. Ends after RULES.whatsapp.linkIdleMs with no
+ *                           message from the number, or when the account's phone changes or it is closed (linkHolds)
  *   WALINK#USER#<userId>  → the number linked to an account, so it can be shown and disconnected
  *   WATOKEN#<sha256>      → a one-time "connect" link, 15 minutes, single use
  *   WASESSION#<+number>   → where the conversation is (current step, draft deal), 30 minutes
@@ -34,9 +36,21 @@ export type PinToken = { number: string; userId: string; action: PinAction; deal
 
 /** `dealId`: the deal the last message was about, so a typed PROBLEM reaches the right deal. */
 export type WaSession = { step: string; draft?: Record<string, any>; options?: string[]; dealIds?: string[]; dealId?: string };
-export type WaLink = { userId: string; linkedAt: string };
-/** `phone`: the account's phone when the number was linked (the link ends if it changes). */
+/**
+ * `lastActiveAt`: the number's last message to Cleer. `phone`: the account's phone when the number was linked; the link
+ * ends if it changes. Links made before it was recorded have none, and get it the next time the number messages Cleer.
+ */
+export type WaLink = { userId: string; linkedAt: string; lastActiveAt?: string; phone?: string };
 export type LinkOpts = { phone?: string };
+/** The account a link acts for, as far as the link cares (a User row). */
+export type LinkAccount = { phoneNumber?: string | null; accountStatus?: string | null } | null | undefined;
+/** Whether a link still acts for this account: it exists, isn't closed, and still has the phone it had when linked. */
+export function linkHolds(link: Pick<WaLink, 'phone'>, account: LinkAccount) {
+  if (!account || account.accountStatus === 'CLOSED') return false;
+  return link.phone === undefined || (account.phoneNumber ?? '') === link.phone;
+}
+/** Activity is written at most this often, so a busy chat isn't a write per message. */
+const TOUCH_EVERY_MS = 6 * 3600_000;
 
 export class WaStore {
   constructor(private db: Db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
@@ -54,14 +68,41 @@ export class WaStore {
     } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
   }
 
-  async link(number: string): Promise<WaLink | null> {
+  /** The link, live or not: `stale` once the number hasn't messaged Cleer for RULES.whatsapp.linkIdleMs (or no time is known). */
+  async linkStatus(number: string): Promise<(WaLink & { stale: boolean }) | null> {
     const row = await this.get(`WALINK#NUM#${number}`);
-    return row?.status === 'ACTIVE' && typeof row.userId === 'string' ? { userId: row.userId, linkedAt: row.linkedAt } : null;
+    if (row?.status !== 'ACTIVE' || typeof row.userId !== 'string') return null;
+    const last = Date.parse(String(row.lastActiveAt ?? row.linkedAt ?? ''));
+    return { userId: row.userId, linkedAt: row.linkedAt, ...(typeof row.lastActiveAt === 'string' ? { lastActiveAt: row.lastActiveAt } : {}),
+      ...(typeof row.phone === 'string' ? { phone: row.phone } : {}), stale: !Number.isFinite(last) || this.clock() - last > RULES.whatsapp.linkIdleMs };
   }
-  async linkedNumber(userId: string): Promise<string | null> {
+  /** The account a number acts for, if its link is still live. */
+  async link(number: string): Promise<WaLink | null> {
+    const found = await this.linkStatus(number);
+    if (!found || found.stale) return null;
+    const { stale: _stale, ...link } = found;
+    return link;
+  }
+  /**
+   * The number linked to an account, if the link is still live. With the account (its User row), also only while the
+   * link still holds for it (linkHolds): notifications pass it, so a changed phone or a closed account gets nothing.
+   */
+  async linkedNumber(userId: string, account?: LinkAccount): Promise<string | null> {
     const row = await this.get(`WALINK#USER#${userId}`);
     if (typeof row?.number !== 'string') return null;
-    return (await this.link(row.number))?.userId === userId ? row.number : null;
+    const link = await this.link(row.number);
+    if (link?.userId !== userId) return null;
+    return account !== undefined && !linkHolds(link, account) ? null : row.number;
+  }
+  /** The number messaged Cleer: the link stays live. A link with no phone recorded yet is bound to the account's now. */
+  async touchLink(number: string, link: WaLink, phone?: string) {
+    const bind = link.phone === undefined && typeof phone === 'string';
+    if (!bind && link.lastActiveAt && this.clock() - Date.parse(link.lastActiveAt) < TOUCH_EVERY_MS) return;
+    try {
+      await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id: `WALINK#NUM#${number}` },
+        UpdateExpression: bind ? 'SET lastActiveAt = :at, phone = :p' : 'SET lastActiveAt = :at', ConditionExpression: 'userId = :u',
+        ExpressionAttributeValues: { ':at': new Date(this.clock()).toISOString(), ':u': link.userId, ...(bind ? { ':p': phone } : {}) } }));
+    } catch (e: any) { if (e?.name !== 'ConditionalCheckFailedException') throw e; }
   }
 
   /** A new one-time connect link for this number. Only the hash is stored. */
@@ -160,6 +201,8 @@ export class WaStore {
     if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return null;
     const row = await this.get(`WAPIN#${sha(token)}`);
     if (!row || row.usedAt || !(row.expiresAt > this.now()) || (row.tries ?? 0) >= PIN_TOKEN_TRIES) return null;
+    // Only while the WhatsApp link it was sent through still acts for that account.
+    if ((await this.link(String(row.number ?? '')))?.userId !== row.userId) return null;
     return { number: row.number, userId: row.userId, action: row.action, dealId: row.dealId, tries: row.tries ?? 0,
       ...(row.data && typeof row.data === 'object' ? { data: row.data as Record<string, string> } : {}) };
   }

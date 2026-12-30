@@ -618,6 +618,13 @@ const riderDeps: RiderChatDeps = {
 function assistantFor(on: OpsSwitchState = { AI_REPLIES: true, CAMPAIGNS: true, VOICE: true, NEW_PAYMENTS: true }) {
   return new WhatsAppAssistant({
     store, threads: new WhatsAppSupportStore(),
+    // The link ends when the account's phone changes or it closes (wa-bot/store.ts linkHolds). A failed read stops the
+    // message (it goes to staff) rather than acting on a link that can't be checked.
+    account: async userId => {
+      const r = await client.models.User.get({ id: userId });
+      if (r.errors?.length) throw new Error('PROFILE_LOOKUP_FAILED');
+      return r.data ?? null;
+    },
     deals: userId => dealsFor(client, userId),
     deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
     act, limit: withinRateLimit, webBase: publicWebBase(), create,

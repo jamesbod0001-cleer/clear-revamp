@@ -197,6 +197,10 @@ export const RULES = {
   whatsapp: { brand: 'Cleer', footer: 'Cleer · Payment held safely until delivery',
     cards: { welcome: 'wa-welcome.png' },
     botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffWaitMs: 2 * H,
+    // linkIdleMs: a connected number that hasn't messaged Cleer for this long must connect again (wa-bot/store.ts). A
+    // Nigerian number is only given to someone new after months switched off, so a number active within this window
+    // can't have been recycled. Every message from the number restarts it; notifications sent to it don't.
+    linkIdleMs: 90 * 24 * H,
     textTimeoutMs: 8_000, mediaTimeoutMs: 20_000,
     // Find a product by typing in chat (shared/wa-bot/find-flow.ts): items shown in one reply, searches a number may run an hour.
     find: { shown: 3, perHour: 20 } },

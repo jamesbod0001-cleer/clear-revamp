@@ -106,3 +106,103 @@ test('an account with no verified phone must type the number too', async () => {
   const token = await store.newLinkToken(SCAMMER_WA);
   await assert.rejects(whatsAppLinkAction(client, me, VICTIM, 'linkWhatsApp', { token }, store, async () => true, async () => {}), /CONFIRM_NUMBER/);
 });
+
+// ---------- Links that no longer prove who holds the number (gap 5, WhatsApp: recycled SIMs) ----------
+const { WhatsAppAssistant } = await import('../functions/shared/wa-bot/assistant');
+const DAY = 86_400_000;
+const OWNER = 'user-owner', OWNER_PHONE = '+2348031112233', WA = '+2348055554444';
+const longAgoDeal = { id: 'deal-0001-aaaa', shortCode: 'ABCD-1234', amount: 450000, description: 'iPhone 13', status: 'READY_FOR_RELEASE',
+  senderId: OWNER, recipientId: 'user-seller', initiatorRole: 'RECIPIENT', createdAt: '2026-12-01T10:00:00Z' };
+
+function chat(account: () => any = () => ({ id: OWNER, phoneNumber: OWNER_PHONE, isPhoneVerified: true })) {
+  const db = fakeDb(); let t = Date.parse('2026-12-29T09:00:00Z');
+  const store = new WaStore(db, 'table', () => t);
+  const sent: any[] = [], acts: any[] = [];
+  const thread = { id: 'wa_t', status: 'AI', channelAddress: WA };
+  const bot = new WhatsAppAssistant({
+    store, threads: { thread: async () => thread, reply: async (r: any) => { sent.push(r); }, setAssistantState: async () => {} },
+    deals: async () => [longAgoDeal], deal: async id => id === longAgoDeal.id ? longAgoDeal : null,
+    act: async (u, a) => { acts.push([u, a]); return 'done'; }, limit: async () => true, webBase: 'https://testing.cleerpayments.com',
+    pinPage: true, account: async () => account(), now: () => t,
+  });
+  let n = 0;
+  const say = async (text: string, choiceId?: string) => {
+    const from = sent.length;
+    await bot.handle({ messageId: `m${n++}`, threadId: 'wa_t', number: WA, name: 'Ada', text, choiceId });
+    return sent.slice(from).map(s => s.text).join('\n---\n');
+  };
+  return { db, store, sent, acts, say, tick: (ms: number) => { t += ms; } };
+}
+
+test('a link nobody has used for 90 days stops acting for the account, in the chat and for notifications', async () => {
+  const c = chat();
+  await c.store.linkNumber(WA, OWNER, { phone: OWNER_PHONE });
+  c.tick(91 * DAY);
+  assert.equal(await c.store.link(WA), null);
+  assert.equal(await c.store.linkedNumber(OWNER), null, 'no deal updates go to a number that may have changed hands');
+  const said = await c.say('', 'wa_act:release:deal-0001-aaaa');
+  assert.match(said, /hasn’t used Cleer for a while/);
+  assert.match(said, /\/w\/[A-Za-z0-9_-]{20,}/, 'a fresh connect link instead');
+  assert.doesNotMatch(said, /\/w\/pin\//, 'no PIN-page link for a release');
+  assert.equal(c.acts.length, 0);
+  assert.equal(c.db.rows.get(`WALINK#NUM#${WA}`), undefined, 'the stale link is removed');
+});
+
+test('a link in use keeps going: every message from the number counts as activity', async () => {
+  const c = chat();
+  await c.store.linkNumber(WA, OWNER, { phone: OWNER_PHONE });
+  for (let i = 0; i < 3; i++) {
+    c.tick(80 * DAY);
+    assert.match(await c.say('hi'), /What would you like to do/);
+  }
+  assert.equal((await c.store.link(WA))?.userId, OWNER);
+});
+
+test('the link ends when the account’s phone number changes, before anything runs', async () => {
+  let phone = OWNER_PHONE;
+  const c = chat(() => ({ id: OWNER, phoneNumber: phone, isPhoneVerified: true }));
+  await c.store.linkNumber(WA, OWNER, { phone: OWNER_PHONE });
+  assert.match(await c.say('hi'), /What would you like to do/);
+  phone = '+2348099998888';
+  const said = await c.say('', 'wa_act:release:deal-0001-aaaa');
+  assert.match(said, /phone number on the Cleer account changed/);
+  assert.doesNotMatch(said, /\/w\/pin\//);
+  assert.equal(await c.store.link(WA), null);
+  assert.equal(await c.store.linkedNumber(OWNER), null);
+});
+
+test('the link ends when the account is closed', async () => {
+  const c = chat(() => ({ id: OWNER, phoneNumber: OWNER_PHONE, accountStatus: 'CLOSED' }));
+  await c.store.linkNumber(WA, OWNER, { phone: OWNER_PHONE });
+  const said = await c.say('', 'wa_deals');
+  assert.match(said, /account it was connected to is closed/);
+  assert.doesNotMatch(said, /ABCD-1234/, 'no deals shown');
+  assert.equal(await c.store.link(WA), null);
+});
+
+test('notifications check the account too: a changed phone or a closed account gets nothing on WhatsApp', async () => {
+  const c = chat();
+  await c.store.linkNumber(WA, OWNER, { phone: OWNER_PHONE });
+  assert.equal(await c.store.linkedNumber(OWNER, { phoneNumber: OWNER_PHONE }), WA);
+  assert.equal(await c.store.linkedNumber(OWNER, { phoneNumber: '+2348099998888' }), null);
+  assert.equal(await c.store.linkedNumber(OWNER, { phoneNumber: OWNER_PHONE, accountStatus: 'CLOSED' }), null);
+  assert.equal(await c.store.linkedNumber(OWNER, null), null);
+});
+
+test('a link made before this change is bound to the account’s phone the first time it is used', async () => {
+  const c = chat();
+  c.db.rows.set(`WALINK#NUM#${WA}`, { id: `WALINK#NUM#${WA}`, userId: OWNER, status: 'ACTIVE', linkedAt: '2026-12-20T09:00:00.000Z' });
+  c.db.rows.set(`WALINK#USER#${OWNER}`, { id: `WALINK#USER#${OWNER}`, number: WA, linkedAt: '2026-12-20T09:00:00.000Z' });
+  assert.match(await c.say('hi'), /What would you like to do/);
+  assert.equal(c.db.rows.get(`WALINK#NUM#${WA}`).phone, OWNER_PHONE);
+  assert.equal(await c.store.linkedNumber(OWNER, { phoneNumber: '+2348099998888' }), null);
+});
+
+test('a PIN-page link stops working once the WhatsApp link it came from has ended', async () => {
+  const c = chat();
+  await c.store.linkNumber(WA, OWNER, { phone: OWNER_PHONE });
+  const token = await c.store.newPinToken(WA, OWNER, 'release', longAgoDeal.id);
+  assert.ok(await c.store.pinToken(token));
+  await c.store.unlinkNumber(WA);
+  assert.equal(await c.store.pinToken(token), null);
+});

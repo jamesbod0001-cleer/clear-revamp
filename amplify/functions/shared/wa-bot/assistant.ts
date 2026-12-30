@@ -3,7 +3,7 @@ import { isGreeting, isMenuWord } from './greeting';
 import { createHash, randomBytes } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
 import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATUSES, roleOf, STATUS_WORDS, type DealAction } from './deals';
-import { ID_TOKEN_TTL_SEC, type WaSession, type WaStore } from './store';
+import { ID_TOKEN_TTL_SEC, linkHolds, type LinkAccount, type WaLink, type WaSession, type WaStore } from './store';
 import { createStep, prompt as createPrompt, startCreate, type CreateDeps, type Step, type Draft } from './create-flow';
 import { dealFromWords, draftFromVoice, heardMessage, maskedPhone, missing, type VoiceAudio, type VoiceDeps } from './voice-deal';
 import { inviteLine, sellerInviteLine, type InviteChannel } from '../deal-invite';
@@ -39,7 +39,12 @@ export type Outgoing = { text: string; interactive?: WhatsAppInteractive; /** Th
 export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio; /** A photo and its caption: a seller adding a shop item. */ photo?: ChatPhoto };
 
 export interface AssistantDeps {
-  store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken' | 'setQuiet'>>;
+  store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken' | 'setQuiet' | 'linkStatus' | 'touchLink'>>;
+  /**
+   * The Cleer account a linked number acts for (its User row), read on every message so the link ends as soon as the
+   * account's phone changes or it is closed (store.ts linkHolds). Without it, only the idle limit applies.
+   */
+  account?(userId: string): Promise<LinkAccount>;
   threads: {
     thread(id: string): Promise<Row | undefined>;
     reply(input: { threadId: string; requestId: string; text: string; actor: string; name: string; resolve: boolean; interactive?: WhatsAppInteractive | WhatsAppImage }): Promise<unknown>;
@@ -149,6 +154,12 @@ const UNQUIET_WORDS = /^start[.! ]*$/i;
 const QUIET_ON = ['*Offers and reminders are off.*', 'I’ll still message you here about a deal you are in. Send *START* to turn them back on.', '',
   'To disconnect this number from Cleer completely, send *DISCONNECT*. Cleer never asks for your PIN or a code in chat.'].join('\n');
 const QUIET_OFF = '*Offers and reminders are back on.* Send *STOP* at any time to turn them off.';
+/** Why a link just ended (store.ts): told before the new connect link. */
+const LINK_ENDED: Record<'idle' | 'phone' | 'closed', string> = {
+  idle: '*Please connect again*\nThis WhatsApp number hasn’t used Cleer for a while, so for your safety it’s no longer connected to a Cleer account.',
+  phone: '*Please connect again*\nThe phone number on the Cleer account changed, so for your safety this WhatsApp number was disconnected from it.',
+  closed: '*This WhatsApp number is no longer connected*\nThe Cleer account it was connected to is closed.',
+};
 const DISCONNECTED = '*WhatsApp disconnected*\nThis number is no longer connected to your Cleer account, and we won’t send updates here.\n\nSend *hi* any time to connect again.';
 
 /** Plain-text form of a menu: used as the inbox record and for anyone who types a number instead of tapping. */
@@ -215,7 +226,7 @@ export class WhatsAppAssistant {
       return 'staff';
     }
 
-    const link = await this.d.store.link(m.number);
+    const { link, ended } = await this.currentLink(m.number);
     const out: Outgoing[] = [];
     let session: WaSession | null = await this.d.store.session(m.number);
     if (!this.d.commerce && session?.step === 'shop_scope') session = null;
@@ -241,7 +252,11 @@ export class WhatsAppAssistant {
     // A question "Change this item?" is only for the very next message: anything else drops it.
     if (session?.step === 'shop_edit' && !commerce) session = null;
     const payCode = !m.choiceId && this.d.payCode && (!session || session.step === 'shop_scope') ? normalizePayCode(text) : '';
-    if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
+    if (ended) {
+      // The link stopped acting for the account just now: say why, and nothing the message asked for runs.
+      out.push({ text: LINK_ENDED[ended] }, await this.connectMessage(m));
+      session = null;
+    } else if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
       out.push({ text: await this.payCodeReply(m.number, payCode) }); session = null;
     } else if (link && this.d.store.setQuiet && !m.choiceId && (QUIET_WORDS.test(text) || UNQUIET_WORDS.test(text))) {
       const on = QUIET_WORDS.test(text);
@@ -314,6 +329,28 @@ export class WhatsAppAssistant {
         [{ who: 'buyer', text, at } as ChatLine, ...out.map(o => ({ who: 'ava', text: o.interactive ? menuText(o.interactive) : o.text, at } as ChatLine))]).catch(() => undefined);
     }
     return 'handled';
+  }
+
+  /**
+   * The account this number acts for, checked before anything runs: a link the number hasn't used for
+   * RULES.whatsapp.linkIdleMs (the SIM may have changed hands), or whose account changed its phone or closed, ends
+   * here. Otherwise the message counts as activity.
+   */
+  private async currentLink(number: string): Promise<{ link: WaLink | null; ended?: 'idle' | 'phone' | 'closed' }> {
+    const found = this.d.store.linkStatus ? await this.d.store.linkStatus(number) : await this.d.store.link(number);
+    if (!found) return { link: null };
+    if ('stale' in found && found.stale) { await this.d.store.unlinkNumber(number); return { link: null, ended: 'idle' }; }
+    let phone: string | undefined;
+    if (this.d.account) {
+      const account = await this.d.account(found.userId);
+      if (!linkHolds(found, account)) {
+        await this.d.store.unlinkNumber(number);
+        return { link: null, ended: !account || account.accountStatus === 'CLOSED' ? 'closed' : 'phone' };
+      }
+      phone = account!.phoneNumber ?? '';
+    }
+    if (this.d.store.touchLink) await this.d.store.touchLink(number, found, phone);
+    return { link: found };
   }
 
   /** A buyer as their seller sees them: first name and an initial, never the number. */
