@@ -10,13 +10,23 @@
 // an open link (preview-agreement). A link that page would not show in full (locked to a number, expired, revoked,
 // accepted, closed, unknown, a rider's or a guest order's) gets Cleer's own card. The picture's address is the link's
 // own with .png: no name or amount in it.
+//
+// Owner decision (30 Dec 2026): a bank-account deal (the buyer named the account the money goes to) shows nothing
+// about the deal until the right account owner signs in. Its preview gets Cleer's own card and words that name nobody
+// ("Someone wants to pay you through Cleer"): no name, amount or item, in the words or the picture.
 
-import { creatorPays, LINK_CARD_VERSION, linkCardCode, linkCardFor, renderLinkCard, type LinkCard, type LinkCardVariant } from './link-card';
+import { creatorPays, LINK_CARD_VERSION, linkCardCode, linkCardFor, paysNamedAccount, renderLinkCard, type LinkCard, type LinkCardVariant } from './link-card';
 import { publicFirstName } from './public-name';
 
 export const GENERAL_PREVIEW = {
   title: 'Cleer · held safely until delivery',
   description: 'Pay or get paid safely. The money is held safely until the item or job is delivered.',
+};
+
+/** A bank-account deal: says someone wants to pay, and nothing that tells who, how much or for what. */
+export const NAMED_ACCOUNT_PREVIEW = {
+  title: 'Someone wants to pay you through Cleer',
+  description: 'Held safely until delivery. Open the link and sign in to see if this deal is for you.',
 };
 
 const CLOSED = ['DRAFT', 'CANCELLED', 'REJECTED', 'RELEASED', 'PROCESSING_RELEASE'];
@@ -38,6 +48,7 @@ export function firstNameOnly(name: unknown): string | null {
 export function dealPreview(agreement: any, creatorFirstName: unknown, now = Date.now()) {
   if (!agreement || agreement.linkRevokedAt || CLOSED.includes(agreement.status ?? '')) return GENERAL_PREVIEW;
   if (agreement.linkExpiresAt && Date.parse(agreement.linkExpiresAt) < now) return GENERAL_PREVIEW;
+  if (paysNamedAccount(agreement)) return NAMED_ACCOUNT_PREVIEW;
   const name = firstNameOnly(creatorFirstName);
   if (!name) return GENERAL_PREVIEW;
   // The creator is the buyer (the sender) when they made it to pay; otherwise the seller asking to be paid. The card

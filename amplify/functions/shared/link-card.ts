@@ -10,8 +10,9 @@ import { LINK_CARD_GLYPHS, LINK_CARD_VERSION, type LinkCardAtlas, type LinkCardS
  * link-preview function writes each deal's own into its card, from glyphs drawn by the same script.
  *
  * It shows only what the deal's page shows someone signed out who opens the link (preview-agreement): a link locked
- * to a phone number, expired, revoked, accepted, closed or unknown, a rider's pay-at-the-door link and a guest order
- * all get Cleer's own card (<version>-generic.png) instead. Its address carries only the code, which the link has.
+ * to a phone number, expired, revoked, accepted, closed or unknown, a rider's pay-at-the-door link, a guest order and a
+ * deal paying into a bank account the buyer named all get Cleer's own card (<version>-generic.png) instead. Its
+ * address carries only the code, which the link has.
  */
 export { LINK_CARD_VERSION };
 export type LinkCardVariant = 'sender' | 'recipient';
@@ -27,6 +28,12 @@ export function linkCardCode(path: string): string | null {
   const m = /^\/a\/([A-Za-z0-9-]{4,20})\.png$/.exec(path);
   return m ? m[1].toUpperCase() : null;
 }
+
+/**
+ * The buyer named the bank account the money goes to: only that account's owner may see the deal, so the deal's page
+ * shows nothing of it until they sign in (owner decision, 30 Dec 2026), and nor does its preview.
+ */
+export const paysNamedAccount = (ag: any): boolean => !!ag?.payoutLocked;
 
 /** The deal's maker is the buyer, paying (rather than the seller asking to be paid). */
 export function creatorPays(ag: any): boolean {
@@ -46,6 +53,7 @@ export function linkCardFor(ag: any, creator: any, now = Date.now()): LinkCard |
   if (!OPEN.includes(ag.status ?? '')) return null;                 // accepted, paid, closed, draft…
   if (ag.activeShipmentId) return null;                             // a rider's pay-at-the-door link
   if (ag.linkLocked !== false && ag.invitedPhone) return null;      // only the invited number sees the details
+  if (paysNamedAccount(ag)) return null;                            // only the named account's owner sees the details
   if ((ag.currency ?? 'NGN') !== 'NGN') return null;
   if (creator && INACTIVE_ACCOUNT.includes(creator.accountStatus ?? '')) return null;
   const amount = Math.round(Number(ag.amount));

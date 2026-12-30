@@ -33,6 +33,16 @@ test('closed, revoked, expired or nameless deals get the general preview', () =>
   assert.equal(dealPreview({ ...open, status: 'FUNDED' }, 'Tunde').title, 'Tunde wants to pay you through Cleer');
 });
 
+test('a deal paying into a bank account the buyer named says only that someone wants to pay: no name, amount or item', () => {
+  for (const ag of [{ ...open, payoutLocked: true }, { ...open, payoutLocked: true, status: 'FUNDED' }]) {
+    const p = dealPreview(ag, 'Tunde Adeyemi');
+    assert.equal(p.title, 'Someone wants to pay you through Cleer');
+    assert.doesNotMatch(p.title + p.description, /Tunde|Adeyemi|450|₦|iPhone/);
+  }
+  // Closed or revoked: the general preview, as for any deal.
+  assert.deepEqual(dealPreview({ ...open, payoutLocked: true, status: 'CANCELLED' }, 'Tunde'), GENERAL_PREVIEW);
+});
+
 test('only /a/<code> paths are read, and names are cleaned to one short word', () => {
   assert.equal(linkCode('/a/7kq2-m4pd'), '7KQ2-M4PD');
   assert.equal(linkCode('/a/7KQ2M4PD/'), '7KQ2M4PD');
