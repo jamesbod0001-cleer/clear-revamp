@@ -35,6 +35,8 @@ export type PinToken = { number: string; userId: string; action: PinAction; deal
 /** `dealId`: the deal the last message was about, so a typed PROBLEM reaches the right deal. */
 export type WaSession = { step: string; draft?: Record<string, any>; options?: string[]; dealIds?: string[]; dealId?: string };
 export type WaLink = { userId: string; linkedAt: string };
+/** `phone`: the account's phone when the number was linked (the link ends if it changes). */
+export type LinkOpts = { phone?: string };
 
 export class WaStore {
   constructor(private db: Db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
@@ -75,8 +77,18 @@ export class WaStore {
     const row = await this.get(`WATOKEN#${sha(token)}`);
     return row && !row.usedAt && row.expiresAt > this.now() && typeof row.number === 'string' ? row.number : null;
   }
+  /** Spends a connect link without linking anything (the wrong number was typed for it). */
+  async burnLinkToken(token: string, userId: string) {
+    if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return;
+    try {
+      await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id: `WATOKEN#${sha(token)}` },
+        UpdateExpression: 'SET usedAt = :now, usedBy = :u',
+        ConditionExpression: 'attribute_exists(id) AND attribute_not_exists(usedAt) AND expiresAt > :t',
+        ExpressionAttributeValues: { ':now': new Date(this.clock()).toISOString(), ':u': `refused:${userId}`, ':t': this.now() } }));
+    } catch (e: any) { if (e?.name !== 'ConditionalCheckFailedException') throw e; }
+  }
   /** Uses the token up (once only) and links its number to this account, replacing any earlier link of either. */
-  async useLinkToken(token: string, userId: string): Promise<string | null> {
+  async useLinkToken(token: string, userId: string, opts: LinkOpts = {}): Promise<string | null> {
     if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return null;
     let number: string;
     try {
@@ -86,14 +98,15 @@ export class WaStore {
         ExpressionAttributeValues: { ':now': new Date(this.clock()).toISOString(), ':u': userId, ':t': this.now() }, ReturnValues: 'ALL_NEW' }));
       number = r.Attributes.number;
     } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return null; throw e; }
-    return this.linkNumber(number, userId);
+    return this.linkNumber(number, userId, opts);
   }
   /** Links a number to an account, replacing any earlier link of either. Only after the number is proved (connect link, or sign-up code). */
-  async linkNumber(number: string, userId: string): Promise<string> {
+  async linkNumber(number: string, userId: string, opts: LinkOpts = {}): Promise<string> {
     const previous = await this.get(`WALINK#USER#${userId}`);
     if (previous?.number && previous.number !== number) await this.unlinkNumber(previous.number);
     const linkedAt = new Date(this.clock()).toISOString();
-    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WALINK#NUM#${number}`, userId, status: 'ACTIVE', linkedAt } }));
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WALINK#NUM#${number}`, userId, status: 'ACTIVE', linkedAt,
+      lastActiveAt: linkedAt, ...(typeof opts.phone === 'string' ? { phone: opts.phone } : {}) } }));
     await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WALINK#USER#${userId}`, number, linkedAt } }));
     await this.clearSession(number);
     return number;

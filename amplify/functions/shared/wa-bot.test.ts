@@ -80,7 +80,7 @@ test('the connect link is single use, expires, and links the number to whoever o
   const welcomed: any[] = [];
   const action = (a: string, sub = USER) => whatsAppLinkAction({ models: { AdminAuditLog: { create: async () => ({}) } } }, { isPhoneVerified: true, phoneNumber: NUMBER }, sub, a, { token },
     h.store, async () => true, async (n, u) => { welcomed.push([n, u]); });
-  assert.deepEqual(await action('whatsAppLinkPreview'), { maskedNumber: '+23480•••67', matchesVerifiedPhone: true, alreadyLinkedToYou: false });
+  assert.deepEqual(await action('whatsAppLinkPreview'), { maskedNumber: '+23480•••67', matchesVerifiedPhone: true, confirmNumberNeeded: false, alreadyLinkedToYou: false });
   assert.deepEqual(await action('linkWhatsApp'), { linked: true, maskedNumber: '+23480•••67' });
   assert.deepEqual(welcomed, [[NUMBER, USER]]);
   assert.deepEqual(await h.store.link(NUMBER), { userId: USER, linkedAt: '2026-12-01T12:00:00.000Z' });
