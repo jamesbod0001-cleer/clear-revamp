@@ -110,20 +110,22 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     } as any;
   }
 
+  // These three don't depend on each other: read together, so the page opens well inside the function's time limit.
+  const [payout, ms, identity] = await Promise.all([
+    item.recipientAccountNumber && item.recipientBankCode
+      ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode }).then(r => r.data)
+      : Promise.resolve(null),
+    item.disbursementType === 'MILESTONES'
+      ? client.models.Milestone.list({ filter: { agreementId: { eq: item.id } }, limit: 100 }).then(r => r.data)
+      : Promise.resolve(undefined),
+    // The seller's recorded IMEI or VIN: the invited buyer sees it before paying. Best effort; none shows nothing.
+    client.models.ItemIdentity.get({ id: item.id }).then(r => r.data).catch(() => null),
+  ]);
   let bank: { bankName?: string | null; accountName?: string | null; last4?: string | null } = {};
-  if (item.recipientAccountNumber && item.recipientBankCode) {
-    const { data: p } = await client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode });
-    // Anyone signed in can open a buyer's offer that was forwarded, so someone not yet on the deal sees only the bank
-    // and the last four digits: enough to decide, not the name on the seller's account.
-    if (p) bank = { bankName: p.bankName, accountName: isParticipant ? p.accountName : null, last4: p.accountNumber.slice(-4) };
-  }
-  let milestones: any[] | undefined;
-  if (item.disbursementType === 'MILESTONES') {
-    const { data: ms } = await client.models.Milestone.list({ filter: { agreementId: { eq: item.id } }, limit: 100 });
-    milestones = ms.map((m: any) => ({ id: m.id, name: m.name, amount: m.amount, order: m.order, status: m.status, expectedReleaseDate: m.expectedReleaseDate }));
-  }
-  // The seller's recorded IMEI or VIN: the invited buyer sees it before paying. Best effort; none shows nothing.
-  const identity = (await client.models.ItemIdentity.get({ id: item.id }).catch(() => ({ data: null })))?.data;
+  // Anyone signed in can open a buyer's offer that was forwarded, so someone not yet on the deal sees only the bank
+  // and the last four digits: enough to decide, not the name on the seller's account.
+  if (payout) bank = { bankName: payout.bankName, accountName: isParticipant ? payout.accountName : null, last4: payout.accountNumber.slice(-4) };
+  const milestones = ms?.map((m: any) => ({ id: m.id, name: m.name, amount: m.amount, order: m.order, status: m.status, expectedReleaseDate: m.expectedReleaseDate }));
   return {
     itemIdKind: identity?.kind ?? null, itemIdValue: identity?.value ?? null, itemIdValue2: identity?.value2 ?? null,
     shortCode: item.shortCode, amount: item.amount, currency: item.currency, category: item.category,
