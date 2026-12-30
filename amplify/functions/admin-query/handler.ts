@@ -18,6 +18,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/admin-query';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
+import { writeStaffAudit } from '../shared/admin-audit';
 import { can, roleOf, ROLE_PERMISSIONS, DUAL_APPROVAL } from '../shared/admin-permissions';
 import { waQueue, isWhatsAppCase, decisionsFor, timeline, ownerOf, HIGH_TARGET_MS } from '../shared/wa-exceptions';
 import { opsSwitchRows } from '../shared/ops-switches';
@@ -100,8 +101,8 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     const reason = String(p.reason ?? '').trim();
     if (reason.length < 5 || reason.length > 1000) fail('REASON_REQUIRED', 'Explain why you need to reveal customer data.');
     const outsideShift = offShift(me.shift, new Date(), me.timeZone);
-    const audit = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'pii.reveal', targetType: event.arguments.view, targetId: p.id ?? null, reason, sensitive: true, ip: sourceIp(event), offShift: outsideShift, createdAt: new Date().toISOString() });
-    if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED', 'The data reveal could not be recorded. Try again.');
+    await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: 'pii.reveal', targetType: event.arguments.view, targetId: p.id ?? null, reason, sensitive: true, ip: sourceIp(event), offShift: outsideShift, createdAt: new Date().toISOString() },
+      { required: true, message: 'The data reveal could not be recorded. Try again.' });
     if (outsideShift && security.policy.alertOffShift) await client.models.ExceptionCase.create({ kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: sub, summary: 'Customer data revealed outside the employee’s shift.', suggestedAction: 'Review the associated staff audit entry.', createdAt: new Date().toISOString() });
   }
   const since = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -139,7 +140,9 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       if (/^(kyc|kyb)\//.test(key) && (!reveal || !canViewAdmin(role, 'kycQueue', overrides))) fail('FORBIDDEN', 'You don’t have access to identity documents.');
       if (key.startsWith('disputes/') && !canViewAdmin(role, 'dispute', overrides)) fail('FORBIDDEN');
       if (key.startsWith('deliveries/') && !canViewAdmin(role, 'shipment', overrides)) fail('FORBIDDEN');
-      await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'file.view', targetType: 'File', targetId: key, sensitive: true, createdAt: new Date().toISOString() });
+      // No link to an ID document, dispute photo or delivery proof leaves here unless the view is on record.
+      await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: 'file.view', targetType: 'File', targetId: key, sensitive: true, ip: sourceIp(event), createdAt: new Date().toISOString() },
+        { required: true, message: 'Opening this file could not be recorded. Try again.' });
       return { url: await getSignedUrl(new S3Client({}), new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }), { expiresIn: 300 }) };
     },
     async cancellations() {
@@ -453,8 +456,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     async avaRisk() { return avaStaffReview(client, sub, 'RISK', p.question); },
     async disputeCopilot() {
       await claimAvaRequest(client, `staff:${sub}`);
-      const audit = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'copilot.dispute', targetType: 'Dispute', targetId: p.id, createdAt: new Date().toISOString() });
-      if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED');
+      await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: 'copilot.dispute', targetType: 'Dispute', targetId: p.id, createdAt: new Date().toISOString() }, { required: true });
       return disputeCopilot(client, p.id, p.question);
     },
     /** Pay codes waiting for a person: live photo against the code asked for, copies, price and reports. */

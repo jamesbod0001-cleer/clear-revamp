@@ -37,6 +37,7 @@ import { personClaimId, personVariantClaimId } from '../shared/identity-policy';
 import { finalizeCancel, agreedCancelReason, isAgreedCancelInReview, closeAgreedCancelReview } from '../shared/cancel';
 import { moveAgreement } from '../shared/agreement-state';
 import { samePayload, useApproval } from '../shared/approvals';
+import { writeStaffAudit } from '../shared/admin-audit';
 import { refreshTrust, recordLostDispute } from '../shared/trust';
 import { requireReleaseAuthentication } from '../shared/release-auth';
 import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson, validTimeZone } from '../shared/staff-security';
@@ -79,8 +80,8 @@ type Def = { perm: Permission; permFor?: (p: any) => Permission; sensitive?: boo
 const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil', 'waCase.decide']);
 
 /**
- * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
- * Reason is mandatory for sensitive actions.
+ * adminAction(action, payload, reason). Every call: role check → audit row (refused if it can't be written) →
+ * (four-eyes if required) → run → audit row with the result. Reason is mandatory for sensitive actions.
  */
 const SUSPEND_DAYS = 30;
 const SUSPEND_CATEGORIES = ['Fraud suspicion', 'AML flag', 'Repeated disputes', 'User request', 'Other'];
@@ -126,7 +127,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   const { overrides, permanent, policy } = security;
   if (!can(role, def.permFor?.(p) ?? def.perm, overrides)) {
     // Refused attempts are part of the trail: probing for access must be visible.
-    await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: `denied:${String(action).slice(0, 80)}`, reason: 'Role does not hold this permission', sensitive: true, ip: sourceIp(event), createdAt: new Date().toISOString() }).catch(() => null);
+    await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: `denied:${String(action).slice(0, 80)}`, reason: 'Role does not hold this permission', sensitive: true, ip: sourceIp(event), createdAt: new Date().toISOString() });
     fail('FORBIDDEN', `Your role (${role}) can’t ${action}.`);
   }
   if (def.sensitive && !reason?.trim()) fail('REASON_REQUIRED', 'Add a reason — sensitive actions are audited.');
@@ -137,9 +138,10 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
     if (!elevated || elevated.staffId !== sub || !Number.isFinite(Date.parse(elevated.expiresAt)) || Date.parse(elevated.expiresAt) <= Date.now()) fail('REAUTH_REQUIRED', 'Confirm your password and authenticator code in Access & security.');
   }
   const outsideShift = offShift(me.shift, new Date(), me.timeZone);
+  // Every action changes something (money, roles, account status, a reply sent...). It is written to the audit log
+  // before anything is done, and refused if that fails, so no change can leave no trace.
+  await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: `attempt:${action}`, reason, sensitive: !!def.sensitive, ip: ctx.ip, offShift: outsideShift, createdAt: new Date().toISOString() }, { required: true });
   if (def.sensitive) {
-    const attempt = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: `attempt:${action}`, reason, sensitive: true, ip: ctx.ip, offShift: outsideShift, createdAt: new Date().toISOString() });
-    if (attempt.errors?.length || !attempt.data) fail('AUDIT_FAILED');
     if (outsideShift && policy.alertOffShift) await client.models.ExceptionCase.create({ kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: sub, summary: `Sensitive staff action outside shift: ${action}`, suggestedAction: 'Review the staff audit log and confirm this access was expected.', createdAt: new Date().toISOString() });
   }
 
@@ -176,16 +178,18 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   }
 
   const out = await def.run(ctx);
-  const recorded = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action, targetType: out.target?.[0], targetId: out.target?.[1], before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null), reason, sensitive: !!def.sensitive, createdAt: new Date().toISOString() }).catch(() => null);
-  // The action is done and cannot be undone here; an alarm on this line stands in for the missing row.
-  if (!recorded?.data || recorded.errors?.length) logger.error('ADMIN_AUDIT_WRITE_FAILED', { action, sub, target: out.target });
+  // The action is done and cannot be undone here. The attempt row above records it; if this one fails, the alarm on
+  // ADMIN_AUDIT_WRITE_FAILED stands in for the result.
+  await writeStaffAudit(client, { actorId: sub, actorName: me.name, action, targetType: out.target?.[0], targetId: out.target?.[1], before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null), reason, sensitive: !!def.sensitive, createdAt: new Date().toISOString() });
   logger.info('admin action', { action, sub, target: out.target });
   return { ok: !out.pendingApprovalId, message: out.message, pendingApprovalId: out.pendingApprovalId, data: JSON.stringify(out.data ?? null) };
 };
 
 async function queueApproval(c: Ctx, action: string, payload: any, why: string) {
-  const { data } = await client.models.ApprovalRequest.create({ requestedById: c.sub, requestedByName: c.name, action, payload: JSON.stringify(payload), reason: c.reason ?? why, status: 'PENDING', expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(), createdAt: new Date().toISOString() });
-  await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, action: `approval.request:${action}`, targetType: 'ApprovalRequest', targetId: data!.id, reason: why, sensitive: true, createdAt: new Date().toISOString() });
+  const { data, errors } = await client.models.ApprovalRequest.create({ requestedById: c.sub, requestedByName: c.name, action, payload: JSON.stringify(payload), reason: c.reason ?? why, status: 'PENDING', expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(), createdAt: new Date().toISOString() });
+  if (errors?.length || !data) fail('APPROVAL_FAILED', 'The request for a second admin could not be saved. Try again.');
+  // The request itself is on file (who asked, for what, and why) and changes nothing until it is approved and run.
+  await writeStaffAudit(client, { actorId: c.sub, actorName: c.name, action: `approval.request:${action}`, targetType: 'ApprovalRequest', targetId: data!.id, reason: why, sensitive: true, createdAt: new Date().toISOString() });
   return { ok: false, message: `${why}. Sent for approval.`, pendingApprovalId: data!.id };
 }
 
@@ -1053,7 +1057,7 @@ const ACTIONS: Record<string, Def> = {
     const { action, field, ids } = bulkRequest(c.p);
     const inner = ACTIONS[action];
     if (!can(c.role, inner.perm, c.overrides)) {
-      await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, action: `denied:${action}`, reason: 'Role does not hold this permission (bulk)', sensitive: true, ip: c.ip, createdAt: new Date().toISOString() }).catch(() => null);
+      await writeStaffAudit(client, { actorId: c.sub, actorName: c.name, action: `denied:${action}`, reason: 'Role does not hold this permission (bulk)', sensitive: true, ip: c.ip, createdAt: new Date().toISOString() });
       fail('FORBIDDEN', `Your role (${c.role}) can’t ${action}.`);
     }
     const done: string[] = [], failed: { id: string; message: string }[] = [];
@@ -1071,8 +1075,8 @@ const ACTIONS: Record<string, Def> = {
         failed.push({ id, message });
         row = { action: `failed:${action}`, targetType: field === 'id' ? 'IdentityVerification' : 'User', targetId: id, after: JSON.stringify({ error: message }) };
       }
-      const recorded = await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, ...row, reason: c.reason, sensitive: !!inner.sensitive, ip: c.ip, createdAt: new Date().toISOString() }).catch(() => null);
-      if (!recorded?.data || recorded.errors?.length) logger.error('ADMIN_AUDIT_WRITE_FAILED', { action, sub: c.sub, target: id, bulk: true });
+      // The batch's own attempt row was written before it started; a case whose row fails raises the alarm.
+      await writeStaffAudit(client, { actorId: c.sub, actorName: c.name, ...row, reason: c.reason, sensitive: !!inner.sensitive, ip: c.ip, createdAt: new Date().toISOString() });
     }
     return { message: failed.length ? `${done.length} done, ${failed.length} not done (first: ${failed[0].message})` : `${done.length} done.`, data: { done, failed },
       target: ['IdentityBulk', action], after: { action, done, failed: failed.map(f => f.id) } };
