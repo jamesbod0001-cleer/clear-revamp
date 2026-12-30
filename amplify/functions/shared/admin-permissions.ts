@@ -39,8 +39,10 @@ DUAL_APPROVAL.add('payout.releaseNewBankHold');
 // A money decision on a WhatsApp sales case: nobody approves their own (admin-action waCase.decide).
 DUAL_APPROVAL.add('waCase.decide');
 
+export const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'];
+
 export function roleOf(groups: string[]): Role | null {
-  for (const r of ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'] as Role[]) if (groups.includes(r)) return r;
+  for (const r of ROLES) if (groups.includes(r)) return r;
   return null;
 }
 
@@ -86,6 +88,23 @@ export function roleGrantProblem(actor: Actor, perm: 'role.change' | 'team.manag
   const reach = holdsByRole(actor.role, perm, actor.permanent) ? own : own - 1;
   if (next > reach) return next > own ? 'You can’t give a role above your own.' : 'A right given to you by an override reaches only roles below yours.';
   if (current !== null && current > reach) return 'You can’t change the role of someone at or above your level.';
+  return null;
+}
+
+/**
+ * Why `actor` may not act on a staff member whose role is `targetRole` (suspend or reinstate them, deactivate them,
+ * change their hours or linked customer account, end their temporary access), or null when they may. The same rank
+ * rule as role grants:
+ *  - a super admin is acted on only by a real super admin;
+ *  - below that, only people below the actor's own role (an override never raises it; an unknown role counts as
+ *    the highest).
+ * Acting on yourself is refused by the caller. The same check applies to whoever approves the action.
+ */
+export function staffActionProblem(actor: Actor, targetRole: unknown): string | null {
+  if (!actor.role || !can(actor.role, 'team.manage', actor.permanent)) return 'You can’t manage staff.';
+  const target = level(targetRole) ?? ROLE_LEVEL.SUPER_ADMIN;
+  if (target === ROLE_LEVEL.SUPER_ADMIN) return isRealSuperAdmin(actor.role, actor.permanent) ? null : 'Only a super admin can change a super admin.';
+  if (target >= ROLE_LEVEL[actor.role]) return 'You can only manage staff below your own role.';
   return null;
 }
 

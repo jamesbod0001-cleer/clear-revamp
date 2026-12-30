@@ -28,7 +28,7 @@ import { env } from '$amplify/env/admin-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { insuranceClaimProblem, queueInsurancePayout } from '../shared/insurance-payout';
-import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, roleGrantProblem, permissionOverrideProblem, type Permission, type Role } from '../shared/admin-permissions';
+import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, ROLES, roleGrantProblem, permissionOverrideProblem, staffActionProblem, type Permission, type Role } from '../shared/admin-permissions';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { decidePayCode } from '../shared/pay-code-review';
@@ -72,7 +72,6 @@ async function customerOnly(id: unknown) {
 const RESTRICTED = ['FROZEN', 'SUSPENDED', 'CLOSED'];
 const KYB_WAITING = ['SUBMITTED', 'UNDER_REVIEW'];
 const OVERRIDABLE: string[] = ROLE_PERMISSIONS.SUPER_ADMIN;
-const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'];
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null; policy?: any };
 // permFor: when the permission depends on the request (waCase.decide carries out another action, which decides it).
@@ -169,7 +168,11 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   const bulkNeedsApproval = action === 'identity.bulk' && bulkNeedsSecondAdmin(p);
   const needsSecondAdmin = duplicateIdentity || DUAL_APPROVAL.has(action) || bulkNeedsApproval || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
   const reinstatement = action === 'staff.suspend' && p.suspend === false;
-  if ((needsSecondAdmin || reinstatement) && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
+  // Suspending a super admin takes a second real super admin (approval.decide): otherwise one of them could lock out
+  // every other, and nobody would be left to approve a reinstatement.
+  const superAdminTarget = action === 'staff.suspend' && typeof p.staffId === 'string' && p.staffId !== ''
+    && (await client.models.StaffMember.get({ id: p.staffId })).data?.role === 'SUPER_ADMIN';
+  if ((needsSecondAdmin || reinstatement || superAdminTarget) && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
   if (p.approvalId) {
     const { data: ap } = await client.models.ApprovalRequest.get({ id: p.approvalId });
     if (!ap || ap.status !== 'APPROVED' || ap.action !== action || ap.requestedById !== sub) fail('NOT_APPROVED', 'This approval is not valid for you.');
@@ -208,24 +211,32 @@ async function requireTotp(sub: string) {
 }
 
 const notSelf = (c: Ctx, id: string) => { if (id === c.sub) fail('SELF_CHANGE', 'Ask another admin to change your own access.'); };
-/** Nobody below super admin may change, suspend or remove a super admin. */
-async function notAboveActor(c: Ctx, staffId: unknown) {
-  if (typeof staffId !== 'string' || !staffId) fail('INVALID', 'Choose a team member.');
-  const target = await get(client.models.StaffMember, staffId as string);
-  if (target.role === 'SUPER_ADMIN' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN', 'Only a super admin can change a super admin.');
-  return target;
-}
+/** Actions one staff member takes on another, besides role and permission changes: held to staffActionProblem. */
+const STAFF_ACTIONS = new Set(['staff.update', 'staff.suspend', 'staff.deactivate', 'staff.linkCustomer']);
 /**
  * Why `actor` may not make (or approve) this team change, or null. Role changes and invites: roleGrantProblem;
- * permission overrides: permissionOverrideProblem (shared/admin-permissions.ts). Other actions: null.
+ * permission overrides: permissionOverrideProblem; suspending, deactivating and the rest of STAFF_ACTIONS:
+ * staffActionProblem (shared/admin-permissions.ts). Other actions: null.
  */
 async function teamChangeProblem(actor: { role: Role; permanent: any }, action: string, p: any): Promise<string | null> {
   if (action === 'staff.invite') return roleGrantProblem(actor, 'team.manage', p?.role);
-  if (action !== 'staff.role.change' && action !== 'staff.permission.override') return null;
+  if (action !== 'staff.role.change' && action !== 'staff.permission.override' && !STAFF_ACTIONS.has(action)) return null;
   const { data: target } = await client.models.StaffMember.get({ id: String(p?.staffId ?? '') });
   if (!target) return 'Choose a team member.';
+  if (STAFF_ACTIONS.has(action)) return staffActionProblem(actor, target.role);
   return action === 'staff.role.change' ? roleGrantProblem(actor, 'role.change', p.role, target.role)
     : permissionOverrideProblem(actor, target.role, p.permission, p.value);
+}
+/**
+ * The requester's side of a STAFF_ACTIONS action, before a second admin is asked and again when it is carried out:
+ * never on yourself, and only on someone you outrank. Returns the staff member acted on.
+ */
+async function checkStaffAction(c: Ctx, action: string) {
+  if (typeof c.p.staffId !== 'string' || !c.p.staffId) fail('INVALID', 'Choose a team member.');
+  notSelf(c, c.p.staffId);
+  const problem = await teamChangeProblem({ role: c.role, permanent: c.permanent }, action, c.p);
+  if (problem) fail('FORBIDDEN', problem);
+  return get(client.models.StaffMember, c.p.staffId);
 }
 /** The requester's side of a team change, before a second admin is asked and again when it is carried out. */
 async function checkTeamChange(c: Ctx, action: 'staff.invite' | 'staff.role.change' | 'staff.permission.override') {
@@ -384,7 +395,12 @@ const ACTIONS: Record<string, Def> = {
   } },
   'access.revoke': { perm: 'access.request', sensitive: true, run: async c => {
     const grant = await get(client.models.StaffAccessGrant, c.p.id);
-    if (grant.staffId !== c.sub && !can(c.role, 'team.manage', c.permanent)) fail('FORBIDDEN');
+    // Someone else's temporary access is ended only by a person who outranks them (staffActionProblem).
+    if (grant.staffId !== c.sub) {
+      const holder = await get(client.models.StaffMember, grant.staffId);
+      const problem = staffActionProblem({ role: c.role, permanent: c.permanent }, holder.role);
+      if (problem) fail('FORBIDDEN', problem);
+    }
     await client.models.StaffAccessGrant.update({ id: grant.id, status: 'REVOKED' });
     return { message: 'Access revoked.', target: ['StaffAccessGrant', grant.id] };
   } },
@@ -399,9 +415,9 @@ const ACTIONS: Record<string, Def> = {
     if (result.errors?.length || !result.data) fail('SECURITY_UNAVAILABLE');
     return { message: 'Security policy updated.', target: ['StaffSecurityPolicy', 'default'] };
   } },
-  'staff.linkCustomer': { perm: 'account.actions', sensitive: true, run: async c => {
-    if (!can(c.role, 'team.manage', c.permanent) || c.p.staffId === c.sub) fail('FORBIDDEN');
-    await get(client.models.User, c.p.userId); await get(client.models.StaffMember, c.p.staffId);
+  'staff.linkCustomer': { perm: 'account.actions', sensitive: true, check: c => checkStaffAction(c, 'staff.linkCustomer'), run: async c => {
+    await checkStaffAction(c, 'staff.linkCustomer');
+    await get(client.models.User, c.p.userId);
     await client.models.StaffMember.update({ id: c.p.staffId, customerUserId: c.p.userId });
     return { message: 'Employee customer account linked.', target: ['StaffMember', c.p.staffId] };
   } },
@@ -1205,10 +1221,9 @@ const ACTIONS: Record<string, Def> = {
     return { message: `Role changed to ${c.p.role}`, target: ['StaffMember', s.id], before: { role: s.role }, after: { role: c.p.role } };
   } },
   'staff.update': { perm: 'team.manage', run: async (c) => {
-    notSelf(c, c.p.staffId);
+    await checkStaffAction(c, 'staff.update');
     const allowed = ['skills', 'refundLimit', 'shift', 'timeZone'];
     const patch = Object.fromEntries(Object.entries(c.p).filter(([k]) => allowed.includes(k)));
-    await notAboveActor(c, c.p.staffId);
     if ('refundLimit' in patch) {
       // A money limit is authority over customer funds: only a super admin sets it, and it is never cleared to "no limit".
       if (c.role !== 'SUPER_ADMIN') fail('FORBIDDEN', 'Only a super admin can change a refund limit.');
@@ -1228,22 +1243,17 @@ const ACTIONS: Record<string, Def> = {
     await client.models.StaffMember.update({ id: s.id, permissionOverrides: JSON.stringify(next) });
     return { message: 'Permission updated', target: ['StaffMember', s.id], before: cur, after: next };
   } },
-  'staff.suspend': { perm: 'team.manage', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.staffId);
-    if (c.p.staffId === c.sub) fail('SELF_CHANGE');
-    await notAboveActor(c, c.p.staffId);
+  'staff.suspend': { perm: 'team.manage', sensitive: true, check: c => checkStaffAction(c, 'staff.suspend'), run: async (c) => {
+    const staff = await checkStaffAction(c, 'staff.suspend');
     if (typeof c.p.suspend !== 'boolean') fail('INVALID_DECISION', 'Choose whether to suspend or reinstate this staff member.');
-    const staff = await get(client.models.StaffMember, c.p.staffId);
     if (staff.status !== (c.p.suspend ? 'ACTIVE' : 'SUSPENDED')) fail('NOT_AVAILABLE', 'This staff member’s status has changed. Refresh the staff list.');
     await client.models.StaffMember.update({ id: staff.id, status: c.p.suspend ? 'SUSPENDED' : 'ACTIVE' });
     await cognito.send(c.p.suspend ? new AdminDisableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }) : new AdminEnableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
     if (c.p.suspend) await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
     return { message: c.p.suspend ? 'Suspended' : 'Reinstated', target: ['StaffMember', c.p.staffId] };
   } },
-  'staff.deactivate': { perm: 'team.manage', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.staffId);
-    if (c.p.staffId === c.sub) fail('SELF_CHANGE');
-    await notAboveActor(c, c.p.staffId);
+  'staff.deactivate': { perm: 'team.manage', sensitive: true, check: c => checkStaffAction(c, 'staff.deactivate'), run: async (c) => {
+    await checkStaffAction(c, 'staff.deactivate');
     await client.models.StaffMember.update({ id: c.p.staffId, status: 'DEACTIVATED' });
     await cognito.send(new AdminDisableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
     await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
