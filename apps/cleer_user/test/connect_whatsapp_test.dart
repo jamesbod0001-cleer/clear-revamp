@@ -35,9 +35,11 @@ class _SignedOut extends AuthUseCase {
 }
 
 class _WhatsApp extends Fake implements GrowthRepository {
-  _WhatsApp({this.expired = false, this.status = const {'linked': false}});
+  _WhatsApp({this.expired = false, this.status = const {'linked': false}, this.otherNumber = false});
   final bool expired;
   final Map<String, dynamic> status;
+  /// The link was sent to a number that isn't the account's verified phone (a forwarded link, or a second line).
+  final bool otherNumber;
   final calls = <String, Map<String, dynamic>>{};
 
   @override
@@ -46,10 +48,14 @@ class _WhatsApp extends Fake implements GrowthRepository {
     switch (action) {
       case 'whatsAppLinkPreview':
         if (expired) return const Failure(DataFailure.unknown(code: 'NOT_AVAILABLE', message: 'This link is no longer available.'));
-        return const Success({'maskedNumber': '+234 80•• ••• 4567', 'matchesVerifiedPhone': true, 'alreadyLinkedToYou': false});
+        if (otherNumber) return const Success({'maskedNumber': '+234 80•• ••• 4567', 'matchesVerifiedPhone': false, 'confirmNumberNeeded': true, 'alreadyLinkedToYou': false});
+        return const Success({'maskedNumber': '+234 80•• ••• 4567', 'matchesVerifiedPhone': true, 'confirmNumberNeeded': false, 'alreadyLinkedToYou': false});
       case 'whatsAppStatus':
         return Success(status);
       case 'linkWhatsApp':
+        if (otherNumber && payload['confirmNumber'] != '08012344567') {
+          return const Failure(DataFailure.unknown(code: 'NUMBER_MISMATCH', message: 'That isn’t the number this link was sent to, so nothing was connected.'));
+        }
         return const Success({'linked': true, 'maskedNumber': '+234 80•• ••• 4567'});
       default:
         throw StateError('Unexpected action $action');
@@ -76,6 +82,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.calls['linkWhatsApp'], {'token': 'tok123'});
     expect(find.text('Connected. Go back to WhatsApp to continue.'), findsOneWidget);
+  });
+
+  testWidgets('a link for another number warns, and only connects once that number is typed in full', (tester) async {
+    final repo = _WhatsApp(otherNumber: true);
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), overrides: [
+      userProfileProvider.overrideWith(_Named.new),
+      authUseCaseProvider.overrideWith(_SignedIn.new),
+      growthRepositoryProvider.overrideWithValue(repo),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-other-number-warning')), findsOneWidget);
+    expect(find.textContaining('If someone sent you this link, stop here.'), findsOneWidget);
+    // A tap alone connects nothing: the button waits for the number.
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('whatsapp-connect'))).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('whatsapp-connect')), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(repo.calls.containsKey('linkWhatsApp'), isFalse);
+
+    await tester.enterText(find.byKey(const ValueKey('whatsapp-confirm-number')), '08012344567');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('whatsapp-connect')));
+    await tester.tap(find.byKey(const ValueKey('whatsapp-connect')));
+    await tester.pumpAndSettle();
+    expect(repo.calls['linkWhatsApp'], {'token': 'tok123', 'confirmNumber': '08012344567'});
+    expect(find.text('Connected. Go back to WhatsApp to continue.'), findsOneWidget);
+  });
+
+  testWidgets('typing a number that isn’t the link’s spends the link and says how to get a new one', (tester) async {
+    final repo = _WhatsApp(otherNumber: true);
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), overrides: [
+      userProfileProvider.overrideWith(_Named.new),
+      authUseCaseProvider.overrideWith(_SignedIn.new),
+      growthRepositoryProvider.overrideWithValue(repo),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('whatsapp-confirm-number')), '08031234567');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('whatsapp-connect')));
+    await tester.tap(find.byKey(const ValueKey('whatsapp-connect')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-link-spent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-connect')), findsNothing);
+    expect(find.byKey(const ValueKey('whatsapp-confirm-number')), findsNothing);
+    expect(find.text('Connected. Go back to WhatsApp to continue.'), findsNothing);
   });
 
   testWidgets('an expired link says how to get a new one', (tester) async {

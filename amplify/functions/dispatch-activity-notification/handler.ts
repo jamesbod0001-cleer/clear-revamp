@@ -71,7 +71,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             const whatsappNumber = async () => {
                 if (linkedNumber !== undefined) return linkedNumber;
                 const store = process.env.AI_BUDGET_TABLE ? new WaStore() : null;
-                const number = store ? await store.linkedNumber(userId) : null;
+                // Only while the link still holds: idle for too long, a changed phone or a closed account sends nothing.
+                const number = store ? await store.linkedNumber(userId, user) : null;
                 return (linkedNumber = number && !aboutADeal && await store!.quiet(number) ? null : number);
             };
             await dispatchNotifications(activity, user, {

@@ -210,7 +210,7 @@ test('02 → 03 connect in the app, then the connected main menu arrives in the 
   const me = db.table('User').get(TUNDE);
   // WA-Connect: the preview the app shows, then Connect, run as the signed-in Cleer account.
   const preview: any = await whatsAppLinkAction(db.client(), me, TUNDE, 'whatsAppLinkPreview', { token });
-  assert.deepEqual(preview, { maskedNumber: '+23480•••42', matchesVerifiedPhone: true, alreadyLinkedToYou: false });
+  assert.deepEqual(preview, { maskedNumber: '+23480•••42', matchesVerifiedPhone: true, confirmNumberNeeded: false, alreadyLinkedToYou: false });
   const before = outbox.length;
   assert.deepEqual(await whatsAppLinkAction(db.client(), me, TUNDE, 'linkWhatsApp', { token }), { linked: true, maskedNumber: '+23480•••42' });
   // Connect invoked the assistant ("linked"), which greeted the number with the menu: WA-Chat-Menu, first message.
