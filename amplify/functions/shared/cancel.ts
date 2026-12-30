@@ -20,6 +20,8 @@ import { updateAgreementIf } from './conditional-update';
 import { sendPendingAgreementReminder } from './agreement-reminder';
 import { acceptSoonDue, remindSellerToAccept } from './deal-nudges';
 import { holdRelease } from './dispute-holds';
+import { assertNotBlocked } from './blocks';
+import { refuseWhileLocked } from './takeover-lock';
 import { nameMatchScore, NAME_MATCH_AUTO } from './name-match';
 import { proposalView } from './price-proposal';
 import { applyTrustChange, CANCEL_AFTER_ACCEPT_HEADING, CANCEL_AFTER_ACCEPT_PENALTY } from './trust';
@@ -45,6 +47,16 @@ const otherParty = (a: any, sub: string) => (buyerOf(a) === sub ? sellerOf(a) : 
 export async function successfulCharge(client: any, agreementId: string) {
   const data: any[] = await listAll((nextToken) => client.models.Transaction.transactionsByAgreement({ agreementId: agreementId }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }));
   return data.find((t: any) => (t.type ?? 'CHARGE') === 'CHARGE') ?? null;
+}
+
+/**
+ * A stage the buyer released is waiting out the pause before its payout. Agreeing to cancel now would end the deal
+ * before the seller is paid for work the buyer already approved, so it waits until that payout has gone.
+ */
+export async function stageBeingReleased(client: any, a: any) {
+  if (a.disbursementType !== 'MILESTONES' || !FUNDED_STATES.includes(a.status)) return false;
+  const stages = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+  return stages.some(m => m.status === 'PROCESSING_RELEASE');
 }
 
 /** Legacy buyer-first checkout could already have a successful charge while awaiting acceptance. */
@@ -180,6 +192,7 @@ export async function cancelOptions(client: any, a: any, sub: string) {
   const courierLive = FUNDED_STATES.includes(a.status) ? await courierBookingLive(client, a) : false;
   // Days couriers were not moving do not count against the seller.
   const noDeliveryFrom = a.deliverBy ? await noDeliveryStart(client, a) : null;
+  const stagePayoutDue = await stageBeingReleased(client, a);
 
   const creditedBack = tx ? await feeBackCredited(client, a) : 0;
   const preview = (reason: CancelReason) => tx ? refundBreakdown({ paid, gatewayFee: refundGatewayFee(tx.gatewayFee, a.amount), reason, feeWaived: a.feeWaived, deliverySpent: deliverySpentOf(a), buyerCharges: buyerChargesOf(a), creditedBack }) : null;
@@ -215,7 +228,8 @@ export async function cancelOptions(client: any, a: any, sub: string) {
     // buyer has confirmed receipt, nobody can cancel: a problem goes through a dispute, where staff decide and arrange
     // a return. A cancel then would refund the buyer in full while they keep the item.
     courierLive,
-    canRequest: !bookingCancelReason && FUNDED_STATES.includes(a.status) && !pendingReq && !shipped && !a.releaseEligibleAt && !courierLive,
+    canRequest: !bookingCancelReason && FUNDED_STATES.includes(a.status) && !pendingReq && !shipped && !a.releaseEligibleAt && !courierLive && !stagePayoutDue,
+    stagePayoutDue,
     mustDispute: FUNDED_STATES.includes(a.status) && (shipped || !!a.releaseEligibleAt),
     canNoDelivery: a.disbursementType !== 'MILESTONES' && FUNDED_STATES.includes(a.status) && buyer && !shipped && !courierLive && !!noDeliveryFrom && now >= noDeliveryFrom,
     noDeliveryFrom: noDeliveryFrom ? iso(noDeliveryFrom) : null,
@@ -230,6 +244,8 @@ export async function cancelOptions(client: any, a: any, sub: string) {
     },
   };
 }
+
+const STAGE_PAYOUT_DUE_TEXT = 'A released stage is being paid to the seller. Try again once that payment has gone through.';
 
 /** Reason on the dispute the sweeper opens when a cancel request gets no reply. */
 export const CANCEL_NOT_ANSWERED = 'CANCEL_NOT_ANSWERED';
@@ -312,6 +328,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
 
     case 'cancelRequest': {
       if (o.courierLive) fail('COURIER_BOOKED', 'A courier is booked for this order. Report a problem with the delivery so Cleer can close the booking with the courier first.');
+      if (o.stagePayoutDue) fail('STAGE_PAYOUT_DUE', STAGE_PAYOUT_DUE_TEXT);
       if (!o.canRequest) fail('NOT_ALLOWED', o.mustDispute ? 'The item is on its way, so cancelling needs a dispute. Tap “Report a problem”.' : 'You can’t ask to cancel right now.');
       if (reason.length < 5) fail('REASON_REQUIRED', 'Tell the other side why (at least a few words).');
       const respondBy = iso(Date.now() + C.requestReplyMs);
@@ -335,6 +352,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
       // A request made before the item was sent can't be accepted once it is on its way or delivered.
       if (p.accept === true && (o.shipped || a.releaseEligibleAt)) fail('ALREADY_SENT', 'The item has already been sent, so this can’t be cancelled now. If something is wrong, tap “Report a problem”.');
       if (!FUNDED_STATES.includes(a.status)) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+      if (p.accept === true && o.stagePayoutDue) fail('STAGE_PAYOUT_DUE', STAGE_PAYOUT_DUE_TEXT);
       if (!p.accept) {
         await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'DECLINED', lastUpdatedBy: sub });
         await notify(client, a.cancelRequestedById, a, 'Cancel request declined', 'The agreement continues. If something is wrong, open a dispute from the agreement.');
@@ -417,6 +435,10 @@ export async function namedPayout(client: any, sub: string, p: any) {
 export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   const code = String(p.shortCode ?? '');
   if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) fail('LINK_UNAVAILABLE');
+  // Accepting names a payout account for the buyer's money, so a locked account can't do it. growth-action has no
+  // room left for the lock switch in its settings: there a stored lock counts, and a lock is only ever stored while
+  // the switch is on. A function that carries the switch follows it.
+  await refuseWhileLocked(sub, undefined, { ...process.env, TAKEOVER_LOCK_ENABLED: process.env.TAKEOVER_LOCK_ENABLED ?? 'true' });
   const found = await client.models.Agreement.listAgreementByShortCode({ shortCode: code }, {
     selectionSet: ['id', 'shortCode', 'amount', 'currency', 'description', 'disbursementType', 'status',
       'initiatorId', 'initiatorRole', 'senderId', 'recipientId', 'participants',
@@ -448,6 +470,8 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   let accepted = a;
   let overLimit: Awaited<ReturnType<typeof checkSellerLimit>> = null;
   if (!resume) {
+    // Report and block: no new deal with someone either side has blocked, also when the link was forwarded.
+    await assertNotBlocked(client, buyerOf(a), sub);
     // Over the daily limit, the seller may accept anyway (Edge-Limit-Mid): their payout then waits for the part over.
     overLimit = await checkSellerLimit(client, sub, a, p.acceptOverLimit === true);
     // Pay to a bank account: the money can only go to the account the buyer named, so the seller's choice never replaces it.

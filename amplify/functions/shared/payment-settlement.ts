@@ -5,7 +5,10 @@ import { storefrontStockStore } from './storefront-stock';
 import { deliverByFor } from './cancel';
 import { listAll } from './list-all';
 import { createActivityRecord } from './activity.utils';
+import { FEE_POLICY } from './rules';
 import { createHash, randomBytes } from 'node:crypto';
+import { isSideLedgerPayout } from './side-ledger';
+import { plainMoney } from './currency.utils';
 
 export async function moneyRecord(client: any, model: string, id: string) {
   const r = await client.models[model].get({ id });
@@ -100,8 +103,13 @@ async function createDraftTrustedPerson(client: any, agreement: any) {
   }
 }
 
-/** A successful money row is NOT a completion marker for its agreement projection. */
-export async function settleFunding(client: any, txId: string, chargeId: string, gatewayFee?: number | null, changedBy = actor) {
+/**
+ * A successful money row is NOT a completion marker for its agreement projection.
+ * The payment fee on the Transaction is the one set when the payment was started (the fee the buyer was charged).
+ * Refunds keep it back (rules.ts refundGatewayFee), so no settlement path rewrites it: the webhook, the payment check
+ * and the reconcile sweep then leave the same fee, and the same refund, for the same charge.
+ */
+export async function settleFunding(client: any, txId: string, chargeId: string, changedBy = actor) {
   const tx = await moneyRecord(client, 'Transaction', txId);
   if (tx.status === 'CANCELLED' && tx.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR) {
     const agreement = await moneyRecord(client, 'Agreement', tx.agreementId);
@@ -115,6 +123,18 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
         suggestedAction: 'Verify and refund this charge separately. It must not fund the current agreement.',
       });
       if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) throw new Error('Superseded checkout review could not be saved');
+      // The payer is told once, with the case that is raised once per charge. Nothing refunds this charge by itself:
+      // staff return it from the case above.
+      const payer = tx.owner ?? agreement.senderId ?? agreement.initiatorId;
+      if (!filed.errors?.length && payer) {
+        try {
+          await createActivityRecord(client, payer, 'PAYMENT', 'Payment on an old payment page',
+            'Your payment came in on an old payment page for this deal, so it hasn’t paid for the deal. Cleer will send it back to you, or our support team will contact you.',
+            agreement.id, undefined, agreement.description);
+        } catch (error) {
+          console.error('SUPERSEDED_PAYMENT_NOT_TOLD', error);
+        }
+      }
     }
     return { agreement, late: false, closed: true };
   }
@@ -136,8 +156,7 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     return { agreement, late: false, closed: true };
   }
   const keepVan = typeof tx.flutterwaveId === 'string' && tx.flutterwaveId.startsWith('van_') && tx.flutterwaveId !== chargeId && !tx.virtualAccountId;
-  await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}),
-    ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) },
+  await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}) },
     { ...statusIs(tx.status), flutterwaveId: tx.flutterwaveId == null ? { attributeExists: false } : { eq: tx.flutterwaveId } });
   let a = await moneyRecord(client, 'Agreement', tx.agreementId);
   const other = await listAll<any>(nextToken => client.models.Transaction.transactionsByAgreement({ agreementId: a.id }, { filter: { status: { eq: 'SUCCESSFUL' } }, nextToken }));
@@ -180,7 +199,16 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
         { filter: { agreementId: { eq: a.id } }, nextToken }));
       if (refunds.length) return { agreement: a, late: false, closed: true };
     }
-    return { agreement: a, late: true };
+    // A late payment on a deal closed for a known reason goes back through the normal refund: refundRequestedAt starts
+    // process-refund, as staff's "Issue refund" does. That re-verifies the charge with Flutterwave, keeps the fee as for
+    // any refund, never refunds twice and opens a staff case if it can't send. Once the late-payment case exists this was
+    // handled, so a re-check never asks again. A deal closed with no reason is left to staff: process-refund refuses it.
+    const handled = await client.models.ExceptionCase.get({ id: `LATE-PAYMENT-${tx.id}` });
+    if (handled.errors?.length) throw new Error('Late payment review could not be checked');
+    if (handled.data || !Object.prototype.hasOwnProperty.call(FEE_POLICY, a.cancelReason ?? '')) return { agreement: a, late: true };
+    const refundRequestedAt = new Date(now).toISOString();
+    await moneyUpdate(client, 'Agreement', { id: a.id, refundRequestedAt, lastUpdatedBy: changedBy }, { ...statusIs(a.status), cancelReason: { eq: a.cancelReason } });
+    return { agreement: { ...a, refundRequestedAt }, late: true, refundStarted: true };
   }
   if (!active.includes(a.status)) {
     if (!['DRAFT', 'AWAITING_FUNDING', 'AWAITING_RECIPIENT'].includes(a.status)) throw new Error('Unsupported funding state');
@@ -225,6 +253,28 @@ export async function settleMoneyFailure(client: any, model: 'Transaction' | 'Pa
   if (row.status === 'SUCCESSFUL' || (model === 'Transaction' && row.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR)) return;
   await moneyUpdate(client, model, { id, status, lastUpdatedBy: changedBy, ...(failureReason ? { failureReason } : {}) }, statusIs(row.status));
   if (model === 'Refund' && status === 'FAILED' && row.status !== 'FAILED') await flagFailedRefund(client, row);
+  if (model === 'Payout' && status === 'FAILED' && row.status !== 'FAILED' && isSideLedgerPayout(row)) await flagFailedSidePayout(client, row);
+}
+
+/**
+ * A deal's failed payout is tried again by the payout sweep, and held for staff after three tries. A payout with no deal
+ * behind it (side-ledger.ts) is not tried again by anything, so staff get a case and the person is told, once.
+ */
+async function flagFailedSidePayout(client: any, payout: any) {
+  try {
+    const insurance = String(payout.id).startsWith('INSURE-');
+    const amount = plainMoney(Number(payout.amount ?? 0), payout.currency ?? 'NGN');
+    const made = await client.models.ExceptionCase.create({ id: `PAYOUT-FAILED-${payout.id}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN',
+      ...(insurance ? { agreementId: String(payout.id).slice('INSURE-'.length) } : {}), ...(payout.payeeId ? { userId: payout.payeeId } : {}),
+      summary: `${insurance ? 'Insurance payout' : 'Bank check return'} of ${amount} failed at the bank: ${payout.reference ?? payout.id}`,
+      suggestedAction: 'Nothing reached the account and nothing will retry it. Check the reason in Flutterwave, confirm the account with the person, then send it by hand.',
+      createdAt: new Date().toISOString() });
+    if (!made.errors?.length && payout.payeeId) await createActivityRecord(client, payout.payeeId, 'PAYMENT',
+      insurance ? 'Insurance payout delayed' : 'Money back delayed',
+      `The ${amount} we sent did not reach your bank. Our team is checking it and will contact you. Your money is safe.`);
+  } catch (error) {
+    console.error('PAYOUT_FAILED_NOT_FLAGGED', error);
+  }
 }
 
 /** A refund the provider gave up on leaves the buyer's money with Cleer. Staff get a case and the buyer is told, once. */
@@ -252,8 +302,8 @@ export async function settlePayout(client: any, payoutId: string, changedBy = ac
       id: p.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, settledAt: new Date().toISOString(),
     }, statusIs(p.status));
   }
-  // A courier insurance payout (shared/insurance-payout.ts) is filed under its own ledger: there is no deal to move on.
-  if (String(p.id).startsWith('INSURE-')) return;
+  // Courier insurance and bank-check returns are filed under their own ledgers (shared/side-ledger.ts): no deal to move on.
+  if (isSideLedgerPayout(p)) return;
   const a = await moneyRecord(client, 'Agreement', p.agreementId);
   // A provider success must not undo a dispute or cancellation that won the race.
   if (!['PROCESSING_RELEASE', 'IN_PROGRESS', 'FUNDED', 'READY_FOR_RELEASE', 'RELEASED'].includes(a.status)) {

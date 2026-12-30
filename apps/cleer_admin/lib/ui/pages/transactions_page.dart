@@ -75,7 +75,13 @@ const _payoutHold = {
   'LEDGER_MISMATCH': 'the amounts in our records do not match',
   'NAME_MISMATCH': 'the bank account name does not match the seller',
 };
-String _payoutHoldWords(Object? r) => r == null ? 'no reason was recorded' : _payoutHold['$r'] ?? _lower(r);
+/// `SAFETY_HOLD:<rule>` is a payout a safety rule stopped before anything went to the bank (process-payouts): it is
+/// shown as that, with the rule, so nobody chases the bank for it.
+String _payoutHoldWords(Object? r) => r == null
+    ? 'no reason was recorded'
+    : '$r'.startsWith('SAFETY_HOLD:')
+        ? 'a safety check stopped it before anything was sent, not the bank (${_lower('$r'.substring('SAFETY_HOLD:'.length))})'
+        : _payoutHold['$r'] ?? _lower(r);
 
 const _disputeOutcome = {'RELEASE_TO_SELLER': 'the seller was paid', 'REFUND_BUYER': 'the buyer was refunded', 'REFUND_TO_BUYER': 'the buyer was refunded', 'SPLIT': 'the money was split'};
 

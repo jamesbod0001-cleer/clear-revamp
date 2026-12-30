@@ -531,19 +531,36 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     await verifyTransaction();
   }
 
-  /// The webhook settles a hosted payment. The redirect only tells us when to start looking.
+  /// The webhook settles a hosted or saved-card payment. The redirect only tells us when to start looking. If the
+  /// webhook is lost, the server's payment check asks Flutterwave itself, so we ask for it now and every 15 seconds.
   Future<PaymentOrchestratorState> _verifyHostedCheckout() async {
     final id = _current.agreement.id!;
+    final chargeId = _current.ongoingCharge!.id;
     for (var i = 0; i < 20; i++) {
       final agreement = await _fetchAgreement(id);
       if (agreement.status != AgreementStatus.awaitingFunding) {
         return _current.copyWith(agreement: agreement);
       }
+      if (i % 5 == 0) await _askServerToCheck(chargeId);
       await Future.delayed(const Duration(seconds: 3));
     }
     return _current.copyWith(
       currentStep: PaymentOrchestratorStep.waitingForConfirmation,
     );
+  }
+
+  /// Asks the server to check this payment with Flutterwave (clientWrite updateTransaction runs refreshCollection).
+  /// Nothing the app sends is taken as proof of payment: only Flutterwave's answer settles it. A failed ask is
+  /// ignored; the next one, the webhook or the regular server check still settles it.
+  Future<void> _askServerToCheck(String flutterwaveId) async {
+    try {
+      final transactions = ref.read(transactionUseCaseProvider.notifier);
+      final found = (await transactions.getTransactionByFlutterwaveId(flutterwaveId)).getOrNull()?.toNullable();
+      if (found == null) return;
+      await transactions.updateTransaction(found);
+    } catch (e) {
+      _log.warn('Payment check not answered: $e');
+    }
   }
 
   Future<void> verifyTransaction() async {

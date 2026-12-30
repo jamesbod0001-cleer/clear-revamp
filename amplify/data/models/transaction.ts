@@ -17,7 +17,7 @@ export const Transaction = a.model({
     // The Money
     amount: a.float().required(),         // agreement.amount + cleerFee
     cleerFee: a.float().default(0.0),     // Cleer platform fee
-    gatewayFee: a.float().default(0.0),   // Flutterwave app fee
+    gatewayFee: a.float().default(0.0),   // The payment fee set when the payment started; refunds keep it back
 
     currency: a.string().required().default('NGN'),
 

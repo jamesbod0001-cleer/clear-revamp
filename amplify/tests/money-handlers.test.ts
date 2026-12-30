@@ -389,6 +389,123 @@ test('a transfer with no clear answer opens one staff case at once and tells the
   assert.equal(db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout being confirmed').length, 1);
 });
 
+test('a sent transfer whose id could not be saved is found by its reference and settled, never sent again', async () => {
+  seed();
+  const flw = installFlutterwave({ charges: { chg_1: realCharge }, transferResponse: () => new Response(JSON.stringify({ status: 'success', data: { id: 'trf_9' } }), { status: 200 }) });
+  // The provider takes the transfer, then saving its id fails.
+  const shared = (globalThis as any).__fakeClient, models = shared.models;
+  shared.models = new Proxy({}, { get: (_t, name: string) => name !== 'Payout' ? models[name]
+    : new Proxy(models[name], { get: (t: any, prop: string) => prop !== 'update' ? t[prop]
+      : async (input: any) => input.flutterwaveId ? { data: null, errors: [{ errorType: 'Throttled' }] } : t.update(input) }) });
+  try { await payouts({}); } finally { shared.models = models; }
+  assert.equal(flw.transfers.length, 1);
+  const sent = db.rows('Payout')[0];
+  assert.equal(sent.status, 'PENDING'); assert.equal(sent.flutterwaveId, undefined);
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent').length, 1, 'the seller is still told it was sent');
+  // Later sweeps: the provider has it under the payout's reference.
+  db.seed('Payout', { ...sent, createdAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+  flw.transferRecords.trf_9 = { id: 'trf_9', reference: sent.reference, amount: sent.amount, destination_currency: 'NGN', status: 'SUCCESSFUL' };
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1, 'never sent a second time');
+  assert.equal(db.rows('Payout')[0].flutterwaveId, 'trf_9');
+  assert.equal(db.rows('Payout')[0].status, 'SUCCESSFUL');
+  assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.status, 'RELEASED');
+});
+
+test('a payout the provider has no record of stays pending and is not sent again', async () => {
+  seed();
+  const flw = installFlutterwave({ charges: { chg_1: realCharge }, transferResponse: () => new Response('oops', { status: 502 }) });
+  await payouts({});
+  db.seed('Payout', { ...db.rows('Payout')[0], createdAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(db.rows('Payout')[0].status, 'PENDING');
+});
+
+test('an approved insurance payout with an unclear answer is sent once, then found by its reference', async () => {
+  db.tables.clear();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('Payout', { id: 'INSURE-a1', reference: 'INSURE-a1', agreementId: 'INSURANCE', payeeId: 'seller', participants: ['seller'], amount: 5000, fee: 0, currency: 'NGN',
+    status: 'PENDING', recipientAccountNumber: '0123456789', recipientBankCode: '058', lastUpdatedBy: 'staff-1|courier-ref:GIG-77', createdAt: new Date().toISOString() });
+  const flw = installFlutterwave({ transferResponse: () => new Response('oops', { status: 502 }) });
+  await payouts({});
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1, 'not sent again every run');
+  assert.equal(db.rows('Payout')[0].status, 'PENDING');
+  assert.equal(db.rows('Payout')[0].lastUpdatedBy, 'staff-1|courier-ref:GIG-77', 'the courier reference kept with it is untouched');
+  db.seed('Payout', { ...db.rows('Payout')[0], createdAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+  flw.transferRecords.trf_ins = { id: 'trf_ins', reference: 'INSURE-a1', amount: 5000, destination_currency: 'NGN', status: 'SUCCESSFUL' };
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(db.rows('Payout')[0].flutterwaveId, 'trf_ins');
+  assert.equal(db.rows('Payout')[0].status, 'SUCCESSFUL');
+});
+
+test('an approved insurance payout whose answer carries no id is not sent again', async () => {
+  db.tables.clear();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('Payout', { id: 'INSURE-a2', reference: 'INSURE-a2', agreementId: 'INSURANCE', payeeId: 'seller', participants: ['seller'], amount: 5000, fee: 0, currency: 'NGN',
+    status: 'PENDING', recipientAccountNumber: '0123456789', recipientBankCode: '058', createdAt: new Date().toISOString() });
+  const flw = installFlutterwave({ transferResponse: () => new Response(JSON.stringify({ status: 'success', data: {} }), { status: 200 }) });
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+});
+
+test('an insurance payout the bank refuses opens a staff case and tells the seller, since nothing retries it', async () => {
+  db.tables.clear();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('Payout', { id: 'INSURE-a3', reference: 'INSURE-a3', agreementId: 'INSURANCE', payeeId: 'seller', participants: ['seller'], amount: 5000, fee: 0, currency: 'NGN',
+    status: 'PENDING', recipientAccountNumber: '0123456789', recipientBankCode: '058', createdAt: new Date().toISOString() });
+  installFlutterwave({ transferResponse: () => new Response(JSON.stringify({ status: 'failed', message: 'bad account' }), { status: 400 }) });
+  await payouts({});
+  await payouts({});
+  assert.equal(db.rows('Payout')[0].status, 'FAILED');
+  assert.deepEqual(db.rows('ExceptionCase').map(c => [c.id, c.agreementId]), [['PAYOUT-FAILED-INSURE-a3', 'a3']]);
+  assert.equal(db.rows('Activity').filter(a => a.userId === 'seller' && a.heading === 'Insurance payout delayed').length, 1);
+});
+
+test('a payout a safety rule stops is held and told as a safety hold with its reason, not as a bank failure', async () => {
+  seed();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'FROZEN' });
+  installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  const a = db.table('Agreement').get(AGREEMENT_ID)!;
+  assert.deepEqual([a.payoutHold, a.payoutHoldReason], [true, 'SAFETY_HOLD:SELLER_FROZEN']);
+  assert.match(db.rows('ExceptionCase')[0].summary, /^Safety hold, not a bank failure: SELLER_FROZEN/);
+  assert.doesNotMatch(db.rows('ExceptionCase')[0].suggestedAction, /Check the bank/);
+  const told = db.rows('Activity').filter(r => r.userId === 'seller');
+  assert.deepEqual(told.map(r => r.heading), ['Your payout is on hold']);
+  assert.match(told[0].supportingText, /Your Cleer account is on hold/);
+});
+
+test('a payment check that stops a payout is a safety hold too, not a failed transfer', async () => {
+  seed();
+  installFlutterwave({ charges: {} });
+  await payouts({});
+  const a = db.table('Agreement').get(AGREEMENT_ID)!;
+  assert.match(a.payoutHoldReason, /^SAFETY_HOLD:/);
+  assert.equal(db.rows('Activity').filter(r => r.heading === 'Your payout didn’t reach your bank').length, 0);
+});
+
+test('a bank name that does not match is told as a hold, not as money that failed to arrive', async () => {
+  seed();
+  installFlutterwave({ charges: { chg_1: realCharge }, accountName: 'Somebody Else' });
+  await payouts({});
+  assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller').map(r => r.heading), ['Your payout is on hold']);
+});
+
+test('payouts paused by the account lock say so, not that a new bank is waiting', async () => {
+  seed();
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE', firstPayoutHoldUntil: new Date(Date.now() + 30 * 86_400_000).toISOString() });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  assert.equal(flw.transfers.length, 0);
+  assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller').map(r => r.heading), ['Payout paused: account locked']);
+});
+
 function seedPaidMilestone(agreement: Record<string, unknown>) {
   const a = seed({ disbursementType: 'MILESTONES', ...agreement });
   db.seed('Milestone', { id: 'm1', agreementId: AGREEMENT_ID, amount: 500, status: 'RELEASED', order: 0 });

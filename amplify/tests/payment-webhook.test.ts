@@ -1,6 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { marshall } from '@aws-sdk/util-dynamodb';
 import { FakeDb, installFlutterwave } from '../test-support/fake-backend';
 const db = new FakeDb();
 const client = db.client();
@@ -128,6 +129,13 @@ test('a failed transfer is recorded whatever the status casing', async () => {
   assert.equal(db.table('Payout').get('p')!.status, 'FAILED');
 });
 
+test('a transfer handed to the provider before its id was known settles from the webhook by its reference', async () => {
+  db.seed('Payout', { id: 'INSURE-a1', reference: 'INSURE-a1', agreementId: 'INSURANCE', amount: 1000, currency: 'NGN', status: 'PENDING', flutterwaveId: 'requested_INSURE-a1' });
+  installFlutterwave({ transferRecords: { trf_1: { id: 'trf_1', reference: 'INSURE-a1', amount: 1000, destination_currency: 'NGN', status: 'SUCCESSFUL' } } });
+  assert.equal((await send('transfer.disburse', { id: 'trf_1', reference: 'INSURE-a1' })).statusCode, 200);
+  assert.equal(db.table('Payout').get('INSURE-a1')!.status, 'SUCCESSFUL');
+});
+
 test('a superseded checkout payment never funds the edited deal, even on webhook replay', async () => {
   db.seed('Transaction', { ...db.table('Transaction').get('tx'), status: 'CANCELLED', lastUpdatedBy: 'SYSTEM:SUPERSEDED_CHECKOUT' });
   assert.equal((await send('charge.completed', charge)).statusCode, 200);
@@ -136,6 +144,24 @@ test('a superseded checkout payment never funds the edited deal, even on webhook
   assert.equal(db.table('Transaction').get('tx')!.status, 'CANCELLED');
   assert.equal(db.rows('ExceptionCase').length, 1);
   assert.equal(db.rows('ExceptionCase')[0].id, 'SUPERSEDED-COLLECTION-chg_1');
+});
+
+test('a payment on a replaced checkout tells the buyer once that it did not pay for the deal', async () => {
+  db.seed('Transaction', { ...db.table('Transaction').get('tx'), status: 'CANCELLED', lastUpdatedBy: 'SYSTEM:SUPERSEDED_CHECKOUT', owner: 'buyer' });
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  await send('charge.completed', charge);
+  await send('charge.completed', charge);
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer');
+  assert.equal(told.length, 1, 'once per charge, whichever path sees it');
+  assert.equal(told[0].type, 'PAYMENT');
+  assert.equal(told[0].entityId, id);
+  assert.match(told[0].supportingText, /old payment page/);
+  assert.match(told[0].supportingText, /hasn’t paid for the deal/);
+  // No refund starts by itself: staff return it from the case, as the message says.
+  assert.match(told[0].supportingText, /send it back to you, or our support team will contact you/);
+  assert.equal(db.rows('Refund').length, 0);
+  assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
 });
 
 test('a duplicate-payment hold staff lifted stays lifted when the payment is checked again', async () => {
@@ -158,4 +184,93 @@ test('a duplicate-payment hold staff lifted stays lifted when the payment is che
   db.seed('Agreement', { ...db.table('Agreement').get(id), payoutHold: false, payoutHoldReason: null });
   await settleFunding(client, 'tx', 'chg_3');
   assert.equal(db.table('Agreement').get(id)!.payoutHold, false);
+});
+
+test('a card payment whose webhook never came is settled by the payment check, from Flutterwave’s answer only', async () => {
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  const ref = 'a'.repeat(32), txId = `HOSTED-COL-${ref}`;
+  db.table('Transaction').delete('tx');
+  db.seed('Transaction', { id: txId, agreementId: id, reference: ref, amount: 1250, gatewayFee: 250, status: 'PENDING', flutterwaveId: `hosted_${ref}`, owner: 'buyer', paymentMethodType: 'CARD' });
+  const hosted: any = { id: 991, tx_ref: ref, amount: 1250, currency: 'NGN', status: 'pending', meta: { cleer_agreement_id: id } };
+  const previousKey = process.env.FLW_V3_SECRET_KEY, realFetch = globalThis.fetch;
+  process.env.FLW_V3_SECRET_KEY = 'fake-test-key';
+  globalThis.fetch = (async (url: string, init?: RequestInit) => String(url).includes('/v3/transactions/verify_by_reference')
+    ? new Response(JSON.stringify({ status: 'success', data: hosted }), { status: 200 }) : realFetch(url, init)) as typeof fetch;
+  try {
+    // The buyer is back from the card page and the app asks (clientWrite updateTransaction runs refreshCollection).
+    // Flutterwave has not confirmed it: whatever the app thinks, nothing is marked paid.
+    await refreshCollection(client, txId, 'token', 'sandbox');
+    assert.equal(db.table('Transaction').get(txId)!.status, 'PENDING');
+    assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
+    hosted.status = 'successful';
+    await refreshCollection(client, txId, 'token', 'sandbox');
+    assert.equal(db.table('Transaction').get(txId)!.status, 'SUCCESSFUL');
+    assert.equal(db.table('Transaction').get(txId)!.flutterwaveId, 'v3_991');
+    assert.equal(db.table('Agreement').get(id)!.status, 'IN_PROGRESS');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (previousKey === undefined) delete process.env.FLW_V3_SECRET_KEY; else process.env.FLW_V3_SECRET_KEY = previousKey;
+  }
+});
+
+test('the webhook and the payment check store the same fee for the same charge, so the refund is the same', async () => {
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  const { handler: refunds } = await import('../functions/process-refund/handler');
+  // Flutterwave's own fee breakdown on the verified charge. Its app fee is not the ₦250 fee the buyer was charged.
+  const withFees = { ...charge, fees: [{ type: 'app', amount: 17.5 }] };
+  const outcome = async (settle: () => Promise<unknown>) => {
+    db.tables.clear(); seed();
+    db.seed('Transaction', { ...db.table('Transaction').get('tx'), gatewayFee: 250 });
+    const flw = installFlutterwave({ charges: { chg_1: withFees } });
+    await settle();
+    const paid = { ...db.table('Agreement').get(id)!, participants: ['buyer', 'seller'] };
+    const cancelled = { ...paid, status: 'CANCELLED', cancelReason: 'MUTUAL', cancelledAt: new Date().toISOString() };
+    db.seed('Agreement', cancelled);
+    await refunds({ Records: [{ eventName: 'MODIFY', dynamodb: { SequenceNumber: '1', OldImage: marshall(paid, { removeUndefinedValues: true }),
+      NewImage: marshall(cancelled, { removeUndefinedValues: true }) } }] } as any, {} as any, () => {});
+    return { fee: db.table('Transaction').get('tx')!.gatewayFee, refunds: flw.refunds.map(r => r.amount) };
+  };
+  const byWebhook = await outcome(() => send('charge.completed', withFees));
+  const byCheck = await outcome(() => refreshCollection(client, 'tx', 'token', 'sandbox'));
+  assert.deepEqual(byWebhook, byCheck);
+  assert.deepEqual(byCheck, { fee: 250, refunds: [1000] }, 'charged 1,250 less the 250 fee');
+});
+
+test('a late payment on a cancelled deal starts its refund through the normal refund path, once', async () => {
+  const { refreshCollection } = await import('../functions/shared/collection-refresh');
+  const { handler: refunds } = await import('../functions/process-refund/handler');
+  const closed = { ...db.table('Agreement').get(id)!, status: 'CANCELLED', cancelReason: 'PAY_EXPIRED', cancelledAt: '2026-01-02T00:00:00Z', participants: ['buyer', 'seller'] };
+  db.seed('Agreement', closed);
+  db.seed('Transaction', { ...db.table('Transaction').get('tx'), gatewayFee: 250 });
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await send('charge.completed', charge);
+  const asked = db.table('Agreement').get(id)!;
+  assert.equal(asked.status, 'CANCELLED');
+  assert.ok(asked.refundRequestedAt, 'the refund is requested, as staff’s “Issue refund” does');
+  // The agreement stream hands the change to process-refund.
+  const stream = (o: any, n: any) => ({ Records: [{ eventName: 'MODIFY', dynamodb: { SequenceNumber: '1',
+    OldImage: marshall(o, { removeUndefinedValues: true }), NewImage: marshall(n, { removeUndefinedValues: true }) } }] }) as any;
+  await refunds(stream(closed, asked), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,250 less the 250 fee, as for any refund');
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer').map(r => r.supportingText);
+  assert.ok(told.some(t => /arrived after this deal closed/.test(t) && /started sending it back/.test(t)), 'the buyer is told it is going back');
+  assert.match(db.table('ExceptionCase').get('LATE-PAYMENT-tx')!.suggestedAction, /started automatically/);
+  // The webhook again, the payment check and a replayed stream record never ask for or send a second refund.
+  await send('charge.completed', charge);
+  await refreshCollection(client, 'tx', 'token', 'sandbox');
+  assert.equal(db.table('Agreement').get(id)!.refundRequestedAt, asked.refundRequestedAt);
+  await refunds(stream(closed, asked), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(db.rows('Refund').length, 1);
+});
+
+test('a late payment on a deal closed without a reason is left to staff, and the buyer is told that', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id)!, status: 'CANCELLED' });
+  await send('charge.completed', charge);
+  assert.equal(db.table('Agreement').get(id)!.refundRequestedAt, undefined);
+  assert.ok(db.table('ExceptionCase').get('LATE-PAYMENT-tx'));
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer');
+  assert.equal(told.length, 1);
+  assert.match(told[0].supportingText, /Our team will send it back to you, or our support team will contact you/);
 });
