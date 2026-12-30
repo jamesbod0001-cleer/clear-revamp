@@ -89,6 +89,12 @@ const IN_USE = new Set(['NIN_IN_USE', 'BVN_IN_USE', 'IDENTITY_IN_USE']);
 export const isOwnDuplicate = (row: { status?: string | null; failureReason?: string | null; faceMatchScore?: number | null; livenessPassed?: boolean | null }) =>
   row.status === 'FAILED' && IN_USE.has(String(row.failureReason)) && (row.faceMatchScore ?? 0) >= FACE_PASS && row.livenessPassed !== false;
 
+/** True while the account still has sign-up's placeholder name ("Pending Verification") or none at all. */
+export function hasNoNameYet(user: { firstName?: string | null; lastName?: string | null } | null | undefined) {
+  const first = (user?.firstName ?? '').trim(), last = (user?.lastName ?? '').trim();
+  return (first === '' && last === '') || (first === 'Pending' && ['', 'V', 'Verification'].includes(last));
+}
+
 /** "+234 80• ••• 0519": enough for the holder to recognise their own number, and no more. */
 export function maskPhone(phone: string) {
   const last = phone.slice(-4);
@@ -293,6 +299,9 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
     }
     const first = evidence.firstName!, last = evidence.lastName!;
     const profileName = `${latest?.firstName ?? ''} ${latest?.lastName ?? ''}`;
+    // With no name given yet (sign-up's "Pending Verification"), there is nothing to compare: the ID's name becomes the
+    // account's name. The face, liveness and duplicate checks below still decide.
+    const noNameYet = hasNoNameYet(latest);
     const key = personKey(first, last, evidence.dob);
     const personHash = key ? hmac(key, deps.pepper) : undefined;
     const variantKey = personVariantKey(first, last, evidence.dob);
@@ -301,10 +310,10 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
     const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper),
       ...(personHash ? { personHash } : {}), ...(personVariantHash ? { personVariantHash } : {}),
       legalFirstName: titleCase(first), legalLastName: titleCase(last),
-      nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) };
+      ...(noNameYet ? {} : { nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) }) };
     const matches = await Promise.all(personIds.map(id => get(client, 'IdentityClaim', id)));
     const duplicate = matches.find(other => other && other.userId !== sub);
-    const match = identityNamesMatch(profileName, first, last);
+    const match = noNameYet || identityNamesMatch(profileName, first, last);
     if (!match || face < FACE_PASS) {
       const failureReason = !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW';
       const review = await record('MANUAL_REVIEW', { ...common, failureReason, ...(duplicate ? { possibleDuplicateOf: duplicate.userId } : {}) });
