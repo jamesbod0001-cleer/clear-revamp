@@ -17267,7 +17267,6 @@
   "@vendorAiDealsFundedReleased": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}, "p2": {"type": "Object"}}},
   "vendorAi": "₦{p0}",
   "@vendorAi": {"placeholders": {"p0": {"type": "Object"}}},
-  "connectWhatsappThisNumberDiffersFromYour": "This number differs from your verified number. Connect it only if you own it.",
   "newAddrButton": "Send the rider to a new address",
   "newAddrTitle": "Where should the rider take it?",
   "newAddrBody": "Your rider is told at once. If it’s far from the first address, you pay a small extra first; you get it all back if they don’t deliver. The rider can still say no. Before the first try, you can change it once.",
