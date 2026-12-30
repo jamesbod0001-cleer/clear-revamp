@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/l10n/generated/app_localizations.dart';
 import 'package:cleer_admin/ui/pages/support_page.dart';
@@ -7,14 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class InboxApi extends AdminApi {
-  final changes = StreamController<Map<String, dynamic>>.broadcast();
   final actions = <Map<String, dynamic>>[];
   final queries = <Map<String, dynamic>>[];
   bool blocked = false;
   bool failSend = false;
   String delivery = 'ACCEPTED';
-  @override
-  Stream<Map<String, dynamic>> watchChanges() => changes.stream;
   @override
   Future<dynamic> query(
     String view, [
@@ -70,7 +66,6 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    addTearDown(api.changes.close);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [adminApiProvider.overrideWithValue(api)],
@@ -160,7 +155,7 @@ void main() {
     },
   );
   testWidgets(
-    'server hold disables sending and live delivery receipts update the open thread',
+    'server hold disables sending and delivery receipts update the open thread on its next read',
     (tester) async {
       final api = InboxApi()..blocked = true;
       await pump(
@@ -177,8 +172,7 @@ void main() {
         isNull,
       );
       api.delivery = 'DELIVERED';
-      api.changes.add({'kind': 'SupportMessage'});
-      await tester.pump();
+      await tester.pump(viewRefresh('supportThread'));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(find.text('Delivered'), findsOneWidget);

@@ -1,15 +1,16 @@
 import { a } from "@aws-amplify/backend"
+import { serverOnly } from '../server-only';
 
 /** v5 replacement: respondent, deadlines, assignment, decision + evidence/messages. */
 export const Dispute = a.model({
-  // Required fields repeat the model's rule (Amplify needs this once raisedBy has its own rule), and staff read them too:
-  // once any field has a staff-only rule (assigneeId), Amplify requires every required field to be readable by that group.
-  agreementId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
+  // Required fields repeat the model's rule (Amplify needs this once raisedBy has its own rule), and the server-only rule
+  // too: once any field has its own rule (assigneeId), Amplify requires every required field to be readable by it.
+  agreementId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), ...serverOnly(allow)]),
   milestoneId: a.id(),
-  raisedById: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
+  raisedById: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), ...serverOnly(allow)]),
   respondentId: a.id(),
-  reason: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
-  description: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
+  reason: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), ...serverOnly(allow)]),
+  description: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read']), ...serverOnly(allow)]),
   priorReleaseBlocked: a.boolean(),
   priorReleaseBlockReason: a.string(),
   priorAgreementStatus: a.string(),
@@ -20,9 +21,9 @@ export const Dispute = a.model({
   respondBy: a.datetime(),            // respondent has 48h; then admin decides on available evidence
   isLateClaim: a.boolean(),           // raised after delivery confirmed / auto-release window
   priority: a.enum(['LOW', 'NORMAL', 'HIGH']),
-  // The staff member's id and full name are for staff only (read through admin-query); the parties get "Funmi A." from dispute-action 'reviewer' (shared/dispute-reviewer.ts).
-  assigneeId: a.id().authorization(allow => [allow.groups(['ADMIN']).to(['read'])]),
-  assigneeName: a.string().authorization(allow => [allow.groups(['ADMIN']).to(['read'])]),
+  // The staff member's id and full name are for staff only (read through admin-query, never straight from AppSync); the parties get "Funmi A." from dispute-action 'reviewer' (shared/dispute-reviewer.ts).
+  assigneeId: a.id().authorization(serverOnly),
+  assigneeName: a.string().authorization(serverOnly),
   decision: a.enum(['RELEASE_TO_SELLER', 'REFUND_BUYER', 'SPLIT']),
   splitPercentToSeller: a.integer(),
   // The seller agreed to refund after the item was sent: the buyer sends it back first, and staff arrange the return.

@@ -1,4 +1,5 @@
 import { a } from "@aws-amplify/backend";
+import { serverOnly } from '../server-only';
 
 /**
  * v5: writes go through growth-action (server-generated slug, server-side price);
@@ -57,7 +58,7 @@ export const PhotoMark = a.model({
   ownerId: a.id().required(),
   linkId: a.id().required(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 // A seller told one of their past customers about Cleer from their own WhatsApp (Bring-2). Server-written only:
 // Cleer never sends the message and keeps no phone number. The token goes on the shop link so an open is counted.
@@ -69,7 +70,7 @@ export const BringInvite = a.model({
   sentAt: a.datetime().required(),
   openedAt: a.datetime(),
   nudgedAt: a.datetime(),
-}).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])])
+}).authorization(serverOnly)
   .secondaryIndexes(index => [index('sellerId').sortKeys(['sentAt']).queryField('bringInvitesBySeller'), index('token').queryField('bringInviteByToken')])
   .disableOperations(['subscriptions']);
 
@@ -89,7 +90,7 @@ export const ReferralWithdrawal = a.model({
 export const WalletWaitlist = a.model({
   id: a.id().required(),             // userId
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const RetainerReminder = a.model({
   buyerId: a.id().required(),

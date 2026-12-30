@@ -133,11 +133,12 @@ class Run:
             result=json.loads(proc.stdout.readline())
             if result.get('error'):raise AssertionError(result['error'])
             seen=set(result['received'])
-            assert_true({'buyer','seller','staff'}.issubset(seen));assert_true('outsider' not in seen)
+            # Staff read only through adminQuery (office network, authenticator app, audit): no live feed of deals.
+            assert_true({'buyer','seller'}.issubset(seen));assert_true('outsider' not in seen);assert_true('staff' not in seen)
         finally:
             proc.terminate();proc.communicate(timeout=10)
     def tests(self):
-        self.check('Realtime buyer/seller/admin receive scoped change; outsider does not',self.realtime)
+        self.check('Realtime buyer/seller receive scoped change; outsider and staff do not',self.realtime)
         a=self.agreement('unfunded');b=self.agreement('dispute','IN_PROGRESS');did={}
         q='query($id:ID!){getAgreement(id:$id){id status description}}'
         self.check('Buyer reads own agreement',lambda:assert_true(self.gql('buyer',q,{'id':a['id']},'getAgreement')['id']==a['id']))

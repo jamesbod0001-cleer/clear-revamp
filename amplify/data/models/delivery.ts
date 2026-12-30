@@ -1,4 +1,5 @@
 import { a } from "@aws-amplify/backend";
+import { serverOnly } from '../server-only';
 
 /**
  * Delivery without Cleer riders. One active Shipment per agreement; every step appends a DeliveryEvent.
@@ -23,14 +24,14 @@ export const HandoverCode = a.model({
   attempts: a.integer(),
   expiresAt: a.datetime(),
   lockedUntil: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 /** Hashed, short-lived bearer links sent only to the assigned rider. */
 export const RiderAccess = a.model({
   id: a.id().required(), shipmentId: a.id().required(), phone: a.phone().required(),
   verificationAttempts: a.integer(),
   expiresAt: a.datetime().required(), lastLocationAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const Shipment = a.model({
   agreementId: a.id().required(),
@@ -172,7 +173,7 @@ export const DoorPay = a.model({
   riderTokenHash: a.string(),
   riderLinkAt: a.datetime(),
   riderLinkExpiresAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 /**
  * A notice the team posts for every customer while something outside Cleer is slow (bank transfers, payouts, SMS

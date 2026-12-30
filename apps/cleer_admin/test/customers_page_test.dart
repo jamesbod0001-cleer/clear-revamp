@@ -16,8 +16,6 @@ class CustomerApi extends AdminApi {
     return const ActionResult(ok: true, message: 'Done');
   }
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(
     String view, [
     Map<String, dynamic> params = const {},

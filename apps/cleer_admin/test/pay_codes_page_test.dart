@@ -16,8 +16,6 @@ class _Api extends AdminApi {
   }
 
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async => view == 'payCodes' ? {'rows': rows} : null;
 }
 

@@ -737,8 +737,10 @@ for (const [message, fn] of [
   // A deal write that failed for a reason other than losing a race (schema mismatch after a deploy, throttling).
   ['WRITE_ERROR', backend.evaluateDeadlines], ['WRITE_ERROR_GROWTH', backend.growthAction], ['WRITE_ERROR_DELIVERY', backend.deliveryAction],
   ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],
+  // A staff action or data reveal whose audit row could not be written (shared/admin-audit.ts): the trail has a gap.
+  ['ADMIN_AUDIT_WRITE_FAILED', backend.adminAction], ['ADMIN_AUDIT_WRITE_FAILED_QUERY', backend.adminQuery],
 ] as const) {
-  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '');
+  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '').replace(/^ADMIN_AUDIT_WRITE_FAILED_.*/, 'ADMIN_AUDIT_WRITE_FAILED');
   const filter = new MetricFilter(stack, `${message}Filter`, {
     logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
     // These three are written with console.warn as plain text, not through the JSON logger, so match the word itself.

@@ -28,7 +28,7 @@ import { env } from '$amplify/env/admin-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { insuranceClaimProblem, queueInsurancePayout } from '../shared/insurance-payout';
-import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, type Permission, type Role } from '../shared/admin-permissions';
+import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, roleGrantProblem, permissionOverrideProblem, type Permission, type Role } from '../shared/admin-permissions';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { decidePayCode } from '../shared/pay-code-review';
@@ -37,6 +37,7 @@ import { personClaimId, personVariantClaimId } from '../shared/identity-policy';
 import { finalizeCancel, agreedCancelReason, isAgreedCancelInReview, closeAgreedCancelReview } from '../shared/cancel';
 import { moveAgreement } from '../shared/agreement-state';
 import { samePayload, useApproval } from '../shared/approvals';
+import { writeStaffAudit } from '../shared/admin-audit';
 import { refreshTrust, recordLostDispute } from '../shared/trust';
 import { requireReleaseAuthentication } from '../shared/release-auth';
 import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson, validTimeZone } from '../shared/staff-security';
@@ -75,12 +76,13 @@ const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALY
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null; policy?: any };
 // permFor: when the permission depends on the request (waCase.decide carries out another action, which decides it).
-type Def = { perm: Permission; permFor?: (p: any) => Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
+// check: refusals that must come before a second admin is asked (run repeats it when the approved request is carried out).
+type Def = { perm: Permission; permFor?: (p: any) => Permission; sensitive?: boolean; check?: (c: Ctx) => Promise<unknown>; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
 const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil', 'waCase.decide']);
 
 /**
- * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
- * Reason is mandatory for sensitive actions.
+ * adminAction(action, payload, reason). Every call: role check → audit row (refused if it can't be written) →
+ * (four-eyes if required) → run → audit row with the result. Reason is mandatory for sensitive actions.
  */
 const SUSPEND_DAYS = 30;
 const SUSPEND_CATEGORIES = ['Fraud suspicion', 'AML flag', 'Repeated disputes', 'User request', 'Other'];
@@ -126,7 +128,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   const { overrides, permanent, policy } = security;
   if (!can(role, def.permFor?.(p) ?? def.perm, overrides)) {
     // Refused attempts are part of the trail: probing for access must be visible.
-    await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: `denied:${String(action).slice(0, 80)}`, reason: 'Role does not hold this permission', sensitive: true, ip: sourceIp(event), createdAt: new Date().toISOString() }).catch(() => null);
+    await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: `denied:${String(action).slice(0, 80)}`, reason: 'Role does not hold this permission', sensitive: true, ip: sourceIp(event), createdAt: new Date().toISOString() });
     fail('FORBIDDEN', `Your role (${role}) can’t ${action}.`);
   }
   if (def.sensitive && !reason?.trim()) fail('REASON_REQUIRED', 'Add a reason — sensitive actions are audited.');
@@ -137,9 +139,11 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
     if (!elevated || elevated.staffId !== sub || !Number.isFinite(Date.parse(elevated.expiresAt)) || Date.parse(elevated.expiresAt) <= Date.now()) fail('REAUTH_REQUIRED', 'Confirm your password and authenticator code in Access & security.');
   }
   const outsideShift = offShift(me.shift, new Date(), me.timeZone);
+  // Every action changes something (money, roles, account status, a reply sent...). It is written to the audit log
+  // before anything is done, and refused if that fails, so no change can leave no trace.
+  await writeStaffAudit(client, { actorId: sub, actorName: me.name, action: `attempt:${action}`, reason, sensitive: !!def.sensitive, ip: ctx.ip, offShift: outsideShift, createdAt: new Date().toISOString() }, { required: true });
+  if (def.check) await def.check(ctx);
   if (def.sensitive) {
-    const attempt = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: `attempt:${action}`, reason, sensitive: true, ip: ctx.ip, offShift: outsideShift, createdAt: new Date().toISOString() });
-    if (attempt.errors?.length || !attempt.data) fail('AUDIT_FAILED');
     if (outsideShift && policy.alertOffShift) await client.models.ExceptionCase.create({ kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: sub, summary: `Sensitive staff action outside shift: ${action}`, suggestedAction: 'Review the staff audit log and confirm this access was expected.', createdAt: new Date().toISOString() });
   }
 
@@ -176,16 +180,18 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   }
 
   const out = await def.run(ctx);
-  const recorded = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action, targetType: out.target?.[0], targetId: out.target?.[1], before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null), reason, sensitive: !!def.sensitive, createdAt: new Date().toISOString() }).catch(() => null);
-  // The action is done and cannot be undone here; an alarm on this line stands in for the missing row.
-  if (!recorded?.data || recorded.errors?.length) logger.error('ADMIN_AUDIT_WRITE_FAILED', { action, sub, target: out.target });
+  // The action is done and cannot be undone here. The attempt row above records it; if this one fails, the alarm on
+  // ADMIN_AUDIT_WRITE_FAILED stands in for the result.
+  await writeStaffAudit(client, { actorId: sub, actorName: me.name, action, targetType: out.target?.[0], targetId: out.target?.[1], before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null), reason, sensitive: !!def.sensitive, createdAt: new Date().toISOString() });
   logger.info('admin action', { action, sub, target: out.target });
   return { ok: !out.pendingApprovalId, message: out.message, pendingApprovalId: out.pendingApprovalId, data: JSON.stringify(out.data ?? null) };
 };
 
 async function queueApproval(c: Ctx, action: string, payload: any, why: string) {
-  const { data } = await client.models.ApprovalRequest.create({ requestedById: c.sub, requestedByName: c.name, action, payload: JSON.stringify(payload), reason: c.reason ?? why, status: 'PENDING', expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(), createdAt: new Date().toISOString() });
-  await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, action: `approval.request:${action}`, targetType: 'ApprovalRequest', targetId: data!.id, reason: why, sensitive: true, createdAt: new Date().toISOString() });
+  const { data, errors } = await client.models.ApprovalRequest.create({ requestedById: c.sub, requestedByName: c.name, action, payload: JSON.stringify(payload), reason: c.reason ?? why, status: 'PENDING', expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(), createdAt: new Date().toISOString() });
+  if (errors?.length || !data) fail('APPROVAL_FAILED', 'The request for a second admin could not be saved. Try again.');
+  // The request itself is on file (who asked, for what, and why) and changes nothing until it is approved and run.
+  await writeStaffAudit(client, { actorId: c.sub, actorName: c.name, action: `approval.request:${action}`, targetType: 'ApprovalRequest', targetId: data!.id, reason: why, sensitive: true, createdAt: new Date().toISOString() });
   return { ok: false, message: `${why}. Sent for approval.`, pendingApprovalId: data!.id };
 }
 
@@ -208,6 +214,34 @@ async function notAboveActor(c: Ctx, staffId: unknown) {
   const target = await get(client.models.StaffMember, staffId as string);
   if (target.role === 'SUPER_ADMIN' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN', 'Only a super admin can change a super admin.');
   return target;
+}
+/**
+ * Why `actor` may not make (or approve) this team change, or null. Role changes and invites: roleGrantProblem;
+ * permission overrides: permissionOverrideProblem (shared/admin-permissions.ts). Other actions: null.
+ */
+async function teamChangeProblem(actor: { role: Role; permanent: any }, action: string, p: any): Promise<string | null> {
+  if (action === 'staff.invite') return roleGrantProblem(actor, 'team.manage', p?.role);
+  if (action !== 'staff.role.change' && action !== 'staff.permission.override') return null;
+  const { data: target } = await client.models.StaffMember.get({ id: String(p?.staffId ?? '') });
+  if (!target) return 'Choose a team member.';
+  return action === 'staff.role.change' ? roleGrantProblem(actor, 'role.change', p.role, target.role)
+    : permissionOverrideProblem(actor, target.role, p.permission, p.value);
+}
+/** The requester's side of a team change, before a second admin is asked and again when it is carried out. */
+async function checkTeamChange(c: Ctx, action: 'staff.invite' | 'staff.role.change' | 'staff.permission.override') {
+  if (action === 'staff.invite') {
+    if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
+  } else {
+    notSelf(c, c.p.staffId);
+    if (action === 'staff.role.change' && !ROLES.includes(c.p.role)) fail('INVALID_ROLE');
+    if (action === 'staff.permission.override') {
+      if (!OVERRIDABLE.includes(c.p.permission)) fail('INVALID', 'Choose a permission.');
+      if (c.p.value != null && typeof c.p.value !== 'boolean') fail('INVALID', 'Choose give, take away or follow the role.');
+    }
+  }
+  const problem = await teamChangeProblem({ role: c.role, permanent: c.permanent }, action, c.p);
+  if (problem) fail('FORBIDDEN', problem);
+  return action === 'staff.invite' ? null as any : get(client.models.StaffMember, c.p.staffId);
 }
 const validLimit = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000;
 
@@ -376,12 +410,19 @@ const ACTIONS: Record<string, Def> = {
     if (typeof c.p.approve !== 'boolean') fail('INVALID_DECISION');
     const ap = await get(client.models.ApprovalRequest, c.p.id);
     if (ap.requestedById === c.sub) fail('SELF_APPROVAL', 'A different admin must approve this.');
+    const asked = parseJson(ap.payload);
+    // Nobody decides a request about their own access, role or account: not even to turn it down.
+    if (typeof asked?.staffId === 'string' && asked.staffId === c.sub) fail('SELF_CHANGE', 'Another admin must decide a request about you.');
     if (ap.status !== 'PENDING' || !Number.isFinite(Date.parse(ap.expiresAt)) || Date.parse(ap.expiresAt) <= Date.now()) fail('NOT_PENDING', ap.status === 'PENDING' ? 'This request has expired. The person who asked must send it again.' : 'This request has already been decided.');
     if (c.p.approve) {
       if (ap.action === 'security.configure' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
       const requested = parseJson(ap.payload);
       const needed = ap.action === 'access.grant' ? requested.permission : (ACTIONS[ap.action]?.permFor?.(requested) ?? ACTIONS[ap.action]?.perm);
       if (!needed || !can(c.role, needed, c.permanent)) fail('FORBIDDEN', 'You cannot approve access or actions you do not permanently hold.');
+      // Approving a role or permission change takes the same standing as making it: two people with rights from an
+      // override can't together reach a role neither could give alone.
+      const teamProblem = await teamChangeProblem({ role: c.role, permanent: c.permanent }, ap.action, requested);
+      if (teamProblem) fail('FORBIDDEN', teamProblem);
       if (LIMITED_ACTIONS.has(ap.action) && c.role !== 'SUPER_ADMIN') {
         const amount = await limitedAmount(ap.action, requested);
         if (amount != null && amount > (c.staff.refundLimit ?? 0)) fail('FORBIDDEN', 'This amount is above your approval limit.');
@@ -1053,7 +1094,7 @@ const ACTIONS: Record<string, Def> = {
     const { action, field, ids } = bulkRequest(c.p);
     const inner = ACTIONS[action];
     if (!can(c.role, inner.perm, c.overrides)) {
-      await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, action: `denied:${action}`, reason: 'Role does not hold this permission (bulk)', sensitive: true, ip: c.ip, createdAt: new Date().toISOString() }).catch(() => null);
+      await writeStaffAudit(client, { actorId: c.sub, actorName: c.name, action: `denied:${action}`, reason: 'Role does not hold this permission (bulk)', sensitive: true, ip: c.ip, createdAt: new Date().toISOString() });
       fail('FORBIDDEN', `Your role (${c.role}) can’t ${action}.`);
     }
     const done: string[] = [], failed: { id: string; message: string }[] = [];
@@ -1071,8 +1112,8 @@ const ACTIONS: Record<string, Def> = {
         failed.push({ id, message });
         row = { action: `failed:${action}`, targetType: field === 'id' ? 'IdentityVerification' : 'User', targetId: id, after: JSON.stringify({ error: message }) };
       }
-      const recorded = await client.models.AdminAuditLog.create({ actorId: c.sub, actorName: c.name, ...row, reason: c.reason, sensitive: !!inner.sensitive, ip: c.ip, createdAt: new Date().toISOString() }).catch(() => null);
-      if (!recorded?.data || recorded.errors?.length) logger.error('ADMIN_AUDIT_WRITE_FAILED', { action, sub: c.sub, target: id, bulk: true });
+      // The batch's own attempt row was written before it started; a case whose row fails raises the alarm.
+      await writeStaffAudit(client, { actorId: c.sub, actorName: c.name, ...row, reason: c.reason, sensitive: !!inner.sensitive, ip: c.ip, createdAt: new Date().toISOString() });
     }
     return { message: failed.length ? `${done.length} done, ${failed.length} not done (first: ${failed[0].message})` : `${done.length} done.`, data: { done, failed },
       target: ['IdentityBulk', action], after: { action, done, failed: failed.map(f => f.id) } };
@@ -1128,9 +1169,8 @@ const ACTIONS: Record<string, Def> = {
   } },
 
   // ----- team -----
-  'staff.invite': { perm: 'team.manage', sensitive: true, run: async (c) => {
-    if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
-    if (c.p.role === 'SUPER_ADMIN' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
+  'staff.invite': { perm: 'team.manage', sensitive: true, check: async c => checkTeamChange(c, 'staff.invite'), run: async (c) => {
+    await checkTeamChange(c, 'staff.invite');
     const email = String(c.p.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !c.p.name || !c.p.phone) fail('INVALID_INVITE', 'Name, work email and phone are required.');
     // Any country's mobile number in E.164 form; staff sign in with email + authenticator, so no SMS is needed.
@@ -1153,11 +1193,8 @@ const ACTIONS: Record<string, Def> = {
     await client.models.StaffMember.create({ id: sub!, email, name: c.p.name, role: c.p.role, status: 'ACTIVE', presence: 'OFFLINE', skills: c.p.skills ?? [], refundLimit: c.p.refundLimit ?? 0, shift: c.p.shift ?? '09:00–17:00', timeZone: validTimeZone(c.p.timeZone) ? c.p.timeZone : 'Africa/Lagos' });
     return { message: `Invite emailed to ${email} as ${c.p.role}`, target: ['StaffMember', sub!] };
   } },
-  'staff.role.change': { perm: 'role.change', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.staffId);
-    const s = await get(client.models.StaffMember, c.p.staffId);
-    if (s.id === c.sub) fail('SELF_CHANGE');
-    if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
+  'staff.role.change': { perm: 'role.change', sensitive: true, check: async c => checkTeamChange(c, 'staff.role.change'), run: async (c) => {
+    const s = await checkTeamChange(c, 'staff.role.change');
     const username = await uname(s.id);
     // The staff row changes first: if a later step fails, the row and the token disagree and every staff call is refused.
     const saved = await client.models.StaffMember.update({ id: s.id, role: c.p.role });
@@ -1182,12 +1219,9 @@ const ACTIONS: Record<string, Def> = {
     await client.models.StaffMember.update({ id: c.p.staffId, ...patch });
     return { message: 'Updated', target: ['StaffMember', c.p.staffId], after: patch };
   } },
-  'staff.permission.override': { perm: 'role.change', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.staffId);
-    const s = await get(client.models.StaffMember, c.p.staffId);
+  'staff.permission.override': { perm: 'role.change', sensitive: true, check: async c => checkTeamChange(c, 'staff.permission.override'), run: async (c) => {
+    const s = await checkTeamChange(c, 'staff.permission.override');
     const cur = typeof s.permissionOverrides === 'string' ? JSON.parse(s.permissionOverrides) : (s.permissionOverrides ?? {});
-    if (!OVERRIDABLE.includes(c.p.permission)) fail('INVALID', 'Choose a permission.');
-    if (c.p.value != null && typeof c.p.value !== 'boolean') fail('INVALID', 'Choose give, take away or follow the role.');
     // true gives it, false takes it away, null removes the override so the role decides again.
     const next = { ...cur, [c.p.permission]: c.p.value };
     if (c.p.value == null) delete next[c.p.permission];

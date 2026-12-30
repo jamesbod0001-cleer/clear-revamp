@@ -46,7 +46,7 @@ export const ExitSurvey = a.model({
   reason: a.enum(['FEES', 'SLOW', 'DISPUTE', 'RARELY_USE', 'OTHER']),
   outcome: a.enum(['CLAIMED_OFFER', 'PAUSED', 'CONTACTED_SUPPORT', 'CLOSED']),
   createdAt: a.datetime(),
-}).authorization(allow => [allow.owner().identityClaim('sub').to(['create']), allow.group('ADMIN').to(['read'])]).disableOperations(['subscriptions']);
+}).authorization(allow => [allow.owner().identityClaim('sub').to(['create'])]).disableOperations(['subscriptions']);
 // pauseAccount: sets User.status = PAUSED (no marketing, keeps data). closeAccount: blocked while any agreement is open or wallet > 0.
 
 /** One row per person per completed deal, so cashback can't be paid twice. */
