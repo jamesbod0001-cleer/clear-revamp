@@ -428,7 +428,11 @@ export async function namedPayout(client: any, sub: string, p: any) {
   }
   const accountNumber = String(a.recipientAccountNumber ?? ''), bankCode = String(a.recipientBankCode ?? '');
   if (accountNumber.length < 4 || !bankCode) return { locked: false };
-  return { locked: true, bankCode, last4: accountNumber.slice(-4), accountName: a.expectedRecipientName ?? null };
+  // The name the buyer checked is the account holder's: only someone who has that account saved as their own payout
+  // bank is told it. Anyone else gets the bank and last four, enough to recognise their own account (30 Dec 2026).
+  const d = await client.models.PayoutDestination.get({ accountNumber, bankCode });
+  const owner = !d.errors?.length && d.data?.userId === sub;
+  return { locked: true, bankCode, last4: accountNumber.slice(-4), accountName: owner ? a.expectedRecipientName ?? null : null };
 }
 
 /**
