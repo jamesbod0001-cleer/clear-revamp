@@ -34,6 +34,21 @@ export const inNigeria = (address: string) => {
   return last === 'nigeria' || NIGERIAN_STATES.has(last);
 };
 
+/**
+ * Why Google refused, for the logs: the HTTP status and Google's own status and reason (for example 403
+ * PERMISSION_DENIED / ACCESS_DENIED when billing or the API is off for the key's project). Never the key or the search.
+ */
+async function placesRefusal(response: Response) {
+  let status: string | null = null, reason: string | null = null;
+  try {
+    const error = (await response.json())?.error;
+    status = typeof error?.status === 'string' ? error.status.slice(0, 60) : null;
+    const info = Array.isArray(error?.details) ? error.details.find((d: any) => typeof d?.reason === 'string') : null;
+    reason = info ? String(info.reason).slice(0, 60) : null;
+  } catch { /* no readable body */ }
+  return { http: response.status, status, reason };
+}
+
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
 // Nigerian numbers only, so a tel: or WhatsApp link from the app can never dial a premium or foreign line.
 const phoneOf = (value: unknown) => {
@@ -74,7 +89,10 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
         regionCode: 'NG', pageSize: 20, ...area,
       }),
     });
-    if (!response.ok) return { externalStatus: 'unavailable', businesses: [] };
+    if (!response.ok) {
+      console.warn('NEARBY_PLACES_REFUSED', JSON.stringify(await placesRefusal(response)));
+      return { externalStatus: 'unavailable', businesses: [] };
+    }
     const payload = await response.json();
     const seenNames = new Set(sellers.map(seller => seller.name.trim().toLowerCase()));
     const businesses: Business[] = [];
@@ -110,7 +128,9 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
     // The web address stays on the server: a later product check names the shop by id, so it can't be pointed elsewhere.
     await Promise.all(shown.filter(b => b.online).map(b => rememberShopLinks(b.id, linksById.get(b.id) ?? {})));
     return { externalStatus: 'ready', businesses: shown };
-  } catch {
+  } catch (error) {
+    // A timeout, a network failure or the key not readable from Secrets Manager. The error's name only.
+    console.warn('NEARBY_PLACES_FAILED', String((error as Error)?.name ?? 'Error'));
     return { externalStatus: 'unavailable', businesses: [] };
   }
 }

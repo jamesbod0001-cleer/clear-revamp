@@ -239,7 +239,10 @@ void main() {
     await _open(tester, repository);
     await _search(tester);
     expect(find.text('No Cleer seller has this in Alaba Market yet. Try a wider area or another name for it.'), findsOneWidget);
-    expect(find.text('Search outside Cleer is unavailable right now.'), findsOneWidget);
+    // Google unavailable: a visible notice, never an empty "Found 0 shops nearby".
+    expect(find.byKey(const ValueKey('find-external-unavailable')), findsOneWidget);
+    expect(find.text('Shops outside Cleer aren’t available right now. Try again later, or ask Cleer sellers near you below.'), findsOneWidget);
+    expect(find.textContaining('Found 0 shops'), findsNothing);
     expect(find.text('On Cleer · protected'), findsNothing);
     expect(find.byKey(const ValueKey('find-external-title')), findsNothing);
   });

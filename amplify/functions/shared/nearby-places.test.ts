@@ -56,6 +56,23 @@ test('Places failures leave the Cleer search available', async () => {
     async () => new Response(null, { status: 429 })), { externalStatus: 'unavailable', businesses: [] });
 });
 
+test('a refusal from Google is logged with its reason, never the key', async () => {
+  const logged: unknown[][] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => { logged.push(args); };
+  try {
+    const body = { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Permission denied on the service.',
+      details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'ACCESS_DENIED', domain: 'googleapis.com' }] } };
+    assert.deepEqual(await nearbyPlaces('Lagos', 'phones', [], async () => 'secret-test-key',
+      async () => new Response(JSON.stringify(body), { status: 403 })), { externalStatus: 'unavailable', businesses: [] });
+    assert.deepEqual(await nearbyPlaces('Lagos', 'phones', [], async () => { throw new Error('no secret'); }),
+      { externalStatus: 'unavailable', businesses: [] });
+  } finally { console.warn = warn; }
+  assert.deepEqual(logged[0], ['NEARBY_PLACES_REFUSED', JSON.stringify({ http: 403, status: 'PERMISSION_DENIED', reason: 'ACCESS_DENIED' })]);
+  assert.deepEqual(logged[1], ['NEARBY_PLACES_FAILED', 'Error']);
+  assert.ok(!JSON.stringify(logged).includes('secret-test-key') && !JSON.stringify(logged).includes('phones'));
+});
+
 test('Places keeps Nigerian addresses that Google writes without a trailing "Nigeria"', async () => {
   const place = (name: string, address: string) => ({
     id: `id-${name}`, displayName: { text: name }, formattedAddress: address, businessStatus: 'OPERATIONAL',
