@@ -6188,5 +6188,6 @@
   "lockFaceTriesLeft": "{count, plural, =0{Ọ nweghị ohere fọdụrụ taa.} =1{Ohere 1 fọdụrụ taa.} other{Ohere {count} fọdụrụ taa.}}",
   "bankIdCheckTitle": "Kwado na ọ bụ gị",
   "bankIdCheckBody": "Anyị amataghị ekwentị a, ya mere tupu ụlọ akụ nnata ego gị agbanwee, tinye NIN ma ọ bụ BVN e ji kwado akaụntụ a, wee see selfie.",
-  "bankIdCheckSubmit": "Lelee wee gaa n’ihu"
+  "bankIdCheckSubmit": "Lelee wee gaa n’ihu",
+  "ws7xTakeoverLapse": "Ava takes this chat back 2 hours after your last message. Send a message to keep it."
 }

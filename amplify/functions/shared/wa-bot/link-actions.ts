@@ -1,6 +1,9 @@
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 import { fail } from '../auth.utils';
 import { withinRateLimit } from '../rate-limit';
+import { writeAudit } from '../admin-audit';
+import { sendNoticeEmail } from '../contact-change';
+import { sendCodeSms } from '../otp-sms';
 import { maskNumber, WaStore } from './store';
 
 /**
@@ -12,9 +15,12 @@ import { maskNumber, WaStore } from './store';
  * (a second line, or an account with no verified phone) needs the owner to type that WhatsApp number in full: the masked
  * number on screen hides digits, so only someone who knows it can. A wrong number spends the link, so it can't be guessed.
  * Other numbers are not refused outright: many customers keep WhatsApp on a different line from the SIM they signed up with.
+ * When one is connected, the owner is told at once by text to the account's verified phone and by email to its verified
+ * address (alertOtherNumberLinked), which whoever opened the link can't read or silence.
  */
 export async function whatsAppLinkAction(client: any, me: any, sub: string, action: string, p: any,
-  store = new WaStore(), limit = withinRateLimit, welcome: (number: string, userId: string) => Promise<void> = sendWelcome) {
+  store = new WaStore(), limit = withinRateLimit, welcome: (number: string, userId: string) => Promise<void> = sendWelcome,
+  alert: OwnerAlert = { sms: sendCodeSms, email: sendNoticeEmail }) {
   const token = typeof p?.token === 'string' ? p.token : '';
   switch (action) {
     case 'whatsAppLinkPreview': {
@@ -42,8 +48,9 @@ export async function whatsAppLinkAction(client: any, me: any, sub: string, acti
       }
       const number = await store.useLinkToken(token, sub, { phone: accountPhone(me) });
       if (!number) fail('NOT_AVAILABLE', 'This link has expired. Send any message to Cleer on WhatsApp to get a new one.');
-      await client.models.AdminAuditLog.create({ actorId: sub, action: 'whatsapp.link', targetType: 'User', targetId: sub,
-        after: JSON.stringify({ number: maskNumber(number!), otherNumber: !own }), createdAt: new Date().toISOString() }).catch(() => undefined);
+      await writeAudit(client, { actorId: sub, action: 'whatsapp.link', targetType: 'User', targetId: sub,
+        after: JSON.stringify({ number: maskNumber(number!), otherNumber: !own }), createdAt: new Date().toISOString() });
+      if (!own) await alertOtherNumberLinked(me, number!, alert);
       await welcome(number!, sub).catch(() => console.warn('WhatsApp welcome not sent.'));
       return { linked: true, maskedNumber: maskNumber(number!) };
     }
@@ -56,12 +63,49 @@ export async function whatsAppLinkAction(client: any, me: any, sub: string, acti
     }
     case 'unlinkWhatsApp': {
       await store.unlinkUser(sub);
-      await client.models.AdminAuditLog.create({ actorId: sub, action: 'whatsapp.unlink', targetType: 'User', targetId: sub,
-        createdAt: new Date().toISOString() }).catch(() => undefined);
+      await writeAudit(client, { actorId: sub, action: 'whatsapp.unlink', targetType: 'User', targetId: sub,
+        createdAt: new Date().toISOString() });
       return { linked: false };
     }
   }
   return fail('UNKNOWN_ACTION');
+}
+
+export type OwnerAlert = {
+  sms: (phone: string, text: string) => Promise<unknown>;
+  email: (to: string, subject: string, text: string) => Promise<unknown>;
+  now?: () => number;
+};
+
+const lagosTime = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+
+/** The words the owner gets when a WhatsApp number other than the account's own is connected. */
+export function otherNumberLinkedText(number: string, atMs: number) {
+  return {
+    heading: 'A WhatsApp number was connected to your Cleer account',
+    body: `The WhatsApp number ${maskNumber(number)} was connected to your Cleer account on ${lagosTime(atMs)} (Lagos time). `
+      + 'That number can now use your account through Cleer on WhatsApp. If this wasn’t you, open the Cleer app, go to Profile, '
+      + 'tap Start a deal on WhatsApp and tap Disconnect, then change your password. Cleer will never ask for your PIN or a code.',
+    // Shorter for a text, which is paid by length.
+    sms: `Cleer: WhatsApp number ${maskNumber(number)} was connected to your account on ${lagosTime(atMs)} (Lagos time). `
+      + 'Not you? In the Cleer app go to Profile > Start a deal on WhatsApp > Disconnect, and change your password.',
+  };
+}
+
+/**
+ * Tells the owner, by text to the verified phone and email to the verified address, that another number was connected.
+ * Only verified contacts: an unverified one may be the linker's own. A failed message never undoes the connection.
+ */
+async function alertOtherNumberLinked(me: any, number: string, alert: OwnerAlert) {
+  const { heading, body, sms } = otherNumberLinkedText(number, (alert.now ?? Date.now)());
+  const phone = ownVerifiedNumber(me);
+  const email = me?.isEmailVerified === true && typeof me?.email === 'string' && me.email.includes('@') ? me.email : null;
+  if (!phone && !email) console.warn('WHATSAPP_OTHER_NUMBER_NO_CONTACT', { userId: me?.id ?? null });
+  await Promise.all([
+    phone ? alert.sms(phone, sms).catch(e => console.warn('WhatsApp link alert text failed', String(e?.message ?? e).slice(0, 60))) : null,
+    email ? alert.email(email, heading, body).catch(e => console.warn('WhatsApp link alert email failed', String(e?.name ?? e).slice(0, 60))) : null,
+  ]);
 }
 
 /** The account's phone, if it has been verified: the only number a single tap may connect. */

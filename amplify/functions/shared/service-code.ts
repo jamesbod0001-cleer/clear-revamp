@@ -10,6 +10,7 @@ import { currentHandoverCode, setHandoverCode } from './handover-code';
 import { handoverCodeMatches } from './proof-chain';
 import { startInspection } from './inspection';
 import { createActivityRecord } from './activity.utils';
+import { writeAudit } from './admin-audit';
 
 export const serviceCodeRow = (agreementId: string) => `${agreementId}:service`;
 export const fourDigitCode = () => String(randomInt(0, 10_000)).padStart(4, '0');
@@ -31,10 +32,10 @@ async function loadDeal(client: any, agreementId: unknown, sub: string) {
   return a;
 }
 
+/** Written after each step: a failed write raises the AUDIT_WRITE_FAILED alarm and never undoes the step (admin-audit.ts). */
 async function audit(client: any, actorId: string, action: string, agreementId: string, after?: Record<string, unknown>) {
-  const r = await client.models.AdminAuditLog.create({ actorId, action, targetType: 'Agreement', targetId: agreementId,
+  await writeAudit(client, { actorId, action, targetType: 'Agreement', targetId: agreementId,
     ...(after ? { after: JSON.stringify(after) } : {}), createdAt: new Date().toISOString() });
-  if (r?.errors?.length) console.warn('SERVICE_CODE_AUDIT_FAILED', action, agreementId);
 }
 
 /**

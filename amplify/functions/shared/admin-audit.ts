@@ -25,3 +25,23 @@ export async function writeStaffAudit(client: any, row: Record<string, unknown>,
   if (options.required) fail('AUDIT_FAILED', options.message ?? 'This could not be recorded in the audit log, so nothing was done. Try again.');
   return false;
 }
+
+/**
+ * Writes one audit row for something a customer or the system did (a WhatsApp link, a service code, an over-limit
+ * hold). It never throws: the thing it records has already happened, so a failed write must not undo it or fail the
+ * customer's request. The failure is logged as AUDIT_WRITE_FAILED, which raises an alarm (backend.ts, one per function
+ * that writes these rows). Returns whether the row was written.
+ */
+export async function writeAudit(client: any, row: Record<string, unknown>): Promise<boolean> {
+  let problem: unknown;
+  try {
+    const written = await client.models.AdminAuditLog.create(row);
+    if (!written?.errors?.length) return true;
+    problem = written.errors;
+  } catch (error) {
+    problem = error;
+  }
+  logger.error('AUDIT_WRITE_FAILED', { action: row.action, actorId: row.actorId, targetType: row.targetType ?? null, targetId: row.targetId ?? null,
+    error: problem instanceof Error ? problem.message : JSON.stringify(problem) });
+  return false;
+}

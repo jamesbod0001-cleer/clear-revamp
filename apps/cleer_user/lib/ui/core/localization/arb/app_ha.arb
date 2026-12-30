@@ -6188,5 +6188,6 @@
   "lockFaceTriesLeft": "{count, plural, =0{Babu sauran gwaji yau.} =1{Gwaji 1 ya rage yau.} other{Gwaji {count} sun rage yau.}}",
   "bankIdCheckTitle": "Tabbatar cewa kai ne",
   "bankIdCheckBody": "Ba mu gane wannan wayar ba, don haka kafin bankin karɓar kuɗinka ya canza, shigar da NIN ko BVN da aka tantance wannan asusun da shi, sannan ka ɗauki selfie.",
-  "bankIdCheckSubmit": "Duba ka ci gaba"
+  "bankIdCheckSubmit": "Duba ka ci gaba",
+  "ws7xTakeoverLapse": "Ava takes this chat back 2 hours after your last message. Send a message to keep it."
 }

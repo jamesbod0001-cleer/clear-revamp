@@ -132,3 +132,21 @@ test('the checks, on their own', () => {
   for (const t of ORDINARY) assert.equal(sellerUnsafe(t), false, t);
   assert.equal(redactForSeller('Call me on 08031234567'), 'Call me on 08031234567');
 });
+
+// Product and model names typed as one word are not codes. Cleer's own pay codes are 2 to 4 letters from the item's
+// title and 2 or 3 digits (pay-code-guard.ts payCodeFor: HEAD45, IPHO123), PINs and one-time codes are digits.
+const PRODUCT_NAMES = ['iPhone13', 'PS5', 'S23Ultra', 'iPhone13 Pro Max please', 'Do you have a discount code for iPhone13?',
+  'Any promo code for the S23Ultra?', 'Is there a code for iPhone 13?', 'Samsung A54, what’s the code?', 'PS5 promo code',
+  'Galaxy S23 Ultra code', 'MacBookPro14', 'AirPods2 code'];
+const STILL_CODES = ['HEAD45', 'IPHO123', 'head 45 is the pay code', 'my otp is 482913', 'pin1234', 'OTP482913', 'code: 7731',
+  'cvv 123', 'handover552901', 'PS5 code is 482913', 'acct0123456789', 'BVN22212345678', 'card4111111111111111', 'the handover code is 552 901'];
+
+test('product and model names typed as one word reach the seller; real codes still don’t', () => {
+  for (const t of PRODUCT_NAMES) assert.equal(redactForSeller(t), t, t);
+  for (const t of STILL_CODES) {
+    const out = redactForSeller(t);
+    assert.match(out, /hidden by Cleer/, t);
+    assert.doesNotMatch(out, /\d{3}|head|ipho/i, `nothing of "${t}" that matters is left`);
+  }
+  assert.equal(redactForSeller('PS5 code is 482913'), 'PS5 code is [hidden by Cleer]');
+});

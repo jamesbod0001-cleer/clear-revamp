@@ -1398,5 +1398,6 @@
   "lockFaceTriesLeft": "{count, plural, =0{You no get any try again today.} =1{1 try remain today.} other{{count} tries remain today.}}",
   "bankIdCheckTitle": "Confirm say na you",
   "bankIdCheckBody": "We no recognise dis phone, so before your payout bank change, put di NIN or BVN wey dem take verify dis account, come snap selfie.",
-  "bankIdCheckSubmit": "Check am come continue"
+  "bankIdCheckSubmit": "Check am come continue",
+  "ws7xTakeoverLapse": "Ava go collect dis chat back 2 hours after your last message. Send message make e still dey your hand."
 }

@@ -6188,5 +6188,6 @@
   "lockFaceTriesLeft": "{count, plural, =0{Kò sí ìgbìyànjú tó kù lónìí.} =1{Ìgbìyànjú 1 ló kù lónìí.} other{Ìgbìyànjú {count} ló kù lónìí.}}",
   "bankIdCheckTitle": "Jẹ́rìí pé ìwọ ni",
   "bankIdCheckBody": "A kò dá fóònù yìí mọ̀, nítorí náà kí báǹkì ìgbowó rẹ tó yí padà, tẹ NIN tàbí BVN tí wọ́n fi jẹ́rìí àkáǹtì yìí, kí o sì ya fọ́tò ara ẹni.",
-  "bankIdCheckSubmit": "Ṣàyẹ̀wò kí o sì tẹ̀síwájú"
+  "bankIdCheckSubmit": "Ṣàyẹ̀wò kí o sì tẹ̀síwájú",
+  "ws7xTakeoverLapse": "Ava takes this chat back 2 hours after your last message. Send a message to keep it."
 }
