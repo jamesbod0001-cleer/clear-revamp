@@ -1,11 +1,11 @@
 // WA-Share: what a shared deal link (/a/<code>) shows in WhatsApp, SMS and other link previews.
 //
-// Owner decision (10 Dec 2026): a preview names only the first name of whoever made the deal and which way the money
-// goes, never the amount, the item or anyone's full name. Anyone who sees the link sees it, so it shows no more than
-// the link check (public-lookup verifyLink) already does. A deal that is closed, revoked, expired or unknown gets
-// Cleer's general preview.
+// The preview's words (og:title, og:description) name only the first name of whoever made the deal and which way the
+// money goes (owner decision, 10 Dec 2026). A deal that is closed, revoked, expired or unknown gets Cleer's general
+// preview.
 //
-// The picture (shared/link-card.ts; design approved 30 Dec 2026) is a business card with the maker's first name and
+// Owner decision (30 Dec 2026), replacing the 10 Dec rule for the picture: the preview may also show the amount and
+// the item. The picture (shared/link-card.ts) is a business card with the maker's first name and
 // last initial, the item, the amount and the link's code: what the deal's own page shows anyone signed out who opens
 // an open link (preview-agreement). A link that page would not show in full (locked to a number, expired, revoked,
 // accepted, closed, unknown, a rider's or a guest order's) gets Cleer's own card. The picture's address is the link's
