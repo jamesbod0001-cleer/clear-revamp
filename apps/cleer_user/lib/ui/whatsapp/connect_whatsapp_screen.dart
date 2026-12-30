@@ -90,6 +90,10 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
     final connected = useState(false);
     final busy = useState(false);
     final error = useState<String?>(null);
+    // A wrong number spends the link on the server; the form then goes, leaving how to get a new one.
+    final spent = useState(false);
+    final typed = useTextEditingController();
+    useListenable(typed);
 
     Widget page(List<Widget> children) => Scaffold(
       appBar: AppBar(title: Text(tr.whatsAppConnectTitle)),
@@ -146,14 +150,19 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
         }
         final user = ref.watch(userProfileProvider).value;
         final name = '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
+        // Any number other than the account's verified phone is typed in full before it connects: someone who opened a
+        // link a scammer forwarded can't connect the scammer's WhatsApp with one tap.
+        final mustType = p['confirmNumberNeeded'] == true || (p['confirmNumberNeeded'] == null && p['matchesVerifiedPhone'] != true);
         Future<void> connect() async {
           busy.value = true;
           error.value = null;
           try {
-            await linkWhatsApp(ref, token);
+            await linkWhatsApp(ref, token, confirmNumber: mustType ? typed.text.trim() : null);
             connected.value = true;
           } catch (e) {
-            error.value = failureCode(e) == 'NOT_AVAILABLE' ? tr.whatsAppLinkExpired : failureText(e);
+            final code = failureCode(e);
+            if (code == 'NUMBER_MISMATCH') spent.value = true;
+            error.value = code == 'NOT_AVAILABLE' ? tr.whatsAppLinkExpired : failureText(e);
           } finally {
             if (context.mounted) busy.value = false;
           }
@@ -194,14 +203,40 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
           ),
           const SizedBox(height: 16),
           Text(tr.whatsAppConnectExplain, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
-          if (p['matchesVerifiedPhone'] == false) ...[
-            const SizedBox(height: 8),
-            Text(tr.connectWhatsappThisNumberDiffersFromYour, style: TextStyle(color: theme.colorScheme.error)),
+          if (mustType) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('whatsapp-other-number-warning'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: theme.colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.warning_amber_rounded, size: 20, color: theme.colorScheme.onErrorContainer),
+                const SizedBox(width: 8),
+                Expanded(child: Text(tr.whatsAppOtherNumberWarning, style: TextStyle(color: theme.colorScheme.onErrorContainer, height: 1.4))),
+              ]),
+            ),
+            if (!spent.value) ...[
+              const SizedBox(height: 16),
+              TextField(
+                key: const ValueKey('whatsapp-confirm-number'),
+                controller: typed,
+                enabled: !busy.value,
+                keyboardType: TextInputType.phone,
+                autofillHints: const <String>[],
+                decoration: InputDecoration(labelText: tr.whatsAppTypeNumberLabel, hintText: tr.whatsAppTypeNumberHint),
+              ),
+            ],
           ],
           if (error.value != null) ...[
             const SizedBox(height: 16),
             Text(error.value!, style: TextStyle(color: theme.colorScheme.error)),
           ],
+          if (spent.value) ...[
+            const SizedBox(height: 16),
+            Text(tr.whatsAppLinkSpent, key: const ValueKey('whatsapp-link-spent'), style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 24),
+            OutlinedButton(onPressed: () => HomeRoute().go(context), child: Text(tr.done)),
+          ] else ...[
           const SizedBox(height: 24),
           FilledButton(
             key: const ValueKey('whatsapp-connect'),
@@ -209,7 +244,7 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
               backgroundColor: PP.greenDark, foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
-            onPressed: busy.value ? null : connect,
+            onPressed: busy.value || (mustType && typed.text.trim().length < 8) ? null : connect,
             child: busy.value
                 ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2))
                 : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -225,6 +260,7 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
             onPressed: busy.value ? null : () => ProfileRoute().go(context),
             child: Text(tr.whatsAppNotMe),
           ),
+          ],
         ]);
       },
     );
