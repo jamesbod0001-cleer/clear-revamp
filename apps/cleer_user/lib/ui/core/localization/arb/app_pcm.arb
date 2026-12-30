@@ -1399,5 +1399,15 @@
   "bankIdCheckTitle": "Confirm say na you",
   "bankIdCheckBody": "We no recognise dis phone, so before your payout bank change, put di NIN or BVN wey dem take verify dis account, come snap selfie.",
   "bankIdCheckSubmit": "Check am come continue",
-  "ws7xTakeoverLapse": "Ava go collect dis chat back 2 hours after your last message. Send message make e still dey your hand."
+  "ws7xTakeoverLapse": "Ava go collect dis chat back 2 hours after your last message. Send message make e still dey your hand.",
+  "dealAcceptedTitle": "Person don already accept dis deal",
+  "dealAcceptedBody": "Na only the people wey dey dis deal fit see am.",
+  "dealAcceptedSignIn": "If na your deal, sign in make you see am.",
+  "dealSignIn": "Sign in",
+  "dealNotForYouTitle": "Dis deal no be for you",
+  "dealNotForYouBody": "E dey pay enter {account}. If na your account, add am as payout bank for your own name, then open the link again.",
+  "dealNotForYouBodyUnknown": "E dey pay enter bank account wey you never save as your own for Cleer. If na your account, add am as payout bank for your own name, then open the link again.",
+  "dealAddPayoutBank": "Add payout bank",
+  "dealSignInToCheckTitle": "Person wan pay you through Cleer",
+  "dealSignInToCheckBody": "Sign in make you see whether dis deal na for you."
 }

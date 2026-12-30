@@ -18024,5 +18024,22 @@
   "itemIdAnsweredMismatch": "You said the number doesn't match.",
   "itemIdBuyerSaidMatches": "The buyer checked it: it matches.",
   "itemIdBuyerSaidMismatch": "The buyer checked it: it doesn't match.",
-  "disputeReasonIdentityMismatch": "Not the phone/car the seller listed (IMEI/VIN doesn't match)"
+  "disputeReasonIdentityMismatch": "Not the phone/car the seller listed (IMEI/VIN doesn't match)",
+  "dealAcceptedTitle": "This deal has already been accepted",
+  "dealAcceptedBody": "Only the people on this deal can see it.",
+  "dealAcceptedSignIn": "If this is your deal, sign in to see it.",
+  "dealSignIn": "Sign in",
+  "dealNotForYouTitle": "This deal isn’t for you",
+  "dealNotForYouBody": "It pays into {account}. If that’s your account, add it as a payout bank in your own name, then open the link again.",
+  "@dealNotForYouBody": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "dealNotForYouBodyUnknown": "It pays into a bank account that isn’t saved as yours on Cleer. If it’s your account, add it as a payout bank in your own name, then open the link again.",
+  "dealAddPayoutBank": "Add payout bank",
+  "dealSignInToCheckTitle": "Someone wants to pay you through Cleer",
+  "dealSignInToCheckBody": "Sign in to see if this deal is for you."
 }

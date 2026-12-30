@@ -6189,5 +6189,15 @@
   "bankIdCheckTitle": "Jẹ́rìí pé ìwọ ni",
   "bankIdCheckBody": "A kò dá fóònù yìí mọ̀, nítorí náà kí báǹkì ìgbowó rẹ tó yí padà, tẹ NIN tàbí BVN tí wọ́n fi jẹ́rìí àkáǹtì yìí, kí o sì ya fọ́tò ara ẹni.",
   "bankIdCheckSubmit": "Ṣàyẹ̀wò kí o sì tẹ̀síwájú",
-  "ws7xTakeoverLapse": "Ava takes this chat back 2 hours after your last message. Send a message to keep it."
+  "ws7xTakeoverLapse": "Ava takes this chat back 2 hours after your last message. Send a message to keep it.",
+  "dealAcceptedTitle": "This deal has already been accepted",
+  "dealAcceptedBody": "Only the people on this deal can see it.",
+  "dealAcceptedSignIn": "If this is your deal, sign in to see it.",
+  "dealSignIn": "Sign in",
+  "dealNotForYouTitle": "This deal isn’t for you",
+  "dealNotForYouBody": "It pays into {account}. If that’s your account, add it as a payout bank in your own name, then open the link again.",
+  "dealNotForYouBodyUnknown": "It pays into a bank account that isn’t saved as yours on Cleer. If it’s your account, add it as a payout bank in your own name, then open the link again.",
+  "dealAddPayoutBank": "Add payout bank",
+  "dealSignInToCheckTitle": "Someone wants to pay you through Cleer",
+  "dealSignInToCheckBody": "Sign in to see if this deal is for you."
 }
