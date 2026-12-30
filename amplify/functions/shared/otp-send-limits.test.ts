@@ -65,3 +65,27 @@ test('reset codes still stop at a daily cap per number, so a flood costs little'
   assert.equal(sent, 12);
   await requireOtpAllowance(phone, {}, c.allow, 'CustomSMSSender_Authentication');
 });
+
+test('every refused reset request is logged as PASSWORD_RESET_REFUSED, which backend.ts alarms on when they spike', async () => {
+  const { Logger } = await import('@aws-lambda-powertools/logger');
+  const warned: { message: string; extra: any }[] = [];
+  const original = (Logger.prototype as any).warn;
+  (Logger.prototype as any).warn = function (message: string, ...extra: any[]) { warned.push({ message, extra: extra[0] }); };
+  try {
+    const c = clockedCounter(), phone = '+2348030000005', reset = 'CustomSMSSender_ForgotPassword';
+    for (let i = 0; i < 5; i++) await requireOtpAllowance(phone, {}, c.allow, reset).catch(() => undefined);
+    const refused = warned.filter(w => w.message === 'PASSWORD_RESET_REFUSED');
+    assert.equal(refused.length, 2, 'the three that were sent are not logged as refused');
+    assert.deepEqual(refused[0].extra, { bucket: 'otpResetQuarter', number: '•••0005', abroad: false });
+    assert.ok(!JSON.stringify(refused).includes('8030000005'), 'never the whole number');
+    // Codes other than resets that are refused are not counted as resets.
+    for (let i = 0; i < 7; i++) await requireOtpAllowance('+2348030000006', {}, c.allow, 'CustomSMSSender_Authentication').catch(() => undefined);
+    assert.equal(warned.filter(w => w.message === 'PASSWORD_RESET_REFUSED').length, 2);
+  } finally {
+    (Logger.prototype as any).warn = original;
+  }
+
+  const { readFileSync } = await import('node:fs');
+  const backend = readFileSync(new URL('../../backend.ts', import.meta.url), 'utf8');
+  assert.match(backend, /'PASSWORD_RESET_REFUSED'/);
+});

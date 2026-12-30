@@ -757,6 +757,21 @@ for (const [message, fn] of [
   }).addAlarmAction(new SnsAction(alertsTopic));
 }
 
+// Password reset requests need no sign-in, and there is no CAPTCHA. Each number gets 3 reset codes per 15 minutes and 12
+// a day (shared/otp-send-limits.ts); every request past that is logged as PASSWORD_RESET_REFUSED. A customer who
+// can't get a code retries a handful of times at most, so more than 50 refusals in 15 minutes across all numbers is
+// someone scripting resets against one victim (about one request every 18 seconds, sustained) or many numbers, or the
+// daily ceiling on all codes having been reached. The refusals themselves send nothing and cost nothing.
+const resetRefused = new MetricFilter(stack, 'PasswordResetRefusedFilter', {
+  logGroup: otpSender.logGroup, metricNamespace: 'Cleer/Security', metricName: 'PASSWORD_RESET_REFUSED',
+  filterPattern: FilterPattern.stringValue('$.message', '=', 'PASSWORD_RESET_REFUSED'), metricValue: '1',
+});
+new Alarm(stack, 'PasswordResetRefusedSpikeAlarm', {
+  alarmDescription: 'More than 50 password reset requests refused by the per-number limits in 15 minutes: a reset flood.',
+  metric: resetRefused.metric({ statistic: 'Sum', period: Duration.minutes(15) }), threshold: 50, evaluationPeriods: 1,
+  comparisonOperator: ComparisonOperator.GREATER_THAN_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
+}).addAlarmAction(new SnsAction(alertsTopic));
+
 // --- Recovery and evidence ---
 for (const table of Object.values(cfnResources.amplifyDynamoDbTables)) table.pointInTimeRecoveryEnabled = true;
 backend.storage.resources.cfnResources.cfnBucket.versioningConfiguration = { status: 'Enabled' }; // a re-upload can't erase evidence
