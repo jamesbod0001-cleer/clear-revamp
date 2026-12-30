@@ -53,4 +53,8 @@ test('the preview goes into the app’s own page; the old tags go, everything el
   assert.match(out, /Content-Security-Policy/);
   // The fallback page starts the app too.
   assert.match(withPreview(FALLBACK_PAGE, GENERAL_PREVIEW), /og:title" content="Cleer · held safely until delivery"[\s\S]*flutter_bootstrap\.js/);
+  // ...under the same Content-Security-Policy tag as index.html (written by scripts/web-csp.mjs --write).
+  const tag = (html: string) => html.match(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/g);
+  assert.deepEqual(tag(FALLBACK_PAGE), tag(page));
+  assert.match(tag(FALLBACK_PAGE)![0], /script-src 'self'[^;]*;[\s\S]*object-src 'none'/);
 });

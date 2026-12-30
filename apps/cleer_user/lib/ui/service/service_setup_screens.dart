@@ -14,6 +14,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/service/service_booking_screens.dart';
 import 'package:cleer/ui/service/service_common.dart';
+import 'package:cleer/ui/statements/pdf_print.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -25,7 +26,6 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -336,7 +336,7 @@ class SvcPosterScreen extends HookConsumerWidget {
       ));
       try {
         final bytes = await doc.save();
-        await Printing.layoutPdf(name: 'cleer_poster.pdf', onLayout: (_) async => bytes);
+        await printPdf(bytes, name: 'cleer_poster.pdf');
       } catch (_) {
         if (context.mounted) svcSnack(context, tr.tryAgain);
       }

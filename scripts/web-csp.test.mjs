@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BASELINE, check, ENFORCE, POLICY, headerBlock, metaTag, parse, render, weaknesses } from './web-csp.mjs';
+import { BASELINE, check, ENFORCE, FILES, POLICY, headerBlock, metaTag, parse, render, weaknesses } from './web-csp.mjs';
 
 test('the header, both index.html tags and the served pages match scripts/web-csp.mjs', () => {
   assert.deepEqual(check(), []);
@@ -57,4 +57,16 @@ test('report-only mode keeps the previous policy enforced and reports the new on
   assert.equal(metaTag(false), `<meta http-equiv="Content-Security-Policy" content="${BASELINE}">`);
   // The baseline itself still limits scripts.
   assert.deepEqual(weaknesses(BASELINE, { header: false }).filter((w) => w.startsWith('script-src')), []);
+});
+
+test('the shared-link fallback page carries the same tag, and the check catches it going missing or stale', () => {
+  // link-preview serves /a/<code> from this page when it can't fetch index.html; it sends no policy header itself.
+  const fallback = 'amplify/functions/shared/link-preview.ts';
+  assert.ok(FILES.pages.includes(fallback));
+  const yml = `customHttp:\n${headerBlock()}\n`;
+  const page = `<head>${metaTag()}</head><body><script src="flutter_bootstrap.js" async></script></body>`;
+  const files = (over = {}) => (f) => over[f] ?? (f.endsWith('.yml') ? yml : page);
+  assert.deepEqual(check(files()), []);
+  assert.match(check(files({ [fallback]: 'export const FALLBACK_PAGE = `<head></head>`;' })).join(), /link-preview.ts: expected one Content-Security-Policy tag, found 0/);
+  assert.match(check(files({ [fallback]: page.replace("object-src 'none'", 'object-src *') })).join(), /link-preview.ts: the policy differs/);
 });

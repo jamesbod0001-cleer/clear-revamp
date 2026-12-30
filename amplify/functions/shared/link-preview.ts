@@ -58,12 +58,16 @@ export function withPreview(html: string, p: { title: string; description: strin
   return /<head[^>]*>/i.test(stripped) ? stripped.replace(/<head[^>]*>/i, m => `${m}\n  ${tags}`) : stripped;
 }
 
-/** The app's page when it can't be fetched: the same start-up the built index.html has. */
+/**
+ * The app's page when it can't be fetched: the same start-up and Content-Security-Policy tag the built index.html
+ * has. The tag is written by `node scripts/web-csp.mjs --write`, which also checks it matches.
+ */
 export const FALLBACK_PAGE = `<!DOCTYPE html>
 <html>
 <head>
   <base href="/">
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://browser.sentry-cdn.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' data: blob:; connect-src 'self' blob: data: https://cognito-idp.eu-west-1.amazonaws.com https://cognito-identity.eu-west-1.amazonaws.com https://*.appsync-api.eu-west-1.amazonaws.com wss://*.appsync-realtime-api.eu-west-1.amazonaws.com https://*.s3.eu-west-1.amazonaws.com https://www.gstatic.com https://fonts.gstatic.com https://tiles.stadiamaps.com https://one.one.one.one https://ajax.googleapis.com wss://*.services.ai.azure.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Cleer</title>
   <link rel="icon" type="image/png" href="/favicon.png"/>
   <link rel="manifest" href="/manifest.json">

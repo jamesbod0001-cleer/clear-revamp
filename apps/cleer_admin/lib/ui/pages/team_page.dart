@@ -87,12 +87,15 @@ class TeamPage extends HookConsumerWidget {
     final picked = useState<String?>(null);
     final s = ref.watch(sessionProvider).value;
     // Number waiting, shown on the Approvals tab. Reads the same data the People and Approvals tabs load.
-    final waiting = ref.watch(viewProvider(vk('team'))).maybeWhen(data: (d) => (d['approvals'] as List?)?.length ?? 0, orElse: () => 0);
+    final teamView = ref.watch(viewProvider(vk('team')));
+    final waiting = teamView.maybeWhen(data: (d) => (d['approvals'] as List?)?.length ?? 0, orElse: () => 0);
+    // The roles this person may invite someone as, from the server (the same rules it checks on the invite).
+    final inviteRoles = teamView.maybeWhen(data: (d) => roleChoices(_roles, [for (final r in d['inviteRoles'] as List? ?? const []) '$r']), orElse: () => const <String>[]);
     return PageScaffold(
       title: tr.team,
       subtitle: 'Who works here and what each person may do, changes waiting for a second admin, and a record of what staff did.',
       actions: [
-        if (s?.can('team.manage') == true) FilledButton.icon(onPressed: () => _invite(context, ref), icon: const Icon(Icons.person_add_alt, size: 18), label: Text(tr.inviteSomeone)),
+        if (s?.can('team.manage') == true && inviteRoles.isNotEmpty) FilledButton.icon(key: const Key('inviteSomeone'), onPressed: () => _invite(context, ref, inviteRoles), icon: const Icon(Icons.person_add_alt, size: 18), label: Text(tr.inviteSomeone)),
         KitSwitch<int>(options: const {0: 'People', 1: 'Approvals', 2: 'Roles & permissions', 3: 'Activity log', 4: 'Unusual activity'}, counts: {1: waiting}, value: tab.value, onChanged: (v) => tab.value = v),
       ],
       child: switch (tab.value) {
@@ -183,6 +186,9 @@ class _StaffCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final self = p['id'] == me.id;
+    // Only what the server says this person may do to them: roles, permissions, and suspending or changing them.
+    final grants = StaffGrants.of(p['grants']);
+    final manage = grants.manage && !self;
     final skills = Set<String>.from(p['skills'] ?? []);
     final zone = _zones[p['timeZone']] ?? 'Lagos (WAT)';
     Future<void> act(String a, Map<String, dynamic> payload, {bool sensitive = true, String? confirm}) async { if (await runAdminAction(context, ref, a, {'staffId': p['id'], ...payload}, sensitive: sensitive, confirmText: confirm)) refresh(); }
@@ -214,35 +220,35 @@ class _StaffCard extends ConsumerWidget {
         if (narrow) Padding(padding: const EdgeInsets.only(bottom: 10), child: Wrap(spacing: 6, runSpacing: 4, children: [Pill(_presence(p['presence'])), Pill(_staffStatus(p['status']), tone: toneFor(p['status']))])),
         if (self) const Padding(padding: EdgeInsets.only(bottom: 10), child: KitBanner('This is your own login. Another admin has to change your role, hours or refund limit.')),
         KitFacts(labelWidth: narrow ? 104 : 160, [
-          ('Role', pick<String>(value: p['role'] as String, items: {for (final r in _roles) r: roleName(r)},
-              onChanged: self || !me.can('role.change') ? null : (v) => act('staff.role.change', {'role': v}, confirm: 'Change ${p['name']}’s role to ${roleName(v)}? A second admin must approve.'))),
+          ('Role', pick<String>(value: p['role'] as String, items: {for (final r in roleChoices(_roles, grants.roles, current: p['role'] as String)) r: roleName(r)},
+              onChanged: self || grants.roles.isEmpty ? null : (v) => act('staff.role.change', {'role': v}, confirm: 'Change ${p['name']}’s role to ${roleName(v)}? A second admin must approve.'))),
           ('Time zone', pick<String>(value: _zones.containsKey(p['timeZone']) ? p['timeZone'] as String : 'Africa/Lagos', items: _zones,
-              onChanged: self || !me.can('team.manage') ? null : (v) => act('staff.update', {'timeZone': v}, sensitive: false))),
+              onChanged: !manage ? null : (v) => act('staff.update', {'timeZone': v}, sensitive: false))),
           ('Shift hours', Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
             KitFacts.text('${p['shift'] ?? '09:00–17:00'}'),
-            if (!self && me.can('team.manage')) TextButton(style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)), onPressed: changeShift, child: Text(tr.change)),
+            if (manage) TextButton(style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)), onPressed: changeShift, child: Text(tr.change)),
           ])),
           ('Refund limit', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final l in _limits) ChoiceChip(label: Text(l == 0 ? 'No refunds' : naira(l)), selected: (p['refundLimit'] ?? 0) == l, onSelected: self ? null : (_) => act('staff.update', {'refundLimit': l}, sensitive: false))]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final l in _limits) ChoiceChip(label: Text(l == 0 ? 'No refunds' : naira(l)), selected: (p['refundLimit'] ?? 0) == l, onSelected: !manage ? null : (_) => act('staff.update', {'refundLimit': l}, sensitive: false))]),
             Padding(padding: EdgeInsets.only(top: 4), child: Text(tr.theLargestSingleRefundThisPerson, style: TextStyle(fontSize: 12.5, color: kitMuted))),
           ])),
           ('Handles', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final k in _skills) FilterChip(label: Text(k == tr.kycCac ? 'ID and business checks' : k), selected: skills.contains(k), onSelected: (v) => act('staff.update', {'skills': v ? [...skills, k] : skills.where((x) => x != k).toList()}, sensitive: false))]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final k in _skills) FilterChip(label: Text(k == tr.kycCac ? 'ID and business checks' : k), selected: skills.contains(k), onSelected: !manage ? null : (v) => act('staff.update', {'skills': v ? [...skills, k] : skills.where((x) => x != k).toList()}, sensitive: false))]),
             Padding(padding: EdgeInsets.only(top: 4), child: Text(tr.theKindsOfWorkThisPerson, style: TextStyle(fontSize: 12.5, color: kitMuted))),
           ])),
         ]),
-        if (me.can('role.change') && !self) ...[
+        if (grants.permissions && !self) ...[
           const KitSub('Extra permissions'),
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
               tr.extraPermissionsExplained,
               style: const TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35))),
           Wrap(spacing: 6, runSpacing: 6, children: [for (final perm in _perms) Builder(builder: (_) {
-            final o = overrides[perm], next = nextPermissionOverride(o);
+            final o = overrides[perm], next = nextPermissionOverride(o, canGive: grants.give.contains(perm));
             return Tooltip(message: permissionHelp(perm), child: InputChip(label: Text(permissionName(perm)), selected: o == true, avatar: o == false ? const Icon(Icons.block, size: 16) : null,
                 onPressed: () => act('staff.permission.override', {'permission': perm, 'value': next}, confirm: '${permissionOverrideAsk(next, permissionName(perm), '${p['name']}')} A second admin must approve.')));
           })]),
         ],
-        if (!self) ...[
+        if (manage) ...[
           const KitSub('Stop or restore access'),
           if (p['status'] == 'ACTIVE') KitAction(title: 'Suspend', text: 'Signs them out straight away and blocks sign-in until you reinstate them.', button: tr.suspend, danger: true,
               onPressed: () => act('staff.suspend', {'suspend': true}, confirm: tr.suspendTheyAreSignedOutImmediately('${p['name']}'))),
@@ -407,9 +413,10 @@ class _UnusualActivity extends StatelessWidget {
   }
 }
 
-Future<void> _invite(BuildContext context, WidgetRef ref) async {
+/// [roles]: the roles this person may invite someone as (the team view's inviteRoles).
+Future<void> _invite(BuildContext context, WidgetRef ref, List<String> roles) async {
   final name = TextEditingController(), email = TextEditingController(), phone = TextEditingController();
-  String role = 'SUPPORT_AGENT', zone = 'Africa/Lagos';
+  String role = roles.contains('SUPPORT_AGENT') ? 'SUPPORT_AGENT' : roles.first, zone = 'Africa/Lagos';
   final ok = await showDialog<bool>(context: context, builder: (d) => StatefulBuilder(builder: (d, set) => AlertDialog(
         title: Text(tr.inviteATeamMember),
         content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -419,7 +426,7 @@ Future<void> _invite(BuildContext context, WidgetRef ref) async {
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(initialValue: zone, items: [for (final z in _zones.entries) DropdownMenuItem(value: z.key, child: Text(z.value))], onChanged: (v) => set(() => zone = v!), decoration: const InputDecoration(labelText: 'Works in time zone')),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String>(initialValue: role, items: [for (final r in _roles) DropdownMenuItem(value: r, child: Text(roleName(r)))], onChanged: (v) => set(() => role = v!), decoration: InputDecoration(labelText: tr.role)),
+          DropdownButtonFormField<String>(key: const Key('inviteRole'), initialValue: role, items: [for (final r in roles) DropdownMenuItem(value: r, child: Text(roleName(r)))], onChanged: (v) => set(() => role = v!), decoration: InputDecoration(labelText: tr.role)),
           const SizedBox(height: 8),
           Text(tr.theyGetAnEmailWithA),
         ]))),
