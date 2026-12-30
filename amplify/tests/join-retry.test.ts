@@ -5,6 +5,7 @@ import { FakeDb } from '../test-support/fake-backend';
 // Joining a deal by its link (join-agreement) does several things after the deal is claimed: the part over the
 // seller's limit is recorded, courier details are settled (and the buyer told), the payout account is linked and the
 // acceptance is logged. A join that stops part-way is finished by the next try, and nobody is told anything twice.
+// Joining as the seller names who is paid, so a locked account can't, as with acceptBuyerInvitation.
 const db = new FakeDb();
 const base: any = db.client();
 /** The next N calls of model.method fail: 'errors' answers with an error, 'throw' throws. */
@@ -92,9 +93,45 @@ test('a join that failed after the seller offered courier finishes on the next t
   assert.equal(accepted().length, 1);
 });
 
+test('a locked account cannot join a buyer’s deal as the seller, nor finish a join it started', async () => {
+  buyerDeal({ amount: 10000 });
+  locked = ['seller'];
+  const before = structuredClone(db.table('Agreement').get('a'));
+  await assert.rejects(call('seller'), /ACCOUNT_LOCKED/);
+  assert.deepEqual(db.table('Agreement').get('a'), before);
+  db.seed('Agreement', { ...before, participants: ['buyer', 'seller'], recipientId: 'seller' });
+  await assert.rejects(call('seller'), /ACCOUNT_LOCKED/);
+  locked = [];
+  assert.equal(await call('seller'), 'a');
+});
+
+test('where the lock is switched off, a stored lock does not stop the join', async () => {
+  process.env.TAKEOVER_LOCK_ENABLED = 'false';
+  buyerDeal({ amount: 10000 });
+  locked = ['seller'];
+  assert.equal(await call('seller'), 'a');
+});
+
+test('a buyer joining a seller’s request to pay it is not stopped by a lock (nothing is paid out to them)', async () => {
+  db.seed('Agreement', { id: 'a', shortCode: code, initiatorId: 'seller', recipientId: 'seller', initiatorRole: 'RECIPIENT', status: 'AWAITING_FUNDING', amount: 10000,
+    currency: 'NGN', category: 'physical_goods', description: 'Phone', disbursementType: 'ONE_TIME', participants: ['seller'], recipientAccountNumber: '0123456789', recipientBankCode: '058' });
+  locked = ['buyer'];
+  assert.equal(await call('buyer'), 'a');
+  assert.deepEqual(db.table('Agreement').get('a')!.participants, ['seller', 'buyer']);
+});
+
 test('someone either side has blocked cannot join', async () => {
   buyerDeal({ amount: 10000 });
   db.seed('UserBlock', { id: 'buyer_seller', blockerId: 'buyer', blockedId: 'seller' });
   await assert.rejects(call('seller'), /BLOCKED/);
   assert.deepEqual(db.table('Agreement').get('a')!.participants, ['buyer']);
+});
+
+test('the join function is given the lock switch and may read the lock', async () => {
+  const { readFileSync } = await import('node:fs');
+  const backend = readFileSync(new URL('../backend.ts', import.meta.url), 'utf8');
+  const resource = readFileSync(new URL('../functions/join-agreement/resource.ts', import.meta.url), 'utf8');
+  assert.ok(backend.includes('otpLimits.grantReadData(backend.joinAgreement.resources.lambda);'));
+  assert.ok(backend.includes("(backend.joinAgreement.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);"));
+  assert.match(resource, /TAKEOVER_LOCK_ENABLED: process\.env\.TAKEOVER_LOCK_ENABLED \?\? 'false'/);
 });

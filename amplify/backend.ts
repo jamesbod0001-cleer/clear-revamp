@@ -199,6 +199,9 @@ otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
 // Referral reward withdrawals apply the same new-bank wait, so they read the same records.
 otpLimits.grantReadWriteData(backend.growthAction.resources.lambda);
 (backend.growthAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Joining a buyer's deal as the seller is refused while the account is locked (join-agreement, takeover-lock.ts).
+otpLimits.grantReadData(backend.joinAgreement.resources.lambda);
+(backend.joinAgreement.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
 otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);
 (backend.adminAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);

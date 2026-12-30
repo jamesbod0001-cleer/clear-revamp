@@ -3,6 +3,7 @@ import { cleanPickup, cleanParcel } from '../shared/courier-quote';
 import { storedPlace } from '../shared/delivery-commit';
 import { createActivityRecord } from '../shared/activity.utils';
 import { claimInvitation, counterpartyField, invitationAssignmentError } from '../shared/invitation-claim';
+import { refuseWhileLocked } from '../shared/takeover-lock';
 import { callerContact } from '../shared/caller-contact';
 import { verifiedPhone } from '../shared/contact-verification';
 import { Amplify } from 'aws-amplify';
@@ -110,6 +111,10 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
       participants: participants.filter(p => p !== callerId), createdAt: new Date().toISOString() });
     if (r.errors?.length && !(await client.models.LinkEvent.get({ id: acceptedId })).data) err('JOIN_RETRY_REQUIRED', 'You have joined, but the deal is not set up yet. Try again to finish.');
   };
+
+  // Joining a buyer's deal names who is paid (a placeholder payout account moves to the seller), so a locked account
+  // can't, as with acceptBuyerInvitation; nor can it finish such a join. A buyer joining to pay in is not stopped.
+  if (isCallerRecipient && item!.initiatorId !== callerId) await refuseWhileLocked(callerId!);
 
   if (participants.includes(callerId!)) { // idempotent: a retry finishes a join that stopped part-way
     await syncStages(participants);
