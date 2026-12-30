@@ -130,9 +130,10 @@ test('no deal has no identity: nothing is shown and nothing can be answered', as
   assert.equal(v.canAnswer, false);
 });
 
-test('the model is staff-read only: clients reach it only through the checked gateway', () => {
+test('the model is server-only: staff reach it only through the checked gateway, customers not at all', () => {
   const src = readFileSync(new URL('../../data/models/item-identity.ts', import.meta.url), 'utf8');
-  assert.match(src, /allow\.groups\(\['ADMIN'\]\)\.to\(\['read'\]\)/);
+  assert.match(src, /\.authorization\(serverOnly\)/);
+  assert.doesNotMatch(src, /allow\.groups?\(/);
   assert.doesNotMatch(src, /allow\.(authenticated|guest|publicApiKey|owner|ownerDefinedIn|ownersDefinedIn)\(/);
 });
 
