@@ -4,10 +4,12 @@
 // customHttp.yml (the response header on every file the host serves, for the customer and staff sites) and the
 // <meta> tag in each app's web/index.html are written from POLICY below. The tag is a second copy for pages that
 // reach the browser without the host's headers: shared deal links (/a/<code>) are drawn by the link-preview
-// function from index.html, and `flutter run -d chrome` serves no headers at all.
+// function from index.html (or, when it can't fetch that, from its FALLBACK_PAGE in
+// amplify/functions/shared/link-preview.ts, which carries the same tag), and `flutter run -d chrome` serves no
+// headers at all.
 //
 //   node scripts/web-csp.mjs           check the files match POLICY and POLICY keeps its limits (CI runs this)
-//   node scripts/web-csp.mjs --write   write POLICY into customHttp.yml and both index.html files
+//   node scripts/web-csp.mjs --write   write POLICY into customHttp.yml, both index.html files and the fallback page
 //
 // To add a site the app talks to: add it to POLICY, run --write, then deploy the web app and the hosting headers
 // (scripts/deploy-testing.sh web, then hosting).
@@ -129,7 +131,8 @@ export function weaknesses(text, { header = true } = {}) {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const FILES = {
   customHttp: 'customHttp.yml',
-  pages: ['apps/cleer_user/web/index.html', 'apps/cleer_admin/web/index.html'],
+  // Files that carry the <meta> tag. The last is link-preview's fallback for shared deal links.
+  pages: ['apps/cleer_user/web/index.html', 'apps/cleer_admin/web/index.html', 'amplify/functions/shared/link-preview.ts'],
 };
 const BEGIN = '      # BEGIN web-csp: written by scripts/web-csp.mjs --write. Edit the policy there, not here.';
 const END = '      # END web-csp';

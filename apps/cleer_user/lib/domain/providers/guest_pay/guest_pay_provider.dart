@@ -57,6 +57,11 @@ class GuestPayApi {
 
   Future<Map<String, dynamic>> track(String shortCode, String key) async => Map<String, dynamic>.from((await _run('guestTrack', {'shortCode': shortCode, 'key': key})) as Map);
 
+  /// Back from the card page: asks the server to check the payment with Flutterwave in case its webhook was lost
+  /// (shared/guest-payment-check.ts), then answers as [track] does. Only Flutterwave's answer marks it paid.
+  Future<Map<String, dynamic>> checkPayment(String shortCode, String key) async =>
+      Map<String, dynamic>.from((await _run('guestCheckPayment', {'shortCode': shortCode, 'key': key})) as Map);
+
   Future<void> notMe(String shortCode, String key) => _run('guestNotMe', {'shortCode': shortCode, 'key': key});
 }
 

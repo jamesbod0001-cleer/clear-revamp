@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:uuid/uuid.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest_pay/guest_pay_provider.dart';
@@ -282,6 +284,9 @@ class GuestPaidScreen extends StatelessWidget {
   }
 }
 
+/// How many times the order page asks for a waiting payment to be checked: every 15 seconds for five minutes.
+const _guestPaymentChecks = 20;
+
 /// The guest's own order page (/o/<code>?k=<key>, the link in their texts): where it is, and "This wasn't me".
 class GuestOrderScreen extends HookConsumerWidget {
   const GuestOrderScreen({super.key, required this.shortCode, required this.trackKey});
@@ -303,6 +308,34 @@ class GuestOrderScreen extends HookConsumerWidget {
     final reload = useState(0);
     final order = useFuture(useMemoized(() => api.track(shortCode, trackKey), [reload.value]));
     final stopped = useState(false);
+    // The latest answer from asking the server to check the payment, newer than [order] while it waits.
+    final checked = useState<Map<String, dynamic>?>(null);
+    final waiting = !stopped.value && (checked.value ?? order.data)?['step'] == 'WAITING_PAYMENT';
+    // Back from the card page with the payment not marked yet: Flutterwave's webhook marks it, and if it is lost the
+    // server checks with Flutterwave when asked, so ask now and every 15 seconds for five minutes (as the app does for
+    // a signed-in buyer). After that the server's regular checks still settle it.
+    useEffect(() {
+      if (!waiting) return null;
+      var done = false, asks = 0;
+      Timer? next;
+      Future<void> ask() async {
+        if (done) return;
+        asks++;
+        try {
+          final r = await api.checkPayment(shortCode, trackKey);
+          if (!done && context.mounted) checked.value = r;
+        } catch (_) {
+          // A check that fails is asked again; the webhook or the regular check still settles it.
+        }
+        if (!done && asks < _guestPaymentChecks) next = Timer(const Duration(seconds: 15), ask);
+      }
+
+      ask();
+      return () {
+        done = true;
+        next?.cancel();
+      };
+    }, [waiting]);
     Future<void> notMe() async {
       final yes = await showDialog<bool>(
         context: context,
@@ -318,13 +351,14 @@ class GuestOrderScreen extends HookConsumerWidget {
       try {
         await api.notMe(shortCode, trackKey);
         stopped.value = true;
+        checked.value = null;
         reload.value++;
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
       }
     }
 
-    final o = order.data;
+    final o = checked.value ?? order.data;
     return FlowPage(
       title: tr.guestOrderTitle,
       children: [

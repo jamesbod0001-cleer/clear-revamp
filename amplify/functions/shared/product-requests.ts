@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { fail } from './auth.utils';
 import { listAll } from './list-all';
+import { assertNotBlocked } from './blocks';
 import { createActivityRecord } from './activity.utils';
 import { cityVariants, clean as cleanPlace, distanceKm } from './nearby-storefronts';
 import { publicSeller, sellerMayAcceptOrders } from './public-seller';
@@ -513,6 +514,8 @@ export async function acceptOffer(client: any, sub: string, p: any, now = new Da
   item = row.item;
   const { data: seller } = await client.models.User.get({ id: picked.sellerId });
   if (!sellerMayAcceptOrders(seller) || !publicSeller(seller)?.verified) fail('SELLER_UNAVAILABLE', 'This shop can’t take orders right now.');
+  // Report and block: no new deal between two people when either has blocked the other.
+  await assertNotBlocked(client, sub, picked.sellerId);
   const dest = await sellerPayoutDestination(client, picked.sellerId);
   if (!dest) fail('SELLER_NO_PAYOUT', 'This shop can’t take payments right now.');
   const code = randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();

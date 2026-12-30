@@ -3,6 +3,7 @@ import { itemAmountOf } from './rules';
 import { dynamoVolumeStore, type VolumeStore } from './volume-reservations';
 import { updateAgreementIf } from './conditional-update';
 import { createActivityRecord } from './activity.utils';
+import { writeAudit } from './admin-audit';
 
 /**
  * Edge-Limit-Mid "accept anyway". A deal would take the seller over their daily limit (limits.ts). They may still
@@ -74,9 +75,9 @@ export async function recordOverLimitAcceptance(client: any, sellerId: string, d
   return true;
 }
 
+/** Written after each step: a failed write raises the AUDIT_WRITE_FAILED alarm and never undoes the step (admin-audit.ts). */
 async function audit(client: any, actorId: string, action: string, agreementId: string, after: Record<string, unknown>) {
-  try { await client.models.AdminAuditLog.create({ actorId, action, targetType: 'Agreement', targetId: agreementId, after: JSON.stringify(after), createdAt: iso() }); }
-  catch (error) { console.error('OVER_LIMIT_AUDIT_FAILED', { action, agreementId, error }); }
+  await writeAudit(client, { actorId, action, targetType: 'Agreement', targetId: agreementId, after: JSON.stringify(after), createdAt: iso() });
 }
 
 /**

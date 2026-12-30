@@ -18,8 +18,39 @@ Map<String, bool> permissionOverridesOf(Object? raw) {
 }
 
 /// What a tap on an extra-permission chip asks for: follows the role, then given, then taken away, then back to
-/// following the role (null removes the override).
-bool? nextPermissionOverride(bool? current) => switch (current) { null => true, true => false, false => null };
+/// following the role (null removes the override). A permission the signed-in person may not give ([canGive] false)
+/// skips "given".
+bool? nextPermissionOverride(bool? current, {bool canGive = true}) => switch (current) { null => canGive ? true : false, true => false, false => null };
+
+/// What the signed-in staff member may do to one person, as the server worked it out (adminQuery team, each staff
+/// row's `grants`, from the same rules admin-action checks). Anything missing counts as not allowed: the console
+/// offers only what the server says, and the server checks every request anyway.
+class StaffGrants {
+  const StaffGrants({this.roles = const [], this.permissions = false, this.give = const {}, this.manage = false});
+  factory StaffGrants.of(Object? raw) {
+    if (raw is! Map) return const StaffGrants();
+    return StaffGrants(
+      roles: [for (final r in raw['roles'] is List ? raw['roles'] as List : const []) '$r'],
+      permissions: raw['permissions'] == true,
+      give: {for (final p in raw['give'] is List ? raw['give'] as List : const []) '$p'},
+      manage: raw['manage'] == true,
+    );
+  }
+
+  /// Roles they may move this person to.
+  final List<String> roles;
+  /// Whether they may change this person's extra permissions at all, and which permissions they may give.
+  final bool permissions;
+  final Set<String> give;
+  /// Whether they may suspend, reinstate, deactivate this person or change their hours and work.
+  final bool manage;
+}
+
+/// The roles to list, in [order]: those [offered], plus [current] so a dropdown can still show the role someone has.
+List<String> roleChoices(List<String> order, Iterable<String> offered, {String? current}) {
+  final keep = {...offered, if (current != null) current};
+  return [for (final r in order) if (keep.contains(r)) r];
+}
 
 /// The words for that change, used in the confirmation.
 String permissionOverrideAsk(bool? next, String permission, String person) => switch (next) {

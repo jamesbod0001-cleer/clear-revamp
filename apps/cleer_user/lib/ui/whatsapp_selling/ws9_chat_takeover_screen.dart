@@ -14,7 +14,8 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// ws9 · One buyer chat. "Take over" makes Ava stop replying in it and lets the seller write from here (sent from Cleer's
-/// WhatsApp, under the shop's name); "Hand back to Ava" lets her answer again.
+/// WhatsApp, under the shop’s name); "Hand back to Ava" lets her answer again, and she takes the chat back by herself 2 hours
+/// after the seller’s last message.
 class WsChatTakeoverScreen extends HookConsumerWidget {
   const WsChatTakeoverScreen({super.key, required this.threadId});
   final String threadId;
@@ -60,6 +61,8 @@ class WsChatTakeoverScreen extends HookConsumerWidget {
               icon: c.mine ? PhosphorIconsFill.user : PhosphorIconsFill.robot,
               text: c.mine ? tr.ws7xYouHandling : tr.ws7xAvaHandling,
             ),
+            // The takeover lapses 2 hours after the seller's last message (shared/wa-bot/shop-desk.ts TAKE_TTL_SEC).
+            if (c.mine) ...[const Gap(8), KitNote(key: const Key('ws9-lapse-note'), text: tr.ws7xTakeoverLapse)],
             const Gap(14),
             for (final l in c.lines) _Bubble(line: l),
             if (c.mine) ...[

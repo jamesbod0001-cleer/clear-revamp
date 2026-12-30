@@ -199,6 +199,9 @@ otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
 // Referral reward withdrawals apply the same new-bank wait, so they read the same records.
 otpLimits.grantReadWriteData(backend.growthAction.resources.lambda);
 (backend.growthAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Joining a buyer's deal as the seller is refused while the account is locked (join-agreement, takeover-lock.ts).
+otpLimits.grantReadData(backend.joinAgreement.resources.lambda);
+(backend.joinAgreement.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
 otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);
 (backend.adminAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
@@ -698,7 +701,9 @@ const ms = backend.monthlyStatements.resources.lambda;
 new Rule(stack, 'MonthlyStatementsSchedule', { schedule: Schedule.expression('cron(0 6 1 * ? *)') })
   .addTarget(new LambdaFunction(ms, { event: RuleTargetInput.fromObject({ mode: 'run' }), retryAttempts: 2 }));
 ms.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: ['*'] }));
-ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:*monthly-statements*`] })); // self-continuation across pages
+// Self-continuation across pages (monthly-statements/handler.ts). Granted on the function's own resource policy, like
+// reconcile-ledger above: the generated name has no "monthly-statements" in it, so a name pattern never matched.
+ms.addPermission('SelfContinue', { principal: ms.role!, action: 'lambda:InvokeFunction' });
 // "Email me this statement" from the app
 (backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
 ms.grantInvoke(backend.growthAction.resources.lambda);
@@ -739,8 +744,13 @@ for (const [message, fn] of [
   ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],
   // A staff action or data reveal whose audit row could not be written (shared/admin-audit.ts): the trail has a gap.
   ['ADMIN_AUDIT_WRITE_FAILED', backend.adminAction], ['ADMIN_AUDIT_WRITE_FAILED_QUERY', backend.adminQuery],
+  // A customer's or the system's audit row that could not be written (shared/admin-audit.ts writeAudit): WhatsApp link and
+  // unlink, service codes, accept anyway over the limit, and over-limit payout holds. One per function that writes them.
+  ['AUDIT_WRITE_FAILED', backend.growthAction], ['AUDIT_WRITE_FAILED_WHATSAPP', backend.whatsappAssistant],
+  ['AUDIT_WRITE_FAILED_JOIN', backend.joinAgreement], ['AUDIT_WRITE_FAILED_PAYOUTS', backend.processPayouts],
 ] as const) {
-  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '').replace(/^ADMIN_AUDIT_WRITE_FAILED_.*/, 'ADMIN_AUDIT_WRITE_FAILED');
+  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '').replace(/^ADMIN_AUDIT_WRITE_FAILED_.*/, 'ADMIN_AUDIT_WRITE_FAILED')
+    .replace(/^AUDIT_WRITE_FAILED_.*/, 'AUDIT_WRITE_FAILED');
   const filter = new MetricFilter(stack, `${message}Filter`, {
     logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
     // These three are written with console.warn as plain text, not through the JSON logger, so match the word itself.
@@ -751,6 +761,21 @@ for (const [message, fn] of [
     comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
   }).addAlarmAction(new SnsAction(alertsTopic));
 }
+
+// Password reset requests need no sign-in, and there is no CAPTCHA. Each number gets 3 reset codes per 15 minutes and 12
+// a day (shared/otp-send-limits.ts); every request past that is logged as PASSWORD_RESET_REFUSED. A customer who
+// can't get a code retries a handful of times at most, so more than 50 refusals in 15 minutes across all numbers is
+// someone scripting resets against one victim (about one request every 18 seconds, sustained) or many numbers, or the
+// daily ceiling on all codes having been reached. The refusals themselves send nothing and cost nothing.
+const resetRefused = new MetricFilter(stack, 'PasswordResetRefusedFilter', {
+  logGroup: otpSender.logGroup, metricNamespace: 'Cleer/Security', metricName: 'PASSWORD_RESET_REFUSED',
+  filterPattern: FilterPattern.stringValue('$.message', '=', 'PASSWORD_RESET_REFUSED'), metricValue: '1',
+});
+new Alarm(stack, 'PasswordResetRefusedSpikeAlarm', {
+  alarmDescription: 'More than 50 password reset requests refused by the per-number limits in 15 minutes: a reset flood.',
+  metric: resetRefused.metric({ statistic: 'Sum', period: Duration.minutes(15) }), threshold: 50, evaluationPeriods: 1,
+  comparisonOperator: ComparisonOperator.GREATER_THAN_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
+}).addAlarmAction(new SnsAction(alertsTopic));
 
 // --- Recovery and evidence ---
 for (const table of Object.values(cfnResources.amplifyDynamoDbTables)) table.pointInTimeRecoveryEnabled = true;

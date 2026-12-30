@@ -274,3 +274,16 @@ test('Store-Wanted "within 10 km": a seller sees a distance band from their shop
   const stored = JSON.parse(db.rows('ProductRequest')[0].spec);
   assert.deepEqual(stored.near, { lat: 6.63, lng: 3.34 });
 });
+
+test('an offer from a shop either side has blocked cannot be taken: no new deal between them', async () => {
+  const { db, client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja' });
+  await makeOffer(client, 'kemi', { id: r.id, price: 430000 });
+  const [req] = await openRequests(client, 'buyer') as any[];
+  for (const id of ['buyer_kemi', 'kemi_buyer']) {
+    db.table('UserBlock').clear();
+    db.seed('UserBlock', { id, blockerId: id.split('_')[0], blockedId: id.split('_')[1] });
+    await assert.rejects(acceptOffer(client, 'buyer', { id: r.id, offerId: req.offers[0].id }), /BLOCKED/);
+    assert.equal(db.rows('Agreement').length, 0);
+  }
+});
