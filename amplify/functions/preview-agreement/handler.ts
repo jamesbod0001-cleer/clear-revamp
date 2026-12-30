@@ -99,7 +99,8 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     callerId ? client.models.User.get({ id: callerId }).then(r => r.data) : Promise.resolve(null),
     readNamed
       ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber!, bankCode: item.recipientBankCode! }).then(r => {
-        if (r.errors?.length) refuse('LOOKUP_FAILED', 'We couldn’t load this just now. Please try again.');
+        // Unread, the account's owner can't be told from anyone else: try again rather than turn them away.
+        if (r.errors?.length && ownerOnly) refuse('LOOKUP_FAILED', 'We couldn’t load this just now. Please try again.');
         return r.data ?? null;
       })
       : Promise.resolve(null),
