@@ -59,7 +59,7 @@ for (const how of ['errors', 'throw'] as How[]) {
     db.seed('Agreement', { id: 'job', status: 'IN_PROGRESS', currency: 'NGN', disbursementType: 'ONE_TIME', category: 'service_work', amount: 5000,
       senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'] });
     const real = db.client();
-    const models = real.models;
+    const models: any = real.models;
     const client = { ...real, models: new Proxy({}, { get: (_t, name: string) => name === 'AdminAuditLog' ? failingAudit(how) : models[name] }) };
     const shown = await showServiceCode(client, 'buyer', 'job', 'test-handover-key');
     assert.match(shown.code, /^\d{4}$/);
