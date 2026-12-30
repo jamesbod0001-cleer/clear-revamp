@@ -20,5 +20,12 @@ export const whatsappWebhook = defineFunction({
     // Termii checks a token in the URL instead of Meta's signature, so it needs no Meta App secret.
     WHATSAPP_META_APP_SECRET: process.env.WHATSAPP_WEBHOOK_ENABLED === 'true' && process.env.WHATSAPP_PROVIDER !== 'termii' ? secret('WHATSAPP_META_APP_SECRET') : '',
     WHATSAPP_WEBHOOK_VERIFY_TOKEN: process.env.WHATSAPP_WEBHOOK_ENABLED === 'true' ? secret('WHATSAPP_WEBHOOK_VERIFY_TOKEN') : '',
+    // Termii: the token secret may hold "new,previous" while it is being changed. Termii's signed events
+    // (X-Termii-Signature, HMAC-SHA512 with the account's secret key) are required once WHATSAPP_TERMII_SIGNED is on and
+    // that key is saved as this secret; confirm on testing that Termii sends the header for WhatsApp events first.
+    WHATSAPP_TERMII_SIGNING_SECRET: process.env.WHATSAPP_WEBHOOK_ENABLED === 'true' && process.env.WHATSAPP_PROVIDER === 'termii' &&
+      process.env.WHATSAPP_TERMII_SIGNED === 'true' ? secret('WHATSAPP_TERMII_SIGNING_SECRET') : '',
+    // Optional: Termii's sending addresses (IPv4 or a.b.c.d/n, comma separated). Unset allows any address.
+    WHATSAPP_TERMII_SOURCE_IPS: process.env.WHATSAPP_TERMII_SOURCE_IPS ?? '',
   },
 });

@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { WhatsAppInbound } from './whatsapp-support';
 import { RULES } from './rules';
 
@@ -57,11 +57,56 @@ export async function sendTermiiWhatsAppSupport(to: string, text: string, _callb
   return accepted(response);
 }
 
-/** Termii posts to the URL saved in its console, so that URL carries a long random token instead of a signature. */
+/**
+ * Termii posts to the URL saved in its console, so that URL carries a long random token. `expected` may list more than
+ * one token, comma separated (the new one, then the previous one), so the token can be changed in Termii's console
+ * without refusing messages in between. Each is at least 32 characters, and every one is compared in constant time.
+ */
 export function termiiWebhookAllowed(token: string | undefined, expected: string | undefined) {
-  if (!expected || expected.length < 32 || !token) return false;
-  const a = Buffer.from(token), b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!token || !expected) return false;
+  const given = Buffer.from(token);
+  let ok = false;
+  for (const candidate of expected.split(',').map(t => t.trim()).filter(t => t.length >= 32)) {
+    const want = Buffer.from(candidate);
+    // Lengths aren't secret (all tokens are long and random); the bytes are compared without an early exit.
+    if (want.length === given.length && timingSafeEqual(want, given)) ok = true;
+  }
+  return ok;
+}
+
+/**
+ * Termii's documented event signature: X-Termii-Signature, an HMAC-SHA512 of the request body made with the account's
+ * secret key (developers.termii.com/events-and-reports). Read as hex; compared in constant time over the raw bytes.
+ */
+export function termiiSignatureValid(raw: Buffer, signature: string | undefined, secret: string | undefined) {
+  if (!secret || secret.length < 16 || typeof signature !== 'string') return false;
+  const given = signature.trim().toLowerCase().replace(/^sha512=/, '');
+  if (!/^[a-f0-9]{128}$/.test(given)) return false;
+  return timingSafeEqual(Buffer.from(given, 'hex'), createHmac('sha512', secret).update(raw).digest());
+}
+
+/**
+ * Where Termii's posts may come from, when set: IPv4 addresses or ranges (a.b.c.d or a.b.c.d/n), comma separated.
+ * Unset allows any address; anything unreadable in the list allows nothing.
+ */
+export function termiiSourceAllowed(ip: string | undefined, allowed: string | undefined) {
+  const list = (allowed ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!list.length) return true;
+  const n = ipv4(ip);
+  if (n === null) return false;
+  return list.some(entry => {
+    const [base, bits = '32'] = entry.split('/');
+    const b = ipv4(base), size = Number(bits);
+    if (b === null || !/^\d{1,2}$/.test(bits) || size > 32) return false;
+    const mask = size === 0 ? 0 : (~0 << (32 - size)) >>> 0;
+    return ((n & mask) >>> 0) === ((b & mask) >>> 0);
+  });
+}
+function ipv4(ip: string | undefined): number | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip ?? '').trim());
+  if (!m) return null;
+  const parts = m.slice(1).map(Number);
+  return parts.some(p => p > 255) ? null : parts.reduce((a, p) => ((a << 8) | p) >>> 0, 0);
 }
 
 // Termii writes times like "2026-12-01 10:09:13". Without a zone they are read as Lagos time, which can only

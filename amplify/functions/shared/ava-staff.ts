@@ -1,4 +1,5 @@
 import { fail } from './auth.utils';
+import { writeStaffAudit } from './admin-audit';
 import { claimAvaRequest } from './ava-usage';
 import { runAvaAgent, validateAvaPrompt, type AgentCompletion } from './ava-agents';
 
@@ -54,7 +55,6 @@ export async function avaStaffReview(client: any, actor: string, kind: 'OPERATIO
   }
   const sources = [...(snapshot.shadowAssessments ?? []), ...signals, ...(snapshot.payout ?? []), ...(snapshot.refund ?? []), ...(snapshot.disputes ?? []), ...(snapshot.supportWaiting ?? [])].map((r: any) => r.sourceId);
   // Audit is required before inference; a failed audit must never silently proceed.
-  const audit = await client.models.AdminAuditLog.create({ actorId: actor, action: `ava.${kind.toLowerCase()}`, targetType: 'OperationalSnapshot', createdAt: new Date().toISOString() });
-  if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED');
+  await writeStaffAudit(client, { actorId: actor, action: `ava.${kind.toLowerCase()}`, targetType: 'OperationalSnapshot', createdAt: new Date().toISOString() }, { required: true });
   return { ...(await runAvaAgent(request.agent, request.prompt, snapshot, sources, completion)), sampledAt: snapshot.sampledAt, truncated: snapshot.truncated, recordCount: sources.length };
 }

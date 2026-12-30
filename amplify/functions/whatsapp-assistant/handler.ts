@@ -49,7 +49,7 @@ import { fetchWhatsAppPhoto } from '../shared/wa-media';
 import { PHOTO, type PhotoDeps } from '../shared/wa-bot/photo-listing';
 import { rememberDeal, type OrderDeps } from '../shared/wa-bot/shop-orders';
 import { listingFloor } from '../shared/wa-bot/listing-floor';
-import { maskedBuyer, noteShopChat, sellerDesk, takenBy, type DeskDeps } from '../shared/wa-bot/shop-desk';
+import { endTake, maskedBuyer, noteShopChat, sellerDesk, takenBy, type DeskDeps } from '../shared/wa-bot/shop-desk';
 import type { ToolsDeps } from '../shared/wa-bot/chat-tools';
 import { createActivityRecord } from '../shared/activity.utils';
 import { discoverableByPhone } from '../shared/contact-verification';
@@ -618,6 +618,13 @@ const riderDeps: RiderChatDeps = {
 function assistantFor(on: OpsSwitchState = { AI_REPLIES: true, CAMPAIGNS: true, VOICE: true, NEW_PAYMENTS: true }) {
   return new WhatsAppAssistant({
     store, threads: new WhatsAppSupportStore(),
+    // The link ends when the account's phone changes or it closes (wa-bot/store.ts linkHolds). A failed read stops the
+    // message (it goes to staff) rather than acting on a link that can't be checked.
+    account: async userId => {
+      const r = await client.models.User.get({ id: userId });
+      if (r.errors?.length) throw new Error('PROFILE_LOOKUP_FAILED');
+      return r.data ?? null;
+    },
     deals: userId => dealsFor(client, userId),
     deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
     act, limit: withinRateLimit, webBase: publicWebBase(), create,
@@ -686,6 +693,7 @@ function assistantFor(on: OpsSwitchState = { AI_REPLIES: true, CAMPAIGNS: true, 
     shopChats: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? {
       taken: threadId => takenBy(store, threadId),
       note: (sellerId, threadId, buyer, lines) => noteShopChat(store, sellerId, threadId, buyer, lines, Date.now()),
+      end: (threadId, sellerId) => endTake(store, threadId, sellerId),
     } : undefined,
     // A buyer's chat deal with a seller not on Cleer: one invite to the seller, never to a number that said STOP.
     inviteSeller: async (userId, deal, phone, item) => {

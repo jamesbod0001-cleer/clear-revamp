@@ -80,7 +80,7 @@ export const handler = async (event: any) => {
     if (process.env.AI_BUDGET_TABLE && /^[A-Za-z0-9-]{4,64}$/.test(template) && summaryDue(Date.now())) {
       const store = new WaStore();
       const result = await runDailySummaries({
-        client, optedIn: () => store.dailyAll(), isOn: id => store.daily(id), number: id => store.linkedNumber(id), quiet: n => store.quiet(n),
+        client, optedIn: () => store.dailyAll(), isOn: id => store.daily(id), number: async id => store.linkedNumber(id, (await client.models.User.get({ id })).data ?? null), quiet: n => store.quiet(n),
         claim: key => store.claim(key), send: (to, data) => sendTermiiWhatsAppTemplate(to, template, data),
         firstName: async id => String((await client.models.User.get({ id })).data?.firstName ?? ''),
       }).catch(e => { logger.error('DAILY_SUMMARY_FAILED', { reason: String(e).slice(0, 120) }); return null; });

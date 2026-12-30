@@ -9,8 +9,6 @@ class _Api extends AdminApi {
   _Api(this.identity);
   final Map<String, dynamic>? identity;
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async => {
         'dispute': {
           'id': 'x1', 'agreementId': 'g1', 'raisedById': 'b', 'reason': 'identity_mismatch', 'description': 'The IMEI on the phone is different.',

@@ -14,13 +14,18 @@ final whatsAppStatusProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   },
 );
 
-/// What a connect link from WhatsApp would connect. { maskedNumber, matchesVerifiedPhone, alreadyLinkedToYou }
+/// What a connect link from WhatsApp would connect. { maskedNumber, matchesVerifiedPhone, confirmNumberNeeded, alreadyLinkedToYou }
 final whatsAppLinkPreviewProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
   (ref, token) async => _map(await runGrowth(ref.watch(growthRepositoryProvider), 'whatsAppLinkPreview', {'token': token})),
 );
 
-Future<Map<String, dynamic>> linkWhatsApp(WidgetRef ref, String token) async {
-  final r = _map(await runGrowth(ref.read(growthRepositoryProvider), 'linkWhatsApp', {'token': token}));
+/// [confirmNumber]: the WhatsApp number typed in full, needed for any number other than the account's verified phone
+/// (a forwarded link must never connect on a tap). A wrong number spends the link on the server.
+Future<Map<String, dynamic>> linkWhatsApp(WidgetRef ref, String token, {String? confirmNumber}) async {
+  final r = _map(await runGrowth(ref.read(growthRepositoryProvider), 'linkWhatsApp', {
+    'token': token,
+    'confirmNumber': ?confirmNumber,
+  }));
   ref.invalidate(whatsAppStatusProvider);
   return r;
 }

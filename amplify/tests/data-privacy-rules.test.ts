@@ -58,7 +58,8 @@ test('on a payout, only the person it is paid to can read the full account numbe
 const STAFF_ONLY_IDENTITY = ['ninHash', 'canonicalHash', 'provider', 'providerRef', 'nameMatchScore', 'livenessScore', 'livenessPassed',
   'faceMatchScore', 'selfieKey', 'personHash', 'personVariantHash', 'possibleDuplicateOf', 'registerChecked', 'registerPhotoKey',
   'reviewedById', 'reviewNote'];
-const isStaffOnly = (rules: any[]) => rules.length > 0 && rules.every(r => r.strategy === 'groups' && r.groups?.every((g: string) => g === 'SUPER_ADMIN'));
+// Server-only: functions read these through IAM and staff through adminQuery; no signed-in person reads them from AppSync.
+const isStaffOnly = (rules: any[]) => rules.length > 0 && rules.every(r => r.strategy === 'groups' && r.groups?.every((g: string) => g === 'SERVER_ONLY'));
 
 test('a customer reads their own ID check, but not the scores, hashes, photos or the account flagged as their duplicate', async () => {
   const { IdentityVerification } = await import('../data/models/kyc');

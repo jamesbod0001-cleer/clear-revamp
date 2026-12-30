@@ -1,4 +1,5 @@
 import { a } from "@aws-amplify/backend";
+import { serverOnly } from '../server-only';
 
 /**
  * v6 models. Register in data/resource.ts: TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, StatementEmail.
@@ -75,7 +76,7 @@ export const DataExportRequest = a.model({
   sentAt: a.datetime(),
   participants: a.string().array(),
 }).secondaryIndexes(i => [i('userId').queryField('dataExportsByUser')])
-  .authorization(allow => [allow.ownersDefinedIn('participants').to(['read']), allow.groups(['ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+  .authorization(allow => [allow.ownersDefinedIn('participants').to(['read'])]).disableOperations(['subscriptions']);
 
 /** Public shape returned to the trusted person's SMS page (no owner bank, balance or other agreements). */
 export const TrustedLinkView = a.customType({
@@ -115,7 +116,7 @@ export const StatementEmail = a.model({
   rowCount: a.integer(),
   error: a.string(),
 }).secondaryIndexes(i => [i('month').sortKeys(['status']).queryField('statementEmailsByMonth')])
-  .authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+  .authorization(serverOnly).disableOperations(['subscriptions']);
 
 /** v7 · gateway fee Cleer refunded to a buyer because the seller was at fault; taken from the seller's next payout. */
 export const FeeRecovery = a.model({

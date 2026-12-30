@@ -50,3 +50,55 @@ export function can(role: Role | null, perm: Permission, overrides?: Record<stri
   if (perm === 'access.request') return true;
   return ROLE_PERMISSIONS[role].includes(perm);
 }
+
+/** Seniority for handing out roles: a role is given only by someone above it, or level with it by their own role. */
+export const ROLE_LEVEL: Record<Role, number> = { SUPER_ADMIN: 3, SUPERVISOR: 2, SUPPORT_AGENT: 1, RISK_ANALYST: 1, FINANCE_OPS: 1 };
+
+/** Holds `perm` from their role itself. An override can take a role's permission away but never counts as holding it. */
+export function holdsByRole(role: Role | null | undefined, perm: Permission, permanent?: Record<string, boolean> | null): boolean {
+  return !!role && !!ROLE_PERMISSIONS[role]?.includes(perm) && permanent?.[perm] !== false;
+}
+
+/** A super admin by role whose right to change roles has not been taken away. Only they may make a super admin. */
+export const isRealSuperAdmin = (role: Role | null | undefined, permanent?: Record<string, boolean> | null) =>
+  role === 'SUPER_ADMIN' && holdsByRole(role, 'role.change', permanent);
+
+type Actor = { role: Role | null | undefined; permanent?: Record<string, boolean> | null };
+const level = (role: unknown) => (typeof role === 'string' && Object.hasOwn(ROLE_LEVEL, role) ? ROLE_LEVEL[role as Role] : null);
+
+/**
+ * Why `actor` may not give `newRole` (to someone whose role is now `currentRole`, if any) using `perm`, or null when
+ * they may. Two people with rights from an override must not add up to a super admin:
+ *  - a super admin is made, and a super admin changed, only by a real super admin;
+ *  - nobody gives a role above their own role;
+ *  - a right held only by override reaches roles below the holder's own, never level with it;
+ *  - the person changed must be below the actor in the same way (an unknown role counts as the highest).
+ * The same check applies to whoever approves the change (admin-action approval.decide).
+ */
+export function roleGrantProblem(actor: Actor, perm: 'role.change' | 'team.manage', newRole: unknown, currentRole?: unknown): string | null {
+  const next = level(newRole);
+  if (next === null) return 'Choose a role.';
+  if (!actor.role || !can(actor.role, perm, actor.permanent)) return 'You can’t give staff roles.';
+  if (isRealSuperAdmin(actor.role, actor.permanent)) return null;
+  const current = currentRole === undefined ? null : (level(currentRole) ?? ROLE_LEVEL.SUPER_ADMIN);
+  if (newRole === 'SUPER_ADMIN' || current === ROLE_LEVEL.SUPER_ADMIN) return 'Only a super admin can make or change a super admin.';
+  const own = ROLE_LEVEL[actor.role];
+  const reach = holdsByRole(actor.role, perm, actor.permanent) ? own : own - 1;
+  if (next > reach) return next > own ? 'You can’t give a role above your own.' : 'A right given to you by an override reaches only roles below yours.';
+  if (current !== null && current > reach) return 'You can’t change the role of someone at or above your level.';
+  return null;
+}
+
+/**
+ * Why `actor` may not set a permission override on someone whose role is `targetRole`, or null when they may.
+ * Below a real super admin: only on people below the actor, and a permission is given only by someone who holds it
+ * by role (a right that came from an override can't be passed on).
+ */
+export function permissionOverrideProblem(actor: Actor, targetRole: unknown, perm: unknown, value: unknown): string | null {
+  if (!actor.role || !can(actor.role, 'role.change', actor.permanent)) return 'You can’t change staff permissions.';
+  if (isRealSuperAdmin(actor.role, actor.permanent)) return null;
+  const target = level(targetRole) ?? ROLE_LEVEL.SUPER_ADMIN;
+  if (target >= ROLE_LEVEL[actor.role]) return 'You can’t change the permissions of someone at or above your level.';
+  if (value === true && !holdsByRole(actor.role, perm as Permission, actor.permanent)) return 'You can only give a permission your own role holds.';
+  return null;
+}

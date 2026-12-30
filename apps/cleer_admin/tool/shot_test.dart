@@ -17,8 +17,6 @@ const _fonts = '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts';
 
 class _Api extends AdminApi {
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     if (view == 'overview') {
       final r = math.Random(7);

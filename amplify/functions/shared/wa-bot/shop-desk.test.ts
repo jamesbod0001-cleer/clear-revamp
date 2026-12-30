@@ -196,10 +196,13 @@ test('Inbox: the seller sees their buyer chats, takes one over, replies, and han
   assert.deepEqual(await takenBy(x.d.store, THREAD), { sellerId: 'seller-1', handle: 'amakas-kicks' });
   await assert.rejects(sellerDesk('takeOver', 'seller-2', { threadId: THREAD }, x.d), /NOT_FOUND/);
 
-  await sellerDesk('send', 'seller-1', { threadId: THREAD, text: 'Yes, I have 43 in white.', requestId: 'req-00001' }, x.d);
+  // The buyer is told the shop is answering, what never to send, and how to leave.
   assert.equal(x.sent.length, 1);
-  assert.equal(x.sent[0].threadId, THREAD); assert.equal(x.sent[0].text, '*Amaka’s Kicks:* Yes, I have 43 in white.');
-  assert.equal(x.sent[0].actor, 'system:shop-seller:seller-1'); assert.match(x.sent[0].requestId, /^[a-f0-9]{32}$/);
+  assert.match(x.sent[0].text, /^\*Amaka’s Kicks is answering you here\.\*/);
+  await sellerDesk('send', 'seller-1', { threadId: THREAD, text: 'Yes, I have 43 in white.', requestId: 'req-00001' }, x.d);
+  assert.equal(x.sent.length, 2);
+  assert.equal(x.sent[1].threadId, THREAD); assert.equal(x.sent[1].text, '*Amaka’s Kicks:* Yes, I have 43 in white.');
+  assert.equal(x.sent[1].actor, 'system:shop-seller:seller-1'); assert.match(x.sent[1].requestId, /^[a-f0-9]{32}$/);
   const chat: any = await sellerDesk('chat', 'seller-1', { threadId: THREAD }, x.d);
   assert.equal(chat.mine, true); assert.deepEqual(chat.messages.at(-1), { who: 'seller', text: 'Yes, I have 43 in white.', at: '2026-12-21T10:00:00.000Z' });
 

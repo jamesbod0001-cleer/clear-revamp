@@ -12,7 +12,7 @@ beforeEach(() => {
   process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = secret; delete process.env.WHATSAPP_PROVIDER;
   process.env.WHATSAPP_BUSINESS_ACCOUNT_ID = '654321'; process.env.WHATSAPP_PHONE_NUMBER_ID = '123456';
   captured = []; fail = false;
-  WhatsAppSupportStore.prototype.inbound = async m => { captured.push(m); if (fail) throw new Error('private details'); };
+  WhatsAppSupportStore.prototype.inbound = async m => { captured.push(m); if (fail) throw new Error('private details'); return { duplicate: false }; };
   WhatsAppSupportStore.prototype.delivery = async s => { captured.push(s); };
 });
 after(() => { WhatsAppSupportStore.prototype.inbound = originalInbound; WhatsAppSupportStore.prototype.delivery = originalDelivery; });
@@ -55,4 +55,71 @@ test('Termii webhook needs the URL token, has no Meta signature and stores the c
   assert.equal(captured.length, 0);
   assert.equal((await invoke(event(secret))).statusCode, 200);
   assert.deepEqual(captured.map(m => [m.id, m.address, m.accountId, m.text]), [['termii:m1', '+2348021234567', 'termii', 'Need help']]);
+});
+
+// ---------- Termii's inbound trust (gap 5, WhatsApp) ----------
+const DEVICE = '01a232a3-99ac-7321-a8d9-dc67bee447f9';
+function termii(over: Record<string, string | undefined> = {}) {
+  Object.assign(process.env, { WHATSAPP_PROVIDER: 'termii', WHATSAPP_BUSINESS_ACCOUNT_ID: 'termii', WHATSAPP_PHONE_NUMBER_ID: DEVICE });
+  for (const k of ['WHATSAPP_TERMII_SIGNING_SECRET', 'WHATSAPP_TERMII_SOURCE_IPS', 'WHATSAPP_ASSISTANT_ENABLED', 'WHATSAPP_ASSISTANT_FUNCTION']) delete process.env[k];
+  for (const [k, v] of Object.entries(over)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+}
+const termiiBody = (id = 'm1') => JSON.stringify({ type: 'inbound', message_id: id, receiver: DEVICE, sender: '2348021234567',
+  message: 'Need help', received_at: new Date().toISOString(), channel: 'whatsapp' });
+const termiiPost = (o: { token?: string; body?: string; headers?: Record<string, string>; ip?: string } = {}) => ({
+  requestContext: { http: { method: 'POST', sourceIp: o.ip ?? '203.0.113.9' } }, headers: o.headers ?? {}, body: o.body ?? termiiBody(), isBase64Encoded: false,
+  queryStringParameters: { token: o.token ?? secret } });
+
+test('Termii: the URL token can be rotated, with the new and the previous token both accepted for a while', async () => {
+  const next = 'n'.repeat(40);
+  termii({ WHATSAPP_WEBHOOK_VERIFY_TOKEN: `${next},${secret}` });
+  assert.equal((await invoke(termiiPost({ token: next }))).statusCode, 200);
+  assert.equal((await invoke(termiiPost({ token: secret }))).statusCode, 200);
+  assert.equal((await invoke(termiiPost({ token: 'x'.repeat(40) }))).statusCode, 401);
+  termii({ WHATSAPP_WEBHOOK_VERIFY_TOKEN: `${next}, short` });
+  assert.equal((await invoke(termiiPost({ token: 'short' }))).statusCode, 401, 'a short token in the list never counts');
+  process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = secret;
+});
+
+test('Termii: with a signing secret set, every post needs a valid X-Termii-Signature (HMAC-SHA512 of the body)', async () => {
+  const key = 'k'.repeat(40);
+  termii({ WHATSAPP_TERMII_SIGNING_SECRET: key });
+  const body = termiiBody();
+  const sig = createHmac('sha512', key).update(body).digest('hex');
+  assert.equal((await invoke(termiiPost({ body }))).statusCode, 401, 'no signature');
+  assert.equal((await invoke(termiiPost({ body, headers: { 'X-Termii-Signature': createHmac('sha512', 'wrong').update(body).digest('hex') } }))).statusCode, 401);
+  assert.equal((await invoke(termiiPost({ body: body.replace('Need help', 'Send money'), headers: { 'x-termii-signature': sig } }))).statusCode, 401, 'a changed body');
+  assert.equal(captured.length, 0);
+  assert.equal((await invoke(termiiPost({ body, headers: { 'x-termii-signature': sig } }))).statusCode, 200);
+  assert.equal((await invoke(termiiPost({ body, token: 'x'.repeat(40), headers: { 'x-termii-signature': sig } }))).statusCode, 401, 'the URL token is still needed');
+  assert.equal(captured.length, 1);
+});
+
+test('Termii: with source addresses set, posts from anywhere else are refused', async () => {
+  termii({ WHATSAPP_TERMII_SOURCE_IPS: '198.51.100.7, 203.0.113.0/24' });
+  assert.equal((await invoke(termiiPost({ ip: '192.0.2.1' }))).statusCode, 403);
+  assert.equal((await invoke(termiiPost({ ip: '203.0.114.1' }))).statusCode, 403);
+  assert.equal(captured.length, 0);
+  assert.equal((await invoke(termiiPost({ ip: '203.0.113.200' }))).statusCode, 200);
+  assert.equal((await invoke(termiiPost({ ip: '198.51.100.7' }))).statusCode, 200);
+});
+
+test('a message already stored is never answered again, except as the provider’s own prompt retry', async () => {
+  const { LambdaClient } = await import('@aws-sdk/client-lambda');
+  const invoked: any[] = [];
+  const original = LambdaClient.prototype.send;
+  (LambdaClient.prototype as any).send = async (c: any) => { invoked.push(JSON.parse(Buffer.from(c.input.Payload).toString('utf8'))); return {}; };
+  try {
+    termii({ WHATSAPP_ASSISTANT_ENABLED: 'true', WHATSAPP_ASSISTANT_FUNCTION: 'assistant-fn' });
+    let seen: any = { duplicate: false };
+    WhatsAppSupportStore.prototype.inbound = async () => seen;
+    assert.equal((await invoke(termiiPost())).statusCode, 200);
+    assert.equal(invoked.length, 1, 'a new message is answered');
+    seen = { duplicate: true, storedAt: new Date(Date.now() - 60_000).toISOString() };
+    assert.equal((await invoke(termiiPost())).statusCode, 200);
+    assert.equal(invoked.length, 2, 'a retry a minute later still reaches the assistant (it claims each message once)');
+    seen = { duplicate: true, storedAt: new Date(Date.now() - 3 * 86_400_000).toISOString() };
+    assert.equal((await invoke(termiiPost())).statusCode, 200);
+    assert.equal(invoked.length, 2, 'a replay of an old message is never acted on again');
+  } finally { (LambdaClient.prototype as any).send = original; }
 });

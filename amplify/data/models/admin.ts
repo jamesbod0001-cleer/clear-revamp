@@ -1,4 +1,5 @@
 import { a } from "@aws-amplify/backend";
+import { serverOnly } from '../server-only';
 
 /** Staff directory, immutable audit trail, dual-approval queue and exception cases for the admin console. */
 export const StaffMember = a.model({
@@ -16,23 +17,23 @@ export const StaffMember = a.model({
   customerUserId: a.id(),           // employee's customer account, linked by a different authorized reviewer
   deviceInstallationHash: a.string(),
   lastSeenAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const StaffAccessGrant = a.model({
   id: a.id().required(), staffId: a.id().required(), permission: a.string().required(),
   approvedById: a.id().required(), expiresAt: a.datetime().required(),
   status: a.enum(['ACTIVE', 'REVOKED']), createdAt: a.datetime(),
 }).identifier(['id']).secondaryIndexes(i => [i('staffId').sortKeys(['createdAt']).queryField('grantsByStaff')])
-  .authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+  .authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const StaffSecurityPolicy = a.model({
   id: a.id().required(), officeOnly: a.boolean(), allowedCidrs: a.string().array(),
   blockLinkedAccounts: a.boolean(), alertOffShift: a.boolean(), requireMoneyReauth: a.boolean(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const StaffElevation = a.model({
   id: a.id().required(), staffId: a.id().required(), expiresAt: a.datetime().required(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const AdminAuditLog = a.model({
   actorId: a.id().required(),
@@ -50,7 +51,7 @@ export const AdminAuditLog = a.model({
 }).secondaryIndexes((index) => [
   index("actorId").sortKeys(["createdAt"]).queryField("auditByActor"),
   index("targetId").sortKeys(["createdAt"]).queryField("auditByTarget"),
-]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+]).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const ApprovalRequest = a.model({
   requestedById: a.id().required(),
@@ -66,7 +67,7 @@ export const ApprovalRequest = a.model({
 }).secondaryIndexes((index) => [
   index("status").sortKeys(["createdAt"]).queryField("approvalsByStatus"),
   index("requestedById").sortKeys(["createdAt"]).queryField("approvalsByRequester"),
-]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+]).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const ExceptionCase = a.model({
   kind: a.enum(['ACCOUNT_TAKEOVER', 'IDENTITY_LIVENESS_FAILED', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'DELIVERY_BOOKING', 'COURIER_WALLET_LOW', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'RETURN_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'DATA_EXPORT', 'USER_REPORT', 'OTHER']),
@@ -81,7 +82,7 @@ export const ExceptionCase = a.model({
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
   index("status").sortKeys(["createdAt"]).queryField("exceptionsByStatus"),
-]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+]).authorization(serverOnly).disableOperations(['subscriptions']);
 
 /**
  * WhatsApp selling emergency switches (shared/ops-switches.ts). One row per switch; no row means on. Written only by
@@ -94,7 +95,7 @@ export const OpsSwitch = a.model({
   updatedById: a.id(),
   updatedByName: a.string(),
   updatedAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+}).identifier(['id']).authorization(serverOnly).disableOperations(['subscriptions']);
 
 export const AdminResult = a.customType({
   ok: a.boolean().required(),

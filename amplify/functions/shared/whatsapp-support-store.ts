@@ -25,10 +25,12 @@ export class WhatsAppSupportStore {
   private put(kind: 'THREAD' | 'MESSAGE', row: Row, old?: Row) {
     return { Put: { TableName: this.table(kind), Item: row, ...condition(old) } };
   }
-  async inbound(m: WhatsAppInbound) {
+  /** Stores a customer's message once. `duplicate`: it was already stored (at `storedAt`), so nothing changed. */
+  async inbound(m: WhatsAppInbound): Promise<{ duplicate: boolean; storedAt?: string }> {
     const id = `wain_${waHash(`${m.phoneId}:${m.id}`)}`, threadId = waThreadId(m.accountId, m.phoneId, m.address);
     for (let attempt = 0; attempt < 5; attempt++) {
-      if (await this.get('MESSAGE', id)) return; // Retries never reopen resolved threads.
+      const stored = await this.get('MESSAGE', id);
+      if (stored) return { duplicate: true, storedAt: String(stored.updatedAt ?? stored.createdAt ?? '') }; // Retries never reopen resolved threads.
       const old = await this.get('THREAD', threadId), now = new Date(this.clock()).toISOString();
       const fresh = !old || m.at >= old.lastInboundAt;
       const thread = { ...old, id: threadId, __typename: 'SupportThread', userId: old?.userId ?? 'external-whatsapp',
@@ -42,7 +44,7 @@ export class WhatsAppSupportStore {
         channelPhoneNumberId: m.phoneId, channelRevision: 1, sender: 'USER', senderName: m.name, text: m.text,
         providerMessageId: m.id, participants: [], createdAt: m.at, updatedAt: now };
       try {
-        await this.db.send(new TransactWriteCommand({ TransactItems: [this.put('MESSAGE', message), this.put('THREAD', thread, old)] })); return;
+        await this.db.send(new TransactWriteCommand({ TransactItems: [this.put('MESSAGE', message), this.put('THREAD', thread, old)] })); return { duplicate: false };
       } catch (e) { if (!conflict(e)) throw e; }
     }
     throw new Error('WHATSAPP_INBOUND_RETRY');

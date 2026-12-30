@@ -16,8 +16,6 @@ class DealApi extends AdminApi {
     return const ActionResult(ok: false, message: 'Sent for approval.', pendingApprovalId: 'ap1');
   }
   @override
-  Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
-  @override
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async => {
         'agreement': {
           'id': 'g1', 'shortCode': '28D4-M9JX-EJ9P', 'status': 'PROCESSING_RELEASE', 'amount': 3000, 'currency': 'NGN', 'description': 'spices',

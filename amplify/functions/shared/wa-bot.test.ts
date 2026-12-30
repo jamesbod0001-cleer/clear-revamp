@@ -48,7 +48,7 @@ const deal = (over: any = {}) => ({ id: 'deal-0001-aaaa', shortCode: 'ABCD-1234'
 function harness(over: Partial<AssistantDeps> = {}, linked = true) {
   const db = fakeDb(); let t = Date.parse('2026-12-01T12:00:00Z');
   const store = new WaStore(db, 'table', () => t);
-  if (linked) { db.rows.set(`WALINK#NUM#${NUMBER}`, { userId: USER, status: 'ACTIVE' }); }
+  if (linked) { db.rows.set(`WALINK#NUM#${NUMBER}`, { userId: USER, status: 'ACTIVE', linkedAt: new Date(t).toISOString() }); }
   const sent: any[] = []; const states: any[] = []; const acts: any[] = [];
   const thread: any = { id: 'wa_t', status: 'WAITING_HUMAN', channelAddress: NUMBER };
   const deps: AssistantDeps = {
@@ -80,10 +80,10 @@ test('the connect link is single use, expires, and links the number to whoever o
   const welcomed: any[] = [];
   const action = (a: string, sub = USER) => whatsAppLinkAction({ models: { AdminAuditLog: { create: async () => ({}) } } }, { isPhoneVerified: true, phoneNumber: NUMBER }, sub, a, { token },
     h.store, async () => true, async (n, u) => { welcomed.push([n, u]); });
-  assert.deepEqual(await action('whatsAppLinkPreview'), { maskedNumber: '+23480•••67', matchesVerifiedPhone: true, alreadyLinkedToYou: false });
+  assert.deepEqual(await action('whatsAppLinkPreview'), { maskedNumber: '+23480•••67', matchesVerifiedPhone: true, confirmNumberNeeded: false, alreadyLinkedToYou: false });
   assert.deepEqual(await action('linkWhatsApp'), { linked: true, maskedNumber: '+23480•••67' });
   assert.deepEqual(welcomed, [[NUMBER, USER]]);
-  assert.deepEqual(await h.store.link(NUMBER), { userId: USER, linkedAt: '2026-12-01T12:00:00.000Z' });
+  assert.deepEqual(await h.store.link(NUMBER), { userId: USER, linkedAt: '2026-12-01T12:00:00.000Z', lastActiveAt: '2026-12-01T12:00:00.000Z', phone: NUMBER });
   await assert.rejects(action('linkWhatsApp', OTHER), /NOT_AVAILABLE/);
   assert.deepEqual(await action('whatsAppStatus'), { linked: true, maskedNumber: '+23480•••67' });
   const late = await h.store.newLinkToken(NUMBER); h.tick(16 * 60);
@@ -624,7 +624,7 @@ test('first contact: "Hi Cleer", Join Cleer explains the ID check, the number is
   assert.match(h.sent.at(-1).text, /isn’t right/);
   await h.say('123 456');
   assert.equal(h.calls.at(-1)[0], 'finish');
-  assert.deepEqual(await h.store.link(NUMBER), { userId: 'new-user', linkedAt: '2026-12-01T12:00:00.000Z' });
+  assert.deepEqual(await h.store.link(NUMBER), { userId: 'new-user', linkedAt: '2026-12-01T12:00:00.000Z', lastActiveAt: '2026-12-01T12:00:00.000Z' });
   const done = h.sent.at(-1).text;
   assert.match(done, /^✅ \*Number confirmed\*/);
   assert.match(done, /\*Next: confirm who you are\*, before any money moves\./);

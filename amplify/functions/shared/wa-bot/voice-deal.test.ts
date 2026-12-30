@@ -196,7 +196,7 @@ function db() {
 function voiceBot(over: { payouts?: number; heard?: string; fields?: any; textEnabled?: boolean } = {}) {
   const d = db();
   const NUMBER = '+2348021234567';
-  d.rows.set(`WALINK#NUM#${NUMBER}`, { userId: 'u1', status: 'ACTIVE' });
+  d.rows.set(`WALINK#NUM#${NUMBER}`, { userId: 'u1', status: 'ACTIVE', linkedAt: '2026-12-14T08:00:00.000Z' });
   const sent: any[] = [], created: any[] = [], invited: any[] = [];
   const payouts = Array.from({ length: over.payouts ?? 1 }, (_, i) => ({ accountNumber: `012345678${i}`, bankCode: '058', bankName: 'GTBank', accountName: 'BISI ADE' }));
   const deps: AssistantDeps = {
@@ -321,7 +321,7 @@ test('another linked seller cannot resume the first seller’s draft; read-only 
   await b.text('I sold Ngozi a dress for 25k to 0806 123 2210.');
   const sameNumber = '+2348021234567';
   // Simulate a stale session after an account re-link: the owner check must discard it even if cleanup failed.
-  b.db.rows.set(`WALINK#NUM#${sameNumber}`, { userId: 'u2', status: 'ACTIVE' });
+  b.db.rows.set(`WALINK#NUM#${sameNumber}`, { userId: 'u2', status: 'ACTIVE', linkedAt: '2026-12-14T08:00:00.000Z' });
   await b.tap('wa_c_cat:physical_goods');
   assert.equal(b.created.length, 0);
   assert.doesNotMatch(b.sent.at(-1).text, /Who pays/);

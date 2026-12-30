@@ -74,7 +74,7 @@ Future<void> _pump(WidgetTester tester, Widget child, _Api api, StaffSession ses
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
     key: UniqueKey(),
-    overrides: [adminApiProvider.overrideWithValue(api), sessionProvider.overrideWith((ref) async => session), adminLiveChangesProvider.overrideWith((ref) => const Stream.empty())],
+    overrides: [adminApiProvider.overrideWithValue(api), sessionProvider.overrideWith((ref) async => session)],
     child: MaterialApp(localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: Scaffold(body: child)),
   ));
   await tester.pumpAndSettle();
