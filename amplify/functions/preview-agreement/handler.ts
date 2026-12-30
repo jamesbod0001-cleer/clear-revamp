@@ -9,6 +9,7 @@ import { riderPodLinkStatus } from '../shared/rider-pod';
 import { callerIp } from '../shared/email-signup';
 import { withinRateLimit } from '../shared/rate-limit';
 import { waiverStands } from '../shared/level-perks';
+import { knownBankName } from '../shared/banks';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -22,6 +23,14 @@ const client = generateClient<Schema>();
  *  • invited number (signed in, phone matches) → full details (bank account still masked to last 4)
  *  • revoked / expired / single-use already accepted → "no longer available"
  * Return-type changes: add lockedToMasked, isInvitee, amountRange to AgreementPreview custom type.
+ *
+ * Who may see a shared deal (owner decision, 30 Dec 2026). Refusals are "CODE|sentence", as LINK_LOCKED_TO_OTHER_NUMBER,
+ * and carry nothing about the deal:
+ *  • accepted, and the caller is not on it (signed in or not) → LINK_ALREADY_USED, "already been accepted"
+ *  • pays into a bank account the buyer named, signed out → SIGN_IN_TO_CHECK
+ *  • the same, signed in without that account saved in their own name → DEAL_NOT_FOR_YOU, naming only the bank and the
+ *    account's last four digits so its real owner knows to add it
+ * The two people on a deal, and the bank account's owner, see it as before.
  */
 const mask = (p?: string | null) => (p && p.length > 7 ? p.slice(0, 7) + ' ••• ' + p.slice(-4) : null);
 const range = (n: number) => {
@@ -30,6 +39,31 @@ const range = (n: number) => {
   const f = (v: number) => (v >= 1e6 ? '₦' + (v / 1e6).toFixed(1) + 'm' : '₦' + Math.round(v / 1e3) + 'k');
   return f(lo) + '–' + f(hi);
 };
+
+const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'];
+const ENDED = ['DRAFT', 'CANCELLED', 'REJECTED'];
+const refuse = (code: string, sentence: string): never => { const e = new Error(`${code}|${sentence}`); e.name = code; throw e; };
+
+/**
+ * Someone has taken this deal up: the seller accepted a buyer's offer (or is choosing delivery to accept it), a buyer
+ * joined a seller's request, or it has been paid or gone further. A deal that ended without that is not.
+ */
+export function dealAccepted(item: any): boolean {
+  const status = String(item.status ?? '');
+  if (ENDED.includes(status)) return false;
+  if (item.acceptedAt) return true;
+  if (!OPEN.includes(status)) return true;
+  if (item.initiatorRole === 'SENDER') return status !== 'AWAITING_RECIPIENT';
+  // A seller's request: a buyer other than the seller is on it.
+  return item.initiatorRole === 'RECIPIENT' && !!item.senderId && item.senderId !== item.initiatorId && !!item.participants?.includes(item.senderId);
+}
+
+/** An open buyer's offer that pays only into the bank account the buyer named (payoutLocked). */
+export function paysNamedAccount(item: any): boolean {
+  const acct = String(item.recipientAccountNumber ?? '');
+  return !!item.payoutLocked && item.initiatorRole === 'SENDER' && item.status === 'AWAITING_RECIPIENT' && !item.acceptedAt
+    && acct.length >= 4 && acct !== 'PENDING' && !!item.recipientBankCode;
+}
 
 export const handler: Schema['getAgreementPreview']['functionHandler'] = async (event) => {
   const { shortCode } = event.arguments;
@@ -45,22 +79,39 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   const publicRiderPod = !callerId && await riderPodLinkStatus(client, item) === 'GENUINE';
   if (item.paymentLinkId && item.acceptBy && !isParticipant) return unavailable();
   if (item.linkRevokedAt) return unavailable();
+  // Taken up already: anyone not on the deal learns only that, and has nothing to accept or decline.
+  if (!isParticipant && !publicRiderPod && dealAccepted(item)) refuse('LINK_ALREADY_USED', 'This deal has already been accepted.');
   if (!publicRiderPod && item.linkExpiresAt && new Date(item.linkExpiresAt) < new Date()) return unavailable();
-  if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(item.status ?? '')) {
+  if (!OPEN.includes(item.status ?? '')) {
     if (!isParticipant && !publicRiderPod) return unavailable();
   }
 
-  let callerPhone: string | null = null;
-  if (callerId) {
-    const { data: me } = await client.models.User.get({ id: callerId });
-    callerPhone = me?.phoneNumber ?? null;
-  }
+  // Pay to a bank account: the deal is for whoever owns the account the buyer named, which can only be checked once
+  // they have signed in. The buyer who made it (on the deal) sees it as before.
+  const namedAccount = paysNamedAccount(item);
+  const ownerOnly = namedAccount && !isParticipant && item.initiatorId !== callerId;
+  let access: 'SIGN_IN_TO_CHECK' | 'DEAL_NOT_FOR_YOU' | null = ownerOnly && !callerId ? 'SIGN_IN_TO_CHECK' : null;
+
+  // The caller and the named account don't depend on each other: read together. The account is read once and used
+  // again for the full view below.
+  const readNamed = namedAccount && !access;
+  const [me, named] = await Promise.all([
+    callerId ? client.models.User.get({ id: callerId }).then(r => r.data) : Promise.resolve(null),
+    readNamed
+      ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber!, bankCode: item.recipientBankCode! }).then(r => {
+        if (r.errors?.length) refuse('LOOKUP_FAILED', 'We couldn’t load this just now. Please try again.');
+        return r.data ?? null;
+      })
+      : Promise.resolve(null),
+  ]);
+  const callerPhone: string | null = me?.phoneNumber ?? null;
+  if (ownerOnly && callerId && named?.userId !== callerId) access = 'DEAL_NOT_FOR_YOU';
   // Locked means locked to a number: a link with no invited number is open to whoever has it.
   const forwardableBuyerInvite = item.initiatorRole === 'SENDER' && item.status === 'AWAITING_RECIPIENT' && !item.acceptedAt;
   let isInvitee = !publicRiderPod && ((forwardableBuyerInvite && !!callerId) || !item.linkLocked || !item.invitedPhone || (!!callerPhone && callerPhone === item.invitedPhone) || isParticipant);
   // A code texted to the invited number unlocks the invitee's view in the page, signed in or not.
   const unlockCode = (event.arguments as any).unlockCode;
-  if (!isInvitee && unlockCode != null) {
+  if (!access && !isInvitee && unlockCode != null) {
     if (!linkOtpEligible(item) || !(await checkLinkOtp(item.id, unlockCode))) throw new Error('WRONG_CODE|That code is wrong or has expired. Send a new one.');
     isInvitee = true;
   }
@@ -70,9 +121,18 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   if (await withinRateLimit('linkOpen', `${item.id}:${visitor}`, 12, 3600).catch(() => false)) {
     await client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 });
     await client.models.LinkEvent.create({
-      agreementId: item.id, type: isInvitee ? 'OPENED' : callerId ? 'BLOCKED_WRONG_NUMBER' : 'OPENED',
+      agreementId: item.id, type: isInvitee || access ? 'OPENED' : callerId ? 'BLOCKED_WRONG_NUMBER' : 'OPENED',
       actorId: callerId, participants: item.participants ?? [], createdAt: new Date().toISOString(),
     });
+  }
+
+  if (access === 'SIGN_IN_TO_CHECK') refuse(access, 'Someone wants to pay you through Cleer. Sign in to see if this deal is for you.');
+  if (access === 'DEAL_NOT_FOR_YOU') {
+    // Only the bank and the last four digits (as namedPayout tells anyone signed in): enough for the account's real
+    // owner to know it, nothing about the deal.
+    const bank = String(named?.bankName ?? '').trim() || knownBankName(item.recipientBankCode);
+    const account = `${bank || 'a bank account'} ••••${String(item.recipientAccountNumber).slice(-4)}`;
+    refuse(access, `This deal isn’t for you. It pays into ${account}. If that’s your account, add it as a payout bank in your own name, then open the link again.`);
   }
 
   if (publicRiderPod) {
@@ -112,7 +172,8 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
 
   // These three don't depend on each other: read together, so the page opens well inside the function's time limit.
   const [payout, ms, identity] = await Promise.all([
-    item.recipientAccountNumber && item.recipientBankCode
+    readNamed ? Promise.resolve(named)
+    : item.recipientAccountNumber && item.recipientBankCode
       ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode }).then(r => r.data)
       : Promise.resolve(null),
     item.disbursementType === 'MILESTONES'
