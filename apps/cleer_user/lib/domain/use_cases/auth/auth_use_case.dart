@@ -1,6 +1,6 @@
 import 'package:cleer/domain/providers/account_recovery_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
-import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureCode;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureCode, runPublic;
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/services/device_label.dart';
 import 'package:cleer/domain/services/email_signup_session.dart';
@@ -49,9 +49,19 @@ class AuthUseCase extends _$AuthUseCase {
     _userRepository = ref.watch(userRepositoryProvider);
     _flutterwaveRepository = ref.watch(flutterwaveRepositoryProvider);
     _secureStorageService = ref.watch(secureStorageServiceProvider);
-    _signupSession = SignupSession(_authRepository, _secureStorageService);
+    final growth = ref.watch(growthRepositoryProvider);
+    _signupSession = SignupSession(
+      _authRepository,
+      _secureStorageService,
+      // Server check that a saved sign-up's account still exists (public-lookup `pendingSignup`).
+      stillPending: (username) async {
+        final r = await runPublic(growth, 'pendingSignup', {'username': username});
+        final pending = r is Map ? r['pending'] : null;
+        return pending is bool ? pending : null;
+      },
+    );
     _emailSignup = EmailSignupSession(
-      ref.watch(growthRepositoryProvider),
+      growth,
       _secureStorageService,
     );
 

@@ -24,6 +24,7 @@ import { retainerPeriod } from '../shared/retainer-period';
 import { signupOtpCapabilities } from '../shared/otp-routing';
 import { confirmFreshStart } from '../shared/number-recovery';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
+import { pendingSignup } from '../shared/pending-signup';
 import { paymentCapabilities } from '../shared/payment-capabilities';
 import { riderPodLinkStatus } from '../shared/rider-pod';
 import { doorRiderView } from '../shared/door-pay';
@@ -123,6 +124,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
     case 'freshStartConfirm':
       // The new holder of a recycled number confirms the code texted to it; the sign-in moves to their new account.
       return JSON.stringify(await confirmFreshStart(p, new CognitoIdentityProviderClient({}), process.env, { client }));
+    case 'pendingSignup':
+      // Is the sign-up this phone saved still waiting for its code? Cognito won't say (shared/pending-signup.ts).
+      return JSON.stringify(await pendingSignup(p.username, new CognitoIdentityProviderClient({}), process.env.EMAIL_SIGNUP_POOL_ID));
     case 'appConfig':
       return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), ...signupOtpCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true',
         // PayBtn-5 "send the code to Cleer on WhatsApp": Cleer's chat number, only while the assistant answers there.
