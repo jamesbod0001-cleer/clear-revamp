@@ -18041,5 +18041,38 @@
   "dealNotForYouBodyUnknown": "It pays into a bank account that isn’t saved as yours on Cleer. If it’s your account, add it as a payout bank in your own name, then open the link again.",
   "dealAddPayoutBank": "Add payout bank",
   "dealSignInToCheckTitle": "Someone wants to pay you through Cleer",
-  "dealSignInToCheckBody": "Sign in to see if this deal is for you."
+  "dealSignInToCheckBody": "Sign in to see if this deal is for you.",
+  "phoneMovedSignIn": "You now sign in with {number}",
+  "@phoneMovedSignIn": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneMovedWhatsapp": "Cleer on WhatsApp uses {number}",
+  "@phoneMovedWhatsapp": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneMovedShop": "Your shop’s order number is {number}",
+  "@phoneMovedShop": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneUseForShop": "Use {number} for shop orders too",
+  "@phoneUseForShop": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneShopUpdated": "Shop order number updated"
 }

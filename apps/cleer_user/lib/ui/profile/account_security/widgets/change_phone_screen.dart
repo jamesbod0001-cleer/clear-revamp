@@ -1,11 +1,14 @@
 import 'package:cleer/domain/providers/security_settings_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
-import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, myStorefrontProvider;
+import 'package:cleer/domain/providers/whatsapp/whatsapp_link_provider.dart' show whatsAppStatusProvider;
+import 'package:cleer/ui/profile/account_security/widgets/phone_changed_sheet.dart';
+import 'package:cleer_api/cleer_api.dart' show storefrontRepositoryProvider;
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
-import 'package:cleer_core/cleer_core.dart' show nigerianPhoneValidator;
+import 'package:cleer_core/cleer_core.dart' show Storefront, nigerianPhoneValidator;
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -93,9 +96,36 @@ class ChangePhoneScreen extends HookConsumerWidget {
         }
         return;
       }
+      // The server has moved Cleer on WhatsApp and the shop's order number with the phone (contact-change.ts
+      // followPhoneChange). Read both again to show what now uses the new number. Either may be missing; the sheet copes.
+      ref.invalidate(whatsAppStatusProvider);
+      ref.invalidate(myStorefrontProvider);
+      final waSub = ref.listenManual(whatsAppStatusProvider.future, (_, _) {});
+      final shopSub = ref.listenManual(myStorefrontProvider.future, (_, _) {});
+      final wa = await waSub.read().then<Map<String, dynamic>?>((v) => v, onError: (_) => null);
+      final shop = await shopSub.read().then<Storefront?>((v) => v, onError: (_) => null);
+      waSub.close();
+      shopSub.close();
       if (!context.mounted) return;
       busy.value = false;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.changePhoneDone)));
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => PhoneChangedSheet(
+          newPhone: newPhone,
+          whatsappNumber: wa?['linked'] == true ? wa!['maskedNumber'] as String? : null,
+          hasShop: shop != null,
+          shopNumber: shop?.whatsapp,
+          onUseForShop: shop == null
+              ? null
+              : () async {
+                  final r = await ref.read(storefrontRepositoryProvider).action('update', {'whatsapp': newPhone});
+                  ref.invalidate(myStorefrontProvider);
+                  return r.fold((_) => true, (_) => false);
+                },
+        ),
+      );
+      if (!context.mounted) return;
       final router = GoRouter.maybeOf(context);
       if (router != null && router.canPop()) router.pop();
     }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { numberMoveRefusal, refuseNumberMove } from '../functions/shared/number-guard';
+import { emailAlreadyRegistered, numberMoveRefusal, refuseNumberMove, refuseRegisteredEmail } from '../functions/shared/number-guard';
 import { RULES } from '../functions/shared/rules';
 
 /**
@@ -74,4 +74,43 @@ test('the refusal reaches the app as a code it can read, with a sentence for any
   await refuseNumberMove(signIn(null), 'pool', PHONE, { sub: 'emeka' }, NOW);
   // Something that isn't a phone number is not this check's business.
   assert.equal(await numberMoveRefusal(signIn('down'), 'pool', 'not-a-number', {}, NOW), null);
+});
+
+/**
+ * Oluwaseun opened her account by email and never verified her phone, so the number check can't see it. She then
+ * signs up by phone, typing the same email: she is sent to log in instead of getting a second, empty account.
+ */
+function byEmail(holder: { email: string; verified?: boolean; enabled?: boolean } | null | 'down') {
+  const asked: string[] = [];
+  return {
+    asked,
+    async send(command: any) {
+      asked.push(command.input.Username);
+      if (holder === 'down') { const e = new Error('throttled'); e.name = 'TooManyRequestsException'; throw e; }
+      if (!holder) { const e = new Error('none'); e.name = 'UserNotFoundException'; throw e; }
+      return { Username: 'email-oluwaseun', Enabled: holder.enabled ?? true,
+        UserAttributes: [{ Name: 'email', Value: holder.email }, { Name: 'email_verified', Value: String(holder.verified ?? true) }] };
+    },
+  };
+}
+
+test('a phone sign-up whose email already signs in to an account is sent to log in', async () => {
+  const cognito = byEmail({ email: 'oluwaseun@example.com' });
+  assert.equal(await emailAlreadyRegistered(cognito, 'pool', ' Oluwaseun@Example.com '), true);
+  assert.deepEqual(cognito.asked, ['Oluwaseun@Example.com']);
+  await assert.rejects(refuseRegisteredEmail(byEmail({ email: 'oluwaseun@example.com' }), 'pool', 'oluwaseun@example.com'),
+    (e: any) => e.message.startsWith('EMAIL_ALREADY_REGISTERED: '));
+});
+
+test('an email nobody has proven, or on a switched-off account, does not stop a sign-up', async () => {
+  assert.equal(await emailAlreadyRegistered(byEmail(null), 'pool', 'new@example.com'), false);
+  assert.equal(await emailAlreadyRegistered(byEmail({ email: 'typo@example.com', verified: false }), 'pool', 'typo@example.com'), false);
+  assert.equal(await emailAlreadyRegistered(byEmail({ email: 'closed@example.com', enabled: false }), 'pool', 'closed@example.com'), false);
+  const nobodyAsked = byEmail(null);
+  assert.equal(await emailAlreadyRegistered(nobodyAsked, 'pool', 'not an email'), false);
+  assert.deepEqual(nobodyAsked.asked, []);
+});
+
+test('when the sign-in service cannot be asked about the email, the sign-up is refused rather than let through', async () => {
+  await assert.rejects(emailAlreadyRegistered(byEmail('down'), 'pool', 'oluwaseun@example.com'), { name: 'TooManyRequestsException' });
 });

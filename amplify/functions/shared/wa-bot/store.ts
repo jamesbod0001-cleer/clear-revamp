@@ -152,6 +152,11 @@ export class WaStore {
     await this.clearSession(number);
     return number;
   }
+  /** Records the account's new phone on a link that stays (contact-change.ts followPhoneChange), so linkHolds keeps it. */
+  async setLinkPhone(number: string, userId: string, phone: string) {
+    await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id: `WALINK#NUM#${number}` },
+      UpdateExpression: 'SET phone = :p', ConditionExpression: 'userId = :u', ExpressionAttributeValues: { ':p': phone, ':u': userId } }));
+  }
   async unlinkNumber(number: string) {
     const row = await this.get(`WALINK#NUM#${number}`);
     await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WALINK#NUM#${number}` } }));
