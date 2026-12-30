@@ -49,7 +49,7 @@ import { fetchWhatsAppPhoto } from '../shared/wa-media';
 import { PHOTO, type PhotoDeps } from '../shared/wa-bot/photo-listing';
 import { rememberDeal, type OrderDeps } from '../shared/wa-bot/shop-orders';
 import { listingFloor } from '../shared/wa-bot/listing-floor';
-import { maskedBuyer, noteShopChat, sellerDesk, takenBy, type DeskDeps } from '../shared/wa-bot/shop-desk';
+import { endTake, maskedBuyer, noteShopChat, sellerDesk, takenBy, type DeskDeps } from '../shared/wa-bot/shop-desk';
 import type { ToolsDeps } from '../shared/wa-bot/chat-tools';
 import { createActivityRecord } from '../shared/activity.utils';
 import { discoverableByPhone } from '../shared/contact-verification';
@@ -693,6 +693,7 @@ function assistantFor(on: OpsSwitchState = { AI_REPLIES: true, CAMPAIGNS: true, 
     shopChats: process.env.WHATSAPP_COMMERCE_ASSISTANT_ENABLED === 'true' ? {
       taken: threadId => takenBy(store, threadId),
       note: (sellerId, threadId, buyer, lines) => noteShopChat(store, sellerId, threadId, buyer, lines, Date.now()),
+      end: (threadId, sellerId) => endTake(store, threadId, sellerId),
     } : undefined,
     // A buyer's chat deal with a seller not on Cleer: one invite to the seller, never to a number that said STOP.
     inviteSeller: async (userId, deal, phone, item) => {

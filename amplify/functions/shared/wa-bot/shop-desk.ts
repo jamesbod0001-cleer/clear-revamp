@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { answerOffer, dealsKey, lagosDay, offersKey, OFFER_TTL_SEC, type OrderDeps } from './shop-orders';
 import type { WaStore } from './store';
+import { redactForSeller } from './seller-safe';
 
 /**
  * The seller's WhatsApp desk in the app (prototype v2 ws7–ws10): price offers waiting for them, the buyer chats Ava is
@@ -12,14 +13,19 @@ import type { WaStore } from './store';
  * WhatsApp's 24 hours anyway). Buyers are shown by first name and an initial, never by number.
  *   WACHATS#<sellerId>#<day>       → the chats of a seller's day (Lagos)
  *   WACHAT#<sellerId>#<threadId>   → one chat: the buyer's masked name and its lines
- *   WATAKE#<threadId>              → the seller answering this chat themselves: Ava stays quiet in it, 24 hours
+ *   WATAKE#<threadId>              → the seller answering this chat themselves: Ava stays quiet in it. It lapses
+ *                                    TAKE_TTL_SEC after the seller's last message, and the buyer can leave it (END).
+ *
+ * The seller never sees a code, PIN, bank account or card number from the buyer (seller-safe.ts): such lines are kept
+ * with that part hidden, and in a chat the seller took over, a message carrying one isn't passed on at all.
  */
 type Row = Record<string, any>;
 export type DeskStore = Pick<WaStore, 'record' | 'putRecord' | 'addToSet' | 'setMembers' | 'deleteRecord'>;
 export type ChatLine = { who: 'buyer' | 'ava' | 'seller'; text: string; at: string };
 
 export const CHAT_TTL_SEC = 3 * 86_400;
-export const TAKE_TTL_SEC = 24 * 3600;
+/** Long enough for a conversation; a seller who goes quiet hands the chat back to Ava on their own. */
+export const TAKE_TTL_SEC = 2 * 3600;
 const CHAT_LINES = 40;
 const LINE_MAX = 300;
 const DAY_MS = 86_400_000;
@@ -27,6 +33,8 @@ export const chatsKey = (sellerId: string, day: string) => `WACHATS#${sellerId}#
 export const chatKey = (sellerId: string, threadId: string) => `WACHAT#${sellerId}#${threadId}`;
 export const takeKey = (threadId: string) => `WATAKE#${threadId}`;
 const THREAD = /^wa_[a-f0-9]{64}$/;
+/** Same as assistant.ts ASSISTANT_ACTOR (not imported: assistant.ts imports this file). */
+const ASSISTANT_ACTOR_DESK = 'system:whatsapp-assistant';
 const ID = /^[A-Za-z0-9-]{1,100}$/;
 function fail(code: string, message: string): never { throw new Error(`${code}|${message}`); }
 const clean = (s: unknown, max = LINE_MAX) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max);
@@ -45,7 +53,8 @@ export function maskedBuyer(name: string | null | undefined, last?: string | nul
 export async function noteShopChat(store: DeskStore, sellerId: string, threadId: string, buyer: string, lines: ChatLine[], now: number) {
   if (!ID.test(sellerId) || !THREAD.test(threadId) || !lines.length) return;
   const row = await store.record(chatKey(sellerId, threadId));
-  const messages = [...(Array.isArray(row?.messages) ? row!.messages : []), ...lines.map(l => ({ ...l, text: clean(l.text) })).filter(l => l.text)].slice(-CHAT_LINES);
+  const messages = [...(Array.isArray(row?.messages) ? row!.messages : []),
+    ...lines.map(l => ({ ...l, text: clean(l.who === 'seller' ? l.text : redactForSeller(l.text)) })).filter(l => l.text)].slice(-CHAT_LINES);
   await store.putRecord(chatKey(sellerId, threadId), { sellerId, threadId, buyer: row?.buyer ?? buyer, messages, updatedAt: new Date(now).toISOString() }, CHAT_TTL_SEC);
   await store.addToSet(chatsKey(sellerId, lagosDay(now)), threadId, CHAT_TTL_SEC);
 }
@@ -55,6 +64,11 @@ export async function takenBy(store: Pick<WaStore, 'record'>, threadId: string):
   if (!THREAD.test(threadId)) return null;
   const row = await store.record(takeKey(threadId));
   return typeof row?.sellerId === 'string' ? { sellerId: row.sellerId, handle: String(row.handle ?? '') } : null;
+}
+
+/** The buyer left the seller's chat (END): Ava answers them again. Only the seller who has it is taken off. */
+export async function endTake(store: Pick<WaStore, 'record' | 'deleteRecord'>, threadId: string, sellerId: string) {
+  if ((await takenBy(store, threadId))?.sellerId === sellerId) await store.deleteRecord(takeKey(threadId));
 }
 
 export interface DeskDeps {
@@ -120,6 +134,15 @@ export async function sellerDesk(op: string, sellerId: string, p: Row, d: DeskDe
       const shop = await d.shop(sellerId);
       if (!shop) fail('NO_SHOP', 'Open your shop first.');
       await d.store.putRecord(takeKey(c.threadId), { sellerId, handle: shop!.handle, at: new Date(now).toISOString() }, TAKE_TTL_SEC);
+      // The buyer is told who they are talking to now, what never to send, and how to leave. Only once per takeover, and
+      // only while WhatsApp allows a reply; the shop's chat still works without it.
+      if (!take) {
+        const name = clean(shop!.name, 40) || shop!.handle;
+        await d.reply({ threadId: c.threadId, requestId: createHash('sha256').update(`take:${sellerId}:${c.threadId}:${now}`).digest('hex').slice(0, 32),
+          text: [`*${name} is answering you here.*`, 'What you send now goes to the shop. Never send a PIN, a code, or bank or card details to a shop: Cleer never needs them in chat.',
+            'Send *END* at any time to go back to Cleer.'].join('\n'),
+          actor: ASSISTANT_ACTOR_DESK, name: 'Cleer assistant', resolve: false }).catch(() => undefined);
+      }
       return { ok: true, mine: true };
     }
     case 'handBack': {
@@ -147,6 +170,8 @@ export async function sellerDesk(op: string, sellerId: string, p: Row, d: DeskDe
         fail('NOT_SENT', 'That message didn’t go. Check your connection and try again.');
       }
       await noteShopChat(d.store, sellerId, c.threadId, c.buyer, [{ who: 'seller', text, at: new Date(now).toISOString() }], now);
+      // The takeover lapses TAKE_TTL_SEC after the seller's last message, not their first.
+      await d.store.putRecord(takeKey(c.threadId), { sellerId, handle: shop!.handle, at: new Date(now).toISOString() }, TAKE_TTL_SEC);
       return { ok: true };
     }
     case 'orders': {
