@@ -1,6 +1,7 @@
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 import { fail } from '../auth.utils';
 import { withinRateLimit } from '../rate-limit';
+import { writeAudit } from '../admin-audit';
 import { maskNumber, WaStore } from './store';
 
 /**
@@ -42,8 +43,8 @@ export async function whatsAppLinkAction(client: any, me: any, sub: string, acti
       }
       const number = await store.useLinkToken(token, sub, { phone: accountPhone(me) });
       if (!number) fail('NOT_AVAILABLE', 'This link has expired. Send any message to Cleer on WhatsApp to get a new one.');
-      await client.models.AdminAuditLog.create({ actorId: sub, action: 'whatsapp.link', targetType: 'User', targetId: sub,
-        after: JSON.stringify({ number: maskNumber(number!), otherNumber: !own }), createdAt: new Date().toISOString() }).catch(() => undefined);
+      await writeAudit(client, { actorId: sub, action: 'whatsapp.link', targetType: 'User', targetId: sub,
+        after: JSON.stringify({ number: maskNumber(number!), otherNumber: !own }), createdAt: new Date().toISOString() });
       await welcome(number!, sub).catch(() => console.warn('WhatsApp welcome not sent.'));
       return { linked: true, maskedNumber: maskNumber(number!) };
     }
@@ -56,8 +57,8 @@ export async function whatsAppLinkAction(client: any, me: any, sub: string, acti
     }
     case 'unlinkWhatsApp': {
       await store.unlinkUser(sub);
-      await client.models.AdminAuditLog.create({ actorId: sub, action: 'whatsapp.unlink', targetType: 'User', targetId: sub,
-        createdAt: new Date().toISOString() }).catch(() => undefined);
+      await writeAudit(client, { actorId: sub, action: 'whatsapp.unlink', targetType: 'User', targetId: sub,
+        createdAt: new Date().toISOString() });
       return { linked: false };
     }
   }

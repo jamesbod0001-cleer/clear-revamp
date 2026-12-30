@@ -739,8 +739,13 @@ for (const [message, fn] of [
   ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],
   // A staff action or data reveal whose audit row could not be written (shared/admin-audit.ts): the trail has a gap.
   ['ADMIN_AUDIT_WRITE_FAILED', backend.adminAction], ['ADMIN_AUDIT_WRITE_FAILED_QUERY', backend.adminQuery],
+  // A customer's or the system's audit row that could not be written (shared/admin-audit.ts writeAudit): WhatsApp link and
+  // unlink, service codes, accept anyway over the limit, and over-limit payout holds. One per function that writes them.
+  ['AUDIT_WRITE_FAILED', backend.growthAction], ['AUDIT_WRITE_FAILED_WHATSAPP', backend.whatsappAssistant],
+  ['AUDIT_WRITE_FAILED_JOIN', backend.joinAgreement], ['AUDIT_WRITE_FAILED_PAYOUTS', backend.processPayouts],
 ] as const) {
-  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '').replace(/^ADMIN_AUDIT_WRITE_FAILED_.*/, 'ADMIN_AUDIT_WRITE_FAILED');
+  const logged = message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR').replace(/_PUBLIC$/, '').replace(/^ADMIN_AUDIT_WRITE_FAILED_.*/, 'ADMIN_AUDIT_WRITE_FAILED')
+    .replace(/^AUDIT_WRITE_FAILED_.*/, 'AUDIT_WRITE_FAILED');
   const filter = new MetricFilter(stack, `${message}Filter`, {
     logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
     // These three are written with console.warn as plain text, not through the JSON logger, so match the word itself.
