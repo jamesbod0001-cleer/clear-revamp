@@ -15,6 +15,8 @@ import { callerIp } from '../shared/email-signup';
 import { checkGuestCode, confirmGuestId, guestCheckoutOn, guestSession, startGuestCode } from '../shared/guest-session';
 import { createGuestDeal, startGuestCheckout } from '../shared/guest-deal';
 import { guestNotMe, guestTrack } from '../shared/guest-track';
+import { guestCheckPayment } from '../shared/guest-payment-check';
+import { refreshCollection } from '../shared/collection-refresh';
 import { guestQuote } from '../shared/guest-quote';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { withinRateLimit } from '../shared/rate-limit';
@@ -221,6 +223,15 @@ export const handler = async (event: any): Promise<string | undefined> => {
     case 'guestTrack':
       if (!(await withinRateLimit('guestTrackIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 120, 3600))) fail('TOO_MANY', 'Too many tries. Try again in an hour.');
       return JSON.stringify(await guestTrack(client, p.shortCode, p.key, process.env.HANDOVER_CODE_KEY ?? ''));
+    // Back from the card page, the guest's order page asks for the payment to be checked if the webhook hasn't marked
+    // it (guest-payment-check.ts). A guest's card attempts are verified on Flutterwave v3 with this function's own key,
+    // so no v4 sign-in is needed. 40 checks per order an hour is 10 minutes of the page asking every 15 seconds.
+    case 'guestCheckPayment':
+      if (!(await withinRateLimit('guestPayCheckIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 600, 3600))) fail('TOO_MANY', 'Too many tries. Try again in an hour.');
+      return JSON.stringify(await guestCheckPayment(client, p.shortCode, p.key, process.env.HANDOVER_CODE_KEY ?? '', {
+        refresh: txId => refreshCollection(client, txId, '', env.AMPLIFY_DATA_BUSINESS_ENV!),
+        allow: agreementId => withinRateLimit('guestPayCheck', agreementId, 40, 3600),
+      }));
     case 'guestNotMe':
       if (!(await withinRateLimit('guestNotMeIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 20, 3600))) fail('TOO_MANY', 'Too many tries. Try again in an hour.');
       return JSON.stringify(await guestNotMe(client, p.shortCode, p.key, process.env.HANDOVER_CODE_KEY ?? ''));

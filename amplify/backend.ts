@@ -199,6 +199,9 @@ otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
 // Referral reward withdrawals apply the same new-bank wait, so they read the same records.
 otpLimits.grantReadWriteData(backend.growthAction.resources.lambda);
 (backend.growthAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+// Joining a buyer's deal as the seller is refused while the account is locked (join-agreement, takeover-lock.ts).
+otpLimits.grantReadData(backend.joinAgreement.resources.lambda);
+(backend.joinAgreement.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
 otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);
 (backend.adminAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
@@ -698,7 +701,9 @@ const ms = backend.monthlyStatements.resources.lambda;
 new Rule(stack, 'MonthlyStatementsSchedule', { schedule: Schedule.expression('cron(0 6 1 * ? *)') })
   .addTarget(new LambdaFunction(ms, { event: RuleTargetInput.fromObject({ mode: 'run' }), retryAttempts: 2 }));
 ms.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: ['*'] }));
-ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:*monthly-statements*`] })); // self-continuation across pages
+// Self-continuation across pages (monthly-statements/handler.ts). Granted on the function's own resource policy, like
+// reconcile-ledger above: the generated name has no "monthly-statements" in it, so a name pattern never matched.
+ms.addPermission('SelfContinue', { principal: ms.role!, action: 'lambda:InvokeFunction' });
 // "Email me this statement" from the app
 (backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
 ms.grantInvoke(backend.growthAction.resources.lambda);

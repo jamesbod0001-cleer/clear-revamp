@@ -10,7 +10,7 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
 const NOT_FOUND = 'This tracking link isn’t valid. Use the link in your latest text from Cleer.';
 type Row = Record<string, any>;
 
-async function guestDeal(client: any, shortCode: unknown, key: unknown, secret: string): Promise<Row> {
+export async function guestDeal(client: any, shortCode: unknown, key: unknown, secret: string): Promise<Row> {
   const code = String(shortCode ?? '').trim().toUpperCase();
   if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) fail('NOT_FOUND', NOT_FOUND);
   const { data } = await client.models.Agreement.listAgreementByShortCode({ shortCode: code });

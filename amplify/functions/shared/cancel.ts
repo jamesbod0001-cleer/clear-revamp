@@ -499,6 +499,10 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
     accepted = { ...a, ...patch };
     if (overLimit) await recordOverLimitAcceptance(client, sub, a, overLimit);
     if (staleCourierPatch(a, sub)) await createActivityRecord(client, buyerOf(a), 'DELIVERY', STALE_COURIER_NOTICE.title, STALE_COURIER_NOTICE.body, a.id, undefined, a.description).catch(() => null);
+  } else if (p.acceptOverLimit === true) {
+    // Accepting again finishes an acceptance that stopped before the part over the limit was recorded (once only).
+    overLimit = await checkSellerLimit(client, sub, a, true);
+    if (overLimit) await recordOverLimitAcceptance(client, sub, a, overLimit);
   }
   if (accepted.disbursementType === 'MILESTONES') {
     const milestones = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));

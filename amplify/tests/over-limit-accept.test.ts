@@ -62,6 +62,21 @@ test('accept anyway records the part over once, server-side, and audit-logs it',
   assert.deepEqual(JSON.parse(logs[0].after), { itemAmount: 30000, withinLimit: 9999, overBy: 20001, tier: 'PHONE', limit: 50000, remaining: 10000 });
 });
 
+test('an acceptance that stopped before the part over was recorded records it when the seller tries again', async () => {
+  let failLedger = true;
+  const base: any = db.client();
+  const flaky = { ...base, models: new Proxy(base.models, { get: (t, k) => k === 'VolumeLedger'
+    ? { ...t.VolumeLedger, create: async (input: any) => failLedger ? { data: null, errors: [{ errorType: 'Unavailable' }] } : t.VolumeLedger.create(input) }
+    : t[k as string] }) };
+  await assert.rejects(acceptBuyerInvitation(flaky, 'seller', { ...request, acceptOverLimit: true }), /TRY_AGAIN/);
+  assert.equal(db.table('Agreement').get('a')!.recipientId, 'seller', 'the acceptance itself was saved');
+  assert.equal(carry(), undefined);
+  failLedger = false;
+  assert.equal((await acceptBuyerInvitation(flaky, 'seller', { ...request, acceptOverLimit: true }) as any).accepted, true);
+  assert.deepEqual([carry()?.amount, carry()?.status], [20001, 'RESERVED']);
+  assert.equal(db.table('Agreement').get('a')!.status, 'AWAITING_FUNDING');
+});
+
 test('the buyer pays normally; the seller holds only what fits, and everything else is still limited', async () => {
   await acceptBuyerInvitation(db.client(), 'seller', { ...request, acceptOverLimit: true });
   const a = db.table('Agreement').get('a')!;
