@@ -20,6 +20,10 @@ void main() {
       const UnknownException('CustomSMSSender failed with error WHATSAPP_NOT_READY.'),
     );
     expect((whatsapp as UnknownAuthFailure).code, 'WHATSAPP_NOT_READY');
+    final registered = AmplifyAuthExceptionHandler.handleException(
+      const UnknownException('PreSignUp failed with error EMAIL_ALREADY_REGISTERED: An account already uses these contact details.'),
+    );
+    expect((registered as UnknownAuthFailure).code, 'EMAIL_ALREADY_REGISTERED');
   });
 
   test('a provider refusal sent as code|message becomes its typed failure', () {

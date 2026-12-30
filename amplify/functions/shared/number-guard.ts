@@ -78,6 +78,32 @@ export async function accountInUse(cognito: Cognito, poolId: string, user: any, 
   return false;
 }
 
+export const EMAIL_REGISTERED_TEXT = 'An account already uses these contact details. Log in or reset your password.';
+
+/**
+ * Whether a sign-up's email is already proven on another account that is switched on. The phone check above can't
+ * see an account opened by email whose phone was never verified (30 Dec: the same person signed up again by phone
+ * with the same email and got a second, empty account), but that account's verified email still signs in to it.
+ * A switched-off account is left out, as for numbers: a closed account's contacts may start again.
+ */
+export async function emailAlreadyRegistered(cognito: Cognito, poolId: string, email: unknown): Promise<boolean> {
+  const typed = typeof email === 'string' ? email.trim() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return false;
+  let holder: any;
+  try {
+    holder = await cognito.send(new AdminGetUserCommand({ UserPoolId: poolId, Username: typed }));
+  } catch (e: any) {
+    if (e?.name === 'UserNotFoundException') return false;
+    throw e;
+  }
+  return attribute(holder, 'email_verified') === 'true' && sameEmail(attribute(holder, 'email'), typed) && holder.Enabled !== false;
+}
+
+/** Throws "EMAIL_ALREADY_REGISTERED: sentence" when the sign-up's email already signs in to an account in use. */
+export async function refuseRegisteredEmail(cognito: Cognito, poolId: string, email: unknown) {
+  if (await emailAlreadyRegistered(cognito, poolId, email)) throw new Error(`EMAIL_ALREADY_REGISTERED: ${EMAIL_REGISTERED_TEXT}`);
+}
+
 /** Throws "CODE: sentence" when the number may not move; the app reads the code (amplify_auth_exception_handler.dart). */
 export async function refuseNumberMove(cognito: Cognito, poolId: string, phone: string,
   requester: { sub?: string | null; email?: string | null }, now?: number) {
