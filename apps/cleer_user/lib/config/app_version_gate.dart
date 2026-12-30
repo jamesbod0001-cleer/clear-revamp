@@ -108,15 +108,18 @@ class BuildNotConfiguredApp extends StatelessWidget {
   );
 }
 
+/// Shown while the app starts. It has no Navigator on purpose: a Navigator reports its route ("/") to the browser,
+/// which replaced the address the web app was opened with, so deal links (/a/<code>) and every other link landed on
+/// onboarding instead of their page (test/startup_loading_keeps_link_test.dart).
 class StartupLoadingApp extends StatelessWidget {
   const StartupLoadingApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: Scaffold(
-      backgroundColor: AppColors.secondary,
-      body: const Center(
+  Widget build(BuildContext context) => const Directionality(
+    textDirection: TextDirection.ltr,
+    child: ColoredBox(
+      color: AppColors.secondary,
+      child: Center(
         child: CircularProgressIndicator(color: AppColors.primary),
       ),
     ),
