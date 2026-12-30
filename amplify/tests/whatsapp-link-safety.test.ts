@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { WaStore } from '../functions/shared/wa-bot/store';
-import { whatsAppLinkAction } from '../functions/shared/wa-bot/link-actions';
+import { whatsAppLinkAction, type OwnerAlert } from '../functions/shared/wa-bot/link-actions';
 
 /**
  * Connecting a WhatsApp number to a Cleer account (gap 5, WhatsApp): a connect link someone forwarded must never tie
@@ -48,13 +48,18 @@ const VICTIM = 'user-victim', VICTIM_PHONE = '+2348031112233', SCAMMER_WA = '+23
 const audit: any[] = [];
 const client = { models: { AdminAuditLog: { create: async (r: any) => { audit.push(r); return {}; } } } };
 
-function setup() {
+function setup(account: Record<string, unknown> = {}, tell?: Partial<OwnerAlert>) {
   const db = fakeDb(); const t = Date.parse('2026-12-29T09:00:00Z');
   const store = new WaStore(db, 'table', () => t);
-  const welcomed: any[] = [];
-  const me = { id: VICTIM, isPhoneVerified: true, phoneNumber: VICTIM_PHONE };
-  const act = (action: string, p: any) => whatsAppLinkAction(client, me, VICTIM, action, p, store, async () => true, async (n, u) => { welcomed.push([n, u]); });
-  return { db, store, welcomed, act };
+  const welcomed: any[] = [], told: { by: 'sms' | 'email'; to: string; subject?: string; text: string }[] = [];
+  const me = { id: VICTIM, isPhoneVerified: true, phoneNumber: VICTIM_PHONE, email: 'ada@example.com', isEmailVerified: true, ...account };
+  const alert: OwnerAlert = {
+    sms: async (to, text) => { told.push({ by: 'sms', to, text }); },
+    email: async (to, subject, text) => { told.push({ by: 'email', to, subject, text }); },
+    now: () => t, ...tell,
+  };
+  const act = (action: string, p: any) => whatsAppLinkAction(client, me, VICTIM, action, p, store, async () => true, async (n, u) => { welcomed.push([n, u]); }, alert);
+  return { db, store, welcomed, told, act };
 }
 
 test('a connect link for another number never links on a plain tap: the owner must type the WhatsApp number', async () => {
@@ -88,6 +93,43 @@ test('the owner of a second WhatsApp line connects it by typing that number, in 
   }
   const last = audit.filter(a => a.action === 'whatsapp.link').at(-1);
   assert.equal(JSON.parse(last.after).otherNumber, true, 'staff can see a number other than the account’s own was linked');
+});
+
+test('the owner is told by text and email, which the linker doesn’t control, when another number is connected', async () => {
+  const s = setup();
+  const token = await s.store.newLinkToken(SCAMMER_WA);
+  await s.act('linkWhatsApp', { token, confirmNumber: '08012345567' });
+  assert.deepEqual(s.told.map(t => [t.by, t.to]), [['sms', VICTIM_PHONE], ['email', 'ada@example.com']], 'the verified phone and the verified email');
+  for (const t of s.told) {
+    assert.match(t.text, /\+23480•••67/, 'the masked number, as the app shows it');
+    assert.doesNotMatch(t.text, /2345567|8012345567/, 'never the whole number');
+    assert.match(t.text, /29 Dec 2026, 10:00 \(Lagos time\)/, 'when it happened');
+    assert.match(t.text, /Disconnect/, 'how to unlink it');
+    assert.match(t.text, /change your password/);
+  }
+  assert.match(s.told[0].text, /^Cleer: /);
+  assert.equal(s.told[1].subject, 'A WhatsApp number was connected to your Cleer account');
+});
+
+test('the owner is not alerted when their own verified number connects, and only verified contacts are used', async () => {
+  const own = setup();
+  await own.act('linkWhatsApp', { token: await own.store.newLinkToken(VICTIM_PHONE) });
+  assert.deepEqual(own.told, [], 'connecting the account’s own number is not a surprise');
+
+  const unverified = setup({ isPhoneVerified: false, isEmailVerified: false });
+  await unverified.act('linkWhatsApp', { token: await unverified.store.newLinkToken(SCAMMER_WA), confirmNumber: '08012345567' });
+  assert.deepEqual(unverified.told, [], 'an unverified phone or email may be the linker’s own, so it is not told');
+
+  const emailOnly = setup({ isPhoneVerified: false, phoneNumber: null });
+  await emailOnly.act('linkWhatsApp', { token: await emailOnly.store.newLinkToken(SCAMMER_WA), confirmNumber: '08012345567' });
+  assert.deepEqual(emailOnly.told.map(t => t.by), ['email']);
+});
+
+test('a failed alert never undoes the connection', async () => {
+  const s = setup({}, { sms: async () => { throw new Error('SMS down'); }, email: async () => { throw new Error('SES down'); } });
+  const token = await s.store.newLinkToken(SCAMMER_WA);
+  assert.deepEqual(await s.act('linkWhatsApp', { token, confirmNumber: '08012345567' }), { linked: true, maskedNumber: '+23480•••67' });
+  assert.equal((await s.store.link(SCAMMER_WA))?.userId, VICTIM);
 });
 
 test('the account’s own verified number still connects with one tap', async () => {
