@@ -218,6 +218,8 @@ hosting() {
   # deep link (/a/CODE, /home) take a 301 to a trailing slash and then a 404 before the app loaded.
   # WA-Share: shared deal links (/a/<code>) go through the link-preview function, which serves the same app page with a
   # preview naming the deal's creator by first name. Without the backend's output, they stay on the plain page.
+  # The same rule sends the preview's picture, /a/<code>.png (one path segment too), to that function: it draws the
+  # deal's card on the blank cards the web build ships under /link-card/, so deploy web before or with the backend.
   # WhatsApp deal cards (/wa/card/<name>.png) go through the wa-card function, which draws the deal's amount on its card.
   local preview cards
   preview=$(python3 -c 'import json,sys
