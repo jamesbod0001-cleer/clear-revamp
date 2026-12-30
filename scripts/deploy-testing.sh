@@ -168,6 +168,7 @@ backend() {
 }
 
 web() {
+  node scripts/web-csp.mjs # the page's Content-Security-Policy tag must match the header (scripts/web-csp.mjs)
   ensure_branch "$HOSTING_APP_ID"
   flutter pub get
   # Flutter can reuse a stale web plugin registrant from this cache, which silently ships web plugins
@@ -211,6 +212,8 @@ web() {
 
 hosting() {
   # Applies customHttp.yml and the rewrites to the whole hosting app (testing, testing-admin, old feature branch).
+  # Its Content-Security-Policy covers both sites and must keep its limits (scripts/web-csp.mjs).
+  node scripts/web-csp.mjs
   # App paths (no file extension) are served index.html directly with 200. The old 404-200 fallback made every
   # deep link (/a/CODE, /home) take a 301 to a trailing slash and then a 404 before the app loaded.
   # WA-Share: shared deal links (/a/<code>) go through the link-preview function, which serves the same app page with a
