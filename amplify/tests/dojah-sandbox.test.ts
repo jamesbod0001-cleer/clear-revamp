@@ -132,6 +132,31 @@ test('match false cannot promote even with high confidence; name mismatches go t
   assert.equal(second.db.rows('User')[0].kycTier, 'PHONE');
 });
 
+test('an account with no name yet ("Pending Verification") takes its name from the ID instead of going to review', async t => {
+  for (const user of [{ firstName: 'Pending', lastName: 'Verification' }, { firstName: 'Pending', lastName: 'V' }, { firstName: '', lastName: '' }]) {
+    const { db, run } = setup(t, path => reply(path.endsWith('liveness') ? liveness : identity), user);
+    assert.equal((await run()).status, 'VERIFIED');
+    const profile = db.rows('User')[0], row = db.rows('IdentityVerification')[0];
+    assert.equal(profile.kycTier, 'NIN');
+    assert.deepEqual([profile.firstName, profile.lastName, profile.nameLocked], ['Tunde', 'Bakare', true]);
+    assert.equal(row.failureReason, undefined);
+    assert.equal(row.nameMatchScore, undefined);
+  }
+});
+
+test('with no name yet, a weak face match still goes to review, and a real name that differs still counts', async t => {
+  const weak = setup(t, path => reply(path.endsWith('liveness') ? liveness :
+    { ...identity, selfie_verification: { match: true, confidence_value: SELFIE_MATCH_THRESHOLD - 5 } }),
+    { firstName: 'Pending', lastName: 'Verification' });
+  const review: any = await weak.run();
+  assert.equal(review.status, 'MANUAL_REVIEW');
+  assert.equal(weak.db.rows('IdentityVerification')[0].failureReason, 'FACE_MATCH_REVIEW');
+  assert.notEqual(weak.db.rows('User')[0].kycTier, 'NIN');
+  const pendingSurname = setup(t, path => reply(path.endsWith('liveness') ? liveness : identity), { firstName: 'Pending', lastName: 'Okafor' });
+  assert.equal((await pendingSurname.run()).status, 'MANUAL_REVIEW');
+  assert.equal(pendingSurname.db.rows('IdentityVerification')[0].failureReason, 'NAME_MISMATCH');
+});
+
 test('a 404 misses once; 424 and 429 back off without consuming identity attempts', async t => {
   const found = setup(t, path => path.endsWith('liveness') ? reply(liveness) : new Response(null, { status: 404 }));
   assert.partialDeepStrictEqual(await found.run(), { reason: 'NIN_NOT_FOUND' });
