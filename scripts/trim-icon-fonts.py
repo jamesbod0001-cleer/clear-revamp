@@ -3,8 +3,12 @@
 
 Flutter's own icon tree-shaking keeps ~90% of these fonts because they carry text ligatures, so every
 customer downloaded ~1 MB of unused icons on first load. Usage: trim-icon-fonts.py <build/web> <src dir>...
-Needs fontTools (pip install fonttools). Fails loudly rather than shipping a font with missing icons."""
-import glob, os, pathlib, re, sys
+Needs fontTools (pip install fonttools). Fails loudly rather than shipping a font with missing icons.
+
+A style the source uses no icon of (Light and Thin today) is also taken out of FontManifest.json: the web engine
+downloads every font in that list before the first frame, so an unused style still cost a request on a slow
+network. Using one of its icons again puts it back on the next build."""
+import glob, json, os, pathlib, re, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
@@ -15,6 +19,7 @@ styles = {'Regular': 'Phosphor.ttf', 'Bold': 'Phosphor-Bold.ttf', 'Fill': 'Phosp
 text = '\n'.join(f.read_text() for d in sources for f in d.rglob('*.dart'))
 fonts_dir = build / 'assets/packages/phosphor_flutter/lib/fonts'
 before = after = 0
+unused = []
 for style, file in styles.items():
     path = fonts_dir / file
     if not path.exists():
@@ -25,6 +30,8 @@ for style, file in styles.items():
     missing = used - codes.keys()
     if missing:
         sys.exit(f'{file}: unknown icons {sorted(missing)}')
+    if not used:
+        unused.append(f'packages/phosphor_flutter/lib/fonts/{file}')
     points = {int(codes[n], 16) for n in used}
     if style == 'Duotone':  # faint second layer of each two-tone icon
         layers = dict(re.findall(r'(0x[0-9a-f]+): IconData\((0x[0-9a-f]+)', src.split('secondaryFor')[1]))
@@ -48,3 +55,10 @@ for style, file in styles.items():
     after += path.stat().st_size
     print(f'{file}: {len(used)} icons, {path.stat().st_size // 1024} KB')
 print(f'Icon fonts: {before // 1024} KB -> {after // 1024} KB')
+manifest_path = build / 'assets/FontManifest.json'
+manifest = json.loads(manifest_path.read_text())
+kept = [f for f in manifest if not (f['fonts'] and all(a['asset'] in unused for a in f['fonts']))]
+for f in manifest:
+    if f not in kept:
+        print(f'{f["family"]}: no icons used, not loaded at start-up')
+manifest_path.write_text(json.dumps(kept, separators=(',', ':')))
