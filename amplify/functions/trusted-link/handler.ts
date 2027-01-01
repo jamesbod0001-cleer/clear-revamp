@@ -1,4 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
+import { milestonesOf } from '../shared/milestones-of';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -13,7 +14,6 @@ import { RULES } from '../shared/rules';
 import { setHandoverCode } from '../shared/handover-code';
 import { holdRelease } from '../shared/dispute-holds';
 import { withinRateLimit } from '../shared/rate-limit';
-import { listAll } from '../shared/list-all';
 import { kindOf, usesHandoverCode, canMove, courierName, moveShipment, cleerWitnessedMove } from '../shared/delivery-rules';
 
 const logger = new Logger({ serviceName: 'trusted-link' });
@@ -58,7 +58,7 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
   const first = tp!.name.split(' ')[0];
   const currentStage = async () => {
     if (ag!.disbursementType !== 'MILESTONES') return null;
-    const all = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: ag!.id } }, nextToken } as any) as any);
+    const all = await milestonesOf<any>(client, ag!.id);
     return all.sort((x, y) => x.order - y.order).find(m => !['RELEASED', 'PROCESSING_RELEASE'].includes(m.status)) ?? null;
   };
 

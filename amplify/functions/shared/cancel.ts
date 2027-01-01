@@ -1,4 +1,5 @@
 import { staleCourierPatch, STALE_COURIER_NOTICE } from './stale-courier-quote';
+import { milestonesOf } from './milestones-of';
 import { deliveryUnderWay, isActive, kindOf, courierName } from './delivery-rules';
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { bookingLateCancelReason, bookingNoShowPercent, isLateBookingSettlement } from './booking-no-show';
@@ -55,7 +56,7 @@ export async function successfulCharge(client: any, agreementId: string) {
  */
 export async function stageBeingReleased(client: any, a: any) {
   if (a.disbursementType !== 'MILESTONES' || !FUNDED_STATES.includes(a.status)) return false;
-  const stages = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+  const stages = await milestonesOf<any>(client, a.id);
   return stages.some(m => m.status === 'PROCESSING_RELEASE');
 }
 
@@ -520,7 +521,7 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
     if (overLimit) await recordOverLimitAcceptance(client, sub, a, overLimit);
   }
   if (accepted.disbursementType === 'MILESTONES') {
-    const milestones = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+    const milestones = await milestonesOf<any>(client, a.id);
     for (const m of milestones) {
       const r = await client.models.Milestone.update({ id: m.id, participants: accepted.participants });
       if (r.errors?.length) fail('INVITATION_SETUP_PENDING', 'Acceptance is saved. Retry to finish setting up the agreement.');

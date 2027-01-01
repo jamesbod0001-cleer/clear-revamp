@@ -1,4 +1,5 @@
 import { EXPIRED_CHECKOUT_ACTOR } from './checkout-attempt-policy';
+import { milestonesOf } from './milestones-of';
 import { collaboratorPayoutsComplete } from './collaborator-payouts';
 import { listPayouts } from './funding-deps';
 import { storefrontStockStore } from './storefront-stock';
@@ -241,7 +242,7 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
   }
   // Retry-safe initialization; never reset a delivered/released/disputed milestone.
   if (a.disbursementType === 'MILESTONES' && ['FUNDED', 'IN_PROGRESS'].includes(a.status)) {
-    const milestones = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id }, order: { eq: 0 } }, nextToken }));
+    const milestones = await milestonesOf<any>(client, a.id, { order: { eq: 0 } });
     for (const m of milestones) if (m.status === 'PENDING') await moneyUpdate(client, 'Milestone', { id: m.id, status: 'IN_PROGRESS', lastUpdatedBy: changedBy }, statusIs('PENDING'));
   }
   return { agreement: a, late: false };
@@ -326,7 +327,9 @@ export async function settlePayout(client: any, payoutId: string, changedBy = ac
   if (m.agreementId !== a.id) throw new Error('Milestone payout parent mismatch');
   if (m.status === 'PROCESSING_RELEASE') await moneyUpdate(client, 'Milestone', { id: m.id, status: 'RELEASED', lastUpdatedBy: changedBy }, statusIs(m.status));
   else if (m.status !== 'RELEASED') return;
-  const all = (await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken })))
+  // This stage was just marked released: the index may not show that yet, so our own copy is laid over what is read.
+  const all = (await milestonesOf<any>(client, a.id))
+    .map(x => x.id === m.id && m.status === 'PROCESSING_RELEASE' ? { ...x, status: 'RELEASED' } : x)
     .sort((x, y) => x.order - y.order);
   if (!all.length) throw new Error('Milestones missing during settlement');
   if (all.every(x => x.status === 'RELEASED')) {

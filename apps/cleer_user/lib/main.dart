@@ -3,6 +3,7 @@ import 'package:cleer/config/app_version_gate.dart';
 import 'package:cleer/app.dart';
 import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:cleer/config/amplify_setup.dart';
+import 'package:cleer/config/sentry_privacy.dart';
 import 'package:cleer/config/push_notifications_config.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/app_config.dart';
@@ -53,6 +54,10 @@ Future<void> main() async {
         options.tracesSampleRate = 0.05;
         options.profilesSampleRate = 0;
         options.environment = AppConfig.environment;
+        // Screen loads (time to first frame per page, via the router's SentryNavigatorObserver), app start on phones
+        // and slow/frozen frames are recorded by sentry_flutter's defaults for the 5% of sessions traced above.
+        // Nothing personal goes with them or with errors: route values, page queries, numbers and emails are removed.
+        applySentryPrivacy(options);
       }).timeout(const Duration(seconds: 5), onTimeout: () {});
     } catch (e) {
       debugPrint('Sentry startup failed: $e');

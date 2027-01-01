@@ -273,3 +273,28 @@ test('a credit we cannot match is returned on the record too', async (t) => {
   assert.equal(row.agreementId, 'BANK_CHECK'); assert.equal(row.amount, 1990); assert.equal(row.recipientAccountNumber, '1111111111');
   assert.equal(row.payeeId, undefined);
 });
+
+test('a return transfer that never answers is cut off and left pending, never marked failed or sent again', async (t) => {
+  const { fastTimeouts, hang } = await import('../test-support/hanging-fetch');
+  const { RETURN_TRANSFER_TIMEOUT_MS } = await import('../functions/bank-check-webhook/handler');
+  const asked = fastTimeouts(t);
+  const sent: string[] = [];
+  let answer = false;
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/token')) return Response.json({ access_token: 'test' });
+    sent.push(new Headers(init?.headers).get('X-Idempotency-Key') ?? '');
+    return answer ? Response.json({ status: 'success', data: { id: 'trf_1' } }) : hang(init);
+  });
+  assert.deepEqual(await call(50), { statusCode: 502, body: 'refund unavailable' });
+  assert.ok(asked.includes(RETURN_TRANSFER_TIMEOUT_MS), 'the transfer had its own timeout');
+  assert.ok(RETURN_TRANSFER_TIMEOUT_MS < 20_000 - 5_000, 'fits the 20 s Lambda with room for the token and the answer');
+  // Outcome unknown: the money may have gone, so the row stays pending for the lookup by reference.
+  assert.equal(db.table('Payout').get('CLRV-REF-credit-1')!.status, 'PENDING');
+  assert.equal(db.rows('BankCheck')[0].status, 'PENDING');
+  assert.equal(db.rows('Activity').length, 0);
+  // The provider's repeat of the credit finishes the check without a second transfer.
+  answer = true;
+  assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+  assert.deepEqual(sent, ['CLRV-REF-credit-1'], 'sent once');
+  assert.equal(db.rows('BankCheck')[0].status, 'MATCHED');
+});

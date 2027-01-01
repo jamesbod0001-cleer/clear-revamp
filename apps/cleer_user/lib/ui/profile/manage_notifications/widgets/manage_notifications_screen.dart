@@ -17,12 +17,17 @@ class ManageNotificationsScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(notificationSettingsProvider);
     final busy = useState(false);
+    // The switch being saved shows its new position at once, not after the save and the re-read (two trips on a slow
+    // network). None of these is about money. If the save fails, it goes back to what the server has.
+    final pending = useState<(String, bool)?>(null);
+    bool shown(String channel, bool saved) => pending.value?.$1 == channel ? pending.value!.$2 : saved;
     // A browser has no device to push to, so the switch must not read as on there.
     final pushHere = ref.watch(pushSupportedProvider);
     bool usable(NotificationSettings s, String channel) => s.available[channel] == true && (channel != 'push' || pushHere);
     Future<void> save(String channel, bool enabled) async {
       if (busy.value) return;
       busy.value = true;
+      pending.value = (channel, enabled);
       try {
         // Turning push on in the phone app: the phone must allow Cleer's alerts first, or nothing would ever arrive.
         if (channel == 'push' && enabled && pushHere && !await ref.read(pushPermissionAskerProvider)()) {
@@ -39,7 +44,12 @@ class ManageNotificationsScreen extends HookConsumerWidget {
         await ref.read(notificationSettingsProvider.future);
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
-      } finally { if (context.mounted) busy.value = false; }
+      } finally {
+        if (context.mounted) {
+          busy.value = false;
+          pending.value = null;
+        }
+      }
     }
     return Scaffold(
       appBar: AppBar(title: Text(tr.manageNotifications)),
@@ -72,7 +82,7 @@ class ManageNotificationsScreen extends HookConsumerWidget {
               key: ValueKey('notification-event-$key'), contentPadding: EdgeInsets.zero,
               title: Text(title),
               subtitle: Text(sub),
-              value: s.events[key] ?? false,
+              value: shown('event:$key', s.events[key] ?? false),
               onChanged: busy.value ? null : (value) => guestGuard(context, ref, () => save('event:$key', value)),
             ),
           const Divider(height: 24),
@@ -82,7 +92,7 @@ class ManageNotificationsScreen extends HookConsumerWidget {
             key: ValueKey('notification-$channel'), contentPadding: EdgeInsets.zero,
             title: Text(switch (channel) { 'push' => tr.pushNotifications, 'email' => tr.emailNotifications, _ => tr.sms }),
             subtitle: channel == 'push' && !pushHere ? Text(tr.pushOnlyInMobileApp) : usable(s, channel) ? null : Text(tr.notificationChannelUnavailable),
-            value: usable(s, channel) && (s.preferences[channel] ?? false),
+            value: usable(s, channel) && shown(channel, s.preferences[channel] ?? false),
             onChanged: busy.value || !usable(s, channel) ? null : (value) => guestGuard(context, ref, () => save(channel, value)),
           ),
           const Divider(height: 32),
@@ -92,7 +102,7 @@ class ManageNotificationsScreen extends HookConsumerWidget {
             key: const ValueKey('notification-shops'), contentPadding: EdgeInsets.zero,
             title: Text(tr.shopRemindersTitle),
             subtitle: Text(tr.shopRemindersHelp),
-            value: s.shopReminders,
+            value: shown('shops', s.shopReminders),
             onChanged: busy.value ? null : (value) => guestGuard(context, ref, () => save('shops', value)),
           ),
           if (busy.value) const LinearProgressIndicator(),

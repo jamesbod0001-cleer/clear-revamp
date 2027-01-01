@@ -36,9 +36,13 @@ const payee: RiderPayeeDeps = {
   bankName: async (number, bankCode) => resolveAccountName(number, bankCode, await tokenFromProcessEnv(), process.env.AMPLIFY_DATA_BUSINESS_ENV!),
   async banks() {
     if (bankCache && Date.now() - bankCache.at < 6 * 3600000) return bankCache.banks;
-    const r = await fetch(`${getBaseUrl(process.env.AMPLIFY_DATA_BUSINESS_ENV!)}/banks?country=NG`, { headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}` } });
-    const body: any = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(body?.data)) throw new Error('BANKS_UNAVAILABLE|Bank list is unavailable. Try again shortly.');
+    const unavailable = () => new Error('BANKS_UNAVAILABLE|Bank list is unavailable. Try again shortly.');
+    let r: Response, body: any;
+    try {
+      r = await fetch(`${getBaseUrl(process.env.AMPLIFY_DATA_BUSINESS_ENV!)}/banks?country=NG`, { headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}` }, signal: AbortSignal.timeout(8_000) });
+      body = await r.json().catch(() => null);
+    } catch { throw unavailable(); } // no answer in time, or no connection: the same clear message
+    if (!r.ok || !Array.isArray(body?.data)) throw unavailable();
     const banks = body.data.filter((b: any) => b?.code && b?.name).map((b: any) => ({ code: String(b.code), name: String(b.name) })).sort((a: any, b: any) => a.name.localeCompare(b.name));
     bankCache = { at: Date.now(), banks };
     return banks;

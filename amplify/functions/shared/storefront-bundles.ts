@@ -25,8 +25,10 @@ export async function upsertBundle(client: any, sub: string, store: any, p: any,
   if (items.some((i: any) => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > BUNDLE_LIMITS.maxEach)) fail('INVALID_BUNDLE', 'Choose 1 to 10 of each item.');
   let total = 0;
   const methods: string[][] = [];
-  for (const i of items) {
-    const { data: l } = await client.models.Listing.get({ id: i.listingId });
+  // 2 to 5 items: read together, then checked in order as before.
+  const parts = await Promise.all(items.map((i: any) => client.models.Listing.get({ id: i.listingId }).then((r: any) => r.data)));
+  for (const [n, i] of items.entries()) {
+    const l = parts[n];
     if (!bundleable(l, sub) || l.id === p.id) fail('INVALID_BUNDLE', 'Bundles can only include your own products that are on sale now.');
     total += l.price * i.quantity;
     methods.push(l.deliveryMethods ?? ['COURIER', 'MEETUP']);
@@ -53,8 +55,10 @@ export async function upsertBundle(client: any, sub: string, store: any, p: any,
 export async function assertBundleAvailable(client: any, listing: any, quantity: number) {
   const parts = bundlePartsOf(listing);
   if (!parts) return;
-  for (const part of parts) {
-    const { data: l } = await client.models.Listing.get({ id: part.listingId });
+  // Read together at checkout, then checked in order as before.
+  const listings = await Promise.all(parts.map((part: any) => client.models.Listing.get({ id: part.listingId }).then((r: any) => r.data)));
+  for (const [n, part] of parts.entries()) {
+    const l = listings[n];
     if (!l || l.active === false || l.ownerId !== listing.ownerId) fail('UNAVAILABLE', 'An item in this bundle is no longer for sale.');
     if (l.stock != null && l.stock < part.quantity * quantity) fail('OUT_OF_STOCK', 'An item in this bundle is sold out or there are not enough left.');
   }

@@ -1,4 +1,5 @@
 import { listAll } from './list-all';
+import { mapLimit } from './map-limit';
 
 const day = 86_400_000;
 
@@ -42,18 +43,18 @@ export async function storefrontCustomers(client: any, sellerId: string, now = D
   }
   const values = [...customers.values()];
   const rows = async (pick: (b: { orders: number; latest: number }) => boolean, order: (a: [string, any], b: [string, any]) => number) => {
-    const out = [];
-    for (const [id, b] of [...customers.entries()].filter(([, b]) => pick(b)).sort(order).slice(0, shown)) {
+    return mapLimit([...customers.entries()].filter(([, b]) => pick(b)).sort(order).slice(0, shown), 8, async ([id, b]) => {
       const { data: u } = await client.models.User.get({ id });
-      out.push({ name: shortName(u), orders: b.orders, lastAt: new Date(b.latest).toISOString(), spent: b.spent });
-    }
-    return out;
+      return { name: shortName(u), orders: b.orders, lastAt: new Date(b.latest).toISOString(), spent: b.spent };
+    });
   };
   return {
     buyers: values.length,
     repeatBuyers: values.filter(b => b.orders > 1).length,
     quietBuyers: values.filter(b => b.latest < now - 90 * day).length,
-    repeat: await rows(b => b.orders > 1, ([, a], [, b]) => b.orders - a.orders || b.latest - a.latest),
-    quiet: await rows(b => b.latest < now - 90 * day, ([, a], [, b]) => b.latest - a.latest),
+    ...await Promise.all([
+      rows(b => b.orders > 1, ([, a], [, b]) => b.orders - a.orders || b.latest - a.latest),
+      rows(b => b.latest < now - 90 * day, ([, a], [, b]) => b.latest - a.latest),
+    ]).then(([repeat, quiet]) => ({ repeat, quiet })),
   };
 }

@@ -6,15 +6,27 @@ import { Logger } from "@aws-lambda-powertools/logger";
 import { getBaseUrl, getAccessToken as fetchNewToken } from "../shared/flutterwave.client";
 import { guardAccountResolve, guardFunding, recordPaymentCustomer, guardPaymentMethodResponse, prepareCollection, saveCollectionResponse } from './limit-guard';
 import { authorizeProxyRequest } from './proxy-policy';
+import { isTimeout } from '../shared/fetch-timeout';
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-proxy" });
 
 let cachedToken: string | null = null;
 let tokenExpiryTime = 0;
 
+/**
+ * The Lambda has 25 s. Provider calls must all finish within 20 s of the invocation starting, so a hung provider still
+ * leaves time to record the answer and tell the app clearly. A single call waits at most 15 s.
+ */
+export const PROVIDER_BUDGET_MS = 20_000;
+const PER_CALL_MS = 15_000;
+let deadline = 0;
+/** Money-in calls: after a timeout the charge may exist (it is bound to its reference and idempotency key). */
+const MONEY_IN = (method: string, endpoint: string) => (method === 'POST' && (endpoint === '/charges' || endpoint === '/virtual-accounts')) || (method === 'PUT' && endpoint.startsWith('/charges/'));
+
 export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (event) => {
   const { method: rawMethod, endpoint: rawEndpoint, payload, headers } = event.arguments;
   const route = String(rawEndpoint).split('?')[0];
+  deadline = Date.now() + PROVIDER_BUDGET_MS;
   logger.info("--- PROXY INVOCATION START ---", { method: rawMethod, endpoint: route, environment: env.AMPLIFY_DATA_BUSINESS_ENV });
 
   let request;
@@ -47,6 +59,19 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
     return JSON.stringify(responseData);
   } catch (error: any) {
     logger.error(`[Proxy Error] Code: ${error.name || 'UNKNOWN'}`, { error_message: error.message, route });
+    if (isTimeout(error) || error?.name === 'BUDGET_USED') {
+      if (isTimeout(error) && MONEY_IN(method, endpoint)) {
+        // Not a failure: the provider may have taken the payment. The intent row and the reference (the app sends the
+        // same one again on its next tap) mean a retry can't charge twice, and the webhook / reconciliation settles it.
+        logger.error('PAYMENT_OUTCOME_UNKNOWN', { route });
+        const pending = new Error('PAYMENT_PENDING|The payment service didn’t answer in time. Your payment may still go through: check this deal before you pay again.');
+        pending.name = 'PAYMENT_PENDING';
+        throw pending;
+      }
+      const down = new Error('PAYMENT_SERVICE_UNAVAILABLE|We can’t reach the payment service right now. Try again in a few minutes.');
+      down.name = 'PAYMENT_SERVICE_UNAVAILABLE';
+      throw down;
+    }
     // The provider turned down Cleer's own access, not the customer's sign-in. The app reads these two codes as
     // "log in again", which the customer cannot fix.
     if (error.name === '10401' || error.name === '10403') {
@@ -102,7 +127,10 @@ async function proxyRequest(method: string, endpoint: string, token: string, pay
   const url = `${getBaseUrl(environment)}${endpoint}`;
   // Authorization is set last so caller headers can never replace it.
   const requestHeaders: Record<string, string> = { ...(customHeadersStr ? JSON.parse(customHeadersStr) : {}), 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
-  const options: RequestInit = { method, headers: requestHeaders };
+  const remaining = Math.min(PER_CALL_MS, deadline - Date.now());
+  // Nothing has been sent yet, so this is not an unknown outcome: the app is told to try again, never "may have gone".
+  if (remaining < 1000) throw Object.assign(new Error('Payment service budget used up before sending'), { name: 'BUDGET_USED' });
+  const options: RequestInit = { method, headers: requestHeaders, signal: AbortSignal.timeout(remaining) };
   if (payload && (method === 'POST' || method === 'PUT')) options.body = payload;
 
   const response = await fetch(url, options);

@@ -1,4 +1,5 @@
 import { storefrontStockStore } from '../shared/storefront-stock';
+import { milestonesOf } from '../shared/milestones-of';
 import { moneyRecord, moneyUpdate } from '../shared/payment-settlement';
 import { reserveOutflow } from '../shared/outflow-reservations';
 import { DynamoDBStreamHandler } from 'aws-lambda';
@@ -127,7 +128,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const staged = n.disbursementType === 'MILESTONES';
       const payouts = await listPayouts(client, n.id);
       // A stage the buyer released is the seller's money, even while it waits out the pause before its payout.
-      const stages = staged ? await listAll<any>((nextToken) => client.models.Milestone.list({ filter: { agreementId: { eq: n.id } }, nextToken })) : [];
+      const stages = staged ? await milestonesOf<any>(client, n.id) : [];
       const capacity = refundCeiling(o?.status, charged, payouts, staged, releasedStageTotal(stages, payouts));
       if (staged) await flagUnpaidReleasedStages(n, stages, payouts);
       const ceiling = staged ? Math.max(0, capacity - b.feeKept - b.deliveryKept) : capacity;

@@ -1,3 +1,5 @@
+export 'first_deal_card.dart';
+import 'first_deal_card.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
@@ -21,40 +23,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// from [CleerRules], the same figures the server enforces.
 
 Future<void> _open(BuildContext context, Widget screen) => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => screen));
-
-/// A row that opens another page: an icon tile, a title, a line under it and a chevron.
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap});
-  final IconData icon;
-  final String title, subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              KitIconBox(icon, size: 38),
-              const Gap(12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                    Text(subtitle, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey600)),
-                  ],
-                ),
-              ),
-              const Gap(8),
-              const PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
-            ],
-          ),
-        ),
-      );
-}
 
 /// Buyer, Cleer in the middle, seller: where the money sits while a deal is open.
 class _HoldStrip extends StatelessWidget {
@@ -120,37 +88,19 @@ class HowItWorksScreen extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                _LinkRow(key: const Key('how-guarantee'), icon: PhosphorIconsDuotone.shieldCheck, title: tr.trustGuarantee, subtitle: tr.profileGuaranteeSub, onTap: () => _open(context, const GuaranteeScreen())),
+                FirstDealLinkRow(key: const Key('how-guarantee'), icon: PhosphorIconsDuotone.shieldCheck, title: tr.trustGuarantee, subtitle: tr.profileGuaranteeSub, onTap: () => _open(context, const GuaranteeScreen())),
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
-                _LinkRow(key: const Key('how-money'), icon: PhosphorIconsDuotone.bank, title: tr.trustWhereMoneyIs, subtitle: tr.profileMoneySub, onTap: () => const WhereMoneyIsRoute().push(context)),
+                FirstDealLinkRow(key: const Key('how-money'), icon: PhosphorIconsDuotone.bank, title: tr.trustWhereMoneyIs, subtitle: tr.profileMoneySub, onTap: () => const WhereMoneyIsRoute().push(context)),
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
-                _LinkRow(key: const Key('how-fees'), icon: PhosphorIconsDuotone.receipt, title: tr.trustFeesDeadlines, subtitle: tr.firstFeesSub, onTap: () => const FeesDeadlinesRoute().push(context)),
+                FirstDealLinkRow(key: const Key('how-fees'), icon: PhosphorIconsDuotone.receipt, title: tr.trustFeesDeadlines, subtitle: tr.firstFeesSub, onTap: () => const FeesDeadlinesRoute().push(context)),
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
-                _LinkRow(key: const Key('how-first-deal'), icon: PhosphorIconsDuotone.listChecks, title: tr.firstStepByStep, subtitle: tr.firstStepByStepSub, onTap: () => _open(context, const FirstDealWelcomeScreen())),
+                FirstDealLinkRow(key: const Key('how-first-deal'), icon: PhosphorIconsDuotone.listChecks, title: tr.firstStepByStep, subtitle: tr.firstStepByStepSub, onTap: () => _open(context, const FirstDealWelcomeScreen())),
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
-                _LinkRow(key: const Key('how-numbers'), icon: PhosphorIconsDuotone.chartBar, title: tr.trustNumbers, subtitle: tr.profileNumbersSub, onTap: () => _open(context, const CleerNumbersScreen())),
+                FirstDealLinkRow(key: const Key('how-numbers'), icon: PhosphorIconsDuotone.chartBar, title: tr.trustNumbers, subtitle: tr.profileNumbersSub, onTap: () => _open(context, const CleerNumbersScreen())),
               ],
             ),
           ),
         ],
-      );
-}
-
-/// On Home for someone with no deals yet: one tap to the guided first deal.
-class FirstDealCard extends StatelessWidget {
-  const FirstDealCard({super.key, this.firstName});
-  final String? firstName;
-
-  @override
-  Widget build(BuildContext context) => KitCard(
-        padding: EdgeInsets.zero,
-        child: _LinkRow(
-          key: const Key('home-first-deal'),
-          icon: PhosphorIconsDuotone.listChecks,
-          title: tr.firstStepByStep,
-          subtitle: tr.firstStepByStepSub,
-          onTap: () => _open(context, FirstDealWelcomeScreen(firstName: firstName)),
-        ),
       );
 }
 
@@ -185,7 +135,7 @@ class FirstDealWelcomeScreen extends StatelessWidget {
         const Gap(12),
         KitCard(
           padding: EdgeInsets.zero,
-          child: _LinkRow(
+          child: FirstDealLinkRow(
             key: const Key('first-covered'),
             icon: PhosphorIconsDuotone.shieldCheck,
             title: tr.firstCoveredTitle,
@@ -262,7 +212,7 @@ class FirstDealCoveredScreen extends StatelessWidget {
         const Gap(12),
         KitCard(
           padding: EdgeInsets.zero,
-          child: _LinkRow(key: const Key('covered-guarantee'), icon: PhosphorIconsDuotone.shieldCheck, title: tr.trustGuarantee, subtitle: tr.profileGuaranteeSub, onTap: () => _open(context, const GuaranteeScreen())),
+          child: FirstDealLinkRow(key: const Key('covered-guarantee'), icon: PhosphorIconsDuotone.shieldCheck, title: tr.trustGuarantee, subtitle: tr.profileGuaranteeSub, onTap: () => _open(context, const GuaranteeScreen())),
         ),
       ],
     );
@@ -297,7 +247,7 @@ class StartDealScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: KitCard(
               padding: EdgeInsets.zero,
-              child: _LinkRow(key: Key('kind-$id'), icon: icon, title: title, subtitle: subtitle, onTap: () => start(go)),
+              child: FirstDealLinkRow(key: Key('kind-$id'), icon: icon, title: title, subtitle: subtitle, onTap: () => start(go)),
             ),
           ),
         const Gap(4),
@@ -334,12 +284,12 @@ class _BuyOrSellSheet extends StatelessWidget {
         const Gap(12),
         KitCard(
           padding: EdgeInsets.zero,
-          child: _LinkRow(key: const Key('kind-item-buy'), icon: PhosphorIconsBold.arrowUpRight, title: tr.paySomeoneTitle, subtitle: tr.youReTheBuyer, onTap: () => go(AgreementType.send)),
+          child: FirstDealLinkRow(key: const Key('kind-item-buy'), icon: PhosphorIconsBold.arrowUpRight, title: tr.paySomeoneTitle, subtitle: tr.youReTheBuyer, onTap: () => go(AgreementType.send)),
         ),
         const Gap(8),
         KitCard(
           padding: EdgeInsets.zero,
-          child: _LinkRow(key: const Key('kind-item-sell'), icon: PhosphorIconsBold.arrowDownLeft, title: tr.requestPaymentTitle, subtitle: tr.youReTheSeller, onTap: () => go(AgreementType.request)),
+          child: FirstDealLinkRow(key: const Key('kind-item-sell'), icon: PhosphorIconsBold.arrowDownLeft, title: tr.requestPaymentTitle, subtitle: tr.youReTheSeller, onTap: () => go(AgreementType.request)),
         ),
         const Gap(12),
       ],

@@ -17,7 +17,9 @@ export const Milestone = a.model({
     disputes: a.hasMany('Dispute', 'milestoneId'),
     payouts: a.hasMany('Payout', 'milestoneId'),
 }).secondaryIndexes((index) => [
-    index("status").queryField("milestonesByStatus")
+    index("status").queryField("milestonesByStatus"),
+    // A deal's stages by query, not a scan of every deal's stages (shared/milestones-of.ts).
+    index("agreementId").queryField("milestonesByAgreement"),
 ]).authorization(allow => [
     allow.ownersDefinedIn('participants').identityClaim('sub'),
 ]);

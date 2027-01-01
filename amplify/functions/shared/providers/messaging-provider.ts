@@ -1,5 +1,6 @@
 import { cleerSmsBody } from '../message-branding';
 import { timingSafeEqual } from 'node:crypto';
+import { MESSAGING_TIMEOUT_MS } from '../fetch-timeout';
 
 const safeEqual = (a: string | undefined, b: string) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
@@ -45,13 +46,14 @@ class FormMessaging implements MessagingProvider {
     const res = await fetch(process.env.MESSAGING_SMS_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey },
       body: JSON.stringify({ username: this.username, to, from: this.senderId, message: body, sms: body, api_key: this.apiKey }),
+      signal: AbortSignal.timeout(MESSAGING_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`SMS failed ${res.status}`);
   }
   async callWithMessage(to: string, tts: string) {
     if (this.name === 'mock') { mockOnlyOutsideLive(); console.log('[VOICE mock]', to, tts); return; }
     if (!process.env.MESSAGING_VOICE_URL) throw new Error('MESSAGING_NOT_CONFIGURED');
-    const res = await fetch(process.env.MESSAGING_VOICE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey }, body: JSON.stringify({ to, text: tts, api_key: this.apiKey }) });
+    const res = await fetch(process.env.MESSAGING_VOICE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey }, body: JSON.stringify({ to, text: tts, api_key: this.apiKey }), signal: AbortSignal.timeout(MESSAGING_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`Voice failed ${res.status}`);
   }
   verifyInbound(h: Record<string, string | undefined>, _raw?: string, q?: Record<string, string | undefined>) {

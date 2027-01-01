@@ -3,6 +3,7 @@
 // ready date has passed (Lagos) with the last stage not yet asked for, both are told once. Deterministic Activity ids
 // make every message once-only, however often the sweep runs.
 import { createHash } from 'node:crypto';
+import { milestonesOf } from './milestones-of';
 import { RULES } from './rules';
 import { listAll } from './list-all';
 
@@ -56,7 +57,7 @@ export async function sweepJobReminders(client: any, now = Date.now()) {
           continue;
         }
         // Late: the last stage hasn't been asked for (or paid) yet.
-        const stages = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+        const stages = await milestonesOf<any>(client, a.id);
         const last = stages.sort((x, y) => Number(x.order ?? 0) - Number(y.order ?? 0)).at(-1);
         if (!last || DONE.has(last.status)) continue;
         await once(client, idFor('late-buyer', a, ready), { userId: a.senderId, entityId: a.id, createdAt: at,
