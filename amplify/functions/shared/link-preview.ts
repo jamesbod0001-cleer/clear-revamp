@@ -143,8 +143,8 @@ export const FALLBACK_PAGE = `<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <div id="cleer-splash" role="status"><img src="/icons/Icon-192.png" alt=""><div id="cleer-splash-words"></div><p class="slow">Still loading. This can take a minute on a slow connection.</p></div>
-  <script src="/splash.js"></script>
+  <div id="cleer-splash" role="status"><img src="/icons/Icon-192.png" alt="" fetchpriority="high"><div id="cleer-splash-words"></div><p class="slow">Still loading. This can take a minute on a slow connection.</p></div>
+  <script src="/splash.js" defer></script>
   <script src="/flutter_bootstrap.js" async></script>
 </body>
 </html>`;

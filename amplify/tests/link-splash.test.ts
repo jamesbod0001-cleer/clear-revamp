@@ -82,7 +82,7 @@ test('splash: the fallback page has the same loading screen as index.html and st
   assert.equal(style(FALLBACK_PAGE), style(INDEX));
   const r = await serveLink('/a/C2SF-2LCN-2BJ4', deps(open, { appPage: async () => FALLBACK_PAGE }));
   assert.equal(words(r.body), 'Peace wants to pay you through Cleer Opening your deal…');
-  assert.match(r.body, /<script src="\/splash\.js"><\/script>\s*<script src="\/flutter_bootstrap\.js" async><\/script>/);
+  assert.match(r.body, /<script src="\/splash\.js" defer><\/script>\s*<script src="\/flutter_bootstrap\.js" async><\/script>/);
   // No inline script: the Content-Security-Policy allows none.
   assert.doesNotMatch(FALLBACK_PAGE + INDEX, /<script(?![^>]*\bsrc=)[^>]*>/);
 });
