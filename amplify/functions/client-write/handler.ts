@@ -40,6 +40,7 @@ import { gatewayFeeFor, inspectionWindowMs, releaseWaitMs, RULES } from '../shar
 import { handoverCodeConfirmed } from '../shared/inspection';
 import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
+import { mapLimit } from '../shared/map-limit';
 import { withinRateLimit } from '../shared/rate-limit';
 import { assertWithinLimit } from '../shared/limits';
 import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from '../shared/write-guard-rules';
@@ -186,11 +187,13 @@ export const handler = async (event: any): Promise<string> => {
     case 'agreementContext': {
       const ids = Array.isArray(input.ids) ? [...new Set(input.ids)] : [];
       if (!ids.length || ids.length > 100 || ids.some(id => typeof id !== 'string')) fail('INVALID_REQUEST');
-      const users = new Map<string, any>();
+      // Deals are read a few at a time and each deal's people and payee together. The caches hold the read itself, so
+      // a person on several deals is still read once. One after another, 100 deals took several hundred round trips.
+      const users = new Map<string, Promise<any>>();
       const name = async (id: string | null | undefined) => {
         if (!id) return null;
-        if (!users.has(id)) { const r = await client.models.User.get({ id }); if (r.errors?.length) fail('LOOKUP_FAILED'); users.set(id, r.data); }
-        const u = users.get(id); if (!u) return null;
+        if (!users.has(id)) users.set(id, client.models.User.get({ id }).then((r: any) => { if (r.errors?.length) fail('LOOKUP_FAILED'); return r.data; }));
+        const u = await users.get(id); if (!u) return null;
         const first = u.legalFirstName || u.firstName, last = u.legalLastName || u.lastName;
         if (first === 'Pending' && last === 'Verification') return null;
         return `${first || ''} ${last || ''}`.trim() || null;
@@ -198,26 +201,35 @@ export const handler = async (event: any): Promise<string> => {
       // Where the money will be paid, for both sides of the deal: the bank, the name on the account and its last four
       // digits. Only the seller can read their payout account itself, so without this the buyer saw "Paid to" blank.
       // The full number never leaves here. Null while the seller has not added a bank yet.
-      const payees = new Map<string, { bankName: string; accountName: string; last4: string } | null>();
+      const payees = new Map<string, Promise<{ bankName: string; accountName: string; last4: string } | null>>();
       const payee = async (a: any) => {
         const number = a.recipientAccountNumber, code = a.recipientBankCode;
         if (!number || !code || number === 'PENDING') return null;
         const key = `${number}|${code}`;
         if (!payees.has(key)) {
-          const p = (await client.models.PayoutDestination.get({ accountNumber: number, bankCode: code }).catch(() => ({ data: null }))).data;
-          payees.set(key, p ? { bankName: p.bankName, accountName: p.accountName, last4: String(p.accountNumber).slice(-4) } : null);
+          payees.set(key, client.models.PayoutDestination.get({ accountNumber: number, bankCode: code }).catch(() => ({ data: null }))
+            .then(({ data: p }: any) => p ? { bankName: p.bankName, accountName: p.accountName, last4: String(p.accountNumber).slice(-4) } : null));
         }
-        return payees.get(key) ?? null;
+        return (await payees.get(key)) ?? null;
       };
-      const result: Record<string, any> = {};
-      for (const id of ids as string[]) {
-        const r = await client.models.Agreement.get({ id });
+      const reads = await mapLimit(ids as string[], 10, id => client.models.Agreement.get({ id }));
+      // Checked in the order asked, so the answer is the one a loop would give.
+      const deals = reads.map(r => {
         if (r.errors?.length) fail('LOOKUP_FAILED');
         const a = r.data;
         if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
+        return a!;
+      });
+      const result: Record<string, any> = {};
+      await mapLimit(deals, 10, async (a, i) => {
+        const id = (ids as string[])[i];
+        const [payeeOf, senderName, recipientName, initiatorName, accountMissing] = await Promise.all([
+          payee(a), name(a.senderId), name(a.recipientId), name(a.initiatorId),
+          isSeller(a, sub) ? payoutAccountMissing(client, a) : Promise.resolve(false),
+        ]);
         result[id] = { senderId: a.senderId, recipientId: a.recipientId, initiatorId: a.initiatorId,
-          payee: await payee(a),
-          senderName: await name(a.senderId), recipientName: await name(a.recipientId), initiatorName: await name(a.initiatorId),
+          payee: payeeOf,
+          senderName, recipientName, initiatorName,
           chatAccepted: chatAccepted(a), canSendChat: canSendChat(a),
           // What the app needs to show the same fee figures the server charges.
           feeBearer: a.feeBearer ?? 'SENDER', feeWaived: waiverStands(a), deliveryFee: (a as any).deliveryFee ?? null, shopOrder: !!a.storefrontListingId && !a.serviceKind,
@@ -242,14 +254,15 @@ export const handler = async (event: any): Promise<string> => {
           // The seller's payout is held because the account name doesn't match their verified name: they can move it.
           payoutNameHold: isSeller(a, sub) && !!(a as any).payoutHold && (a as any).payoutHoldReason === 'NAME_MISMATCH',
           // The deal's payout account was removed: the seller picks another one the same way.
-          payoutAccountMissing: isSeller(a, sub) && await payoutAccountMissing(client, a),
+          payoutAccountMissing: accountMissing,
           sellerMustChooseDelivery: !!(a as any).deliveryDropoff && !(a as any).deliveryChoice && !a.storefrontListingId && !a.paymentLinkId && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status ?? ''),
           deliveryChoiceSummary: deliverySummary(a),
           // The buyer's courier price was worked out for a parcel they guessed: the seller still has to confirm it.
           parcelToConfirmKg: a.recipientId === sub && a.status === 'AWAITING_FUNDING' && (a as any).deliveryFeeState === 'QUOTED' && (a as any).deliveryParcelConfirmed === false
             ? (() => { try { return JSON.parse((a as any).deliveryParcel)?.weightKg ?? null; } catch { return null; } })() : null };
-      }
-      return JSON.stringify(result);
+      });
+      // Keys in the order asked.
+      return JSON.stringify(Object.fromEntries((ids as string[]).map(id => [id, result[id]])));
     }
     case 'splitPayoutDetails':
     case 'saveSplitPayee':

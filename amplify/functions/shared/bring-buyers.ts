@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { mapLimit } from './map-limit';
 import { fail } from './auth.utils';
 import { listAll } from './list-all';
 import { RULES } from './rules';
@@ -67,10 +68,9 @@ export function bringProgress(count: number) {
 
 async function accountsOf(client: any, ids: Iterable<string>) {
   const out = new Map<string, Row>();
-  for (const id of new Set(ids)) {
-    const { data } = await client.models.User.get({ id });
-    if (data) out.set(id, data);
-  }
+  const unique = [...new Set(ids)];
+  const found = await mapLimit(unique, 8, async id => (await client.models.User.get({ id })).data);
+  unique.forEach((id, i) => { if (found[i]) out.set(id, found[i]); });
   return out;
 }
 

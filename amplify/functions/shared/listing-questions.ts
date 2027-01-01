@@ -1,4 +1,5 @@
 import { createActivityRecord } from './activity.utils';
+import { mapLimit } from './map-limit';
 import { withinRateLimit } from './rate-limit';
 
 /**
@@ -72,7 +73,7 @@ export async function sellerQuestions(client: any, sub: string) {
   const { data } = await client.models.ListingQuestion.questionsBySeller({ sellerId: sub }, { sortDirection: 'DESC', limit: 200 });
   const rows = (data ?? []).filter((q: any) => !q.hidden);
   const titles = new Map<string, string>();
-  for (const id of new Set(rows.map((q: any) => q.listingId))) titles.set(id as string, (await client.models.Listing.get({ id })).data?.title ?? '');
+  await mapLimit([...new Set<string>(rows.map((q: any) => q.listingId))], 8, async (id: string) => { titles.set(id, (await client.models.Listing.get({ id })).data?.title ?? ''); });
   return rows
     .sort((a: any, b: any) => Number(!!a.answer) - Number(!!b.answer) || String(b.createdAt).localeCompare(String(a.createdAt)))
     .map((q: any) => ({ id: q.id, listingId: q.listingId, listingTitle: titles.get(q.listingId) ?? '', question: q.question, answer: q.answer ?? null, createdAt: q.createdAt, answeredAt: q.answeredAt ?? null }));

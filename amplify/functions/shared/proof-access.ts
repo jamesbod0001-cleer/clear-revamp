@@ -16,11 +16,9 @@ export async function partyUploadForDeal(client: any, key: string, viewerId: str
     const { data: a } = await client.models.Agreement.get({ id: m[3] });
     const parties: string[] = (a?.participants ?? []).filter((id: unknown) => typeof id === 'string');
     if (!a || !parties.includes(viewerId)) return false;
-    for (const id of parties) {
-        const { data: u } = await client.models.User.get({ id });
-        if (u?.identityId === m[2]) return true;
-    }
-    return false;
+    // A deal has two or three parties: read together rather than one after another.
+    const people = await Promise.all(parties.map(id => client.models.User.get({ id }).then((r: any) => r.data)));
+    return people.some(u => u?.identityId === m[2]);
 }
 
 export const isProofKey = (key: string) => /^(agreements|deliveries|disputes)\//.test(key) && !key.includes('..');

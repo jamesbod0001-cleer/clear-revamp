@@ -1,4 +1,5 @@
 import { listAll } from './list-all';
+import { mapLimit } from './map-limit';
 
 /**
  * Seller card figures, from funded Cleer deals in the last 12 months only. A figure is null until there is enough
@@ -16,8 +17,9 @@ export async function sellerCardFigures(client: any, sellerId: string, now = Dat
 
   const shipped = funded.filter(a => a.activeShipmentId).sort((a, b) => String(b.fundedAt).localeCompare(String(a.fundedAt))).slice(0, SELLER_CARD.deliveriesSampled);
   const days: number[] = [];
-  for (const a of shipped) {
-    const { data: s } = await client.models.Shipment.get({ id: a.activeShipmentId });
+  const shipments = await mapLimit(shipped, 8, async a => (await client.models.Shipment.get({ id: a.activeShipmentId })).data);
+  for (const [i, a] of shipped.entries()) {
+    const s = shipments[i];
     const delivered = Date.parse(s?.deliveredAt ?? s?.confirmedAt ?? '');
     const paid = Date.parse(a.fundedAt);
     if (Number.isFinite(delivered) && Number.isFinite(paid) && delivered >= paid) days.push((delivered - paid) / DAY);
