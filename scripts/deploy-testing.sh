@@ -179,6 +179,8 @@ web() {
   local stadia_tiles='https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png'
   local MAP_TILE_URL="${MAP_TILE_URL:-$stadia_tiles}"
   local MAP_ATTRIBUTION="${MAP_ATTRIBUTION:-© Stadia Maps © OpenMapTiles © OpenStreetMap}"
+  # CanvasKit stays on www.gstatic.com (no --no-web-resources-cdn): Google serves its .wasm at 1.63 MB, this host's
+  # on-the-fly compression at 2.13 MB, half a megabyte more on every first visit (measured 31 Dec 2026).
   (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" \
     --dart-define=MAP_TILE_URL="$MAP_TILE_URL" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION" \
     --dart-define=CLEER_VENDOR_AI="${CLEER_VENDOR_AI:-false}") # the seller's WhatsApp business assistant screen; only with VENDOR_AI_ENABLED=true on the backend
@@ -186,6 +188,8 @@ web() {
   local ft="${TMPDIR:-/tmp}/cleer-fonttools"
   [[ -x "$ft/bin/python" ]] || { python3 -m venv "$ft" && "$ft/bin/pip" install -q fonttools==4.60.1; }
   "$ft/bin/python" scripts/trim-icon-fonts.py apps/cleer_user/build/web apps/cleer_user/lib packages/cleer_ui/lib
+  # Start the fonts and the backend settings downloading with the page, not after main.dart.js has run.
+  node scripts/web-preload.mjs apps/cleer_user/build/web
   # The host compresses files only up to 10 MB. Above that the app script goes out at full size (5 times the download).
   local main_bytes; main_bytes=$(wc -c < apps/cleer_user/build/web/main.dart.js)
   # The margin can be narrowed for one deploy with CLEER_MAIN_JS_MAX (never to 10 MB or more).
