@@ -19,7 +19,7 @@
 // the app) says only what the preview already says. When the link gets the deal's own card (linkCardFor: a signed-out
 // visitor may see this deal in full), it shows og:title ("Peace wants to pay you through Cleer") and "Opening your
 // deal…". Every other link (accepted, bank-account, locked, closed, unknown, a guest order) shows only "Opening
-// Cleer…". Nothing that is not in the og tags, ever.
+// Cleer…". Nothing about the deal beyond what og:title already says, ever.
 
 import { creatorPays, LINK_CARD_VERSION, linkCardCode, linkCardFor, paysNamedAccount, renderLinkCard, type LinkCard, type LinkCardVariant } from './link-card';
 import { publicFirstName } from './public-name';
