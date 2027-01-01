@@ -1,4 +1,5 @@
 import { staleCourierPatch, STALE_COURIER_NOTICE } from '../shared/stale-courier-quote';
+import { milestonesOf } from '../shared/milestones-of';
 import { cleanPickup, cleanParcel } from '../shared/courier-quote';
 import { storedPlace } from '../shared/delivery-commit';
 import { createActivityRecord } from '../shared/activity.utils';
@@ -75,7 +76,7 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
    */
   const syncStages = async (onDeal: string[]) => {
     if (item!.disbursementType !== 'MILESTONES') return;
-    const ms = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: item!.id } }, nextToken }));
+    const ms = await milestonesOf<any>(client, item!.id);
     for (const m of ms) {
       if (onDeal.every(p => (m.participants ?? []).includes(p))) continue;
       const r = await client.models.Milestone.update({ id: m.id, participants: [...new Set([...(m.participants ?? []), ...onDeal])] });

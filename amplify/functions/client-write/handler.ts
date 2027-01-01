@@ -1,4 +1,5 @@
 import { lockedHostedCheckout } from '../shared/hosted-checkout-lock';
+import { milestonesOf } from '../shared/milestones-of';
 import { deleteSavedCard, payWithSavedCard, rememberSaveChoice, savedCardsOffer } from '../shared/saved-cards';
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { payoutFailure } from '../shared/seller-cash';
@@ -712,11 +713,12 @@ async function discardUnpublishedDraft(id: string, written: string[] = []): Prom
     if (errors?.length) return false;
     if (!current) return true;
     if (current.status !== 'DRAFT') return false;
-    // A filtered list is one scan page per call, so every page is read.
-    const stored = async () => (await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: id } }, limit: 1000, nextToken } as any))).map(m => m.id as string);
+    const stored = async () => (await milestonesOf<any>(client, id)).map(m => m.id as string);
     const doomed = [...new Set([...written, ...(await stored())])];
     const deleted = await Promise.all(doomed.map(milestoneId => client.models.Milestone.delete({ id: milestoneId })));
-    if (deleted.some(r => r.errors?.length) || (await stored()).length) {
+    // A delete that answered without an error is done; the index can still show it for a moment, so only a stage
+    // that wasn't among the deleted ones (one added meanwhile) stops the cleanup.
+    if (deleted.some(r => r.errors?.length) || (await stored()).some(m => !doomed.includes(m))) {
       console.warn('DRAFT_CLEANUP_INCOMPLETE', id);
       return false;
     }
@@ -747,7 +749,7 @@ async function applyAgreementUpdate(input: any, sub: string, now: number, stages
   if (to === 'PROCESSING_RELEASE' && a.status !== to) fail('REAUTH_REQUIRED', 'Use the release confirmation flow.');
   // Publishing: the stages must be the whole deal, with nobody on them who is not on the deal.
   if (a.status === 'DRAFT' && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(to)) {
-    refuse(stagesRefusal(a, stages ?? await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, limit: 1000, nextToken } as any))));
+    refuse(stagesRefusal(a, stages ?? await milestonesOf<any>(client, a.id)));
   }
   if (needsVerifiedFunding(a.status, to)) {
     const funding = await verifyAgreementFunding(a, createFundingDeps(client, await token(), env.AMPLIFY_DATA_BUSINESS_ENV!));

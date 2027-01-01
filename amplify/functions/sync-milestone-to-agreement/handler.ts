@@ -1,4 +1,5 @@
 import { DynamoDBStreamHandler } from 'aws-lambda';
+import { milestonesOf } from '../shared/milestones-of';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -6,7 +7,6 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/sync-milestone-to-agreement';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
-import { listAll } from '../shared/list-all';
 
 const logger = new Logger({ serviceName: "sync-milestone-to-agreement" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -42,11 +42,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                 // ============================================================
                 // 1. CALCULATE THE ACTIVE MILESTONE
                 // ============================================================
-                // Every page: a filtered list reads one scan page at a time, so one call can miss this deal's milestones.
-                // A failed page throws and the record is retried by the catch below.
-                const milestones = await listAll<any>(nextToken => client.models.Milestone.list({
-                    filter: { agreementId: { eq: agreementId } }, nextToken
-                }));
+                // Every page, by the agreementId index. A failed read throws and the record is retried by the catch below.
+                // The index can lag the write that raised this record, so this stage's new image replaces its row.
+                const read = await milestonesOf<any>(client, agreementId);
+                const milestones = [...read.filter(m => m.id !== newMilestone.id), newMilestone];
 
                 if (!milestones || milestones.length === 0) {
                     logger.warn(`No milestones found for Agreement ${agreementId}. Skipping.`);

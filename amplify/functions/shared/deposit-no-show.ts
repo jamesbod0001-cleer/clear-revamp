@@ -8,6 +8,7 @@
 // Fails closed: a deposit not yet paid out, a dispute, a hold, a pending cancel request or a balance already asked for
 // means nothing closes on its own; staff are told once instead.
 import { createHash } from 'node:crypto';
+import { milestonesOf as stagesOfDeal } from './milestones-of';
 import { RULES } from './rules';
 import { listAll } from './list-all';
 import { listPayouts } from './funding-deps';
@@ -50,7 +51,7 @@ const nudgeId = (a: any, n: number) => 'deposit-noshow-' + createHash('sha256').
 const lateNoticeId = (a: any) => 'deposit-late-' + createHash('sha256').update(JSON.stringify([a.id, a.recipientId])).digest('hex').slice(0, 40);
 
 async function milestonesOf(client: any, a: any) {
-  const rows = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+  const rows = await stagesOfDeal<any>(client, a.id);
   return rows.sort((x, y) => Number(x.order ?? 0) - Number(y.order ?? 0));
 }
 

@@ -1,4 +1,5 @@
 import { Amplify } from 'aws-amplify';
+import { milestonesOf } from '../shared/milestones-of';
 import { shownRating } from '../shared/rating-summary';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -10,7 +11,6 @@ import { callerIp } from '../shared/email-signup';
 import { withinRateLimit } from '../shared/rate-limit';
 import { waiverStands } from '../shared/level-perks';
 import { knownBankName } from '../shared/bank-names';
-import { listAll } from '../shared/list-all';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -140,9 +140,8 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
       ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode }).then(r => r.data)
       : Promise.resolve(null),
     item.disbursementType === 'MILESTONES'
-      // Every page: Milestone has no agreementId index, so this is a filtered scan, and one page of 100 rows scanned
-      // (not 100 matches) left stages out once the table grew past it.
-      ? listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: item.id } }, nextToken }))
+      // Every page, by the agreementId index (one page of 100 rows scanned used to leave stages out).
+      ? milestonesOf<any>(client, item.id)
       : Promise.resolve(undefined),
     // The seller's recorded IMEI or VIN: the invited buyer sees it before paying. Best effort; none shows nothing.
     client.models.ItemIdentity.get({ id: item.id }).then(r => r.data).catch(() => null),
