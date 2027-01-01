@@ -75,8 +75,9 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Not listened to here: listening redrew this whole page, every result included, on each key typed. The clear
+    // button and the area list listen for themselves.
     final product = useTextEditingController(text: initialQuery ?? '');
-    useListenable(product);
     final stage = useState(_Stage.idle);
     final step = useState(0);
     final radius = useState(nearbyRadiiKm[1]);
@@ -88,7 +89,6 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     // The area picker under the location chip, as in the prototype.
     final locOpen = useState(false);
     final locQ = useTextEditingController();
-    useListenable(locQ);
     // A search waiting for the buyer to say where to look.
     final pending = useRef<String?>(null);
     // The quiet location check made on opening; a search waits for it rather than asking for an area too early.
@@ -577,20 +577,24 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                             ),
                           ),
                         ),
-                        if (product.text.isNotEmpty)
-                          InkResponse(
-                            radius: 18,
-                            onTap: () {
-                              searchRun.value++;
-                              pending.value = null;
-                              unawaited(ref.read(voiceReplyProvider).stop());
-                              details.value = const {};
-                              product.clear();
-                              stage.value = _Stage.idle;
-                              note.value = null;
-                            },
-                            child: const PhosphorIcon(PhosphorIconsFill.xCircle, size: 18, color: AppColors.grey400),
-                          ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: product,
+                          builder: (_, typed, _) => typed.text.isEmpty
+                              ? const SizedBox.shrink()
+                              : InkResponse(
+                                  radius: 18,
+                                  onTap: () {
+                                    searchRun.value++;
+                                    pending.value = null;
+                                    unawaited(ref.read(voiceReplyProvider).stop());
+                                    details.value = const {};
+                                    product.clear();
+                                    stage.value = _Stage.idle;
+                                    note.value = null;
+                                  },
+                                  child: const PhosphorIcon(PhosphorIconsFill.xCircle, size: 18, color: AppColors.grey400),
+                                ),
+                        ),
                       ]),
                     ),
                   ),
@@ -1042,7 +1046,9 @@ class _AreaPicker extends StatelessWidget {
   final ValueChanged<NgPlace> onPlace;
   final ValueChanged<String> onTyped;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: query, builder: (context, _) => _list(context));
+
+  Widget _list(BuildContext context) {
     final typed = query.text.trim();
     final places = searchPlaces(typed);
     final exact = places.any((p) => p.name.toLowerCase() == typed.toLowerCase() || p.label.toLowerCase() == typed.toLowerCase());

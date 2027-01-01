@@ -160,6 +160,8 @@ class LiveProofScreen extends HookConsumerWidget {
     final photo = useState<XFile?>(null);
     final takenAt = useState<DateTime?>(null);
     final busy = useState(false);
+    // Read once per photo: reading it in build read the file and decoded the picture again on every redraw.
+    final photoBytes = useMemoized(() => photo.value?.readAsBytes(), [photo.value]);
 
     Future<void> take() async {
       // Camera only: a gallery picture, a download or a screenshot must not pass.
@@ -208,7 +210,7 @@ class LiveProofScreen extends HookConsumerWidget {
               borderRadius: BorderRadius.circular(14),
               child: Stack(children: [
                 FutureBuilder(
-                  future: photo.value!.readAsBytes(),
+                  future: photoBytes,
                   builder: (_, s) => s.data == null
                       ? const SizedBox(height: 260, child: ColoredBox(color: AppColors.grayComponent))
                       : Image.memory(s.data!, height: 260, width: double.infinity, fit: BoxFit.cover),

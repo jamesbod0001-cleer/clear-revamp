@@ -14,6 +14,7 @@ import 'package:cleer/ui/storefront/find/find_widgets.dart' show findTotalLine;
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -159,6 +160,20 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-ask-sellers')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('find-ask-sellers')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nearby: the clear button follows the search box without redrawing the page', (tester) async {
+    await pumpScreen(tester, const NearbyStorefrontsScreen(), size: const Size(390, 2200), overrides: [guestModeProvider.overrideWith(_GuestOn.new), authUseCaseProvider.overrideWith(_SignedOut.new)]);
+    await tester.pumpAndSettle();
+    final clear = find.byWidgetPredicate((w) => w is PhosphorIcon && w.icon == PhosphorIconsFill.xCircle);
+    expect(clear, findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'Rice');
+    await tester.pump();
+    expect(clear, findsOneWidget);
+    await tester.tap(clear);
+    await tester.pump();
+    expect(clear, findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, isEmpty);
   });
 
   testWidgets('Nearby-Service: the toggle searches providers and offers to sort by soonest', (tester) async {
