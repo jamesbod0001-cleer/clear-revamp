@@ -13,22 +13,27 @@ import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// Search every closed page, including cancelled and declined agreements, rather than just loaded rows.
+/// Every closed page, including cancelled and declined agreements, read once while a search is open. Kept apart from
+/// the words searched: each pause in typing used to read every closed page from the server again.
+final closedAgreementsAllProvider = FutureProvider.autoDispose<List<Agreement>>((ref) async {
+  if (ref.watch(guestModeProvider)) return SampleData.completedAgreements;
+  final repository = ref.watch(agreementRepositoryProvider);
+  final rows = <Agreement>[];
+  dynamic next;
+  do {
+    final page = (await repository.getUserCompletedAgreements(nextRequest: next)).getOrThrow();
+    rows.addAll(page.items);
+    if (!page.hasNextPage || page.nextRequest == null || !ref.mounted) break;
+    next = page.nextRequest;
+  } while (true);
+  return rows;
+});
+
+/// Search every closed page rather than just loaded rows. The pages are read once; each search only filters them.
 final closedAgreementSearchProvider = FutureProvider.autoDispose.family<List<Agreement>, String>((ref, query) async {
   final me = ref.watch(userProfileProvider).value;
   final q = query.trim().toLowerCase();
-  final rows = <Agreement>[];
-  if (ref.watch(guestModeProvider)) rows.addAll(SampleData.completedAgreements);
-  else {
-    final repository = ref.watch(agreementRepositoryProvider);
-    dynamic next;
-    do {
-      final page = (await repository.getUserCompletedAgreements(nextRequest: next)).getOrThrow();
-      rows.addAll(page.items);
-      if (!page.hasNextPage || page.nextRequest == null || !ref.mounted) break;
-      next = page.nextRequest;
-    } while (true);
-  }
+  final rows = await ref.watch(closedAgreementsAllProvider.future);
   return rows.where((a) => a.description.toLowerCase().contains(q) || a.shortCode.toLowerCase().contains(q) || a.counterpartyName(me).toLowerCase().contains(q)).toList()
     ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
 });
@@ -48,7 +53,7 @@ class CompletedAgreementsView extends ConsumerWidget {
       Expanded(child: rows.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text(failureText(e), textAlign: TextAlign.center)), TextButton(onPressed: () {
-          ref.invalidate(userCompletedAgreementsProvider); ref.invalidate(closedAgreementSearchProvider(query));
+          ref.invalidate(userCompletedAgreementsProvider); ref.invalidate(closedAgreementsAllProvider); ref.invalidate(closedAgreementSearchProvider(query));
         }, child: Text(tr.tryAgain))])),
         data: (items) => ListView.separated(
           padding: const EdgeInsets.only(top: 12, bottom: 24),
