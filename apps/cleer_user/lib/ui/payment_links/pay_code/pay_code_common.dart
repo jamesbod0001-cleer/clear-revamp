@@ -12,6 +12,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Shared bits of the pay code screens (design page 4, "Keeping pay codes honest" and "Take payment anywhere").
@@ -119,26 +120,30 @@ class BigCode extends StatelessWidget {
 }
 
 /// A photo kept in storage, by its key.
-class StoredPhoto extends ConsumerWidget {
+class StoredPhoto extends HookConsumerWidget {
   const StoredPhoto(this.storageKey, {super.key, this.height = 200, this.fit = BoxFit.cover});
   final String storageKey;
   final double height;
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ClipRRect(
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Asked for once per photo, not on every redraw (guest checkout redraws on every key typed in its code boxes).
+    final url = useMemoized(() => ref.read(storageUseCaseProvider.notifier).getUrl(storageKey).then((r) => r.getOrNull()), [storageKey]);
+    return ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: SizedBox(
           height: height,
           width: double.infinity,
           child: FutureBuilder<Uri?>(
-            future: ref.read(storageUseCaseProvider.notifier).getUrl(storageKey).then((r) => r.getOrNull()),
+            future: url,
             builder: (_, s) => s.data == null
                 ? const ColoredBox(color: AppColors.grayComponent)
                 : Image.network(s.data.toString(), fit: fit, errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.grayComponent)),
           ),
         ),
       );
+  }
 }
 
 /// Saves a drawn picture (a RepaintBoundary under [key]) through the share sheet, so it can go to photos or an app.
