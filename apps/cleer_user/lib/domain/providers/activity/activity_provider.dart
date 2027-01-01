@@ -91,6 +91,17 @@ class UserActivities extends _$UserActivities {
     );
   }
 
+  /// After the server has marked every activity read: mark the loaded ones read here too, instead of reading the
+  /// feed again. Re-reading dropped the pages already loaded, restarted the live subscription, and fetched page one a
+  /// second time each time Activity opened.
+  void markAllReadLocally() {
+    final current = state.value;
+    // Still on its first read, which may have started before the server marked them: read again, as before.
+    if (current == null) return ref.invalidateSelf();
+    if (current.items.every((a) => a.isRead)) return;
+    state = AsyncData(current.copyWith(items: [for (final a in current.items) a.isRead ? a : a.copyWith(isRead: true)]));
+  }
+
   /// Called by the UI when the user scrolls to the bottom of the feed
   /// False only when the next page could not be read, so the screen can say so and offer a retry.
   bool _loadingMore = false;

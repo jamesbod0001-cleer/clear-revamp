@@ -31,9 +31,12 @@ class ActivityTimelineScreen extends HookConsumerWidget {
     // Opening a preview must not attempt authenticated read-status mutations.
     useEffect(() {
       if (guest) return null;
+      // Marked on the server first; the rows already on screen then show as read without reading the feed again.
       markActivitiesRead(
         ref.read(growthRepositoryProvider),
-      ).then((_) => ref.invalidate(userActivitiesProvider)).catchError((_) {});
+      ).then((_) {
+        if (context.mounted) ref.read(userActivitiesProvider.notifier).markAllReadLocally();
+      }).catchError((_) {});
       return null;
     }, [guest]);
 
@@ -48,7 +51,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
     Future<void> markAllRead() async {
       try {
         await markActivitiesRead(ref.read(growthRepositoryProvider));
-        ref.invalidate(userActivitiesProvider);
+        ref.read(userActivitiesProvider.notifier).markAllReadLocally();
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
       }
