@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer/domain/providers/referral/referral_provider.dart';
 import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart';
@@ -67,6 +70,21 @@ void main() {
       expect(find.byKey(const Key('dealCall')), findsNothing, reason: 'preview and providers that can’t connect calls show no button');
     });
 
+    testWidgets('the send button wakes up as you type and sleeps when the box is empty', (tester) async {
+      await pumpScreen(tester, const AgreementChatScreen(agreementId: 'a1'), overrides: [...guestOverrides, agreementDetailsProvider('a1').overrideWith(_ChattyDeal.new)]);
+      await tester.pumpAndSettle();
+      IconButton send() => tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send));
+      final box = find.byType(TextField).last;
+      expect(tester.widget<TextField>(box).enabled, isTrue, reason: "the sample deal can chat");
+      expect(send().onPressed, isNull);
+      await tester.enterText(box, 'Hello');
+      await tester.pump();
+      expect(send().onPressed, isNotNull);
+      await tester.enterText(box, '   ');
+      await tester.pump();
+      expect(send().onPressed, isNull);
+    });
+
     testWidgets('with calls available, tapping call explains it first: Cleer rings you, numbers stay hidden, recorded', (tester) async {
       await pumpScreen(tester, const AgreementChatScreen(agreementId: 'a1'), overrides: [
         ...guestOverrides,
@@ -121,4 +139,10 @@ void main() {
       expect(find.text('2 people joined from your invites'), findsOneWidget);
     });
   });
+}
+
+/// The sample deal with its chat open, so there is a box to type into.
+class _ChattyDeal extends AgreementDetails {
+  @override
+  FutureOr<Agreement> build(String id) => SampleData.ongoingAgreements.firstWhere((a) => a.id == id).copyWith(chatAccepted: true, canSendChat: true);
 }

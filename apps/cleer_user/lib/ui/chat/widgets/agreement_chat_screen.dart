@@ -35,7 +35,6 @@ class AgreementChatScreen extends HookConsumerWidget {
     final c = useTextEditingController();
     final scroll = useScrollController();
     final sending = useState(false);
-    useListenable(c);
 
     useEffect(() {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent); });
@@ -140,7 +139,12 @@ class AgreementChatScreen extends HookConsumerWidget {
             }),
             Expanded(child: TextField(controller: c, enabled: agreement?.canSendChat == true, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr.message))),
             const Gap(6),
-            IconButton.filled(onPressed: c.text.trim().isEmpty || sending.value || agreement?.canSendChat != true ? null : () => send(), icon: const Icon(Icons.send)),
+            // Only the send button follows the typing: listening at the top redrew the whole chat, and sorted every
+            // message again, on each key.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: c,
+              builder: (_, typed, _) => IconButton.filled(onPressed: typed.text.trim().isEmpty || sending.value || agreement?.canSendChat != true ? null : () => send(), icon: const Icon(Icons.send)),
+            ),
           ]),
         )),
       ]),
