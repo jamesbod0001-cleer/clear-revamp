@@ -6163,6 +6163,8 @@
   "sellBringMessageNamed": "Ndewo! Ọ bụ m, {name} si {store}. Ugbu a, ị nwere ike ịtụ ihe ma kwụọ m ụgwọ n’enweghị nsogbu site na Cleer. A ga-echekwa ego gị nke ọma ruo mgbe ị natara ihe ị kwụrụ ụgwọ ya. Pịa ebe a ka ị hụ ọnụahịa m:",
   "authNumberOwnAccount": "I nweelarị akaụntụ Cleer na nọmba a. Banye na ya kama. Ọ bụrụ na i chefuru okwuntughe gị, jiri Echefuola m okwuntughe.",
   "authNumberInUse": "Nọmba a dị na akaụntụ Cleer a ka na-eji, ya mere enweghị ike ibufe ya na akaụntụ ọhụrụ. Banye na akaụntụ ahụ, ma ọ bụ kpọtụrụ ndị enyemaka Cleer.",
+  "authNumberNotMobile": "Jiri nọmba ekwentị mkpanaaka dị na kaadị SIM. Nọmba ịntanetị, nọmba virtual na ekwentị ụlọ enweghị ike ịnata koodu Cleer.",
+  "authNumberInvalid": "Nke a abụghị nọmba ekwentị ziri ezi. Lelee ya ma nwaa ọzọ.",
   "recycledBarTitle": "Nọmba ekwentị a nwere onye nwe ya na mbụ",
   "recycledTitle": "Ejirila nọmba a na Cleer na mbụ",
   "recycledBody": "Ọ bụrụ na i jiriworị nọmba a mee Cleer na mbụ, nke a bụ akaụntụ gị: pịa “Nke ahụ bụ akaụntụ m” wee banye. Malite ọhụrụ naanị ma ọ bụrụ na netwọk nyere gị nọmba a n’oge na-adịbeghị anya. Iji chebe onye nwe ya ikpeazụ, anyị anaghị egosi gị akaụntụ ya, azụmahịa ya ma ọ bụ ego ya.",

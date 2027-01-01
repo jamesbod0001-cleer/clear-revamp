@@ -18,6 +18,11 @@ class AmplifyAuthExceptionHandler {
       return const AuthFailure.unknown(code: 'NUMBER_OWN_ACCOUNT');
     if (e.message.contains('NUMBER_IN_USE'))
       return const AuthFailure.unknown(code: 'NUMBER_IN_USE');
+    // Only a SIM-card mobile gets a sign-up or verification code (amplify/functions/shared/phone-line-check.ts).
+    if (e.message.contains('NUMBER_NOT_MOBILE'))
+      return const AuthFailure.unknown(code: 'NUMBER_NOT_MOBILE');
+    if (e.message.contains('NUMBER_INVALID'))
+      return const AuthFailure.unknown(code: 'NUMBER_INVALID');
     // The email already signs in to another account (cognito-pre-signup, number-guard.ts).
     if (e.message.contains('EMAIL_ALREADY_REGISTERED'))
       return const AuthFailure.unknown(code: 'EMAIL_ALREADY_REGISTERED');

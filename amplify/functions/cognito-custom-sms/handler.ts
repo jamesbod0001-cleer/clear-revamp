@@ -14,12 +14,16 @@ import { abroadCodesOn, codeEmail, codeMayGoToEmail } from '../shared/account-pr
 import { cleerFromAddress } from '../shared/message-branding';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { refuseNumberMove } from '../shared/number-guard';
+import { LINE_REFUSAL_TEXT, lineLookupOn, lookupLineRefusal, refuseNonMobile } from '../shared/phone-line-check';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { emailChangeRequest, emailChangeRequestText, requirePhoneChangeApproval } from '../shared/contact-change';
 
 const logger = new Logger({ serviceName: 'cognito-custom-sms' });
 const { decrypt } = buildClient(CommitmentPolicy.REQUIRE_ENCRYPT_ALLOW_DECRYPT);
 const keyring = new KmsKeyringNode({ keyIds: [process.env.KMS_KEY_ARN!] });
 const cognito = new CognitoIdentityProviderClient({});
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 /** The codes that, once typed in, make this number the account's verified sign-in. */
 const PROVES_NUMBER = new Set(['CustomSMSSender_SignUp', 'CustomSMSSender_ResendCode', 'CustomSMSSender_VerifyUserAttribute',
   'CustomSMSSender_UpdateUserAttribute', 'CustomSMSSender_AdminCreateUser']);
@@ -46,7 +50,11 @@ export const handler: Handler = async (event) => {
   // A code that would prove this number for an account (sign-up, or adding it to a signed-in account) is never sent
   // while another account that is in use signs in with it: confirming it would move the number off that account
   // (shared/number-guard.ts). Sign-in and reset codes go to the account's own number and move nothing.
-  if (PROVES_NUMBER.has(event.triggerSource)) {
+  const proves = PROVES_NUMBER.has(event.triggerSource);
+  if (proves) {
+    // Only a SIM-card mobile gets a code that proves a number: not a landline, VoIP or "virtual" number, nor one that
+    // isn't a real number at all (shared/phone-line-check.ts). Checked first: it is free and needs nobody.
+    refuseNonMobile(phone);
     await refuseNumberMove(cognito, event.userPoolId, phone, { sub: attrs.sub, email: attrs.email });
     // A code to a number the account doesn't already have needs the owner's password first (shared/contact-change.ts),
     // so a stolen sign-in can't move the account, and its password resets, to another phone.
@@ -59,6 +67,12 @@ export const handler: Handler = async (event) => {
   if (!whatsapp) requireSmsDestination(phone);
   // Reset codes are counted apart from sign-in and verification codes (shared/otp-send-limits.ts).
   await requireOtpAllowance(phone, process.env, undefined, event.triggerSource);
+  // Termii's live check of what the line really is (off until TERMII_LOOKUP_ENABLED=true). After the allowance, so the
+  // same limits that cap texts cap paid checks too; a number it can't check still gets its code.
+  if (proves && lineLookupOn()) {
+    const refusal = await lookupLineRefusal(phone, { store: db, table: process.env.OTP_LIMIT_TABLE, log: (msg, info) => logger.warn(msg, info) });
+    if (refusal) throw new Error(`${refusal}: ${LINE_REFUSAL_TEXT[refusal]}`);
+  }
   if (aws && !whatsapp && phone.startsWith('+1')) {
     const evidence = smsConsentEvidence(phone, event.userPoolId, event.request.clientMetadata);
     logger.info('SMS request consent declaration', { ...evidence, trigger: event.triggerSource });

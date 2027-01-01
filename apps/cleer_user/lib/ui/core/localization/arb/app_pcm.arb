@@ -1373,6 +1373,8 @@
   "paidLockedRefuse": "If buyer no collect the delivery: you go get the {fee} delivery fee back from their refund, unless na your fault. Buyer don agree to this before dem pay.",
   "authNumberOwnAccount": "You don already get Cleer account for dis number. Log in to am instead. If you forget your password, use Forgot password.",
   "authNumberInUse": "Dis number dey for one Cleer account wey dem still dey use, so we no fit move am go new account. Log in to dat account, or contact Cleer Support.",
+  "authNumberNotMobile": "Use mobile number wey dey for SIM card. Internet number, virtual number and landline no fit receive Cleer code.",
+  "authNumberInvalid": "Dis one no be correct phone number. Check am well and try again.",
   "recycledBarTitle": "Dis phone number don get owner before",
   "recycledTitle": "Dem don use dis number for Cleer before",
   "recycledBody": "If you don use Cleer with dis number before, na your own account be dis: tap “Na my account be dat” come log in. Start fresh only if network just give you dis number recently. To protect di last owner, we no go show you their account, deals or money.",
