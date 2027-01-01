@@ -3,7 +3,7 @@ import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show savedP
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart' show nigerianStates;
 import 'package:cleer/ui/delivery/widgets/parcel_sizes.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_chip.dart';
-import 'package:cleer/ui/delivery/widgets/delivery_screen.dart' show DeliveryTopUpCard;
+import 'package:cleer/ui/delivery/widgets/delivery_top_up_card.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';

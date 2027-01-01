@@ -2,8 +2,10 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart'
     show PopupCountObserver;
-import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
-import 'package:cleer/ui/whatsapp/whatsapp_pin_screen.dart';
+import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart'
+    deferred as wa_connect;
+import 'package:cleer/ui/whatsapp/whatsapp_pin_screen.dart'
+    deferred as wa_pin;
 import 'dart:async';
 import 'package:cleer/ui/core/widgets/deferred_screen.dart';
 import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart'
@@ -27,29 +29,39 @@ import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart'
     deferred as abroad_signup;
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
 import 'package:cleer/ui/profile/account_security/widgets/shared_phone_screen.dart';
-import 'package:cleer/ui/profile/account_security/widgets/change_phone_screen.dart';
+import 'package:cleer/ui/profile/account_security/widgets/change_phone_screen.dart'
+    deferred as change_phone;
 import 'package:cleer/ui/policies/policy_screens.dart'
     deferred as policies_page;
-import 'package:cleer/ui/statements/statement_screens.dart';
-import 'package:cleer/ui/trusted/trusted_person_screens.dart';
+import 'package:cleer/ui/statements/statement_screens.dart'
+    deferred as statements_page;
+import 'package:cleer/ui/trusted/trusted_person_screens.dart'
+    deferred as trusted_page;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
-import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart';
-import 'package:cleer/ui/delivery/widgets/delivery_screen.dart';
-import 'package:cleer/ui/delivery/widgets/door_pay.dart' show DoorPayScreen, DoorRiderPage;
+import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart'
+    deferred as deal_chat;
+import 'package:cleer/ui/delivery/widgets/delivery_screen.dart'
+    deferred as delivery_page;
+import 'package:cleer/ui/delivery/widgets/door_pay.dart'
+    deferred as door_pay;
 import 'package:cleer/ui/disputes/widgets/dispute_screen.dart'
     deferred as dispute_page;
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_timeline_screen.dart';
 import 'package:cleer/ui/kyb/widgets/business_verification_screen.dart'
     deferred as kyb_page;
-import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart';
+import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart'
+    deferred as verify_id;
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/levels/widgets/proposed_levels_screen.dart';
 import 'package:cleer/domain/providers/proposals/proposals_provider.dart'
     show proposedLevelsProvider;
-import 'package:cleer/ui/payment_links/checkout/payment_link_checkout_screen.dart';
-import 'package:cleer/ui/payment_links/pay_code/pay_code_entry_screen.dart';
-import 'package:cleer/ui/payment/rider_escrow_confirmation_screen.dart';
+import 'package:cleer/ui/payment_links/checkout/payment_link_checkout_screen.dart'
+    deferred as link_checkout;
+import 'package:cleer/ui/payment_links/pay_code/pay_code_entry_screen.dart'
+    deferred as pay_code;
+import 'package:cleer/ui/payment/rider_escrow_confirmation_screen.dart'
+    deferred as rider_pod;
 import 'package:cleer/ui/payment_links/widgets/payment_link_detail_screen.dart'
     deferred as link_detail;
 import 'package:cleer/ui/payment_links/widgets/payment_links_screen.dart'
@@ -59,8 +71,10 @@ import 'package:cleer/ui/preview/preview_intro_screen.dart';
 import 'package:cleer/ui/referrals/widgets/referral_landing_screen.dart';
 import 'package:cleer/ui/referrals/widgets/referrals_screen.dart'
     deferred as referrals_page;
-import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
-import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
+import 'package:cleer/ui/security/verify_link/verify_link_screen.dart'
+    deferred as verify_link;
+import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart'
+    deferred as my_shop;
 import 'package:cleer/ui/storefront/voice/ava_session.dart';
 import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart'
     deferred as nearby_shops;
@@ -70,33 +84,44 @@ import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart'
     deferred as public_shop;
 import 'package:cleer/ui/support/widgets/support_chat_screen.dart'
     deferred as support_chat;
-import 'package:cleer/ui/wallet/widgets/wallet_screen.dart';
+import 'package:cleer/ui/wallet/widgets/wallet_screen.dart'
+    deferred as wallet_page;
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer/ui/agreements/accept_agreement/widgets/accept_agreement_screen.dart';
-import 'package:cleer/ui/agreements/agreement_details/widgets/agreement_details_screen.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/agreement_details_screen.dart'
+    deferred as deal_details;
 import 'package:cleer/ui/agreements/agreements/widgets/agreements_screen.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/create_agreement_prefill.dart';
-import 'package:cleer/ui/agreements/create_agreement/widgets/create_agreement_screen.dart';
-import 'package:cleer/ui/auth/add_email_address/widgets/add_email_address_screen.dart';
-import 'package:cleer/ui/auth/change_password/widgets/change_password_screen.dart';
+import 'package:cleer/ui/agreements/create_agreement/widgets/create_agreement_screen.dart'
+    deferred as create_deal;
+import 'package:cleer/ui/auth/add_email_address/widgets/add_email_address_screen.dart'
+    deferred as add_email;
+import 'package:cleer/ui/auth/change_password/widgets/change_password_screen.dart'
+    deferred as change_password;
 import 'package:cleer/ui/auth/create_account/widgets/create_account_screen.dart';
 import 'package:cleer/ui/auth/create_password/widgets/create_password_screen.dart';
-import 'package:cleer/ui/auth/forgot_password/widgets/forgot_password_screen.dart';
+import 'package:cleer/ui/auth/forgot_password/widgets/forgot_password_screen.dart'
+    deferred as forgot_password;
 import 'package:cleer/ui/auth/login/widgets/login_screen.dart';
 import 'package:cleer/ui/auth/registration_success/widgets/registration_success_screen.dart';
-import 'package:cleer/ui/auth/verify_email_address/widgets/verify_email_address_screen.dart';
+import 'package:cleer/ui/auth/verify_email_address/widgets/verify_email_address_screen.dart'
+    deferred as verify_email;
 import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
 import 'package:cleer/ui/auth/verify_phone_number/widgets/verify_phone_number_screen.dart';
 import 'package:cleer/ui/core/navigation/app_navigation_shell.dart';
 import 'package:cleer/ui/core/navigation/navigation_config.dart';
 import 'package:cleer/ui/home/home/widgets/home_screen.dart';
 import 'package:cleer/ui/onboarding/widgets/onboarding_screen.dart';
-import 'package:cleer/ui/profile/account_security/widgets/account_security_screen.dart';
-import 'package:cleer/ui/profile/manage_notifications/widgets/manage_notifications_screen.dart';
+import 'package:cleer/ui/profile/account_security/widgets/account_security_screen.dart'
+    deferred as account_security;
+import 'package:cleer/ui/profile/manage_notifications/widgets/manage_notifications_screen.dart'
+    deferred as notifications_page;
 import 'package:cleer/ui/profile/payout_destination/widgets/payout_destination_screen.dart';
-import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart';
+import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart'
+    deferred as profile_page;
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -164,7 +189,7 @@ class TrustedLinkRoute extends GoRouteData with $TrustedLinkRoute {
   const TrustedLinkRoute({required this.token});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      TrustedLinkScreen(token: token);
+      DeferredScreen(load: trusted_page.loadLibrary, builder: () => trusted_page.TrustedLinkScreen(token: token));
 }
 
 // The secure PIN page for WhatsApp customers: a one-time link for one money step. Public (no sign-in).
@@ -174,7 +199,7 @@ class WhatsAppPinRoute extends GoRouteData with $WhatsAppPinRoute {
   const WhatsAppPinRoute({required this.token});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      WhatsAppPinScreen(token: token);
+      DeferredScreen(load: wa_pin.loadLibrary, builder: () => wa_pin.WhatsAppPinScreen(token: token));
 }
 
 // One-tap link sent on WhatsApp to connect that number to a Cleer account.
@@ -184,7 +209,7 @@ class ConnectWhatsAppRoute extends GoRouteData with $ConnectWhatsAppRoute {
   const ConnectWhatsAppRoute({required this.token});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ConnectWhatsAppScreen(token: token);
+      DeferredScreen(load: wa_connect.loadLibrary, builder: () => wa_connect.ConnectWhatsAppScreen(token: token));
 }
 
 @TypedGoRoute<AbroadSignupRoute>(
@@ -252,7 +277,7 @@ class SignupVerifyIdentityRoute extends GoRouteData
   const SignupVerifyIdentityRoute({this.redirectTo});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      VerifyIdentityScreen(signup: true, redirectTo: redirectTo);
+      DeferredScreen(load: verify_id.loadLibrary, builder: () => verify_id.VerifyIdentityScreen(signup: true, redirectTo: redirectTo));
 }
 
 @TypedGoRoute<PreviewRoute>(path: '/preview')
@@ -291,7 +316,7 @@ class ForgotPasswordRoute extends GoRouteData with $ForgotPasswordRoute {
       MaterialPage<void>(
         key: state.pageKey,
         restorationId: state.pageKey.value,
-        child: const ForgotPasswordScreen(),
+        child: DeferredScreen(load: forgot_password.loadLibrary, builder: () => forgot_password.ForgotPasswordScreen()),
       );
 }
 
@@ -338,7 +363,7 @@ class RegistrationSuccessRoute extends GoRouteData
 class ChangePasswordRoute extends GoRouteData with $ChangePasswordRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const ChangePasswordScreen();
+      DeferredScreen(load: change_password.loadLibrary, builder: () => change_password.ChangePasswordScreen());
 }
 
 @TypedGoRoute<ChangePhoneRoute>(path: '/change_phone')
@@ -346,21 +371,21 @@ class ChangePhoneRoute extends GoRouteData with $ChangePhoneRoute {
   const ChangePhoneRoute();
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const ChangePhoneScreen();
+      DeferredScreen(load: change_phone.loadLibrary, builder: () => change_phone.ChangePhoneScreen());
 }
 
 @TypedGoRoute<AddEmailRoute>(path: '/add_email')
 class AddEmailRoute extends GoRouteData with $AddEmailRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AddEmailAddressScreen();
+      DeferredScreen(load: add_email.loadLibrary, builder: () => add_email.AddEmailAddressScreen());
 }
 
 @TypedGoRoute<VerifyEmailRoute>(path: '/verify_email')
 class VerifyEmailRoute extends GoRouteData with $VerifyEmailRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const VerifyEmailAddressScreen();
+      DeferredScreen(load: verify_email.loadLibrary, builder: () => verify_email.VerifyEmailAddressScreen());
 }
 
 @TypedGoRoute<AcceptAgreementRoute>(path: '/a/:shortCode')
@@ -369,8 +394,20 @@ class AcceptAgreementRoute extends GoRouteData with $AcceptAgreementRoute {
   final String? action;
   const AcceptAgreementRoute({required this.shortCode, this.action});
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AcceptAgreementScreen(shortCode: shortCode, action: action);
+  Widget build(BuildContext context, GoRouterState state) {
+    _prefetchDealPage();
+    return AcceptAgreementScreen(shortCode: shortCode, action: action);
+  }
+}
+
+bool _dealPagePrefetched = false;
+
+/// On the web the deal page (where a deal link leads after paying) is a separate file. Fetch it quietly a few
+/// seconds after the deal-link screen opens, so it is already here when the buyer gets there. Phones have it built in.
+void _prefetchDealPage() {
+  if (!kIsWeb || _dealPagePrefetched) return;
+  _dealPagePrefetched = true;
+  Timer(const Duration(seconds: 5), () => deal_details.loadLibrary().catchError((Object _) {}));
 }
 
 @TypedGoRoute<PaymentLinkCheckoutRoute>(path: '/p/:handle/:slug')
@@ -388,10 +425,13 @@ class PaymentLinkCheckoutRoute extends GoRouteData
   });
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      PaymentLinkCheckoutScreen(
-        handle: handle,
-        slug: slug,
-        channel: linkChannelFrom(c),
+      DeferredScreen(
+        load: link_checkout.loadLibrary,
+        builder: () => link_checkout.PaymentLinkCheckoutScreen(
+          handle: handle,
+          slug: slug,
+          channel: linkChannelFrom(c),
+        ),
       );
 }
 
@@ -402,7 +442,7 @@ class PayCodeRoute extends GoRouteData with $PayCodeRoute {
   const PayCodeRoute({this.code});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      PayCodeEntryScreen(initialCode: code);
+      DeferredScreen(load: pay_code.loadLibrary, builder: () => pay_code.PayCodeEntryScreen(initialCode: code));
 }
 
 /// The rider's pay-at-the-door page: public, no sign-in. The token opens only that deal (shared/door-pay.ts).
@@ -412,7 +452,8 @@ class DoorRiderRoute extends GoRouteData with $DoorRiderRoute {
   final String token;
   const DoorRiderRoute({required this.shortCode, required this.token});
   @override
-  Widget build(BuildContext context, GoRouterState state) => DoorRiderPage(shortCode: shortCode, token: token);
+  Widget build(BuildContext context, GoRouterState state) =>
+      DeferredScreen(load: door_pay.loadLibrary, builder: () => door_pay.DoorRiderPage(shortCode: shortCode, token: token));
 }
 
 @TypedGoRoute<RiderEscrowConfirmationRoute>(path: '/pod/:shortCode')
@@ -422,7 +463,7 @@ class RiderEscrowConfirmationRoute extends GoRouteData
   const RiderEscrowConfirmationRoute({required this.shortCode});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      RiderEscrowConfirmationScreen(shortCode: shortCode);
+      DeferredScreen(load: rider_pod.loadLibrary, builder: () => rider_pod.RiderEscrowConfirmationScreen(shortCode: shortCode));
 }
 
 @TypedGoRoute<PublicStorefrontRoute>(path: '/s/:handle')
@@ -526,7 +567,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
   const VerifyLinkRoute();
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const VerifyLinkScreen();
+      DeferredScreen(load: verify_link.loadLibrary, builder: () => verify_link.VerifyLinkScreen());
 }
 
 // ---------------- SHELL ----------------
@@ -703,22 +744,24 @@ class CreateAgreementRoute extends GoRouteData with $CreateAgreementRoute {
     this.againIni,
   });
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      CreateAgreementScreen(
-        type: type,
-        abroad: abroad,
-        prefill: item == null && to == null && again == null
-            ? null
-            : CreateAgreementPrefill(
-                item: item,
-                phone: to,
-                requestId: req,
-                shopKey: shop,
-                repeatOf: again,
-                repeatName: againName,
-                repeatInitials: againIni,
-              ),
-      );
+  Widget build(BuildContext context, GoRouterState state) => DeferredScreen(
+    load: create_deal.loadLibrary,
+    builder: () => create_deal.CreateAgreementScreen(
+      type: type,
+      abroad: abroad,
+      prefill: item == null && to == null && again == null
+          ? null
+          : CreateAgreementPrefill(
+              item: item,
+              phone: to,
+              requestId: req,
+              shopKey: shop,
+              repeatOf: again,
+              repeatName: againName,
+              repeatInitials: againIni,
+            ),
+    ),
+  );
 }
 
 class AgreementDetailsRoute extends GoRouteData with $AgreementDetailsRoute {
@@ -730,14 +773,16 @@ class AgreementDetailsRoute extends GoRouteData with $AgreementDetailsRoute {
   final String? tab;
   AgreementDetailsRoute({required this.id, this.$extra, this.action, this.tab});
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AgreementDetailsScreen(
-        agreementId: id,
-        initialAgreement: $extra,
-        linkAction: action,
-        linkTab: tab,
-        linkVisit: state.pageKey.value,
-      );
+  Widget build(BuildContext context, GoRouterState state) => DeferredScreen(
+    load: deal_details.loadLibrary,
+    builder: () => deal_details.AgreementDetailsScreen(
+      agreementId: id,
+      initialAgreement: $extra,
+      linkAction: action,
+      linkTab: tab,
+      linkVisit: state.pageKey.value,
+    ),
+  );
 }
 
 class ReportIssueRoute extends GoRouteData with $ReportIssueRoute {
@@ -755,7 +800,7 @@ class DeliveryRoute extends GoRouteData with $DeliveryRoute {
   const DeliveryRoute({required this.id});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      DeliveryScreen(agreementId: id);
+      DeferredScreen(load: delivery_page.loadLibrary, builder: () => delivery_page.DeliveryScreen(agreementId: id));
 }
 
 /// The seller's "Take payment at the door" screen (pay on delivery by QR).
@@ -763,7 +808,8 @@ class DoorPayRoute extends GoRouteData with $DoorPayRoute {
   final String id;
   const DoorPayRoute({required this.id});
   @override
-  Widget build(BuildContext context, GoRouterState state) => DoorPayScreen(agreementId: id);
+  Widget build(BuildContext context, GoRouterState state) =>
+      DeferredScreen(load: door_pay.loadLibrary, builder: () => door_pay.DoorPayScreen(agreementId: id));
 }
 
 class DisputeRoute extends GoRouteData with $DisputeRoute {
@@ -781,7 +827,7 @@ class AgreementChatRoute extends GoRouteData with $AgreementChatRoute {
   const AgreementChatRoute({required this.id});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      AgreementChatScreen(agreementId: id);
+      DeferredScreen(load: deal_chat.loadLibrary, builder: () => deal_chat.AgreementChatScreen(agreementId: id));
 }
 
 // ---------------- v6 nested routes ----------------
@@ -791,12 +837,14 @@ class TrustedPersonRoute extends GoRouteData with $TrustedPersonRoute {
   const TrustedPersonRoute({required this.id, this.$extra});
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    if ($extra != null) return TrustedPersonSetupScreen(agreement: $extra!);
+    if ($extra != null) {
+      return DeferredScreen(load: trusted_page.loadLibrary, builder: () => trusted_page.TrustedPersonSetupScreen(agreement: $extra!));
+    }
     return Consumer(
       builder: (context, ref, _) {
         final agreement = ref.watch(agreementDetailsProvider(id));
         return agreement.when(
-          data: (value) => TrustedPersonSetupScreen(agreement: value),
+          data: (value) => DeferredScreen(load: trusted_page.loadLibrary, builder: () => trusted_page.TrustedPersonSetupScreen(agreement: value)),
           loading: () => const Scaffold(
             body: Center(
               child: CircularProgressIndicator(color: AppColors.secondary),
@@ -822,15 +870,18 @@ class ReceiptRoute extends GoRouteData with $ReceiptRoute {
   const ReceiptRoute({required this.id, this.counterparty = ''});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ReceiptScreen(agreementId: id, counterpartyName: counterparty);
+      DeferredScreen(load: statements_page.loadLibrary, builder: () => statements_page.ReceiptScreen(agreementId: id, counterpartyName: counterparty));
 }
 
 class StatementsRoute extends GoRouteData with $StatementsRoute {
   const StatementsRoute();
   @override
-  Widget build(BuildContext context, GoRouterState state) => StatementsScreen(
-    onOpenMonth: (m) => StatementRoute(month: m).push(context),
-    onOpenReceipt: (id, who) => ReceiptRoute(id: id, counterparty: who).push(context),
+  Widget build(BuildContext context, GoRouterState state) => DeferredScreen(
+    load: statements_page.loadLibrary,
+    builder: () => statements_page.StatementsScreen(
+      onOpenMonth: (m) => StatementRoute(month: m).push(context),
+      onOpenReceipt: (id, who) => ReceiptRoute(id: id, counterparty: who).push(context),
+    ),
   );
 }
 
@@ -839,13 +890,13 @@ class StatementRoute extends GoRouteData with $StatementRoute {
   const StatementRoute({required this.month});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      StatementScreen(month: month);
+      DeferredScreen(load: statements_page.loadLibrary, builder: () => statements_page.StatementScreen(month: month));
 }
 
 class ProfileRoute extends GoRouteData with $ProfileRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const ProfileScreen();
+      DeferredScreen(load: profile_page.loadLibrary, builder: () => profile_page.ProfileScreen());
 }
 
 class PayoutDestinationRoute extends GoRouteData with $PayoutDestinationRoute {
@@ -857,7 +908,7 @@ class PayoutDestinationRoute extends GoRouteData with $PayoutDestinationRoute {
 class AccountSecurityRoute extends GoRouteData with $AccountSecurityRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      AccountSecurityScreen();
+      DeferredScreen(load: account_security.loadLibrary, builder: () => account_security.AccountSecurityScreen());
 }
 
 class SignedInDevicesRoute extends GoRouteData with $SignedInDevicesRoute {
@@ -878,7 +929,7 @@ class ManageNotificationsRoute extends GoRouteData
     with $ManageNotificationsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      ManageNotificationsScreen();
+      DeferredScreen(load: notifications_page.loadLibrary, builder: () => notifications_page.ManageNotificationsScreen());
 }
 
 class TermsAndPoliciesRoute extends GoRouteData with $TermsAndPoliciesRoute {
@@ -897,7 +948,10 @@ class DataPrivacyRoute extends GoRouteData with $DataPrivacyRoute {
     builder: (context, ref, _) => DeferredScreen(load: policies_page.loadLibrary, builder: () => policies_page.PrivacyRouteBody(
       onReadPolicy: () => PolicyRoute(docKey: 'privacy').push(context),
       // Opens the same exit survey as Profile, right here.
-      onCloseAccount: () => showCloseAccountSheet(context, ref),
+      onCloseAccount: () async {
+        await profile_page.loadLibrary();
+        if (context.mounted) await profile_page.showCloseAccountSheet(context, ref);
+      },
     )),
   );
 }
@@ -935,7 +989,10 @@ class PaymentLinkDetailRoute extends GoRouteData with $PaymentLinkDetailRoute {
 class WalletRoute extends GoRouteData with $WalletRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      kWalletEnabled ? const WalletScreen() : const WalletComingSoonScreen();
+      DeferredScreen(
+        load: wallet_page.loadLibrary,
+        builder: () => wallet_page.kWalletEnabled ? wallet_page.WalletScreen() : wallet_page.WalletComingSoonScreen(),
+      );
 }
 
 class WhereMoneyIsRoute extends GoRouteData with $WhereMoneyIsRoute {
@@ -992,7 +1049,7 @@ class SellerBadgeRoute extends GoRouteData with $SellerBadgeRoute {
   Widget build(BuildContext context, GoRouterState state) => Consumer(
     builder: (context, ref, _) {
       final s = ref.watch(myStorefrontProvider).value;
-      if (s == null) return const MyStorefrontScreen();
+      if (s == null) return DeferredScreen(load: my_shop.loadLibrary, builder: () => my_shop.MyStorefrontScreen());
       final initials = s.name
           .trim()
           .split(RegExp(r'\s+'))
@@ -1017,7 +1074,7 @@ class VerifyIdentityRoute extends GoRouteData with $VerifyIdentityRoute {
   VerifyIdentityRoute({this.redirectTo});
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      VerifyIdentityScreen(redirectTo: redirectTo);
+      DeferredScreen(load: verify_id.loadLibrary, builder: () => verify_id.VerifyIdentityScreen(redirectTo: redirectTo));
 }
 
 class BusinessVerificationRoute extends GoRouteData
@@ -1056,7 +1113,7 @@ class WantedNearYouRoute extends GoRouteData with $WantedNearYouRoute {
 class StorefrontRoute extends GoRouteData with $StorefrontRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      MyStorefrontScreen(startAdd: state.uri.queryParameters['add']);
+      DeferredScreen(load: my_shop.loadLibrary, builder: () => my_shop.MyStorefrontScreen(startAdd: state.uri.queryParameters['add']));
 }
 
 class ActivityDetailRoute extends GoRouteData with $ActivityDetailRoute {
