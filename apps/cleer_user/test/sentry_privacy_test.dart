@@ -8,6 +8,8 @@ void main() {
     expect(scrubPath('/t/tok-9'), '/t/hidden');
     expect(scrubPath('/o/K7P2'), '/o/hidden');
     expect(scrubPath('/door/K7P2/tok'), '/door/hidden');
+    expect(scrubPath('/a/C2SF-2LCN-2BJ4'), '/a/hidden');
+    expect(scrubPath('/pod/K7P2'), '/pod/hidden');
     expect(scrubPath('/agreements/details/a1'), '/agreements/details/a1');
     expect(scrubPath('/s/zainab-hair'), '/s/zainab-hair');
   });

@@ -9,8 +9,9 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 /// (`/o/:code?k=`). On the web, Sentry also records the page address itself. These callbacks keep the page names
 /// (route patterns like `details/:id`) and drop the values.
 
-/// Pages whose address is itself a secret: everything after the prefix is hidden.
-const _secretPrefixes = ['/t/', '/w/', '/o/', '/door/'];
+/// Pages whose address is itself a secret (it opens a deal, an order or a sign-in step): everything after the prefix
+/// is hidden. Shop (/s/, /p/) and referral (/r/) addresses are public and stay.
+const _secretPrefixes = ['/t/', '/w/', '/o/', '/door/', '/a/', '/pod/'];
 
 /// Ten or more digits in a row (spaces or dashes allowed): phone and account numbers.
 final _longNumber = RegExp(r'\+?\d(?:[\s-]?\d){9,}');
