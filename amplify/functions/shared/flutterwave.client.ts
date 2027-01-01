@@ -9,6 +9,13 @@ export interface FlutterwaveConfig {
     businessEnv: string; // 'prod' or 'sandbox'
 }
 
+/**
+ * How long each call waits for Flutterwave. These run inside Lambdas with as little as 15 s (flutterwave-webhook), so
+ * a token plus one read must fit with room to record the outcome. A refund is a money call: a timeout there is never a
+ * refusal (the callers read "no HTTP status" as outcome unknown and keep the row pending).
+ */
+export const FLW_TIMEOUT_MS = { token: 5_000, read: 8_000, refund: 20_000 } as const;
+
 export function getBaseUrl(businessEnv: string): string {
     return businessEnv === 'prod'
         ? 'https://f4bexperience.flutterwave.com'
@@ -25,7 +32,8 @@ export async function getAccessToken(config: FlutterwaveConfig): Promise<string>
             client_id: config.clientId,
             client_secret: config.clientSecret,
             grant_type: 'client_credentials'
-        })
+        }),
+        signal: AbortSignal.timeout(FLW_TIMEOUT_MS.token),
     });
 
     if (!response.ok) {
@@ -43,6 +51,7 @@ export async function verifyCharge(flwId: string, accessToken: string, businessE
 
     const response = await fetch(`${baseUrl}/charges/${flwId}`, {
         method: 'GET',
+        signal: AbortSignal.timeout(FLW_TIMEOUT_MS.read),
         headers: {
             'Accept': 'application/json',
             'Authorization': `Bearer ${accessToken}`
@@ -73,6 +82,7 @@ export async function createRefund(params: CreateRefundParams) {
 
     const response = await fetch(`${baseUrl}/refunds`, {
         method: 'POST',
+        signal: AbortSignal.timeout(FLW_TIMEOUT_MS.refund),
         headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${params.accessToken}`,
@@ -101,6 +111,7 @@ export async function listChargesByVirtualAccount(virtualAccountId: string, acce
 
     const response = await fetch(`${baseUrl}/charges?virtual_account_id=${virtualAccountId}`, {
         method: 'GET',
+        signal: AbortSignal.timeout(FLW_TIMEOUT_MS.read),
         headers: {
             'Accept': 'application/json',
             'Authorization': `Bearer ${accessToken}`
@@ -152,6 +163,7 @@ export async function resolveAccountName(accountNumber: string, bankCode: string
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ currency: 'NGN', account: { code: bankCode, number: accountNumber } }),
+        signal: AbortSignal.timeout(FLW_TIMEOUT_MS.read),
     });
     const body: any = await response.json().catch(() => null);
     const name = body?.data?.account_name;

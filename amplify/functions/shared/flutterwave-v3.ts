@@ -48,7 +48,7 @@ export async function fetchV3Charge(id: string): Promise<ProviderCharge | null> 
     const path = id.startsWith(HOSTED_PREFIX)
         ? `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(id.slice(HOSTED_PREFIX.length))}`
         : `/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/verify`;
-    const response = await fetch(`${BASE}${path}`, { headers: headers() });
+    const response = await fetch(`${BASE}${path}`, { headers: headers(), signal: AbortSignal.timeout(10000) });
     if (response.status === 400 || response.status === 404) return null;
     if (!response.ok) throw new Error(`Verification failed with status ${response.status}`);
     return toProviderCharge((await response.json())?.data);
@@ -91,7 +91,7 @@ export async function chargeV3Token(r: TokenizedChargeRequest): Promise<Tokenize
 }
 
 export async function refundV3Charge(id: string, amount: number): Promise<any> {
-    const response = await fetch(`${BASE}/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/refund`, { method: 'POST', headers: headers(), body: JSON.stringify({ amount }) });
+    const response = await fetch(`${BASE}/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/refund`, { method: 'POST', headers: headers(), body: JSON.stringify({ amount }), signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw new Error(`Refund failed with status ${response.status}`);
     return response.json();
 }

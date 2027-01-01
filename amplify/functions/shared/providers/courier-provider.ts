@@ -127,7 +127,14 @@ export abstract class HttpCourier implements CourierProvider {
   protected abstract statusMap: Record<string, ShipStatus>;
   constructor(protected baseUrl: string, protected apiKey: string, protected webhookSecret: string) {}
   protected async call(method: string, path: string, body?: unknown) {
-    const res = await fetch(`${this.baseUrl}${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` }, body: body ? JSON.stringify(body) : undefined });
+    let res: Response;
+    try {
+      // 12 s, as Shipbubble: couriers are called from 20-30 s Lambdas. A timed-out booking may still exist at the
+      // courier, so callers must check before booking again (as for any other COURIER_ERROR that isn't a refusal).
+      res = await fetch(`${this.baseUrl}${path}`, { method, signal: AbortSignal.timeout(12_000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` }, body: body ? JSON.stringify(body) : undefined });
+    } catch (error) {
+      const e = new Error(isTimeout(error) ? 'Courier did not answer in time' : 'Courier unreachable'); e.name = 'COURIER_ERROR'; throw e;
+    }
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok) { const e = new Error(json?.message ?? `HTTP ${res.status}`); e.name = 'COURIER_ERROR'; throw e; }
     return json;
@@ -140,6 +147,7 @@ export abstract class HttpCourier implements CourierProvider {
 }
 
 import { ShipbubbleCourier, shipbubbleKey } from './shipbubble';
+import { isTimeout } from '../fetch-timeout';
 import { FezCourier } from './fez';
 import { DellymanCourier, DELLYMAN_TEST_URL, dellymanSecret } from './dellyman';
 
