@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
-import 'package:cleer/ui/delivery/widgets/meetup_pin_map.dart';
+// The map (flutter_map) is a separate file on the web, fetched when someone drops a pin.
+import 'package:cleer/ui/delivery/widgets/meetup_pin_map.dart' deferred as meetup_map;
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:cleer/ui/delivery/widgets/pick_photos_stub.dart' if (dart.library.js_interop) 'package:cleer/ui/delivery/widgets/pick_photos_web.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -902,7 +903,14 @@ class MeetupSheet extends HookConsumerWidget {
           key: const ValueKey('meetupDropPin'),
           onPressed: () async {
             final at = point.value['lat'] != null ? LatLng((point.value['lat'] as num).toDouble(), (point.value['lng'] as num).toDouble()) : null;
-            final picked = await showMeetupPinMap(context, start: at);
+            try {
+              await meetup_map.loadLibrary();
+            } catch (_) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.pageDidNotLoad)));
+              return;
+            }
+            if (!context.mounted) return;
+            final picked = await meetup_map.showMeetupPinMap(context, start: at);
             if (picked == null) return;
             point.value = {'lat': picked.latitude, 'lng': picked.longitude};
             note.value = null;

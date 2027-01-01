@@ -1,5 +1,5 @@
 import 'package:cleer/ui/storefront/share/phone_numbers.dart';
-import 'package:cleer/ui/first_deal/first_deal_screens.dart';
+import 'package:cleer/ui/first_deal/first_deal_card.dart';
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -31,7 +31,7 @@ import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/profile/account_security/widgets/new_device_screen.dart';
 import 'package:cleer/ui/security/takeover/takeover_screens.dart';
 import 'package:cleer/domain/providers/security_lock_provider.dart' show securityLockProvider;
-import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart' show AccountOnHoldBanner;
+import 'package:cleer/ui/profile/profile/widgets/account_on_hold_banner.dart';
 import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -291,7 +291,7 @@ class HomeScreen extends HookConsumerWidget {
       const Gap(6),
       GestureDetector(
         key: const Key('home-how-it-works'),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowItWorksScreen())),
+        onTap: () => openHowItWorks(context),
         child: Text(tr.howItWorks,
             style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
       ),
