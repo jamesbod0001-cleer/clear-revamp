@@ -6163,6 +6163,8 @@
   "sellBringMessageNamed": "Sannu! Ni ne {name} daga {store}. Yanzu za ka iya yin oda ka biya ni cikin aminci ta Cleer. Za a ajiye kuɗinka cikin aminci har sai ka karɓi abin da ka biya. Danna nan don ganin farashina:",
   "authNumberOwnAccount": "Kana da asusun Cleer a kan wannan lambar tuni. Ka shiga cikinsa maimakon haka. Idan ka manta kalmar sirrinka, yi amfani da Na Manta Kalmar Sirri.",
   "authNumberInUse": "Wannan lambar tana kan asusun Cleer da ake amfani da shi har yanzu, don haka ba za a iya mayar da ita sabon asusu ba. Shiga wannan asusun, ko tuntuɓi Tallafin Cleer.",
+  "authNumberNotMobile": "Yi amfani da lambar wayar hannu da ke kan katin SIM. Lambobin intanet, na virtual da na waya ta gida ba sa karɓar lambobin Cleer.",
+  "authNumberInvalid": "Wannan ba lambar waya ce mai inganci ba. Duba ta ka sake gwadawa.",
   "recycledBarTitle": "Lambar waya tana da mai ita a baya",
   "recycledTitle": "An taɓa amfani da wannan lambar a Cleer",
   "recycledBody": "Idan ka taɓa amfani da Cleer da wannan lambar, wannan asusunka ne: danna “Wannan asusuna ne” ka shiga. Fara sabo kawai idan kamfanin sadarwa ya ba ka wannan lambar kwanan nan. Don kare mai ita na ƙarshe, ba ma nuna maka asusunsa, cinikayyarsa ko kuɗinsa.",

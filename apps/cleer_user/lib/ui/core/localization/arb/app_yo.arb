@@ -6163,6 +6163,8 @@
   "sellBringMessageNamed": "Ẹ n lẹ́ o! Èmi {name} láti {store} ni. Ẹ lè máa ra ọjà kí ẹ sì sanwó fún mi láìléwu pẹ̀lú Cleer báyìí. Owó yín yóò wà ní ìpamọ́ láìléwu títí ẹ ó fi gba ohun tí ẹ sanwó fún. Ẹ tẹ ibí láti wo iye ọjà mi:",
   "authNumberOwnAccount": "O ti ní àkáǹtì Cleer lórí nọ́mbà yìí tẹ́lẹ̀. Wọlé sí i dípò bẹ́ẹ̀. Tí o bá gbàgbé ọ̀rọ̀ aṣínà rẹ, lo Mo Gbàgbé Ọ̀rọ̀ Aṣínà.",
   "authNumberInUse": "Nọ́mbà yìí wà lórí àkáǹtì Cleer tí wọ́n ṣì ń lò, nítorí náà a kò lè gbé e lọ sí àkáǹtì tuntun. Wọlé sí àkáǹtì yẹn, tàbí kàn sí ẹgbẹ́ ìrànlọ́wọ́ Cleer.",
+  "authNumberNotMobile": "Lo nọ́mbà fóònù alágbèéká tó wà lórí káàdì SIM. Nọ́mbà íńtánẹ́ẹ̀tì, nọ́mbà àfojúinú (virtual) àti fóònù ilé kò lè gba kóòdù Cleer.",
+  "authNumberInvalid": "Èyí kì í ṣe nọ́mbà fóònù tó tọ́. Ṣàyẹ̀wò rẹ̀ kí o sì tún gbìyànjú.",
   "recycledBarTitle": "Nọ́mbà fóònù yìí ti ní olówó rẹ̀ tẹ́lẹ̀",
   "recycledTitle": "Wọ́n ti lo nọ́mbà yìí lórí Cleer tẹ́lẹ̀",
   "recycledBody": "Tí o bá ti lo Cleer pẹ̀lú nọ́mbà yìí tẹ́lẹ̀, àkáǹtì tìrẹ nìyí: tẹ “Àkáǹtì mi nìyẹn” kí o sì wọlé. Bẹ̀rẹ̀ tuntun nìkan tí ilé-iṣẹ́ nẹ́tíwọ̀ọ̀kì bá ṣẹ̀ṣẹ̀ fún ọ ní nọ́mbà yìí. Láti dáàbò bo olówó tó kẹ́yìn, a kò ní fi àkáǹtì rẹ̀, àwọn ìdúnàádúrà rẹ̀ tàbí owó rẹ̀ hàn ọ́.",

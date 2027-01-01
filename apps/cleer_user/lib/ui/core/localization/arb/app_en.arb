@@ -6988,6 +6988,8 @@
   "authOtpLimitReached": "You’ve asked for too many codes. Wait an hour and try again. If it still doesn’t work, try again tomorrow.",
   "authNumberOwnAccount": "You already have a Cleer account on this number. Log in to it instead. If you forgot your password, use Forgot password.",
   "authNumberInUse": "This number is on a Cleer account that is still in use, so it can’t be moved to a new account. Log in to that account, or contact Cleer Support.",
+  "authNumberNotMobile": "Use a mobile number on a SIM card. Internet, virtual and landline numbers can’t receive Cleer codes.",
+  "authNumberInvalid": "This isn’t a valid phone number. Check it and try again.",
   "authWhatsappCodeUnavailable": "We can’t send codes by WhatsApp right now. Use SMS if you can, or try again shortly.",
   "receiptDeliveryFee": "Delivery fee",
   "receiptWillBePaidTo": "Will be paid to",

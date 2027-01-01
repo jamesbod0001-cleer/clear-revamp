@@ -196,6 +196,8 @@ String? _authText(AuthFailure failure) => switch (failure) {
     'OTP_LIMIT_REACHED' => tr.authOtpLimitReached,
     'NUMBER_OWN_ACCOUNT' => tr.authNumberOwnAccount,
     'NUMBER_IN_USE' => tr.authNumberInUse,
+    'NUMBER_NOT_MOBILE' => tr.authNumberNotMobile,
+    'NUMBER_INVALID' => tr.authNumberInvalid,
     'EMAIL_ALREADY_REGISTERED' => tr.signupContactRegistered,
     _ => null,
   },

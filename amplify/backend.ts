@@ -191,6 +191,13 @@ otpLimits.grantReadWriteData(backend.clientWrite.resources.lambda);
 const numberGuardPolicy = (fn: LambdaFn) => new PolicyStatement({ actions: ['cognito-idp:AdminGetUser', 'cognito-idp:AdminListDevices'],
   resources: [Stack.of(fn).formatArn({ service: 'cognito-idp', resource: 'userpool', resourceName: '*' })] });
 for (const fn of [otpSender, backend.cognitoPreSignup.resources.lambda as LambdaFn]) fn.addToRolePolicy(numberGuardPolicy(fn));
+// One sign-up waiting per number (cognito-pre-signup/handler.ts): the sign-up check finds earlier sign-ups on the same
+// number that never proved it and removes them. It never touches a confirmed account (the handler checks the status).
+{
+  const preSignup = backend.cognitoPreSignup.resources.lambda as LambdaFn;
+  preSignup.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminDeleteUser'],
+    resources: [Stack.of(preSignup).formatArn({ service: 'cognito-idp', resource: 'userpool', resourceName: '*' })] }));
+}
 (backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Payouts use it too: a new bank account waits a day, not an hour, after a password reset, and which account was
 // a person's first is remembered there (shared/new-bank-hold.ts).
@@ -774,6 +781,19 @@ const resetRefused = new MetricFilter(stack, 'PasswordResetRefusedFilter', {
 new Alarm(stack, 'PasswordResetRefusedSpikeAlarm', {
   alarmDescription: 'More than 50 password reset requests refused by the per-number limits in 15 minutes: a reset flood.',
   metric: resetRefused.metric({ statistic: 'Sum', period: Duration.minutes(15) }), threshold: 50, evaluationPeriods: 1,
+  comparisonOperator: ComparisonOperator.GREATER_THAN_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
+}).addAlarmAction(new SnsAction(alertsTopic));
+
+// Termii's live line check (shared/phone-line-check.ts), when switched on, lets a code through whenever it can't answer,
+// so a broken check would quietly stop catching virtual numbers. More than 5 failed checks in 15 minutes means Termii's
+// service is down, switched off on the account, or answering in a way the code doesn't read.
+const lineLookupFailed = new MetricFilter(stack, 'LineLookupFailedFilter', {
+  logGroup: otpSender.logGroup, metricNamespace: 'Cleer/Security', metricName: 'LINE_LOOKUP_FAILED',
+  filterPattern: FilterPattern.stringValue('$.message', '=', 'LINE_LOOKUP_FAILED'), metricValue: '1',
+});
+new Alarm(stack, 'LineLookupFailedAlarm', {
+  alarmDescription: 'Termii line checks failing: codes are going out without the live check of what the number is.',
+  metric: lineLookupFailed.metric({ statistic: 'Sum', period: Duration.minutes(15) }), threshold: 5, evaluationPeriods: 1,
   comparisonOperator: ComparisonOperator.GREATER_THAN_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
 }).addAlarmAction(new SnsAction(alertsTopic));
 

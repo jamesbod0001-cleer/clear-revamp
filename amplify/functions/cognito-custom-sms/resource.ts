@@ -41,8 +41,11 @@ export const cognitoCustomSms = defineFunction({
     TERMII_SMS_ENABLED: process.env.TERMII_SMS_ENABLED ?? 'false',
     TERMII_SMS_BASE_URL: process.env.TERMII_SMS_BASE_URL ?? '',
     TERMII_SMS_SENDER_ID: process.env.TERMII_SMS_SENDER_ID ?? 'Cleer',
-    // Only deployments that turn Termii SMS or the voice call on need the key.
-    TERMII_API_KEY: process.env.TERMII_SMS_ENABLED === 'true' || process.env.VOICE_OTP_ENABLED === 'true' ? secret('TERMII_API_KEY') : '',
+    // Only deployments that turn Termii SMS, the voice call or the line check on need the key.
+    TERMII_API_KEY: process.env.TERMII_SMS_ENABLED === 'true' || process.env.VOICE_OTP_ENABLED === 'true' || process.env.TERMII_LOOKUP_ENABLED === 'true' ? secret('TERMII_API_KEY') : '',
+    // Termii's live check that a number getting a code is a SIM-card mobile (shared/phone-line-check.ts). Off until
+    // Termii has switched its Status service on for the account and one real answer for a virtual number has been seen.
+    TERMII_LOOKUP_ENABLED: process.env.TERMII_LOOKUP_ENABLED ?? 'false',
     // "Call me and read it out": the code spoken on a call through Termii (shared/termii-voice.ts). Uses
     // TERMII_SMS_BASE_URL and TERMII_API_KEY. Off until a deployment has tried a call on its own Termii account.
     VOICE_OTP_ENABLED: process.env.VOICE_OTP_ENABLED ?? 'false',

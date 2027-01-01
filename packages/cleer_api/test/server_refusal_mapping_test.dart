@@ -26,6 +26,14 @@ void main() {
     expect((registered as UnknownAuthFailure).code, 'EMAIL_ALREADY_REGISTERED');
   });
 
+  test('a number that is not a SIM-card mobile is recognised at sign-up and when a code is sent', () {
+    String code(String message) =>
+        (AmplifyAuthExceptionHandler.handleException(UnknownException(message)) as UnknownAuthFailure).code!;
+    expect(code('PreSignUp failed with error NUMBER_NOT_MOBILE: Use a mobile number on a SIM card.'), 'NUMBER_NOT_MOBILE');
+    expect(code('CustomSMSSender failed with error NUMBER_NOT_MOBILE: Use a mobile number on a SIM card.'), 'NUMBER_NOT_MOBILE');
+    expect(code('PreSignUp failed with error NUMBER_INVALID: This isn’t a valid phone number.'), 'NUMBER_INVALID');
+  });
+
   test('a provider refusal sent as code|message becomes its typed failure', () {
     DataFailure from(String raw) => AmplifyApiExceptionHandler.handleException(BackendException.fromServer(raw));
     expect(from('1140400|Charge not successful'), const DataFailure.paymentDeclined());
