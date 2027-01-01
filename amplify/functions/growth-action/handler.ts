@@ -384,7 +384,9 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference };
         if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
         res = await fetch(`${getBaseUrl(businessEnv)}/direct-transfers`, { method: 'POST', headers, body: JSON.stringify({ action: 'instant', type: 'bank', reference,
-          payment_instruction: { source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: sentAmount }, recipient: { bank: { account_number: dest!.accountNumber, code: dest!.bankCode } } } }) });
+          payment_instruction: { source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: sentAmount }, recipient: { bank: { account_number: dest!.accountNumber, code: dest!.bankCode } } } }),
+          // 30 s Lambda: the reads, token and name check come first. No answer in 12 s is "pending", never a refusal.
+          signal: AbortSignal.timeout(12_000) });
         body = await res.json().catch(() => ({}));
       } catch { return pending(); }
       // The provider refused the request outright, so no transfer exists. Anything less certain stays pending.

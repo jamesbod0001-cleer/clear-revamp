@@ -18,6 +18,11 @@ import { isDefiniteFailure } from '../shared/payout-outcome';
 import { moneyUpdate, settleMoneyFailure } from '../shared/payment-settlement';
 
 const logger = new Logger({ serviceName: 'bank-check-webhook' });
+/**
+ * The Lambda has 20 s; the reads, the Payout row and the token (5 s at most) come first. A transfer that doesn't
+ * answer in 10 s is left pending: the catch below treats it as "may have gone", never as a refusal.
+ */
+export const RETURN_TRANSFER_TIMEOUT_MS = 10_000;
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
@@ -200,6 +205,7 @@ async function refund(c: ReturnType<typeof parseCredit>, reason: string, referen
         source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: sent },
         recipient: { bank: { account_number: c.senderAccount, code: c.senderBankCode } },
       } }),
+      signal: AbortSignal.timeout(RETURN_TRANSFER_TIMEOUT_MS),
     });
     const body: any = await res.json().catch(() => null);
     if (!res.ok || body?.status === 'failed') {
@@ -216,8 +222,8 @@ async function refund(c: ReturnType<typeof parseCredit>, reason: string, referen
     }
     return reference;
   } catch (e: any) {
-    // No answer: the row is recorded and pending, so it is looked up by its reference, never sent again.
-    logger.error('PAYOUT_AMBIGUOUS', { reference, e: e?.message });
+    // No answer (a timeout included): the row is recorded and pending, so it is looked up by its reference, never sent again.
+    logger.error('PAYOUT_AMBIGUOUS', { reference, e: e?.message, timedOut: e?.name === 'TimeoutError' });
     return null;
   }
 }

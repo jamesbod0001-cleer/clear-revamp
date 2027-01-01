@@ -20,7 +20,7 @@ let fonts: { regular: Buffer; bold: Buffer } | null = null;
 async function loadFont(url: string, file: string) {
   if (!url) throw new Error('FONT_URL_MISSING|Set FONT_REGULAR_URL and FONT_BOLD_URL to hosted Rethink Sans TTFs');
   try { return await readFile(`/tmp/${file}`); } catch { /* not cached */ }
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) }); // a hung font host must not hold the whole run
   if (!res.ok) throw new Error(`font ${res.status} ${url}`);
   const buf = Buffer.from(await res.arrayBuffer());
   await writeFile(`/tmp/${file}`, buf).catch(() => {});

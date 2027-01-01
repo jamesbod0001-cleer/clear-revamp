@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { mapLimit } from './map-limit';
 import { listAll } from './list-all';
 import { createActivityRecord } from './activity.utils';
 import { withinRateLimit } from './rate-limit';
@@ -63,9 +64,11 @@ async function collect(client: any, sellerId: string, now: number) {
 
 export async function warmLeads(client: any, sellerId: string, now = Date.now()) {
   const { titles, rows } = await collect(client, sellerId, now);
+  const people = new Map<string, any>();
+  await mapLimit([...new Set(rows.map(s => s.buyerId as string))], 8, async id => { people.set(id, (await client.models.User.get({ id })).data); });
   const leads = [];
   for (const s of rows) {
-    const { data: u } = await client.models.User.get({ id: s.buyerId });
+    const u = people.get(s.buyerId);
     if (!u || u.shopRemindersOff === true || ['FROZEN', 'CLOSED'].includes(u.accountStatus ?? '')) continue; // opted out: not shown, never reminded
     leads.push({ id: leadId(sellerId, s.buyerId, s.listingId), firstName: String(u.legalFirstName ?? u.firstName ?? 'A buyer').split(' ')[0],
       listingId: s.listingId, listingTitle: titles.get(s.listingId) ?? '', reason: s.reason, at: s.at });

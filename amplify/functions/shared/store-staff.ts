@@ -1,4 +1,5 @@
 import { createActivityRecord } from './activity.utils';
+import { mapLimit } from './map-limit';
 import { listAll } from './list-all';
 import { RULES } from './rules';
 import { cancelAction, PENDING_PAYOUT } from './cancel';
@@ -80,13 +81,15 @@ export function shopForStaff(store: any) {
 export async function staffList(client: any, store: any) {
   if (!store) fail('NOT_FOUND');
   const rows = await listAll<any>(nextToken => client.models.StoreStaff.staffByStore({ storefrontId: store.id }, { nextToken }));
-  const out = [];
-  for (const s of rows.filter(r => r.status !== 'REMOVED')) {
-    const { data: u } = await client.models.User.get({ id: s.staffUserId });
-    out.push({ id: s.id, name: fullName(u), role: s.role, roleName: STAFF_ROLE_NAMES[s.role as StaffRole] ?? 'Packer', status: s.status,
-      invitedAt: s.invitedAt, acceptedAt: s.acceptedAt ?? null });
-  }
-  const { data: owner } = await client.models.User.get({ id: store.ownerId });
+  // The staff and the owner are read together, a few at a time, not one after another.
+  const [out, { data: owner }] = await Promise.all([
+    mapLimit(rows.filter(r => r.status !== 'REMOVED'), 8, async s => {
+      const { data: u } = await client.models.User.get({ id: s.staffUserId });
+      return { id: s.id, name: fullName(u), role: s.role, roleName: STAFF_ROLE_NAMES[s.role as StaffRole] ?? 'Packer', status: s.status,
+        invitedAt: s.invitedAt, acceptedAt: s.acceptedAt ?? null };
+    }),
+    client.models.User.get({ id: store.ownerId }),
+  ]);
   return { owner: { name: fullName(owner) }, staff: out, max: STAFF_LIMIT };
 }
 
@@ -140,12 +143,11 @@ export async function staffSetRole(client: any, owner: string, p: any) {
 /** Invites and shops for the signed-in person as staff. */
 export async function myStaffShops(client: any, sub: string) {
   const { data } = await client.models.StoreStaff.staffByUser({ staffUserId: sub });
-  const out = [];
-  for (const s of (data ?? []).filter((r: any) => r.status !== 'REMOVED')) {
+  const shops = await mapLimit((data ?? []).filter((r: any) => r.status !== 'REMOVED'), 8, async (s: any) => {
     const { data: store } = await client.models.Storefront.get({ id: s.storefrontId });
-    if (store) out.push({ id: s.id, storefrontId: store.id, shopName: store.name, handle: store.handle, role: s.role, roleName: STAFF_ROLE_NAMES[s.role as StaffRole] ?? 'Packer', status: s.status });
-  }
-  return { shops: out };
+    return store ? { id: s.id, storefrontId: store.id, shopName: store.name, handle: store.handle, role: s.role, roleName: STAFF_ROLE_NAMES[s.role as StaffRole] ?? 'Packer', status: s.status } : null;
+  });
+  return { shops: shops.filter(Boolean) };
 }
 
 export async function staffRespond(client: any, sub: string, p: any, now: string) {
@@ -185,9 +187,12 @@ export async function staffOrders(client: any, ownerId: string, role: StaffRole 
   const rows = await listAll<any>(nextToken => client.models.Agreement.agreementsBySellerAndDate({ recipientId: ownerId, createdAt: { ge: since } }, { nextToken }));
   const wanted = role === 'LISTINGS' ? new Set([...SHIP_STATUSES, 'AWAITING_RECIPIENT', 'AWAITING_FUNDING']) : SHIP_STATUSES;
   const open = rows.filter(a => isShopOrder(a, ownerId) && wanted.has(a.status)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  // Each buyer read once, a few at a time: a busy shop has many open orders, often from the same buyer.
+  const buyers = new Map<string, any>();
+  await mapLimit([...new Set(open.map(a => a.senderId).filter(Boolean))], 8, async (id: string) => { buyers.set(id, (await client.models.User.get({ id })).data); });
   const out = [];
   for (const a of open) {
-    const { data: buyer } = await client.models.User.get({ id: a.senderId });
+    const buyer = buyers.get(a.senderId);
     out.push({ id: a.id, code: a.shortCode, item: String(a.description ?? '').split('\n')[0].slice(0, 80), status: a.status,
       buyer: String(buyer?.legalFirstName ?? buyer?.firstName ?? 'Buyer').split(' ')[0], createdAt: a.createdAt, shipped: !!a.activeShipmentId,
       ...(role === 'LISTINGS' ? { canAccept: staffCanAccept(a), canChat: true } : {}) });

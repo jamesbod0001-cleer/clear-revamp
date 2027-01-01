@@ -11,13 +11,13 @@ let cache: { at: number; banks: Bank[] } | null = null;
 export async function nigerianBanks(): Promise<Bank[]> {
   if (cache && Date.now() - cache.at < 86_400_000) return cache.banks;
   try {
-    const res = await fetch(`${getBaseUrl(process.env.AMPLIFY_DATA_BUSINESS_ENV!)}/banks?country=NG`, { headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}` } });
+    const res = await fetch(`${getBaseUrl(process.env.AMPLIFY_DATA_BUSINESS_ENV!)}/banks?country=NG`, { headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}` }, signal: AbortSignal.timeout(5_000) });
     const json: any = await res.json();
     const list: Bank[] = (json?.data ?? []).map((b: any) => ({ code: String(b.code), name: String(b.name).trim(), type: typeOf(String(b.name)) }))
       .filter((b: Bank) => b.code && b.name)
       .sort((a: Bank, b: Bank) => a.name.localeCompare(b.name));
     if (list.length > 20) { cache = { at: Date.now(), banks: list }; return list; }
-  } catch { /* fall through */ }
+  } catch { /* no answer in 5 s, or an error: the static list below */ }
   return FALLBACK;
 }
 

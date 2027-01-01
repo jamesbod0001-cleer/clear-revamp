@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { mapLimit } from './map-limit';
 import { fail } from './auth.utils';
 import { listAll } from './list-all';
 import { assertNotBlocked } from './blocks';
@@ -439,11 +440,13 @@ export async function wantedNearMe(client: any, sub: string) {
   const here = cleanPlace(shop.city ?? '');
   const shopAt = { lat: shop.nearbyLatitude ?? null, lng: shop.nearbyLongitude ?? null };
   const rows = await listAll<any>(nextToken => client.models.ProductRequest.productRequestsByStatus({ status: 'OPEN' }, { sortDirection: 'DESC', limit: 500, nextToken }));
+  const near = rows.filter(r => r.wanted === true && r.ownerId !== sub && here && [cleanPlace(r.city ?? ''), cleanPlace(r.state ?? '')].includes(here));
+  // Each buyer read once, a few at a time (up to hundreds of open posts), not a round trip per post one after another.
+  const owners = new Map<string, any>();
+  await mapLimit([...new Set(near.map(r => r.ownerId as string))], 10, async id => { owners.set(id, (await client.models.User.get({ id })).data); });
   const posts = [];
-  for (const r of rows) {
-    if (r.wanted !== true || r.ownerId === sub || !here) continue;
-    if (![cleanPlace(r.city ?? ''), cleanPlace(r.state ?? '')].includes(here)) continue;
-    const { data: owner } = await client.models.User.get({ id: r.ownerId });
+  for (const r of near) {
+    const owner = owners.get(r.ownerId);
     const buyer = publicSeller(owner);
     const mine = offersOf(r).find(o => o.sellerId === sub);
     posts.push({ id: r.id, item: r.item, area: r.city || r.state || r.area, budget: r.budget ?? null, postedAt: r.postedAt ?? r.openedAt,

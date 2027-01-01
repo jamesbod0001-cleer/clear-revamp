@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { cleerSmsBody } from '../message-branding';
 import type { Inbound, MessagingProvider } from './messaging-provider';
+import { MESSAGING_TIMEOUT_MS } from '../fetch-timeout';
 
 /**
  * Africa's Talking adapter — SMS, USSD and Voice from one vendor (Nigeria supported).
@@ -23,7 +24,7 @@ export class AfricasTalkingMessaging implements MessagingProvider {
 
   private async form(url: string, fields: Record<string, string | undefined>) {
     const body = new URLSearchParams(Object.entries(fields).filter(([, v]) => v != null) as [string, string][]);
-    const res = await fetch(url, { method: 'POST', headers: { apiKey: this.apiKey, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const res = await fetch(url, { method: 'POST', headers: { apiKey: this.apiKey, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(MESSAGING_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`Africa's Talking ${res.status}: ${await res.text()}`);
     return res.json().catch(() => ({}));
   }

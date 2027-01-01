@@ -1,4 +1,5 @@
 import { Amplify } from 'aws-amplify';
+import { milestonesOf } from '../shared/milestones-of';
 import { shownRating } from '../shared/rating-summary';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -92,10 +93,10 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   const ownerOnly = namedAccount && !isParticipant && item.initiatorId !== callerId;
   let access: 'SIGN_IN_TO_CHECK' | 'DEAL_NOT_FOR_YOU' | null = ownerOnly && !callerId ? 'SIGN_IN_TO_CHECK' : null;
 
-  // The caller and the named account don't depend on each other: read together. The account is read once and used
-  // again for the full view below.
+  // The caller, the named account and the deal's maker don't depend on each other: read together. The account is read
+  // once and used again for the full view below; the maker is shown on every view but the rider's proof page.
   const readNamed = namedAccount && !access;
-  const [me, named] = await Promise.all([
+  const [me, named, initiator] = await Promise.all([
     callerId ? client.models.User.get({ id: callerId }).then(r => r.data) : Promise.resolve(null),
     readNamed
       ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber!, bankCode: item.recipientBankCode! }).then(r => {
@@ -104,6 +105,7 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
         return r.data ?? null;
       })
       : Promise.resolve(null),
+    publicRiderPod ? Promise.resolve(null) : client.models.User.get({ id: item.initiatorId }).then(r => r.data),
   ]);
   const callerPhone: string | null = me?.phoneNumber ?? null;
   if (ownerOnly && callerId && named?.userId !== callerId) access = 'DEAL_NOT_FOR_YOU';
@@ -119,13 +121,32 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
 
   // Anyone holding the link can load this page, so one visitor may only add a few rows an hour to a live deal.
   const visitor = callerId ?? callerIp((event as any).request?.headers?.['x-forwarded-for']) ?? 'unknown';
-  if (await withinRateLimit('linkOpen', `${item.id}:${visitor}`, 12, 3600).catch(() => false)) {
-    await client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 });
-    await client.models.LinkEvent.create({
-      agreementId: item.id, type: isInvitee || access ? 'OPENED' : callerId ? 'BLOCKED_WRONG_NUMBER' : 'OPENED',
-      actorId: callerId, participants: item.participants ?? [], createdAt: new Date().toISOString(),
-    });
-  }
+  const countOpen = async () => {
+    if (!(await withinRateLimit('linkOpen', `${item.id}:${visitor}`, 12, 3600).catch(() => false))) return;
+    // A counter and a log row: neither reads the other, so they are written together.
+    await Promise.all([
+      client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 }),
+      client.models.LinkEvent.create({
+        agreementId: item.id, type: isInvitee || access ? 'OPENED' : callerId ? 'BLOCKED_WRONG_NUMBER' : 'OPENED',
+        actorId: callerId, participants: item.participants ?? [], createdAt: new Date().toISOString(),
+      }),
+    ]);
+  };
+  // What the full view shows. These three don't depend on each other (or on the open being counted), so they are read
+  // together, alongside the counting: the page opens well inside the function's time limit.
+  const readDetails = () => Promise.all([
+    readNamed ? Promise.resolve(named)
+    : item.recipientAccountNumber && item.recipientBankCode
+      ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode }).then(r => r.data)
+      : Promise.resolve(null),
+    item.disbursementType === 'MILESTONES'
+      // Every page, by the agreementId index (one page of 100 rows scanned used to leave stages out).
+      ? milestonesOf<any>(client, item.id)
+      : Promise.resolve(undefined),
+    // The seller's recorded IMEI or VIN: the invited buyer sees it before paying. Best effort; none shows nothing.
+    client.models.ItemIdentity.get({ id: item.id }).then(r => r.data).catch(() => null),
+  ] as const);
+  const [, details] = await Promise.all([countOpen(), isInvitee && !access && !publicRiderPod ? readDetails() : Promise.resolve(null)]);
 
   if (access === 'SIGN_IN_TO_CHECK') refuse(access, 'Someone wants to pay you through Cleer. Sign in to see if this deal is for you.');
   if (access === 'DEAL_NOT_FOR_YOU') {
@@ -151,7 +172,6 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     } as any;
   }
 
-  const { data: initiator } = await client.models.User.get({ id: item.initiatorId });
   const initiatorPreview = initiator ? { id: initiator.id, firstName: initiator.firstName, lastName: (initiator.lastName ?? '').slice(0, 1) + '.' } : null;
 
   const active = initiator && !['FROZEN', 'CLOSED', 'PAUSED', 'SUSPENDED'].includes(initiator.accountStatus ?? '');
@@ -171,18 +191,7 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     } as any;
   }
 
-  // These three don't depend on each other: read together, so the page opens well inside the function's time limit.
-  const [payout, ms, identity] = await Promise.all([
-    readNamed ? Promise.resolve(named)
-    : item.recipientAccountNumber && item.recipientBankCode
-      ? client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode }).then(r => r.data)
-      : Promise.resolve(null),
-    item.disbursementType === 'MILESTONES'
-      ? client.models.Milestone.list({ filter: { agreementId: { eq: item.id } }, limit: 100 }).then(r => r.data)
-      : Promise.resolve(undefined),
-    // The seller's recorded IMEI or VIN: the invited buyer sees it before paying. Best effort; none shows nothing.
-    client.models.ItemIdentity.get({ id: item.id }).then(r => r.data).catch(() => null),
-  ]);
+  const [payout, ms, identity] = details!;
   let bank: { bankName?: string | null; accountName?: string | null; last4?: string | null } = {};
   // Anyone signed in can open a buyer's offer that was forwarded, so someone not yet on the deal sees only the bank
   // and the last four digits: enough to decide, not the name on the seller's account.

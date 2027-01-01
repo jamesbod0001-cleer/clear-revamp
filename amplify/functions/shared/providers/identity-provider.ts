@@ -73,11 +73,18 @@ class MockIdentityProvider implements IdentityProvider {
 class HttpIdentityProvider implements IdentityProvider {
   constructor(public name: string, private baseUrl: string, private apiKey: string, private appId?: string) {}
   private async post(path: string, body: unknown) {
-    const res = await fetch(`${this.baseUrl}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: this.apiKey, ...(this.appId ? { AppId: this.appId } : {}) },
-      body: JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: this.apiKey, ...(this.appId ? { AppId: this.appId } : {}) },
+        body: JSON.stringify(body),
+        // Selfie checks are slow; the callers run in 30-45 s Lambdas and still need to record the answer.
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (error) {
+      const e = new Error(isTimeout(error) ? 'Identity provider did not answer in time' : 'Identity provider unreachable'); e.name = 'PROVIDER_ERROR'; throw e;
+    }
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok) { const e = new Error(json?.message ?? `HTTP ${res.status}`); e.name = 'PROVIDER_ERROR'; throw e; }
     return json;
@@ -115,6 +122,7 @@ class HttpIdentityProvider implements IdentityProvider {
 const normScore = (v: unknown) => typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100 ? undefined : (v > 1 ? v / 100 : v);
 
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { isTimeout } from '../fetch-timeout';
 import { dojahConfiguration, DojahError, DojahIdentityProvider } from './dojah';
 
 const secrets = new SecretsManagerClient({});
