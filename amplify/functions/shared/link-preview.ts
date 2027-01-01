@@ -14,6 +14,12 @@
 // Owner decision (30 Dec 2026): a bank-account deal (the buyer named the account the money goes to) shows nothing
 // about the deal until the right account owner signs in. Its preview gets Cleer's own card and words that name nobody
 // ("Someone wants to pay you through Cleer"): no name, amount or item, in the words or the picture.
+//
+// The loading screen (#cleer-splash in the app's index.html, shown for the half minute a slow phone takes to download
+// the app) says only what the preview already says. When the link gets the deal's own card (linkCardFor: a signed-out
+// visitor may see this deal in full), it shows og:title ("Peace wants to pay you through Cleer") and "Opening your
+// deal…". Every other link (accepted, bank-account, locked, closed, unknown, a guest order) shows only "Opening
+// Cleer…". Nothing that is not in the og tags, ever.
 
 import { creatorPays, LINK_CARD_VERSION, linkCardCode, linkCardFor, paysNamedAccount, renderLinkCard, type LinkCard, type LinkCardVariant } from './link-card';
 import { publicFirstName } from './public-name';
@@ -94,9 +100,24 @@ export function withPreview(html: string, p: { title: string; description: strin
   return /<head[^>]*>/i.test(stripped) ? stripped.replace(/<head[^>]*>/i, m => `${m}\n  ${tags}`) : stripped;
 }
 
+/** What the loading screen says under the logo. [deal] only for a link that shows its deal in full (see the top). */
+export function splashWords(p: { title: string }, deal: boolean): string {
+  return deal
+    ? `<p class="title">${esc(p.title)}</p><p class="line">Opening your deal…</p>`
+    : '<p class="line">Opening Cleer…</p>';
+}
+
+const SPLASH_WORDS = /<div id="cleer-splash-words"[^>]*>[\s\S]*?<\/div>/i;
+
+/** The page with [words] put in the loading screen. A page without one (an old index.html) is left as it is. */
+export function withSplashWords(html: string, words: string): string {
+  return html.replace(SPLASH_WORDS, () => `<div id="cleer-splash-words">${words}</div>`);
+}
+
 /**
- * The app's page when it can't be fetched: the same start-up and Content-Security-Policy tag the built index.html
- * has. The tag is written by `node scripts/web-csp.mjs --write`, which also checks it matches.
+ * The app's page when it can't be fetched: the same start-up, loading screen and Content-Security-Policy tag the
+ * built index.html has. The tag is written by `node scripts/web-csp.mjs --write`, which also checks it matches; the
+ * loading screen's style is index.html's (a test checks they match).
  */
 export const FALLBACK_PAGE = `<!DOCTYPE html>
 <html>
@@ -107,8 +128,23 @@ export const FALLBACK_PAGE = `<!DOCTYPE html>
   <title>Cleer</title>
   <link rel="icon" type="image/png" href="/favicon.png"/>
   <link rel="manifest" href="/manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #030551; }
+    #cleer-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; padding: 24px; box-sizing: border-box; text-align: center; color: #fff; font: 15px/1.4 system-ui, sans-serif;
+      background: radial-gradient(120% 70% at 50% 38%, #0B1FA8 0%, #030551 58%, #02033A 100%); transition: opacity .25s ease-out; }
+    #cleer-splash img { width: 104px; height: 104px; border-radius: 28px; box-shadow: 0 30px 60px -20px rgba(0,0,16,.7); }
+    #cleer-splash p { margin: 0 auto; max-width: 320px; }
+    #cleer-splash .title { font-size: 20px; font-weight: 600; line-height: 1.3; margin-bottom: 8px; }
+    #cleer-splash .line { opacity: .8; }
+    #cleer-splash .slow { display: none; font-size: 14px; opacity: .7; }
+    #cleer-splash.slow .slow { display: block; }
+    #cleer-splash.gone { opacity: 0; pointer-events: none; }
+  </style>
 </head>
 <body>
+  <div id="cleer-splash" role="status"><img src="/icons/Icon-192.png" alt=""><div id="cleer-splash-words"></div><p class="slow">Still loading. This can take a minute on a slow connection.</p></div>
+  <script src="/splash.js"></script>
   <script src="/flutter_bootstrap.js" async></script>
 </body>
 </html>`;
@@ -145,7 +181,7 @@ async function find(code: string, deps: LinkDeps): Promise<{ preview: { title: s
 const quietly = (p: Promise<Buffer | null>) => p.catch(() => null);
 
 /**
- * GET /a/<code>: the app's page with this deal's preview and picture. GET /a/<code>.png: that picture, drawn now
+ * GET /a/<code>: the app's page with this deal's preview and picture, and its words on the loading screen. GET /a/<code>.png: that picture, drawn now
  * (WhatsApp fetches it when the link is shared). Neither ever fails: a problem gives the general preview, and Cleer's
  * own card (or, when even that can't be had, no picture).
  */
@@ -160,10 +196,12 @@ export async function serveLink(path: string, deps: LinkDeps): Promise<LinkRespo
     if (found.card && await quietly(deps.blank(found.card.variant))) image = { url: `${deps.site}/a/${code}.png?v=${LINK_CARD_VERSION}`, alt: found.preview.title };
     else if (await generic) image = { url: `${deps.site}${blankCardPath('generic')}`, alt: GENERIC_ALT };
   }
+  // The deal's words on the loading screen only where its own card is shown, and only its og:title.
+  const deal = found.card != null && found.preview !== GENERAL_PREVIEW;
   return {
     statusCode: 200,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' },
-    body: withPreview(html, found.preview, image),
+    body: withSplashWords(withPreview(html, found.preview, image), splashWords(found.preview, deal)),
   };
 }
 

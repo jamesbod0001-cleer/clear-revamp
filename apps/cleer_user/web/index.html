@@ -40,17 +40,25 @@
   <link rel="manifest" href="manifest.json">
   <!-- Shown while the app downloads, so the first thing on screen is Cleer and not a white page. The colours are
        the splash tokens in packages/cleer_ui (splashGlow, secondary, splashEdge). splash.js removes it on the
-       app's first frame. -->
+       app's first frame, and shows the .slow line if that takes more than 8 seconds. On a shared deal link
+       (/a/<code>) the link-preview function puts a line or two in #cleer-splash-words
+       (amplify/functions/shared/link-preview.ts). The same style is in that file's FALLBACK_PAGE. -->
   <style>
     html, body { margin: 0; height: 100%; background: #030551; }
-    #cleer-splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    #cleer-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; padding: 24px; box-sizing: border-box; text-align: center; color: #fff; font: 15px/1.4 system-ui, sans-serif;
       background: radial-gradient(120% 70% at 50% 38%, #0B1FA8 0%, #030551 58%, #02033A 100%); transition: opacity .25s ease-out; }
     #cleer-splash img { width: 104px; height: 104px; border-radius: 28px; box-shadow: 0 30px 60px -20px rgba(0,0,16,.7); }
+    #cleer-splash p { margin: 0 auto; max-width: 320px; }
+    #cleer-splash .title { font-size: 20px; font-weight: 600; line-height: 1.3; margin-bottom: 8px; }
+    #cleer-splash .line { opacity: .8; }
+    #cleer-splash .slow { display: none; font-size: 14px; opacity: .7; }
+    #cleer-splash.slow .slow { display: block; }
     #cleer-splash.gone { opacity: 0; pointer-events: none; }
   </style>
 </head>
 <body>
-  <div id="cleer-splash" aria-hidden="true"><img src="icons/Icon-192.png" alt=""></div>
+  <div id="cleer-splash" role="status"><img src="icons/Icon-192.png" alt=""><div id="cleer-splash-words"></div><p class="slow">Still loading. This can take a minute on a slow connection.</p></div>
   <script src="splash.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
