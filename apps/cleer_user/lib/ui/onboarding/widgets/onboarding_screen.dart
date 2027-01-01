@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/ui/splash/widgets/startup_brand.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/onboarding/widgets/onboarding_carousel.dart';
 import 'package:cleer/ui/onboarding/widgets/welcome_art_header.dart';
@@ -15,9 +20,52 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:gap/gap.dart';
 
+/// How long, at most, this page shows the splash instead of its buttons while the start-up sign-in check runs. The
+/// check can take several seconds on a slow network; after this the buttons show anyway, so a check that hangs can
+/// never keep the app on the splash (the reason the router starts here and not on the splash route).
+const startupHoldLimit = Duration(seconds: 10);
+
+/// When this launch first asked to hold, and whether the limit has passed: one limit per launch, however often the page
+/// is rebuilt.
+DateTime? _holdStarted;
+bool _holdOver = false;
+
+/// Tests only: starts the hold limit again.
+@visibleForTesting
+void resetStartupHold() {
+  _holdStarted = null;
+  _holdOver = false;
+}
+
 class OnboardingScreen extends HookConsumerWidget {
   const OnboardingScreen({super.key});
 
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // While the start-up check hasn't answered, a signed-in person would see the sign-up buttons for a second before
+    // the router takes them Home. Show the splash instead; a signed-out person gets the buttons as soon as the check
+    // says so.
+    final auth = ref.watch(authUseCaseProvider);
+    final checking = auth.isLoading || auth.value == null || auth.value is Unknown;
+    final started = checking ? (_holdStarted ??= DateTime.now()) : _holdStarted;
+    final left = started == null ? Duration.zero : startupHoldLimit - DateTime.now().difference(started);
+    final holding = checking && !_holdOver && left > Duration.zero;
+    // Rebuilds once the limit is reached, to show the buttons even if the check still hasn't answered.
+    final tick = useState(0);
+    useEffect(() {
+      if (!holding) return null;
+      final timer = Timer(left, () {
+        _holdOver = true;
+        tick.value++;
+      });
+      return timer.cancel;
+    }, [holding]);
+    if (holding) return const StartupBrandView();
+    return _OnboardingButtons();
+  }
+}
+
+class _OnboardingButtons extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
