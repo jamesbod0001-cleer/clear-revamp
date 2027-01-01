@@ -278,7 +278,10 @@ class StatementScreen extends HookConsumerWidget {
         data: (m) {
           final all = ((m['rows'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
           final rows = filterStatementRows(all, filter.value);
-          return RefreshIndicator(onRefresh: () => ref.refresh(statementProvider(month).future), child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+          // The month's rows are built as they scroll into view: a busy seller's month can have hundreds, and a Column
+          // built every one of them before the page showed. The white box around them is drawn by the sliver.
+          return RefreshIndicator(onRefresh: () => ref.refresh(statementProvider(month).future), child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+            SliverPadding(padding: EdgeInsets.fromLTRB(16, 16, 16, rows.isEmpty ? 16 : 0), sliver: SliverList.list(children: [
             PdfActions(title: '$title statement', filename: 'cleer-statement-$month.pdf', buildPdf: () => pdf.loadLibrary().then((_) => pdf.CleerPdf.statement(m, holderName: holder.isEmpty ? tr.cleerAccount : holder, monthLabel: title))),
             Align(alignment: Alignment.center, child: TextButton.icon(
               onPressed: () async {
@@ -310,29 +313,46 @@ class StatementScreen extends HookConsumerWidget {
               const SizedBox(height: 12),
             ],
             if (rows.isEmpty)
-              Padding(padding: EdgeInsets.all(24), child: Center(child: Text(tr.noMoneyMovedThisMonth, style: TextStyle(color: _muted))))
-            else
-              Container(
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
-                child: Column(children: [
-                  for (var i = 0; i < rows.length; i++)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: _div))),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox(width: 48, child: Text(DateFormat('d MMM').format(DateTime.parse(rows[i]['at'] as String).toUtc().add(const Duration(hours: 1))), style: TextStyle(fontSize: 12, color: _muted))),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(rows[i]['title'] as String, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                          Text('${rows[i]['note'] ?? ''}${(rows[i]['fee'] as num? ?? 0) > 0 ? tr.fee4c5ae('${naira(rows[i]['fee'] as num)}') : ''}', style: TextStyle(fontSize: 12, color: _muted)),
-                        ])),
-                        Text('${(rows[i]['amount'] as num) > 0 ? '+' : '−'}${naira((rows[i]['amount'] as num).abs())}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: (rows[i]['amount'] as num) > 0 ? AppColors.success : AppColors.grey1000)),
-                      ]),
-                    ),
-                ]),
+              Padding(padding: EdgeInsets.all(24), child: Center(child: Text(tr.noMoneyMovedThisMonth, style: TextStyle(color: _muted)))),
+            ])),
+            if (rows.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                sliver: DecoratedSliver(
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+                  sliver: SliverList.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) => _StatementRow(key: ValueKey('statement-row-$i'), row: rows[i], first: i == 0),
+                  ),
+                ),
               ),
           ]));
         },
       ),
+    );
+  }
+}
+
+/// One line of a month's statement: the day, what it was, and the money in or out.
+class _StatementRow extends StatelessWidget {
+  const _StatementRow({super.key, required this.row, required this.first});
+  final Map<String, dynamic> row;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = row['amount'] as num;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: _div))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 48, child: Text(DateFormat('d MMM').format(DateTime.parse(row['at'] as String).toUtc().add(const Duration(hours: 1))), style: TextStyle(fontSize: 12, color: _muted))),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(row['title'] as String, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+          Text('${row['note'] ?? ''}${(row['fee'] as num? ?? 0) > 0 ? tr.fee4c5ae(naira(row['fee'] as num)) : ''}', style: TextStyle(fontSize: 12, color: _muted)),
+        ])),
+        Text('${amount > 0 ? '+' : '−'}${naira(amount.abs())}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: amount > 0 ? AppColors.success : AppColors.grey1000)),
+      ]),
     );
   }
 }
