@@ -59,8 +59,8 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
     return JSON.stringify(responseData);
   } catch (error: any) {
     logger.error(`[Proxy Error] Code: ${error.name || 'UNKNOWN'}`, { error_message: error.message, route });
-    if (isTimeout(error)) {
-      if (MONEY_IN(method, endpoint)) {
+    if (isTimeout(error) || error?.name === 'BUDGET_USED') {
+      if (isTimeout(error) && MONEY_IN(method, endpoint)) {
         // Not a failure: the provider may have taken the payment. The intent row and the reference (the app sends the
         // same one again on its next tap) mean a retry can't charge twice, and the webhook / reconciliation settles it.
         logger.error('PAYMENT_OUTCOME_UNKNOWN', { route });
@@ -128,7 +128,8 @@ async function proxyRequest(method: string, endpoint: string, token: string, pay
   // Authorization is set last so caller headers can never replace it.
   const requestHeaders: Record<string, string> = { ...(customHeadersStr ? JSON.parse(customHeadersStr) : {}), 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
   const remaining = Math.min(PER_CALL_MS, deadline - Date.now());
-  if (remaining < 1000) throw Object.assign(new Error('Payment service budget used up'), { name: 'TimeoutError' });
+  // Nothing has been sent yet, so this is not an unknown outcome: the app is told to try again, never "may have gone".
+  if (remaining < 1000) throw Object.assign(new Error('Payment service budget used up before sending'), { name: 'BUDGET_USED' });
   const options: RequestInit = { method, headers: requestHeaders, signal: AbortSignal.timeout(remaining) };
   if (payload && (method === 'POST' || method === 'PUT')) options.body = payload;
 

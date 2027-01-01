@@ -140,3 +140,21 @@ test('a provider that never answers is cut off inside the Lambda: a charge is "m
   assert.ok(asked.length >= 2 && asked.every(ms => ms > 0 && ms <= 15_000));
   assert.ok(PROVIDER_BUDGET_MS <= 25_000 - 5_000, 'leaves the 25 s Lambda time to record and answer');
 });
+
+test('a charge the time budget stops before sending is "unavailable, try again", never "may still go through"', async (t) => {
+  const { handler } = await import('../functions/flutterwave-proxy/handler');
+  let calls = 0;
+  const start = 1_900_000_000_000;
+  // The first clock read starts the budget; every read after it is 19.5 s later, with under 1 s left.
+  t.mock.method(Date, 'now', () => (calls++ === 0 ? start : start + 19_500));
+  const sent: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    sent.push(String(url));
+    if (String(url).includes('/token')) return Response.json({ access_token: 'token', expires_in: 600 });
+    if (String(url).includes('/payment-methods/')) return Response.json({ data: { customer_id: 'cust-buyer' } });
+    return Response.json({ data: {} });
+  });
+  const charge: any = { identity: { sub: 'buyer' }, arguments: { method: 'POST', endpoint: '/charges', payload: JSON.stringify({ ...body, reference: 'budget-ref-1' }) } };
+  await assert.rejects((handler as any)(charge), (e: any) => e.name === 'PAYMENT_SERVICE_UNAVAILABLE' && !/may still go through/.test(e.message));
+  assert.ok(!sent.some(u => /\/charges(\?|$)/.test(new URL(u).pathname + '?')), 'the charge was never sent');
+});
